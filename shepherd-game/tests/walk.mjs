@@ -1,0 +1,50 @@
+// Run with node shepherd-game/tests/walk.mjs. Use the shipped GLB skeletons
+// and skinned geometry, omitting only texture decoding in headless Node.
+import {GLTFLoader} from "../GLTFLoader.js";
+import * as t from "../three.module.js";
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+
+globalThis.self = globalThis;
+globalThis.Image = class {
+  height = 1;
+  set src(value) { queueMicrotask(() => this.onload()); }
+};
+globalThis.createImageBitmap = async () => ({width:1,height:1});
+const source = readFileSync(new URL("../game.js", import.meta.url), "utf8");
+const inPlace = new Function(source.slice(source.indexOf("function inPlaceCitizenWalk"),
+  source.indexOf("function addCityCitizen"))+"return inPlaceCitizenWalk;")();
+const clearance = Number(source.match(/const CITIZEN_CLEARANCE = (\d+)/)[1]);
+for (const platform of ["", "mobile/"]) {
+  for (const file of ["city_boy1_walk_game.glb","city_girl2_walk_game.glb"]) {
+    const bytes = readFileSync(new URL("../assets/models/"+platform+file,import.meta.url));
+    const {scene:model,animations} = await new GLTFLoader().parseAsync(
+      bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+    model.updateMatrixWorld(true);
+    model.scale.setScalar(106 / new t.Box3().setFromObject(model).getSize(new t.Vector3()).y);
+    model.updateMatrixWorld(true);
+    const box = new t.Box3().setFromObject(model), center = box.getCenter(new t.Vector3());
+    model.position.set(-center.x,-box.min.y,-center.z);
+    const original = animations[0];
+    const walk = inPlace(original,model);
+    const track = clip => clip.tracks.find(tr=>tr.name==="Hip.position");
+    assert(Math.abs(track(original).values.at(-2)-track(original).values[1])>1);
+    const mixer = new t.AnimationMixer(model);
+    mixer.clipAction(walk).play();
+    let radius = 0;
+    for(let j=0;j<60;j++){
+      mixer.setTime(walk.duration*j/60);
+      model.updateMatrixWorld(true);
+      model.traverse(mesh=>{
+        if (!mesh.isSkinnedMesh) return;
+        const p = new t.Vector3();
+        for(let k=0;k<mesh.geometry.attributes.position.count;k++){
+          mesh.getVertexPosition(k,p).applyMatrix4(mesh.matrixWorld);
+          radius = Math.max(radius, Math.sqrt(p.x*p.x+p.z*p.z));
+        }
+      });
+    }
+    console.log(platform+file, "max radius",radius.toFixed(2));
+    assert(radius>15 && radius<=clearance);
+  }
+}
