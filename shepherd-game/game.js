@@ -426,6 +426,7 @@ const routeChoice = {
 };
 const southernJerusalemUpgrade = {
   created: false,
+  perimeter: [],
   roads: [],
   houses: [],
   detailedGroup: null,
@@ -865,7 +866,6 @@ function templeMaterialForGroup(name) {
   else if (lower.includes("building")) color = 0xf0dfb7;
   return new t.MeshToonMaterial({
     color,
-    flatShading: true,
     gradientMap: xe(),
   });
 }
@@ -1509,6 +1509,8 @@ async function runGameStartup(e) {
                 c = [ge(10454629), ge(12099192), ge(13810577)],
                 l = (ge(6049085), c[1]);
               r.position.set(o, 0, n);
+              // Size foundations and walls against the same terrain as the player.
+              initializeCourt(o, n);
               const h = 132,
                 d = [
                   { name: "남문", x: 0, z: a, rot: 0 },
@@ -1528,9 +1530,15 @@ async function runGameStartup(e) {
                   const northBlend = t.MathUtils.smoothstep(-wallZ, 700, 2350),
                     eastBlend = t.MathUtils.smoothstep(wallX, 0, s);
                   wallX += 330 * northBlend * eastBlend;
+                  // Keep an exterior lane around the NE corner of the court.
+                  wallX += northBypassWidth(wallX, wallZ);
                 }
                 p.push({ a: e, x: wallX, z: wallZ });
               }
+              // Keep the exact outline, including the gate spans and NE extension.
+              southernJerusalemUpgrade.perimeter = p.map(point => ({
+                x: o + point.x, z: n + point.z,
+              }));
               const u = (t, e) =>
                 d.some((o) => Math.hypot(t - o.x, e - o.z) < 189);
               for (let e = 0; e < h; e++) {
@@ -1626,7 +1634,7 @@ async function runGameStartup(e) {
                     26,
                     34 * Math.sign(M * Math.sin(T) + y * Math.cos(T)),
                   ),
-                  Ot(o + M, n + y, 0.72 * x, 50, T, "wall"),
+                  Ot(o + M, n + y, x + 14, 96, T, "wall", -Infinity, k),
                   e % 15 == 0)
                 ) {
                   const e = L + 105,
@@ -1638,6 +1646,7 @@ async function runGameStartup(e) {
                     (s.castShadow = !0),
                     (s.receiveShadow = !0),
                     r.add(s),
+                    Ot(r.position.x + M, r.position.z + y, o, n, T, "wall", -Infinity, P + e - 12),
                     de(
                       r,
                       o,
@@ -1684,7 +1693,6 @@ async function runGameStartup(e) {
                 }
                 const l = new t.MeshToonMaterial({
                   color: 13283722,
-                  flatShading: !0,
                 });
                 for (const [t, o, n] of Xt)
                   zt(i + (t[0] + o[0]) / 2, r + (t[1] + o[1]) / 2, 85) ||
@@ -1766,6 +1774,8 @@ async function runGameStartup(e) {
                     [220, 55, 170, 150, 175],
                     [-95, 100, 230, 135, 165],
                   ];
+                  for (const [dx, dz, width, depth, height] of f)
+                    Ot(n + a + dx, s + i + dz, width + 10, depth + 10, 0, "building", -Infinity, d + 28 + height);
                   for (const [n, s, r, c, l] of f) {
                     const h = new t.Mesh(new t.BoxGeometry(r, l, c), o[1]);
                     h.position.set(a + n, d + 18 + l / 2, i + s),
@@ -1785,7 +1795,9 @@ async function runGameStartup(e) {
                     );
                     n.position.set(a + 48 * o, d + 53, -216.5), e.add(n);
                   }
-                  Ot(n + a, s + i, 518.4, 0.68 * c, 0, "government");
+                  Ot(n + a, s + i, 810, 510, 0, "government", -Infinity, d + 36);
+                  for (let col = -5; col <= 5; col++)
+                    Ot(n + a + 48 * col, s - 216.5, 20, 20, 0, "building", -Infinity, d + 97);
                 })(r, c, o, n),
                 (function (e, o, n, s) {
                   const a = new t.Group(),
@@ -1816,6 +1828,8 @@ async function runGameStartup(e) {
                     [120, 80, 120, 105, 150],
                     [-50, 90, 115, 90, 145],
                   ];
+                  for (const [dx, dz, width, depth, height] of w)
+                    Ot(n + i + dx, s + r + dz, width + 8, depth + 8, 0, "building", -Infinity, p + 26 + height);
                   for (const [e, n, s, c, l] of w) {
                     const h = new t.Mesh(new t.BoxGeometry(s, l, c), o[1]);
                     h.position.set(i + e, p + 16 + l / 2, r + n),
@@ -1840,66 +1854,14 @@ async function runGameStartup(e) {
                   a.name = "DavidPalaceProceduralLOD";
                   mt.davidPalaceProcedural = a;
                   e.add(a);
-                  Ot(n + i, s + r, 468, 259.2, 0, "palace");
+                  Ot(n + i, s + r, 575, 365, 0, "palace", -Infinity, p + 30);
+                  Ot(n + i, s + r, c, l, 0, "palace", -Infinity, p + 15);
+                  for (let col = -3; col <= 3; col++)
+                    Ot(n + i + 42 * col, s - 844.4, 22, 22, 0, "building", -Infinity, p + 120.5);
                 })(r, c, o, n),
                 (function (e, o, n, s) {
-                  const a = 70,
-                    i = -2050,
-                    r = new t.Group();
+                  const a = 70, i = -2050, d = dt.courtY, r = new t.Group();
                   r.position.set(a, 0, i);
-                  const c = 650,
-                    l = 520,
-                    h = [];
-                  for (const t of [-500, -250, 0, 250, 500])
-                    for (const e of [-460, -230, 0, 230, 460])
-                      h.push($t(n + a + t, s + i + e));
-                  // Keep the court only slightly above the natural summit. The previous
-                  // max+18 calculation forced a visible artificial pedestal.
-                  const summitAverage = h.reduce((sum, value) => sum + value, 0) / h.length,
-                    d = t.MathUtils.clamp(summitAverage + 2, 166, 178),
-                    p = [
-                      { x: n + 360, z: s - 720 },
-                      { x: n + 470, z: s - 980 },
-                      { x: n + 590, z: s - 1240 },
-                      { x: n + 670, z: s - 1480 },
-                      { x: n + 690, z: s - 1700 },
-                      { x: n + 700, z: s - 1880 },
-                      { x: n + a + c, z: s + i },
-                    ];
-                  dt = {
-                    points: p,
-                    halfWidth: 410,
-                    courtY: d,
-                    startY: $t(p[0].x, p[0].z) + 2,
-                    steps: 0,
-                    courtXMin: n + a - c,
-                    courtXMax: n + a + c,
-                    courtZMin: s + i - l,
-                    courtZMax: s + i + l,
-                    courtSurfaceY: d + 4,
-                    // Bounds measured from first_temple_game.glb after applying
-                    // the exact runtime rotation and non-uniform scale.
-                    altarX: n + a + 270,
-                    altarZ: s + i - 275,
-                    altarHalfX: 30,
-                    altarHalfZ: 35,
-                    altarTopY: d + 41.65,
-                    altarRampXMin: n + a + 250,
-                    altarRampXMax: n + a + 290,
-                    altarRampZMin: s + i - 240,
-                    altarRampZMax: s + i - 180,
-                    altarRampSteps: 5,
-                    templeStageXMin: n + a - 345,
-                    templeStageXMax: n + a + 90,
-                    templeStageZMin: s + i - 205,
-                    templeStageZMax: s + i + 15,
-                    templeStageTopY: d + 58.43,
-                    templeStageRampXMin: n + a + 90,
-                    templeStageRampXMax: n + a + 155,
-                    templeStageRampZMin: s + i - 105,
-                    templeStageRampZMax: s + i + 5,
-                    templeStageSteps: 10,
-                  };
                   if (mt.terrain?.geometry?.attributes?.position) {
                     const e = mt.terrain.geometry.attributes.position;
                     // Rebuild the visible terrain from the same height function used by
@@ -1923,7 +1885,6 @@ async function runGameStartup(e) {
                   }
                   const templeMarble = new t.MeshToonMaterial({
                     color: 15790320,
-                    flatShading: !0,
                   });
                   // The temple court is now cut directly into the summit terrain.
                   // Keep only a shallow buried footing instead of a raised platform.
@@ -2690,12 +2651,14 @@ async function runGameStartup(e) {
   // the stage that used to run after the overlay disappeared on mobile.
   setLoadingStage(90, "finalizing");
   Te();
-  if (e) no();
   try {
     createSouthernJerusalemUpgrade();
   } catch (error) {
     console.error("예루샬라임 주택·골목 생성 실패:", error);
   }
+  if (e) no();
+  // Build once behind the loading overlay instead of hitching at the gate.
+  getCitizenGrid();
   setLoadingStage(94, "graphics");
   await finishStartupWarmup(
     loadingScreen,
@@ -2730,7 +2693,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.3.12",
+  Wt = "2.3.13",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2789,37 +2752,22 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
+const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel"]);
+function outsideColliderHeight(collider, y, padding) {
+  // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
+  const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
+  return y - padding >= collider.yMax - tolerance || y + padding <= collider.yMin;
+}
 function colliderBlocksPoint(collider, point, clearance, verticalPadding = 0) {
-  if (
-    Number.isFinite(collider.yMin) &&
-    Number.isFinite(collider.yMax) &&
-    (point.y - verticalPadding >= collider.yMax - 5 ||
-      point.y + verticalPadding <= collider.yMin)
-  )
-    return false;
-  if ("rect" === collider.shape) {
-    const dx = point.x - collider.x,
-      dz = point.z - collider.z,
-      cos = Math.cos(-collider.rotation),
-      sin = Math.sin(-collider.rotation),
-      localX = dx * cos - dz * sin,
-      localZ = dx * sin + dz * cos;
-    return (
-      Math.abs(localX) < collider.w / 2 + clearance &&
-      Math.abs(localZ) < collider.d / 2 + clearance
-    );
-  }
-  return (
-    Math.hypot(point.x - collider.x, point.z - collider.z) <
-    collider.r + clearance
-  );
+  return !outsideColliderHeight(collider, point.y, verticalPadding) &&
+    colliderBlocksHorizontal(collider, point.x, point.z, clearance);
 }
 function colliderBlocksHorizontal(collider, x, zValue, clearance) {
   if ("rect" === collider.shape) {
     const dx = x - collider.x,
       dz = zValue - collider.z,
-      cos = Math.cos(-(collider.rotation || 0)),
-      sin = Math.sin(-(collider.rotation || 0)),
+      cos = Math.cos(collider.rotation || 0),
+      sin = Math.sin(collider.rotation || 0),
       localX = dx * cos - dz * sin,
       localZ = dx * sin + dz * cos;
     return (
@@ -2888,18 +2836,12 @@ function collisionPenetrationScore(point, clearance = 18) {
       if (bucket) for (const collider of bucket) collect(collider);
     }
   for (const collider of nearby) {
-    if (
-      Number.isFinite(collider.yMin) &&
-      Number.isFinite(collider.yMax) &&
-      (point.y - pt >= collider.yMax - 5 ||
-        point.y + pt <= collider.yMin)
-    )
-      continue;
+    if (outsideColliderHeight(collider, point.y, pt)) continue;
     if ("rect" === collider.shape) {
       const dx = point.x - collider.x,
         dz = point.z - collider.z,
-        cos = Math.cos(-(collider.rotation || 0)),
-        sin = Math.sin(-(collider.rotation || 0)),
+        cos = Math.cos(collider.rotation || 0),
+        sin = Math.sin(collider.rotation || 0),
         localX = dx * cos - dz * sin,
         localZ = dx * sin + dz * cos,
         overlapX = collider.w / 2 + clearance - Math.abs(localX),
@@ -2930,7 +2872,7 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
   // props are intentionally non-blocking for the player inside the watch area
   // so entering between several overlapping props cannot freeze every exit.
   if (
-    nightWatch.active &&
+    nightWatch.active && !insideCityPerimeter(candidate.x, candidate.z) &&
     Math.hypot(candidate.x - nightWatch.camp.x, candidate.z - nightWatch.camp.z) <
       520
   )
@@ -2945,23 +2887,43 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
 }
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
-  // The player's origin sits pt units above the supporting surface.  A roof is
-  // eligible only when the feet have cleared its real upper face; this prevents
-  // entering a house volume and then being lifted from inside it.
-  const playerFeet = currentPlayerY - pt;
-  for (const collider of z) {
-    if (
-      collider.type !== "building" ||
-      !Number.isFinite(collider.yMax) ||
-      collider.yMax <= surface + 5 ||
-      playerFeet < collider.yMax - 6
-    )
-      continue;
-    const probe = { x: worldX, y: collider.yMax - 1, z: worldZ };
-    if (colliderBlocksPoint(collider, probe, 0, 0))
-      surface = Math.max(surface, collider.yMax);
+  const feet = currentPlayerY - pt;
+  // Use the previous foot height before integrating gravity. The top itself
+  // is outside the solid, so a volume test at yMax cannot detect a landing.
+  if (feet < surface - 0.001) return surface;
+  if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
+  const bucket = collisionGrid.get(collisionCellKey(
+    Math.floor(worldX / COLLISION_CELL_SIZE), Math.floor(worldZ / COLLISION_CELL_SIZE),
+  ));
+  for (const collider of bucket || []) {
+    if (playerPlatforms.has(collider.type) && collider.yMax > surface &&
+        feet + 0.001 >= collider.yMax &&
+        colliderBlocksHorizontal(collider, worldX, worldZ, 0))
+      surface = collider.yMax;
   }
   return surface;
+}
+function updatePlayerHeight(player, delta, jump) {
+  const data = player.userData, position = player.position;
+  const floor = samplePlayerSurface(position.x, position.z, position.y) + pt;
+  if (data.grounded && !jump && position.y > floor + 10) {
+    data.grounded = false;
+    data.verticalVelocity = 0;
+  }
+  if (data.grounded && jump) {
+    data.verticalVelocity = 245;
+    data.grounded = false;
+  }
+  if (!data.grounded) {
+    data.verticalVelocity -= 455 * delta;
+    // Compensate for the extra gravity of long frames, using the existing
+    // 60 Hz jump arc as the ceiling. Faster frames retain their original arc.
+    position.y += (data.verticalVelocity + 455 * 0.5 * Math.max(0, delta - 1/60)) * delta;
+    if (position.y > floor) return;
+  }
+  position.y = floor;
+  data.verticalVelocity = 0;
+  data.grounded = true;
 }
 function movePlayerWithSweptCollision(player, delta) {
   // Check the whole travelled segment instead of only its end point.  This
@@ -2970,21 +2932,36 @@ function movePlayerWithSweptCollision(player, delta) {
   const steps = Math.max(1, Math.min(10, Math.ceil(distance / 7)));
   const stepX = delta.x / steps;
   const stepZ = delta.z / steps;
+  // Walk over minor seams between adjacent wall sections. Airborne players
+  // must clear the full height before moving across a side face.
+  const canStep = player.userData.grounded &&
+    player.position.y - pt > te(player.position.x, player.position.z) + 0.001;
+  const height = canStep ? 10 : 0;
   for (let step = 0; step < steps; step++) {
     const xProbe = player.position.clone();
+    xProbe.y += height;
     xProbe.x += stepX;
     if (canPlayerMoveTo(player.position, xProbe, 17))
       player.position.x = xProbe.x;
     const zProbe = player.position.clone();
+    zProbe.y += height;
     zProbe.z += stepZ;
     if (canPlayerMoveTo(player.position, zProbe, 17))
       player.position.z = zProbe.z;
   }
+  if (canStep) {
+    const p = player.position;
+    p.y = Math.max(p.y, samplePlayerSurface(p.x, p.z, p.y + height) + pt);
+  }
+}
+function northBypassWidth(x, z) {
+  if (x <= 0 || z >= -1400) return 0;
+  return 240 * t.MathUtils.smoothstep(x, 0, 320) * Math.exp(-(((z + 2650) / 300) ** 2));
 }
 function Ht(t, e, o, n = 0) {
   let s = (t.wallRX || t.wallR) + n;
   const a = (t.wallRZ || t.wallR) + n,
-    localX = e - t.x,
+    localX = e - t.x - northBypassWidth(e - t.x, o - t.z),
     localZ = o - t.z;
   // Match the visible north-east wall extension. This preserves the Kidron drop
   // outside the wall while giving the Temple Mount a usable interior forecourt.
@@ -3180,7 +3157,7 @@ function shortestCityRoadNodePath(startIndex, goalIndex, options = null) {
         current = index;
     }
     if (current < 0 || !Number.isFinite(distances[current])) break;
-    // Citizen route selection evaluates many destinations from the same two
+    // Route selection evaluates many destinations from the same two
     // road exits. Build the complete tree once when a cache is supplied;
     // otherwise a normal sheep query can still stop at its requested goal.
     if (current === goalIndex && !options?.pathTreeCache) break;
@@ -3378,7 +3355,18 @@ function _t(e, o) {
       return { x: e, z: o };
   return { x: qt.x, z: qt.z };
 }
-function Jt(t, e) {
+function Jt(t, e, savedFloor) {
+  const player = mt.player;
+  player.userData.grounded = true;
+  player.userData.verticalVelocity = 0;
+  if (Number.isFinite(savedFloor) && Math.abs(t) <= 3720 && Math.abs(e) <= 3720) {
+    const floor = samplePlayerSurface(t, e, savedFloor + pt);
+    const point = { x: t, y: floor + pt, z: e };
+    if (Math.abs(savedFloor - floor) < 0.001 && !jt(point, 17)) {
+      player.position.copy(point);
+      return point;
+    }
+  }
   const o = _t(t, e);
   return mt.player.position.set(o.x, te(o.x, o.z) + pt, o.z), o;
 }
@@ -3455,6 +3443,63 @@ function $t(e, o) {
 
   return n;
 }
+function initializeCourt(n, s) {
+  const a = 70,
+    i = -2050;
+  const c = 650,
+    l = 520,
+    h = [];
+  for (const t of [-500, -250, 0, 250, 500])
+    for (const e of [-460, -230, 0, 230, 460])
+      h.push($t(n + a + t, s + i + e));
+  // Keep the court only slightly above the natural summit. The previous
+  // max+18 calculation forced a visible artificial pedestal.
+  const summitAverage = h.reduce((sum, value) => sum + value, 0) / h.length,
+    d = t.MathUtils.clamp(summitAverage + 2, 166, 178),
+    p = [
+      { x: n + 360, z: s - 720 },
+      { x: n + 470, z: s - 980 },
+      { x: n + 590, z: s - 1240 },
+      { x: n + 670, z: s - 1480 },
+      { x: n + 690, z: s - 1700 },
+      { x: n + 700, z: s - 1880 },
+      { x: n + a + c, z: s + i },
+    ];
+  dt = {
+    points: p,
+    halfWidth: 410,
+    courtY: d,
+    startY: $t(p[0].x, p[0].z) + 2,
+    steps: 0,
+    courtXMin: n + a - c,
+    courtXMax: n + a + c,
+    courtZMin: s + i - l,
+    courtZMax: s + i + l,
+    courtSurfaceY: d + 4,
+    // Bounds measured from first_temple_game.glb after applying
+    // the exact runtime rotation and non-uniform scale.
+    altarX: n + a + 270,
+    altarZ: s + i - 275,
+    altarHalfX: 30,
+    altarHalfZ: 35,
+    altarTopY: d + 41.65,
+    altarRampXMin: n + a + 250,
+    altarRampXMax: n + a + 290,
+    altarRampZMin: s + i - 240,
+    altarRampZMax: s + i - 180,
+    altarRampSteps: 5,
+    templeStageXMin: n + a - 345,
+    templeStageXMax: n + a + 90,
+    templeStageZMin: s + i - 205,
+    templeStageZMax: s + i + 15,
+    templeStageTopY: d + 58.43,
+    templeStageRampXMin: n + a + 90,
+    templeStageRampXMax: n + a + 155,
+    templeStageRampZMin: s + i - 105,
+    templeStageRampZMax: s + i + 5,
+    templeStageSteps: 10,
+  };
+}
 function te(e, o) {
   const n = $t(e, o),
     s = dt;
@@ -3488,11 +3533,17 @@ function te(e, o) {
     }
     return s;
   })(e, o, s);
+  // Smooth the north end of the access ramp into the bypass. Blend
+  // against the original shoulder too, so neither edge creates a cliff.
+  const bypass = o < -2200 && e > 430 && (e > s.courtXMax || o < s.courtZMin)
+    ? t.MathUtils.smoothstep(e, 430, 700) * (1 - t.MathUtils.smoothstep(e, 875, 1200)) *
+      t.MathUtils.smoothstep(-o, 2200, 2320) * (1 - t.MathUtils.smoothstep(-o, 2610, 2940))
+    : 0;
   if (a && a.distance <= s.halfWidth) {
     const e = a.progress * a.progress * (3 - 2 * a.progress),
       o = t.MathUtils.lerp(s.startY, s.courtY, e),
       i = t.MathUtils.smoothstep(a.distance, 0.68 * s.halfWidth, s.halfWidth);
-    return t.MathUtils.lerp(o, n, i);
+    return t.MathUtils.lerp(t.MathUtils.lerp(o, n, i), s.courtY, bypass);
   }
   // Blend the temple court into the surrounding summit instead of cutting a hard
   // rectangular cliff. The inner court stays level, while a broad shoulder transitions
@@ -3572,9 +3623,10 @@ function te(e, o) {
   if (outsideDistance < 560) {
     // The lowered court merges into the natural ridge without producing a mound.
     const shoulderBlend = 1 - t.MathUtils.smoothstep(outsideDistance, 70, 560);
-    return t.MathUtils.lerp(n, s.courtY, 0.5 * shoulderBlend * shoulderBlend);
+    const shoulder = t.MathUtils.lerp(n, s.courtY, 0.5 * shoulderBlend * shoulderBlend);
+    return t.MathUtils.lerp(shoulder, s.courtY, bypass);
   }
-  return n;
+  return t.MathUtils.lerp(n, s.courtY, bypass);
 }
 function ee(t) {
   let e = t >>> 0;
@@ -3900,16 +3952,19 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
         28,
         Math.sign(y * w + x * M || 1) * u * 0.34,
       ),
-      Ot(o + y, n + x, 0.8 * d, 0.8 * u, l, "wall");
+      Ot(o + y, n + x, d + 16, u + 16, l, "wall", -Infinity, z - 4 + p);
   }
   const v = g + p - 70 * h,
     z = new t.Mesh(new t.BoxGeometry(i, 82 * h, 86 * h), r);
   z.position.set(s, v, a), (z.rotation.y = l), (z.castShadow = !0), e.add(z);
   const D = new t.Mesh(new t.BoxGeometry(i + 24, 18, 98), ge(13678991));
   D.position.set(s, v + 48, a), (D.rotation.y = l), e.add(D);
+  // A lintel supports feet from above, while the passage below stays open.
+  Ot(o + s, n + a, i + 24, 98, l, "lintel", v - 41 * h, v + 57);
   for (const o of [-1, 1]) {
     const n = new t.Mesh(new t.BoxGeometry(24, g - x + 96, 92), ge(10980972)),
       r = o * (0.5 * i - 12);
+    Ot(e.position.x + s + m * r, e.position.z + a + f * r, 42, 98, l, "wall", -Infinity, g + 103);
     n.position.set(s + m * r, x + (g - x + 96) / 2, a + f * r),
       (n.rotation.y = l),
       e.add(n);
@@ -3951,8 +4006,9 @@ function ue(e, o, n, s, a, i, r, c, l, h = 0) {
     new t.BoxGeometry(Math.max(14, 0.2 * s), Math.min(52, 0.42 * i), 4),
     ge(5522227),
   );
-  y.position.set(o, u + Math.min(52, 0.42 * i) / 2, n + 0.5 * a + 2),
+  y.position.set(o, u + Math.min(52, 0.42 * i) / 2, n),
     (y.rotation.y = h),
+    y.translateZ(0.5 * a + 2),
     e.add(y);
   const x = new t.Mesh(new t.BoxGeometry(s + 9, 7, a + 9), ge(14140316));
   x.position.set(o, u + i + 10, n), (x.rotation.y = h), e.add(x);
@@ -3961,11 +4017,13 @@ function ue(e, o, n, s, a, i, r, c, l, h = 0) {
       new t.BoxGeometry(Math.max(9, 0.08 * s), 14, 3),
       ge(5062708),
     );
-    c.position.set(o + r * s * 0.25, u + 0.62 * i, n + 0.5 * a + 2),
+    c.position.set(o, u + 0.62 * i, n),
       (c.rotation.y = h),
+      c.translateX(r * s * 0.25),
+      c.translateZ(0.5 * a + 2),
       e.add(c);
   }
-  Ot(c + o, l + n, 0.84 * s, 0.84 * a, h, "building");
+  Ot(c + o, l + n, s + 9, a + 9, h, "building", -Infinity, u + i + 13.5);
 }
 function createSouthernJerusalemUpgrade() {
   if (southernJerusalemUpgrade.created || !i || !mt.jerusalem) return;
@@ -3983,16 +4041,16 @@ function createSouthernJerusalemUpgrade() {
     return ground;
   }
   const stoneMaterials = [
-    new t.MeshToonMaterial({ color: 0xbca579, flatShading: true }),
-    new t.MeshToonMaterial({ color: 0xcab58a, flatShading: true }),
-    new t.MeshToonMaterial({ color: 0xa98f65, flatShading: true }),
+    new t.MeshToonMaterial({ color: 0xbca579 }),
+    new t.MeshToonMaterial({ color: 0xcab58a }),
+    new t.MeshToonMaterial({ color: 0xa98f65 }),
   ];
   const roofMaterials = [
-    new t.MeshToonMaterial({ color: 0xd5c39c, flatShading: true }),
-    new t.MeshToonMaterial({ color: 0xc6b187, flatShading: true }),
-    new t.MeshToonMaterial({ color: 0xb9a078, flatShading: true }),
+    new t.MeshToonMaterial({ color: 0xd5c39c }),
+    new t.MeshToonMaterial({ color: 0xc6b187 }),
+    new t.MeshToonMaterial({ color: 0xb9a078 }),
   ];
-  const doorMaterial = new t.MeshToonMaterial({ color: 0x493421, flatShading: true });
+  const doorMaterial = new t.MeshToonMaterial({ color: 0x493421 });
   const houseGeometry = new t.BoxGeometry(1, 1, 1);
   const roofGeometry = new t.BoxGeometry(1, 1, 1);
   const parapetGeometry = new t.BoxGeometry(1, 1, 1);
@@ -4208,7 +4266,7 @@ function createSouthernJerusalemUpgrade() {
       house.depth + 7,
       house.rotation,
       "building",
-      ground,
+      -Infinity,
       roofSurface,
     );
   });
@@ -4228,7 +4286,7 @@ function createSouthernJerusalemUpgrade() {
       house.depth,
       house.rotation,
       "building",
-      house.ground,
+      -Infinity,
       house.ground + house.modelHeight,
     );
   });
@@ -4399,7 +4457,6 @@ function we(e, o, n = 22, s = 0.72) {
       new t.TubeGeometry(r, 220, n, 8, !1),
       new t.MeshToonMaterial({
         color: o,
-        flatShading: !0,
         transparent: !0,
         opacity: s,
       }),
@@ -4442,7 +4499,6 @@ function xe() {
 function ge(e) {
   return new t.MeshToonMaterial({
     color: e,
-    flatShading: !0,
     gradientMap: xe(),
   });
 }
@@ -5549,20 +5605,8 @@ function showGuardCaught() {
 function canNpcMoveBetween(npc, from, to) {
   const data = npc.userData;
   const clearance = data.collisionRadius ?? 30;
-  if (data.isCityCitizen) {
-    if (isInsideTempleCourt(to.x, to.z, 34)) return false;
-    // Citizens are not free-roaming agents.  Keep every prospective footstep
-    // inside the authored broad-road corridor so a collision detour can never
-    // lead them between houses or alongside a wall.
-    const road = closestPointOnCityRoad(to.x, to.z);
-    const corridor = road
-      ? Math.max(
-        18,
-        Math.min(data.roadCorridorRadius ?? 48, road.width * 0.5 + 8),
-      )
-      : 0;
-    if (!road || road.distance > corridor) return false;
-  }
+  // Residents never use penetration recovery to push through a wall.
+  if (data.isCityCitizen) return citizenSegmentClear(from, to);
   if (data.isKohen && !isKohenPatrolPointClear(to.x, to.z)) return false;
   const fromGround = te(from.x, from.z);
   const toGround = te(to.x, to.z);
@@ -5584,12 +5628,7 @@ function canNpcMoveBetween(npc, from, to) {
     Math.min(bodyHeight * 0.28, 36),
     Math.min(bodyHeight * 0.55, 72),
   ];
-  // Give citizens an additional preventative buffer around buildings.  Their
-  // visible body therefore turns before touching a facade instead of relying
-  // on penetration recovery after they have already reached it.
-  const preventativeClearance = data.isCityCitizen
-    ? clearance + (data.buildingAvoidancePadding ?? 4)
-    : clearance;
+  const preventativeClearance = clearance;
   if (
     !npcPositionBlocked(
       to.x,
@@ -6336,11 +6375,9 @@ function createMountOfOlivesGrove() {
       const farCanopyGeometry = new t.IcosahedronGeometry(1, 1);
       const farTrunkMaterial = new t.MeshToonMaterial({
         color: 0x6c5133,
-        flatShading: true,
       });
       const farCanopyMaterial = new t.MeshToonMaterial({
         color: 0x73784d,
-        flatShading: true,
       });
       for (const zone of zones) {
         if (!zone.length) continue;
@@ -6430,9 +6467,9 @@ function createDistantMountainHorizon() {
   const horizon = new t.Group();
   horizon.name = "DistantDetailedMountainHorizon";
   const materials = [
-    new t.MeshToonMaterial({ color: 10062454, flatShading: true, fog: false }),
-    new t.MeshToonMaterial({ color: 11180920, flatShading: true, fog: false }),
-    new t.MeshToonMaterial({ color: 12234612, flatShading: true, fog: false }),
+    new t.MeshToonMaterial({ color: 10062454, fog: false }),
+    new t.MeshToonMaterial({ color: 11180920, fog: false }),
+    new t.MeshToonMaterial({ color: 12234612, fog: false }),
   ];
   const segments = 80;
   for (let layer = 0; layer < 3; layer++) {
@@ -7162,59 +7199,224 @@ function loadCityGirl1Model() {
   });
   return cityGirl1ModelPromise;
 }
-function getCitizenNavigationOptions(citizen) {
-  const now = performance.now();
-  const blockedEdges = new Set();
-  const blockedWaypoints = new Set();
-  citizen.userData.temporarilyBlockedEdges = (
-    citizen.userData.temporarilyBlockedEdges || []
-  ).filter((entry) => {
-    if (entry.until <= now) return false;
-    blockedEdges.add(entry.key);
-    return true;
-  });
-  citizen.userData.temporarilyBlockedWaypoints = (
-    citizen.userData.temporarilyBlockedWaypoints || []
-  ).filter((entry) => {
-    if (entry.until <= now) return false;
-    blockedWaypoints.add(entry.key);
-    return true;
-  });
-  return {
-    blockedEdges,
-    blockedWaypoints,
-    discouragedEdges: new Set(citizen.userData.recentRouteEdges || []),
-    forceGraphRoute: blockedEdges.size > 0 || blockedWaypoints.size > 0,
-    requireConnectedRoute: true,
-    pathTreeCache: new Map(),
+// Residents walk on the connected ground inside the actual 132-sided wall.
+// Gate openings are traversable by David, but still bound the roaming area.
+const CITIZEN_CELL = 16;
+const CITIZEN_CLEARANCE = 38;
+let citizenGrid = null;
+function insideCityPerimeter(x, z) {
+  const ring = southernJerusalemUpgrade.perimeter;
+  let inside = false;
+  for (let j = ring.length - 1, k = 0; k < ring.length; j = k++) {
+    const a = ring[j], b = ring[k];
+    if ((a.z > z) !== (b.z > z) &&
+        x < a.x + (z - a.z) * (b.x - a.x) / (b.z - a.z)) inside = !inside;
+  }
+  return inside;
+}
+function citizenGroundClear(x, z, margin = 0) {
+  if (isInsideTempleCourt(x, z, 44 + margin) || !insideCityPerimeter(x, z))
+    return false;
+  if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
+  // Ground structures always block, even on a slope where the ground could
+  // lie below a model's foundation. The high gate arch is the only exception.
+  const r = CITIZEN_CLEARANCE + margin;
+  for (let cx = Math.floor((x-r)/COLLISION_CELL_SIZE); cx <= Math.floor((x+r)/COLLISION_CELL_SIZE); cx++)
+    for (let cz = Math.floor((z-r)/COLLISION_CELL_SIZE); cz <= Math.floor((z+r)/COLLISION_CELL_SIZE); cz++) {
+      const bucket = collisionGrid.get(collisionCellKey(cx, cz));
+      if (!bucket) continue;
+      for (const solid of bucket)
+        if (solid.type !== "lintel" && colliderBlocksHorizontal(solid, x, z, r)) return false;
+    }
+  return true;
+}
+function citizenSegmentClear(from, to) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const distance = Math.hypot(dx, dz);
+  const count = Math.max(1, Math.ceil(distance / 5));
+  let y = te(from.x, from.z);
+  for (let j = 1; j <= count; j++) {
+    const x = from.x + dx * j / count, z = from.z + dz * j / count;
+    const next = te(x, z);
+    // Small seams at joins in the curved temple approach are walkable even
+    // when a short animation tick straddles the seam.
+    if (!citizenGroundClear(x, z) ||
+        Math.abs(y - next) > Math.max(3, 0.7 * distance / count)) return false;
+    y = next;
+  }
+  return true;
+}
+function getCitizenGrid() {
+  if (citizenGrid?.revision === collisionRevision) return citizenGrid;
+  if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
+  const ring = southernJerusalemUpgrade.perimeter;
+  const unit = CITIZEN_CELL;
+  const x0 = Math.floor(Math.min(...ring.map(v => v.x)) / unit) * unit - unit;
+  const z0 = Math.floor(Math.min(...ring.map(v => v.z)) / unit) * unit - unit;
+  const cols = Math.ceil((Math.max(...ring.map(v => v.x)) - x0) / unit) + 2;
+  const rows = Math.ceil((Math.max(...ring.map(v => v.z)) - z0) / unit) + 2;
+  const size = cols * rows;
+  const points = new Array(size);
+  const directions = [1, cols, -1, -cols];
+  const links = new Uint8Array(size);
+  const queue = new Int32Array(size), parent = new Int32Array(size);
+  for (let row = 1; row < rows - 1; row++) {
+    const z = z0 + row * unit;
+    for (let col = 1; col < cols - 1; col++) {
+      const x = x0 + col * unit;
+      if (!citizenGroundClear(x, z, 4)) continue;
+      const index = row * cols + col;
+      const point = points[index] = {x, z, y: te(x, z), index};
+      // Test the midpoint as well as both ends. With a 16-unit grid the
+      // four-unit spare margin covers the entire edge, including corners.
+      for (let dir = 0; dir < 2; dir++) {
+        const prev = points[index - directions[dir]];
+        if (!prev || Math.abs(prev.y - point.y) > unit * 0.65) continue;
+        const mx = (prev.x + x)/2, mz = (prev.z + z)/2;
+        if (!citizenGroundClear(mx, mz, 4)) continue;
+        const my = te(mx, mz);
+        if (Math.max(Math.abs(my-point.y), Math.abs(my-prev.y)) > unit * 0.325) continue;
+        links[prev.index] |= 1 << dir;
+        links[index] |= 1 << (dir + 2);
+      }
+    }
+  }
+  // Discard isolated pockets (e.g. the gap between two joined houses).
+  const visited = new Uint8Array(size);
+  let largest = [];
+  for (const p of points) {
+    if (!p || visited[p.index]) continue;
+    queue[0] = p.index;
+    visited[p.index] = 1;
+    let end = 1;
+    for (let head = 0; head < end; head++) {
+      const id = queue[head];
+      for (let dir = 0; dir < 4; dir++) {
+        const next = id + directions[dir];
+        if (!(links[id] & (1 << dir)) || visited[next]) continue;
+        visited[next] = 1;
+        queue[end++] = next;
+      }
+    }
+    if (end > largest.length) largest = queue.slice(0, end);
+  }
+  const districts = new Map();
+  for (const index of largest) {
+    const p = points[index];
+    p.district = Math.floor((p.z + 3200) / 800) * 3 + (p.x < -290 ? 0 : p.x > 290 ? 2 : 1);
+    if (!districts.has(p.district)) districts.set(p.district, []);
+    districts.get(p.district).push(p);
+  }
+  return citizenGrid = {revision: collisionRevision, points, districts, largest,
+    directions, queue, parent, links, cols, x0, z0};
+}
+function citizenGridStart(grid, position) {
+  const col = Math.round((position.x - grid.x0) / CITIZEN_CELL);
+  const row = Math.round((position.z - grid.z0) / CITIZEN_CELL);
+  let best = null, distance = Infinity;
+  for (let radius = 0; radius <= 4 && !best; radius++)
+    for (let x = -radius; x <= radius; x++)
+      for (let z = -radius; z <= radius; z++) {
+        const p = grid.points[(row+z)*grid.cols + col+x];
+        if (p?.district == null) continue;
+        const d = Math.hypot(p.x-position.x, p.z-position.z);
+        if (d < distance && citizenSegmentClear(position, p)) {
+          best = p;
+          distance = d;
+        }
+      }
+  return best;
+}
+function citizenPath(grid, citizen, start, goal) {
+  const {parent, queue, points, directions, links} = grid;
+  parent.fill(-1);
+  parent[start.index] = start.index;
+  queue[0] = start.index;
+  let end = 1;
+  const avoid = citizen.userData.blockedPoint;
+  for (let head = 0; head < end && parent[goal.index] < 0; head++) {
+    const id = queue[head], first = Math.floor(Math.random() * 4);
+    for (let k = 0; k < 4; k++) {
+      const dir = (first+k) % 4, next = id + directions[dir];
+      if (!(links[id] & (1 << dir)) || parent[next] >= 0) continue;
+      const p = points[next];
+      if (avoid && Math.hypot(p.x-avoid.x, p.z-avoid.z) < 30) continue;
+      parent[next] = id;
+      queue[end++] = next;
+    }
+  }
+  if (parent[goal.index] < 0) return [];
+  const reversed = [goal];
+  while (reversed.at(-1) !== start) reversed.push(points[parent[reversed.at(-1).index]]);
+  // Shorten the staircase only along tested, walkable sight lines.
+  const path = [];
+  let from = citizen.position;
+  for (let j = reversed.length - 1; j >= 0;) {
+    let k = j;
+    while (k > 0 && j-k < 9 && citizenSegmentClear(from, reversed[k-1])) k--;
+    from = reversed[k];
+    path.push(from);
+    j = k - 1;
+  }
+  return path;
+}
+function rememberCitizenBlockedPath(citizen) {
+  const p = citizen.userData.path[citizen.userData.pathIndex];
+  if (!p) return;
+  const scale = 45 / Math.max(0.001, Math.hypot(p.x-citizen.position.x, p.z-citizen.position.z));
+  citizen.userData.blockedPoint = {
+    x: citizen.position.x + (p.x-citizen.position.x)*scale,
+    z: citizen.position.z + (p.z-citizen.position.z)*scale,
   };
 }
-function rememberCitizenBlockedPath(citizen, duration = 9000) {
-  const path = citizen.userData.path || [];
-  const index = citizen.userData.pathIndex || 0;
-  const waypoint = path[index];
-  if (!waypoint) return;
-  const until = performance.now() + duration;
-  const addOrExtend = (entries, key) => {
-    const existing = entries.find((entry) => entry.key === key);
-    if (existing) existing.until = Math.max(existing.until, until);
-    else entries.push({ key, until });
-  };
-  const blockedWaypoints = citizen.userData.temporarilyBlockedWaypoints ||
-    (citizen.userData.temporarilyBlockedWaypoints = []);
-  addOrExtend(blockedWaypoints, cityRoadPointKey(waypoint));
-  const previous = index > 0
-    ? path[index - 1]
-    : { x: citizen.position.x, z: citizen.position.z };
-  if (previous) {
-    const blockedEdges = citizen.userData.temporarilyBlockedEdges ||
-      (citizen.userData.temporarilyBlockedEdges = []);
-    addOrExtend(blockedEdges, cityRoadEdgeKey(previous, waypoint));
+function citizenRetreat(citizen, blocked) {
+  const from = citizen.position;
+  const away = Math.atan2(from.x-blocked.x, from.z-blocked.z);
+  for (const offset of [0, 0.55, -0.55, 1.1, -1.1]) {
+    const x = from.x + Math.sin(away+offset)*60;
+    const z = from.z + Math.cos(away+offset)*60;
+    const p = citizenGridStart(getCitizenGrid(), {x,z});
+    if (p && !isCityCitizenCrowdedAt(citizen, p.x, p.z) && citizenSegmentClear(from,p))
+      return p;
   }
-  // If route selection ever has to fall back to the simple main loop, begin
-  // from its opposite direction instead of reversing over the same short leg.
-  citizen.userData.mainRoadDirection = -(citizen.userData.mainRoadDirection || 1);
-  citizen.userData.keepRoadDirection = true;
+}
+function chooseCitizenDestination(citizen, fleeing) {
+  const grid = getCitizenGrid(), data = citizen.userData;
+  const start = citizenGridStart(grid, citizen.position);
+  if (!start) return;
+  if (data.blockedPoint) {
+    const retreat = citizenRetreat(citizen, data.blockedPoint);
+    if (retreat) {
+      data.path = [retreat];
+      data.blockedPoint = null;
+      return;
+    }
+  }
+  const bandits = fleeing ? getActiveCityBandits() : [];
+  const choices = [];
+  for (const [district, lots] of grid.districts) {
+    for (let pick = 0; pick < 3; pick++) {
+      const p = lots[Math.floor(Math.random() * lots.length)];
+      const distance = Math.hypot(start.x-p.x, start.z-p.z);
+      if (distance < 260) continue;
+      const recent = data.recentDistricts.includes(district);
+      const occupied = mt.cityCitizens.some(other => other !== citizen &&
+        other.userData.entryActive && other.userData.path.at(-1)?.district === district);
+      // Mix nearby errands with cross-city trips. Count visits on arrival,
+      // never just because a route was requested.
+      let score = Math.random() * 3 - (recent ? 4 : 0) - (occupied ? 2 : 0)
+        - (district === start.district ? 3 : 0) - distance / 2400;
+      if (bandits.length)
+        score += (citizenThreatDistance(p.x, p.z, bandits) - distance * 0.65) / 180;
+      choices.push({p, score});
+    }
+  }
+  choices.sort((a,b) => b.score-a.score);
+  for (const {p} of choices.slice(0, 4)) {
+    data.path = citizenPath(grid, citizen, start, p);
+    if (data.path.length) break;
+  }
+  data.blockedPoint = null;
 }
 function citizenThreatDistance(x, z, bandits) {
   if (!bandits.length) return Infinity;
@@ -7225,228 +7427,6 @@ function citizenThreatDistance(x, z, bandits) {
       Math.hypot(x - bandit.position.x, z - bandit.position.z),
     );
   return distance;
-}
-function chooseCitizenRoadTarget(citizen, fleeing = false) {
-  const graph = buildCitySheepRoadGraph();
-  if (!graph.nodes.length) return;
-  const current = closestPointOnCityRoad(citizen.position.x, citizen.position.z);
-  const candidates = [];
-  const previousDistrict = citizen.userData.currentDistrict ?? -1;
-  const bandits = getActiveCityBandits();
-  const navigationOptions = getCitizenNavigationOptions(citizen);
-  const initialDangerDistance = citizenThreatDistance(
-    citizen.position.x,
-    citizen.position.z,
-    bandits,
-  );
-  for (const node of graph.nodes) {
-    if (isInsideTempleCourt(node.x, node.z, 55)) continue;
-    const travel = Math.hypot(node.x - citizen.position.x, node.z - citizen.position.z);
-    if (travel < (fleeing ? 320 : 280)) continue;
-    if (
-      !fleeing &&
-      citizen.userData.recentTargets.some(
-        (target) => Math.hypot(node.x - target.x, node.z - target.z) < 180,
-      )
-    ) continue;
-    let dangerDistance = bandits.length ? Infinity : Math.hypot(
-      node.x - (mt.player?.position.x ?? citizen.position.x),
-      node.z - (mt.player?.position.z ?? citizen.position.z),
-    );
-    for (const bandit of bandits)
-      dangerDistance = Math.min(
-        dangerDistance,
-        Math.hypot(node.x - bandit.position.x, node.z - bandit.position.z),
-      );
-    const district = node.z < -700 ? 0 : node.z < 350 ? 1 :
-      node.z < 1150 ? 2 : node.x < -220 ? 3 : node.x > 220 ? 4 : 5;
-    const recentDistricts = citizen.userData.recentDistricts || [];
-    const districtRepeats = recentDistricts.filter((value) => value === district).length;
-    const path = makeCitySheepPath(
-      current?.x ?? citizen.position.x,
-      current?.z ?? citizen.position.z,
-      node.x,
-      node.z,
-      navigationOptions,
-    );
-    if (
-      path.length < (fleeing ? 5 : 2) ||
-      path.some((point) => isInsideTempleCourt(point.x, point.z, 42))
-    ) continue;
-    let routeLength = 0;
-    for (let index = 1; index < path.length; index++)
-      routeLength += Math.hypot(
-        path[index].x - path[index - 1].x,
-        path[index].z - path[index - 1].z,
-      );
-    if (routeLength < (fleeing ? 360 : 340)) continue;
-    const edgeKeys = [];
-    let repeatedEdges = 0;
-    for (let index = 1; index < path.length; index++) {
-      const a = path[index - 1];
-      const b = path[index];
-      const first = `${Math.round(a.x)},${Math.round(a.z)}`;
-      const second = `${Math.round(b.x)},${Math.round(b.z)}`;
-      const key = first < second ? `${first}|${second}` : `${second}|${first}`;
-      edgeKeys.push(key);
-      if (citizen.userData.recentRouteEdges.includes(key)) repeatedEdges++;
-    }
-    const novelty = 1 - repeatedEdges / Math.max(edgeKeys.length, 1);
-    if (!fleeing && novelty < 0.18 && districtRepeats > 0) continue;
-    let minimumPathDanger = Infinity;
-    for (const point of path)
-      minimumPathDanger = Math.min(
-        minimumPathDanger,
-        citizenThreatDistance(point.x, point.z, bandits),
-      );
-    const firstEscapePoint = path.find(
-      (point) => Math.hypot(
-        point.x - citizen.position.x,
-        point.z - citizen.position.z,
-      ) > 45,
-    );
-    const firstEscapeGain = firstEscapePoint && bandits.length
-      ? citizenThreatDistance(firstEscapePoint.x, firstEscapePoint.z, bandits) -
-        initialDangerDistance
-      : 0;
-    // An escape route must visibly lead away from the nearest robber from its
-    // first useful road node. A remote safe destination is not enough if the
-    // shortest path initially runs back toward the threat.
-    if (fleeing && bandits.length && firstEscapeGain < -22) continue;
-    const score = fleeing
-      ? dangerDistance * 1.4 +
-        minimumPathDanger * 0.75 +
-        firstEscapeGain * 5.5 +
-        novelty * 160 -
-        routeLength * 0.08
-      : novelty * 650 + Math.min(travel, 1800) * 0.15 +
-        Math.random() * 700 - districtRepeats * 430 -
-        (district === previousDistrict ? 150 : 0);
-    candidates.push({ node, score, path, district, edgeKeys });
-  }
-  candidates.sort((a, b) => b.score - a.score);
-  let best = candidates.length
-    ? fleeing
-      ? candidates[0]
-      : candidates[Math.floor(Math.random() * Math.min(12, candidates.length))]
-    : null;
-  if (!best) {
-    citizen.userData.recentTargets.splice(
-      0,
-      Math.ceil(citizen.userData.recentTargets.length / 2),
-    );
-    citizen.userData.recentRouteEdges.splice(
-      0,
-      Math.ceil(citizen.userData.recentRouteEdges.length / 2),
-    );
-    const fallbackNodes = graph.nodes
-      .filter((node) => !isInsideTempleCourt(node.x, node.z, 55))
-      .map((node) => ({
-        node,
-        distance: Math.hypot(
-          node.x - citizen.position.x,
-          node.z - citizen.position.z,
-        ),
-        safety: citizenThreatDistance(node.x, node.z, bandits),
-        shuffle: Math.random(),
-      }))
-      .sort((a, b) =>
-        fleeing && bandits.length
-          ? b.safety - a.safety || b.distance - a.distance
-          : a.shuffle - b.shuffle,
-      );
-    // Search the whole reachable component. Limiting this to a handful of
-    // farthest nodes failed when a remembered blocked edge temporarily split
-    // off a small lane: every sampled goal was unreachable, so the NPC fell
-    // back to the same simple loop again.
-    for (const candidate of fallbackNodes) {
-      const path = makeCitySheepPath(
-        current?.x ?? citizen.position.x,
-        current?.z ?? citizen.position.z,
-        candidate.node.x,
-        candidate.node.z,
-        navigationOptions,
-      );
-      if (
-        path.length >= 3 &&
-        !path.some((point) => isInsideTempleCourt(point.x, point.z, 42))
-      ) {
-        const district = candidate.node.z < -700 ? 0 :
-          candidate.node.z < 350 ? 1 :
-          candidate.node.z < 1150 ? 2 :
-          candidate.node.x < -220 ? 3 : candidate.node.x > 220 ? 4 : 5;
-        best = { node: candidate.node, path, district, edgeKeys: [] };
-        break;
-      }
-    }
-  }
-  if (!best) return;
-  if (!fleeing) {
-    // A single shortest path makes every citizen converge on the same central
-    // lane. Insert a safe, randomly selected cross-town waypoint so successive
-    // trips use different alleys and cover the whole city rather than shuttling
-    // along one repeated segment.
-    const viaCandidates = graph.nodes.filter((node) => {
-      if (isInsideTempleCourt(node.x, node.z, 55)) return false;
-      const fromCitizen = Math.hypot(
-        node.x - citizen.position.x,
-        node.z - citizen.position.z,
-      );
-      const fromGoal = Math.hypot(node.x - best.node.x, node.z - best.node.z);
-      return (
-        fromCitizen > 420 &&
-        fromGoal > 420 &&
-        !citizen.userData.recentTargets.some(
-          (target) => Math.hypot(node.x - target.x, node.z - target.z) < 160,
-        )
-      );
-    });
-    for (let attempt = 0; attempt < Math.min(10, viaCandidates.length); attempt++) {
-      const pick = Math.floor(Math.random() * viaCandidates.length);
-      const via = viaCandidates.splice(pick, 1)[0];
-      const firstLeg = makeCitySheepPath(
-        current?.x ?? citizen.position.x,
-        current?.z ?? citizen.position.z,
-        via.x,
-        via.z,
-        navigationOptions,
-      );
-      const secondLeg = makeCitySheepPath(
-        via.x,
-        via.z,
-        best.node.x,
-        best.node.z,
-        navigationOptions,
-      );
-      const combined = [...firstLeg, ...secondLeg.slice(1)];
-      if (
-        firstLeg.length >= 2 &&
-        secondLeg.length >= 2 &&
-        !combined.some((point) => isInsideTempleCourt(point.x, point.z, 42))
-      ) {
-        best.path = combined;
-        citizen.userData.recentTargets.push({ x: via.x, z: via.z });
-        break;
-      }
-    }
-  }
-  citizen.userData.path = best.path;
-  citizen.userData.pathIndex = Math.min(1, citizen.userData.path.length - 1);
-  citizen.userData.currentDistrict = best.district;
-  if (!fleeing) {
-    citizen.userData.recentDistricts.push(best.district);
-    if (citizen.userData.recentDistricts.length > 9)
-      citizen.userData.recentDistricts.shift();
-  }
-  citizen.userData.recentTargets.push({ x: best.node.x, z: best.node.z });
-  if (citizen.userData.recentTargets.length > 10)
-    citizen.userData.recentTargets.shift();
-  citizen.userData.recentRouteEdges.push(...best.edgeKeys);
-  if (citizen.userData.recentRouteEdges.length > 56)
-    citizen.userData.recentRouteEdges.splice(
-      0,
-      citizen.userData.recentRouteEdges.length - 56,
-    );
 }
 function getActiveCityBandits() {
   return mt.enemies.filter(
@@ -7501,7 +7481,9 @@ function animateCityCitizen(citizen, moving, fleeing, delta, visible) {
   citizen.userData.animationAccumulator = 0;
   if (citizen.userData.walkMixer && citizen.userData.walkAction) {
     citizen.userData.walkAction.paused = !moving;
-    citizen.userData.walkAction.timeScale = fleeing ? 1.55 : 1;
+    // Original clips cover about 60–67 units/sec. Match stride to ground speed.
+    const speed = fleeing ? citizen.userData.fleeSpeed : citizen.userData.walkSpeed;
+    citizen.userData.walkAction.timeScale = speed / (citizen.userData.citizenKind === "boy1" ? 60 : 67);
     if (moving) citizen.userData.walkMixer.update(Math.min(elapsed, 0.1));
     return;
   }
@@ -7538,9 +7520,7 @@ const cityCitizenProfiles = {
   girl1: { name: "JerusalemBiblicalGirl1", height: 88.56, radius: 16, walkSpeed: 31, fleeSpeed: 106 },
   girl2: { name: "JerusalemBiblicalGirl2", height: 106, radius: 20, walkSpeed: 33, fleeSpeed: 110 },
 };
-// Citizens use only the broad public streets. The loop covers the eastern
-// gate/Gihon side, David's palace forecourt, the central avenue and the large
-// southern square. The south-gate excursion is an optional spur.
+// Guard waypoints only. Residents use the connected ground grid.
 const CITY_CITIZEN_MAIN_LOOP = [
   { x: 610, z: 900, zone: "gihon" },
   { x: 430, z: 360, zone: "east-road" },
@@ -7553,134 +7533,21 @@ const CITY_CITIZEN_MAIN_LOOP = [
   { x: 420, z: 1180, zone: "south-square" },
   { x: 500, z: 680, zone: "east-road" },
 ];
-const CITY_CITIZEN_ALLEY_LOOPS = [
-  [
-    { x: -700, z: 760 },
-    { x: -700, z: 1030 },
-    { x: -700, z: 1320 },
-    { x: -700, z: 1600 },
-    { x: -700, z: 1880 },
-    { x: -520, z: 1880 },
-    { x: -520, z: 1600 },
-    { x: -520, z: 1320 },
-    { x: -520, z: 1030 },
-    { x: -520, z: 760 },
-  ],
-  [
-    { x: 520, z: 760 },
-    { x: 520, z: 1030 },
-    { x: 520, z: 1320 },
-    { x: 520, z: 1600 },
-    { x: 520, z: 1880 },
-    { x: 700, z: 1880 },
-    { x: 700, z: 1600 },
-    { x: 700, z: 1320 },
-    { x: 700, z: 1030 },
-    { x: 700, z: 760 },
-  ],
-];
 const CITY_CITIZEN_SOUTH_SPUR = [
   { x: 0, z: 1510, zone: "south-road" },
   { x: 0, z: 1900, zone: "south-gate" },
   { x: 0, z: 2220, zone: "south-gate" },
   { x: 0, z: 2350, zone: "outside-south" },
 ];
-function closestPointOnCitizenRoadSegment(x, z, a, b) {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const lengthSquared = dx * dx + dz * dz;
-  const amount = lengthSquared
-    ? t.MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / lengthSquared, 0, 1)
-    : 0;
-  const roadX = a.x + dx * amount;
-  const roadZ = a.z + dz * amount;
-  return {
-    x: roadX,
-    z: roadZ,
-    distance: Math.hypot(x - roadX, z - roadZ),
-  };
-}
-function closestCitizenMainRoadPoint(x, z) {
-  let best = null;
-  const consider = (a, b) => {
-    const candidate = closestPointOnCitizenRoadSegment(x, z, a, b);
-    if (!best || candidate.distance < best.distance) best = candidate;
-  };
-  for (let index = 0; index < CITY_CITIZEN_MAIN_LOOP.length; index++)
-    consider(
-      CITY_CITIZEN_MAIN_LOOP[index],
-      CITY_CITIZEN_MAIN_LOOP[(index + 1) % CITY_CITIZEN_MAIN_LOOP.length],
-    );
-  consider(CITY_CITIZEN_MAIN_LOOP[7], CITY_CITIZEN_SOUTH_SPUR[0]);
-  for (let index = 1; index < CITY_CITIZEN_SOUTH_SPUR.length; index++)
-    consider(CITY_CITIZEN_SOUTH_SPUR[index - 1], CITY_CITIZEN_SOUTH_SPUR[index]);
-  return best;
-}
-function chooseCitizenMainRoadRoute(citizen, fleeing = false) {
-  const loop = CITY_CITIZEN_MAIN_LOOP;
-  let nearest = 0;
-  let nearestDistance = Infinity;
-  for (let index = 0; index < loop.length; index++) {
-    const distance = Math.hypot(
-      loop[index].x - citizen.position.x,
-      loop[index].z - citizen.position.z,
-    );
-    if (distance < nearestDistance) {
-      nearestDistance = distance;
-      nearest = index;
-    }
-  }
-  let direction = citizen.userData.mainRoadDirection || (Math.random() < 0.5 ? 1 : -1);
-  // Direction changes only after a completed broad journey. Preserve it while
-  // recovering from a blocked corner so an NPC never shuttles on one segment.
-  if (!citizen.userData.keepRoadDirection && Math.random() < 0.18) direction *= -1;
-  citizen.userData.keepRoadDirection = false;
-  citizen.userData.mainRoadDirection = direction;
-  const path = [];
-  const count = fleeing ? 4 : loop.length + 2 + Math.floor(Math.random() * 4);
-  for (let step = 1; step <= count; step++) {
-    const index = (nearest + direction * step + loop.length * 4) % loop.length;
-    path.push({ x: loop[index].x, z: loop[index].z });
-    if (
-      !fleeing &&
-      loop[index].zone === "south-square" &&
-      Math.random() < 0.28
-    ) {
-      path.push(...CITY_CITIZEN_SOUTH_SPUR);
-      path.push(...CITY_CITIZEN_SOUTH_SPUR.slice(0, -1).reverse());
-    }
-  }
-  citizen.userData.path = path.filter(
-    (point) => !isInsideTempleCourt(point.x, point.z, 55),
-  );
-  citizen.userData.pathIndex = 0;
-}
-function chooseCitizenAlleyRoute(citizen) {
-  const loopIndex = Number.isInteger(citizen.userData.alleyLoopIndex)
-    ? citizen.userData.alleyLoopIndex
-    : Math.floor(Math.random() * CITY_CITIZEN_ALLEY_LOOPS.length);
-  const loop = CITY_CITIZEN_ALLEY_LOOPS[loopIndex];
-  citizen.userData.alleyLoopIndex = loopIndex;
-  let nearest = 0;
-  let nearestDistance = Infinity;
-  for (let index = 0; index < loop.length; index++) {
-    const distance = Math.hypot(
-      loop[index].x - citizen.position.x,
-      loop[index].z - citizen.position.z,
-    );
-    if (distance < nearestDistance) {
-      nearest = index;
-      nearestDistance = distance;
-    }
-  }
-  const direction = citizen.userData.mainRoadDirection || (Math.random() < 0.5 ? 1 : -1);
-  citizen.userData.mainRoadDirection = direction;
-  citizen.userData.path = [];
-  for (let step = 1; step <= loop.length + 2; step++) {
-    const index = (nearest + direction * step + loop.length * 3) % loop.length;
-    citizen.userData.path.push({ x: loop[index].x, z: loop[index].z });
-  }
-  citizen.userData.pathIndex = 0;
+function inPlaceCitizenWalk(clip, model) {
+  // Both walk exports translate Hip along local Y (world forward) by
+  // 140–160 world units each cycle. Only the navigation code owns travel.
+  const walk = clip.clone();
+  const hip = model.getObjectByName("Hip");
+  const track = walk.tracks.find(track => track.name === "Hip.position");
+  if (hip && track && track.getValueSize() === 3)
+    for (let k = 1; k < track.values.length; k += 3) track.values[k] = hip.position.y;
+  return walk;
 }
 function addCityCitizen(kind, index, template) {
   if (!i || !dt) return;
@@ -7697,14 +7564,9 @@ function addCityCitizen(kind, index, template) {
     citizenKind: kind,
     hitRadius: Math.max(25, profile.radius + 9),
     bodyHeight: profile.height,
-    collisionRadius: Math.max(11, profile.radius * 0.72),
-    roadCorridorRadius: 48,
-    buildingAvoidancePadding: 4,
+    collisionRadius: profile.radius,
     walkSpeed: profile.walkSpeed,
     fleeSpeed: profile.fleeSpeed,
-    maxStepUp: 11,
-    maxDrop: 13,
-    maxSlope: 0.7,
     path: [],
     pathIndex: 0,
     repathFor: Math.random() * 0.4,
@@ -7717,23 +7579,17 @@ function addCityCitizen(kind, index, template) {
     lastSafePosition: new t.Vector3(x, te(x, z), z),
     attackedFleeFor: 0,
     fleeing: false,
-    recentTargets: [],
     recentDistricts: [],
-    recentRouteEdges: [],
-    temporarilyBlockedEdges: [],
-    temporarilyBlockedWaypoints: [],
-    keepRoadDirection: false,
+    blockedPoint: null,
     stuckFor: 0,
     progressPosition: new t.Vector3(x, te(x, z), z),
     progressCheckFor: 1.2,
-    currentDistrict: -1,
     blockedWaypointFor: 0,
     panicFor: 0,
     dangerRepathFor: 0,
     updateOffset: index * 0.025,
     entryActive: false,
     entryRole: "hidden",
-    alleyLoopIndex: index % CITY_CITIZEN_ALLEY_LOOPS.length,
   };
   const model = (kind === "boy1" || kind === "boy2" || kind === "girl1" || kind === "girl2")
     ? cloneSkinnedModel(template)
@@ -7756,7 +7612,7 @@ function addCityCitizen(kind, index, template) {
   const clip = (template.animations || [])[0];
   if ((kind === "boy1" || kind === "girl2") && clip) {
     const mixer = new t.AnimationMixer(model);
-    const action = mixer.clipAction(clip);
+    const action = mixer.clipAction(inPlaceCitizenWalk(clip, model));
     action.setLoop(t.LoopRepeat, Infinity);
     action.clampWhenFinished = false;
     action.play();
@@ -7795,7 +7651,7 @@ function updateCityCitizenSchedule() {
   }
   const roaming = new Set(citizens.slice(0, phase === "night" ? 2 : 4));
   for (const citizen of mt.cityCitizens) {
-    const active = roaming.has(citizen);
+    const active = roaming.has(citizen) && citizen.userData.entryRole !== "hidden";
     if (active && !citizen.userData.entryActive) {
       citizen.userData.progressPosition.copy(citizen.position);
       citizen.userData.progressCheckFor = 1.5;
@@ -7806,95 +7662,39 @@ function updateCityCitizenSchedule() {
     if (!active) citizen.visible = false;
   }
 }
+function placeCitizenOnGrid(citizen) {
+  const {points, largest} = getCitizenGrid();
+  if (!largest.length) return false;
+  let spawn, best = -1;
+  // Spread everyone out, including residents who will wake in the morning.
+  for (let k = 0; k < 48; k++) {
+    const point = points[largest[Math.floor(Math.random()*largest.length)]];
+    let gap = 900;
+    for (const other of mt.cityCitizens) {
+      if (other === citizen || other.userData.entryRole === "hidden") continue;
+      gap = Math.min(gap, Math.hypot(point.x-other.position.x, point.z-other.position.z));
+    }
+    if (gap > best) { best = gap; spawn = point; }
+    if (gap >= 900) break;
+  }
+  citizen.position.set(spawn.x, spawn.y, spawn.z);
+  const data = citizen.userData;
+  data.entryRole = "roaming";
+  data.lastSafePosition.copy(citizen.position);
+  data.progressPosition.copy(citizen.position);
+  data.recentDistricts = [spawn.district];
+  data.blockedPoint = null;
+  data.path = [];
+  data.pathIndex = data.blockedWaypointFor = data.stuckFor = data.repathFor = 0;
+  data.panicFor = data.dangerRepathFor = data.attackedFleeFor = 0;
+  data.fleeing = false;
+  return true;
+}
 function resetCityCitizensForEntry() {
   if (!mt.cityCitizens.length) return;
-  cityCitizenSchedulePhase = null;
-  const citizens = [...mt.cityCitizens];
-  for (let index = citizens.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [citizens[index], citizens[swapIndex]] = [citizens[swapIndex], citizens[index]];
-  }
-  const houseCandidates = southernJerusalemUpgrade.houses
-    .filter((house) => {
-      if (!Number.isFinite(house.doorX) || !Number.isFinite(house.doorZ)) return false;
-      const road = closestPointOnCityRoad(house.doorX, house.doorZ);
-      return !!road && road.distance < road.width * 0.5 + 58;
-    })
-    .sort(() => Math.random() - 0.5);
-
-  const resetNavigation = (citizen) => {
-    citizen.userData.lastSafePosition.copy(citizen.position);
-    citizen.userData.progressPosition.copy(citizen.position);
-    citizen.userData.path = [];
-    citizen.userData.pathIndex = 0;
-    citizen.userData.recentTargets = [];
-    citizen.userData.recentDistricts = [];
-    citizen.userData.recentRouteEdges = [];
-    citizen.userData.temporarilyBlockedEdges = [];
-    citizen.userData.temporarilyBlockedWaypoints = [];
-    citizen.userData.currentDistrict = -1;
-    citizen.userData.blockedWaypointFor = 0;
-    citizen.userData.stuckFor = 0;
-    citizen.userData.repathFor = 0;
-    citizen.userData.panicFor = 0;
-    citizen.userData.dangerRepathFor = 0;
-    citizen.userData.attackedFleeFor = 0;
-    citizen.userData.fleeing = false;
-    citizen.userData.mainRoadDirection = Math.random() < 0.5 ? -1 : 1;
-  };
-  const place = (citizen, point, role, active = true) => {
-    citizen.userData.entryRole = role;
-    citizen.userData.entryActive = active;
-    citizen.visible = active;
-    if (!active) {
-      citizen.userData.path = [];
-      return;
-    }
-    citizen.position.set(point.x, te(point.x, point.z), point.z);
-    resetNavigation(citizen);
-  };
-
-  citizens.forEach((citizen) => place(citizen, citizen.position, "hidden", false));
-
-  const mainCitizen = citizens[0];
-  const mainSpawn = CITY_CITIZEN_MAIN_LOOP[
-    Math.floor(Math.random() * CITY_CITIZEN_MAIN_LOOP.length)
-  ];
-  place(mainCitizen,
-    nearestClearCityRoadPoint(mainSpawn.x, mainSpawn.z, 22) || mainSpawn,
-    "main-road");
-  planCityCitizenRoute(mainCitizen, false);
-
-  const alleyCitizen = citizens[1];
-  if (!alleyCitizen) return;
-  const alleyLoopIndex = Math.floor(Math.random() * CITY_CITIZEN_ALLEY_LOOPS.length);
-  const alleyLoop = CITY_CITIZEN_ALLEY_LOOPS[alleyLoopIndex];
-  const alleySpawn = alleyLoop[Math.floor(Math.random() * alleyLoop.length)];
-  place(alleyCitizen,
-    nearestClearCityRoadPoint(alleySpawn.x, alleySpawn.z, 22) || alleySpawn,
-    "alley");
-  alleyCitizen.userData.alleyLoopIndex = alleyLoopIndex;
-  planCityCitizenRoute(alleyCitizen, false);
-
-  for (let optionalIndex = 2; optionalIndex < Math.min(4, citizens.length); optionalIndex++) {
-    const citizen = citizens[optionalIndex];
-    const house = houseCandidates.shift();
-    const direction = Number(house?.doorDirection) || 0;
-    const outside = house ? {
-      x: house.doorX + Math.sin(direction) * 30,
-      z: house.doorZ + Math.cos(direction) * 30,
-    } : null;
-    const fallback = CITY_CITIZEN_MAIN_LOOP[
-      (optionalIndex * 3 + Math.floor(Math.random() * 2)) % CITY_CITIZEN_MAIN_LOOP.length
-    ];
-    const spawn = outside && nearestClearCityRoadPoint(outside.x, outside.z, 22) ||
-      nearestClearCityRoadPoint(fallback.x, fallback.z, 22) || fallback;
-    place(citizen, spawn, house ? "house" : "main-road");
-    citizen.userData.alleyLoopIndex = Math.floor(
-      Math.random() * CITY_CITIZEN_ALLEY_LOOPS.length,
-    );
-    planCityCitizenRoute(citizen, false);
-  }
+  // Crossing a gate again should not teleport visible residents.
+  for (const citizen of mt.cityCitizens)
+    if (citizen.userData.entryRole === "hidden") placeCitizenOnGrid(citizen);
   updateCityCitizenSchedule();
 }
 async function loadCityCitizenWithRetry(loader, attempts = 3) {
@@ -7954,14 +7754,9 @@ function ensureCityCitizens() {
         citizen.userData.entryRole = "hidden";
         citizen.visible = false;
       });
-    } else if (mt.player && Yt(mt.player.position.x, mt.player.position.z, -55)) {
+    } else if (cityCitizenSchedulePhase) {
       for (const citizen of newlyAdded) {
-        const spawn = nearestClearCityRoadPoint(
-          citizen.position.x, citizen.position.z, 22);
-        if (spawn) citizen.position.set(spawn.x, te(spawn.x, spawn.z), spawn.z);
-        citizen.userData.lastSafePosition.copy(citizen.position);
-        citizen.userData.progressPosition.copy(citizen.position);
-        citizen.userData.entryRole = "main-road";
+        if (!placeCitizenOnGrid(citizen)) continue;
         const active = cityCitizenSchedulePhase !== "night" ||
           mt.cityCitizens.filter((other) => other.userData.entryActive).length < 2;
         citizen.userData.entryActive = active;
@@ -7974,53 +7769,37 @@ function ensureCityCitizens() {
 function planCityCitizenRoute(citizen, fleeing) {
   citizen.userData.path = [];
   citizen.userData.pathIndex = 0;
-  if (fleeing) {
-    chooseCitizenRoadTarget(citizen, true);
-    if (!citizen.userData.path.length)
-      chooseCitizenMainRoadRoute(citizen, true);
-  } else {
-    chooseCitizenRoadTarget(citizen, false);
-    if (!citizen.userData.path.length)
-      chooseCitizenMainRoadRoute(citizen, false);
-  }
-  citizen.userData.repathFor = fleeing ? 1.25 : 4.2;
+  chooseCitizenDestination(citizen, fleeing);
+  citizen.userData.repathFor = 0.5;
 }
 function isCityCitizenCrowdedAt(citizen, x, z) {
   for (const other of mt.cityCitizens) {
     if (other === citizen || !other?.parent || !other.userData.entryActive) continue;
-    const minimum =
-      (citizen.userData.collisionRadius || 12) +
-      (other.userData.collisionRadius || 12) +
+    const minimum = citizen.userData.collisionRadius + other.userData.collisionRadius +
       (citizen.userData.fleeing ? 3 : 8);
-    if (Math.hypot(other.position.x - x, other.position.z - z) < minimum)
-      return true;
+    const gap = Math.hypot(other.position.x - x, other.position.z - z);
+    if (gap < minimum && gap <= Math.hypot(other.position.x - citizen.position.x,
+        other.position.z - citizen.position.z)) return true;
   }
   return false;
 }
 function tryMoveCityCitizen(citizen, desiredAngle, distance) {
-  const offsets = citizen.userData.fleeing
-    ? [0, 0.2, -0.2, 0.42, -0.42, 0.7, -0.7, 1.02, -1.02,
-      1.38, -1.38, 1.72, -1.72, Math.PI]
+  const ahead = distance + 12;
+  const crowded = isCityCitizenCrowdedAt(citizen,
+    citizen.position.x + Math.sin(desiredAngle) * ahead,
+    citizen.position.z + Math.cos(desiredAngle) * ahead);
+  // Pass on the same relative side when approaching head-on. At a dead end
+  // the blocked-path handler can also choose a short retreat.
+  const offsets = crowded
+    ? [0.8, 1.25, 1.65, -0.8, -1.25, -1.65, 0]
     : [0, 0.18, -0.18, 0.38, -0.38, 0.62, -0.62];
   for (const offset of offsets) {
     const angle = desiredAngle + offset;
-    const probeDistance = Math.max(16, distance * 5);
-    const probeX = citizen.position.x + Math.sin(angle) * probeDistance;
-    const probeZ = citizen.position.z + Math.cos(angle) * probeDistance;
-    const road = closestPointOnCityRoad(probeX, probeZ);
-    const corridor = road
-      ? Math.max(
-        18,
-        Math.min(
-          citizen.userData.roadCorridorRadius || 48,
-          road.width * 0.5 + 8,
-        ),
-      )
-      : 0;
-    if (!road || road.distance > corridor) continue;
     const nextX = citizen.position.x + Math.sin(angle) * distance;
     const nextZ = citizen.position.z + Math.cos(angle) * distance;
     if (isCityCitizenCrowdedAt(citizen, nextX, nextZ)) continue;
+    // Even a panic sidestep must leave a return path to the connected grid.
+    if (offset && !citizenGridStart(getCitizenGrid(), {x: nextX, z: nextZ})) continue;
     if (!moveNpcWithSweptCollision(citizen, angle, distance)) continue;
     citizen.rotation.y = angle;
     return true;
@@ -8084,8 +7863,7 @@ function updateCityCitizens(delta) {
     suspendGuardForCityBandits();
   else if (cityBanditEmergencyActive)
     endCityBanditEmergency();
-  // Only the citizens selected for this entry are simulated. Mobile uses a
-  // stable 24 Hz city-agent step; the renderer still interpolates their motion.
+  // Advance active residents at up to 24 Hz on mobile, 30 Hz on desktop.
   performanceState.cityCitizenAccumulator += delta;
   const citizenInterval = playerInside
     ? IS_MOBILE_DEVICE
@@ -8119,7 +7897,7 @@ function updateCityCitizens(delta) {
     );
     const fleeing = banditActive || citizen.userData.attackedFleeFor > 0;
     const fleeStateChanged = citizen.userData.fleeing !== fleeing;
-    if (fleeStateChanged || !citizen.userData.path.length) {
+    if (fleeStateChanged || (!citizen.userData.path.length && citizen.userData.repathFor <= 0)) {
       citizen.userData.fleeing = fleeing;
       if (fleeing) citizen.userData.panicFor = Math.max(citizen.userData.panicFor || 0, 0.8);
       planCityCitizenRoute(citizen, fleeing);
@@ -8140,7 +7918,7 @@ function updateCityCitizens(delta) {
     }
     let waypoint = citizen.userData.path[citizen.userData.pathIndex];
     let moving = false;
-    if (fleeing && banditActive && citizen.userData.panicFor > 0) {
+    if (fleeing && banditActive && waypoint && citizen.userData.panicFor > 0) {
       let nearestBandit = null;
       let nearestDistance = Infinity;
       for (const bandit of activeBandits) {
@@ -8171,9 +7949,12 @@ function updateCityCitizens(delta) {
         waypoint.x - citizen.position.x,
         waypoint.z - citizen.position.z,
       );
-      if (distance >= 10) break;
+      if (distance >= 0.01) break;
       citizen.userData.pathIndex++;
       if (citizen.userData.pathIndex >= citizen.userData.path.length) {
+        const recent = citizen.userData.recentDistricts;
+        recent.push(waypoint.district);
+        if (recent.length > 12) recent.shift();
         planCityCitizenRoute(citizen, fleeing);
       }
       waypoint = citizen.userData.path[citizen.userData.pathIndex];
@@ -8182,7 +7963,7 @@ function updateCityCitizens(delta) {
       const dx = waypoint.x - citizen.position.x;
       const dz = waypoint.z - citizen.position.z;
       const distance = Math.hypot(dx, dz);
-      if (distance >= 10) {
+      if (distance >= 0.01) {
         const angle = Math.atan2(dx, dz);
         const speed = fleeing
           ? citizen.userData.fleeSpeed
@@ -8194,7 +7975,7 @@ function updateCityCitizens(delta) {
         } else {
           citizen.userData.blockedWaypointFor += stepDelta;
           if (citizen.userData.blockedWaypointFor > (fleeing ? 0.34 : 0.58)) {
-            rememberCitizenBlockedPath(citizen, fleeing ? 6500 : 10500);
+            rememberCitizenBlockedPath(citizen);
             citizen.userData.blockedWaypointFor = 0;
             planCityCitizenRoute(citizen, fleeing);
           }
@@ -8212,7 +7993,7 @@ function updateCityCitizens(delta) {
         if (citizen.userData.stuckFor >= 2) {
           // Remember the failed exit/edge. Replanning without this memory chose
           // the identical shortest path and created an endless two-point loop.
-          rememberCitizenBlockedPath(citizen, fleeing ? 7500 : 12000);
+          rememberCitizenBlockedPath(citizen);
           planCityCitizenRoute(citizen, fleeing);
           citizen.userData.stuckFor = 0;
         }
@@ -9294,7 +9075,7 @@ document.addEventListener(
     { capture: !0 },
   ),
   document.addEventListener("keydown", (t) => {
-    if (distributionAdPauseActive) {
+    if (distributionAdPauseActive || e("#quitSaveBtn").disabled) {
       t.preventDefault();
       return;
     }
@@ -9381,7 +9162,7 @@ document.addEventListener(
               : "지팡이를 들었습니다.",
           )),
         ("ShiftLeft" !== t.code && "ShiftRight" !== t.code) ||
-          t.repeat ||
+          !S || b || t.repeat ||
           (N = !0),
         "KeyZ" === t.code && S && !b && !t.repeat)
       ) {
@@ -10167,7 +9948,18 @@ function updateRouteChoice(now) {
   let next = null;
   // The lower Kidron/wadi route is the shortest direct crossing, but exposes
   // the flock to far more predators. The olive ridge is longer and safer.
-  if (player.x > 720 && player.x < 1420)
+  if (
+    Math.hypot(player.x - ft.x, player.z - ft.z) < ft.r + 360 ||
+    Math.hypot(player.x - 1035, player.z - 2380) < 520
+  )
+    next = {
+      id: "water",
+      name: "물이 있는 샘길",
+      spawnMultiplier: 0.9,
+      rewardRespect: 0,
+      notice: "샘길: 기혼 샘이나 쉴로악흐에서 양 떼의 갈증을 채울 수 있습니다.",
+    };
+  else if (player.x > 720 && player.x < 1420)
     next = {
       id: "wadi",
       name: "짧고 위험한 와디 길",
@@ -10182,17 +9974,6 @@ function updateRouteChoice(now) {
       spawnMultiplier: 0.58,
       rewardRespect: 0,
       notice: "올리브산 능선길: 더 멀지만 맹수 출현이 적습니다.",
-    };
-  else if (
-    Math.hypot(player.x - ft.x, player.z - ft.z) < ft.r + 360 ||
-    Math.hypot(player.x - 1035, player.z - 2380) < 520
-  )
-    next = {
-      id: "water",
-      name: "물이 있는 샘길",
-      spawnMultiplier: 0.9,
-      rewardRespect: 0,
-      notice: "샘길: 기혼 샘이나 쉴로악흐에서 양 떼의 갈증을 채울 수 있습니다.",
     };
   if (!next || routeChoice.id === next.id) return;
   Object.assign(routeChoice, next);
@@ -10934,8 +10715,7 @@ function _e(o, n) {
           );
         }
       }
-      const l = samplePlayerSurface(o.position.x, o.position.z, o.position.y) + pt,
-        h = o.userData.bodyRoot || o;
+      const h = o.userData.bodyRoot || o;
       // Entering the actual Temple courtyard restores David's energy once per
       // visit. Leaving the court rearms the blessing for a later damaged visit.
       if (dt) {
@@ -10977,37 +10757,13 @@ function _e(o, n) {
           o.userData.grounded = true;
         }
       }
-      !specialSlingAttack.active &&
-        N &&
-        o.userData.grounded &&
-        ((o.userData.verticalVelocity = 245), (o.userData.grounded = !1)),
-        (N = !1),
-        o.userData.grounded
-          ? ((o.position.y = l),
-            (h.position.y = t.MathUtils.lerp(
-              h.position.y,
-              0,
-              Math.min(1, 12 * e),
-            )))
-          : ((o.userData.verticalVelocity -= 455 * e),
-            (o.position.y += o.userData.verticalVelocity * e),
-            (h.position.y = t.MathUtils.lerp(
-              h.position.y,
-              5,
-              Math.min(1, 10 * e),
-            )),
-            (h.rotation.x = t.MathUtils.lerp(
-              h.rotation.x,
-              -0.1,
-              Math.min(1, 8 * e),
-            )),
-            o.position.y <= l &&
-              ((o.position.y = l),
-              (o.userData.verticalVelocity = 0),
-              (o.userData.grounded = !0))),
-        o.position.x,
-        o.position.z,
-        (o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720)),
+      updatePlayerHeight(o, e, !specialSlingAttack.active && N);
+      N = false;
+      h.position.y = t.MathUtils.lerp(h.position.y, o.userData.grounded ? 0 : 5,
+        Math.min(1, (o.userData.grounded ? 12 : 10) * e));
+      if (!o.userData.grounded)
+        h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
+      (o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720)),
         (o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720)),
         o.userData.lastSafePosition?.copy(o.position),
         o.position.x > 3300 && (o.position.x = 3300);
@@ -11813,7 +11569,10 @@ function _e(o, n) {
             e.rotation.y = Math.atan2(s, a);
           }
         } else if (o === mt.player) {
-          if (!ut.invincible) {
+          // Ground pursuers cannot reach David through an elevated roof.
+          const onPlatform = samplePlayerSurface(o.position.x, o.position.z, o.position.y) >
+            te(o.position.x, o.position.z) + 0.001;
+          if (!ut.invincible && !onPlatform) {
             ut.hp -= 8.5 * t;
             triggerCombatFeedback("damage");
           }
@@ -12258,11 +12017,15 @@ function _e(o, n) {
         else if (campDistance > 540) sheep.userData.campArrivalCycle = -1;
         if (sheep.userData.campArrivalCycle === $) sheepAtCampCount++;
       }
-      const o = Math.max(1, mt.sheep.length);
-      sheepAtCampCount < o && sheepAtCampCount >= Math.max(1, o - 3)
-        ? ((et += 1 / 60), et > 2.2 && (Ne(), (et = 0)))
-        : (et = 0),
-        sheepAtCampCount >= o &&
+      const requiredSheep = Math.max(1, mt.sheep.length);
+      if (sheepAtCampCount < requiredSheep && sheepAtCampCount >= Math.max(1, requiredSheep - 3)) {
+        et += o; // simulation seconds, independent of render frequency
+        if (et > 2.2) {
+          Ne();
+          et = 0;
+        }
+      } else et = 0;
+      sheepAtCampCount >= requiredSheep &&
           ("밤" === phase
             ? ((nightWatch.active = !0),
               nightWatch.camp.copy(Z),
@@ -12789,6 +12552,7 @@ function buildSaveRecord() {
       x: mt.player.position.x,
       z: mt.player.position.z,
       rotationY: mt.player.rotation.y,
+      floor: mt.player.userData.grounded ? mt.player.position.y - pt : null,
     },
     sheep: mt.sheep.map((sheep) => ({
       x: sheep.position.x,
@@ -12953,7 +12717,7 @@ function no() {
       ce();
     }
     const player = saved.player || qt;
-    const placedPlayer = Jt(Number(player.x), Number(player.z));
+    const placedPlayer = Jt(Number(player.x), Number(player.z), player.floor);
     if (Number.isFinite(Number(player.rotationY))) mt.player.rotation.y = Number(player.rotationY);
     if (saved.view) {
       if (Number.isFinite(Number(saved.view.yaw))) B = Number(saved.view.yaw);
