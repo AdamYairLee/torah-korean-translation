@@ -170,3 +170,30 @@ for(const [x,z,id] of [[1065,300,"water"],[1035,2380,"water"],[1150,1350,"wadi"]
 }
 console.log("Ledge, unreachable wall, gates and routes passed");
 `);
+// The minimap must project the actual outline. A hand-drawn ellipse used to
+// put the northern lane outside the city on the HUD.
+const projectOutline=part("southernJerusalemUpgrade.perimeter.forEach(", "s.closePath()");
+run(`
+const drawn=[];
+const s={moveTo:(x,z)=>drawn.push({x,z}),lineTo:(x,z)=>drawn.push({x,z})};
+((i)=>{ ${projectOutline} })(point=>point);
+assert.deepEqual(drawn,southernJerusalemUpgrade.perimeter);
+assert.equal(drawn.length,132);
+`);
+const thirst=part("const n = mt.player?.position,\n        s = n && Kt", "i || (ut.gihonNoticeShown");
+run(`
+const bar={style:{},classList:{add(){}}}, e=()=>bar, eo=()=>{}, q=[ft];
+mt.player=new t.Group();
+for (const city of [true,false]) {
+  ut.thirst=20;
+  bar.style.width="20%";
+  bar.textContent="20";
+  mt.player.position.set(city ? 0 : 2000,0,0);
+  mt.sheep=city ? [] : [{position:ft}];
+  (()=>{ ${thirst} })();
+  assert.equal(ut.thirst,100);
+  assert.equal(bar.style.width,"100%");
+  assert.equal(bar.textContent,"100");
+}
+console.log("Minimap and thirst display passed");
+`);
