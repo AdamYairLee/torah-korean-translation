@@ -2693,7 +2693,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.3.13",
+  Wt = "2.3.14",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -11888,6 +11888,8 @@ function _e(o, n) {
           (ut.thirst = 100),
           (ut.lowThirstWarned = !1),
           e("#thirstHud").classList.add("show"),
+          (e("#thirstBar").style.width = "100%"),
+          (e("#thirstValue").textContent = "100"),
           void (
             i &&
             !ut.gihonNoticeShown &&
@@ -12153,18 +12155,16 @@ function _e(o, n) {
         // Jerusalem is a permanent landmark: draw its correctly georeferenced
         // wall as soon as any part of the city can enter the minimap radius,
         // even before David crosses a gate.
-        const cityReach = Math.max(t.wallRX || t.wallR, t.wallRZ || t.wallR);
+        const cityReach = Math.max(t.wallRX || t.wallR, t.wallRZ || t.wallR) * 1.1;
         if (o > W + cityReach) continue;
         (s.strokeStyle = "#6a5137"), (s.lineWidth = 2.4), s.beginPath();
-        for (let e = 0; e <= 64; e++) {
-          const o = (e / 64) * Math.PI * 2,
-            n = 1 + 0.045 * Math.sin(3 * o) - 0.025 * Math.cos(5 * o),
-            a = i({
-              x: t.x + Math.sin(o) * (t.wallRX || t.wallR) * n,
-              z: t.z + Math.cos(o) * (t.wallRZ || t.wallR) * n,
-            });
-          0 === e ? s.moveTo(a.x, a.z) : s.lineTo(a.x, a.z);
-        }
+        // Project the same perimeter that was used to build the wall and
+        // bound resident movement, including the bypass to the north gate.
+        southernJerusalemUpgrade.perimeter.forEach((point, index) => {
+          const marker = i(point);
+          if (index === 0) s.moveTo(marker.x, marker.z);
+          else s.lineTo(marker.x, marker.z);
+        });
         s.closePath(),
           s.stroke(),
           (s.strokeStyle = "#f0dfb7"),
