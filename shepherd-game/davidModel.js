@@ -404,7 +404,7 @@ export function createDavidModel({
   // Wide practical night light around David's staff. Intensity is animated by
   // game.js; the distance must stay large enough to illuminate streets and
   // nearby house fronts instead of only the flame itself.
-  const glow = new T.PointLight(0xff925d, 0, 920, 1.15);
+  const glow = new T.PointLight(0xffb667, 0, 510, 1.15);
   glow.position.y = 16;
   torch.add(glow);
   torch.userData = {

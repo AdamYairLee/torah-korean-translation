@@ -15,7 +15,7 @@ for(const lang of ["he","en","ko"]) {
   const document={addEventListener(){},exitPointerLock(){}};
   vm.runInNewContext(strings,{window:win,document,location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const tr=win.ShepherdI18n.tr;
-  for(const word of ["남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
+  for(const word of ["Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
@@ -33,12 +33,12 @@ for(const lang of ["he","en","ko"]) {
     let L="sling",S=true,b=false,G=false,P=false,N=false,T=0,ct=false;
     const K={},mobileInput={},at={},specialSlingAttack={},c={domElement:{}};
     const pos=x=>new t.Vector3(x,0,0);
-    const mt={player:{position:pos(90)},market:pos(0),sheep:[]};
+    const pt=33,mt={player:{position:pos(90)},market:pos(0),marketForward:pos(1),sheep:[]};
     const ut={money:30,hp:80,thirst:37}, IS_MOBILE_DEVICE=false;
     const resetMobileMovement=()=>{},eo=()=>{},$e=()=>{};
     const setTimeout=()=>0;
     ${part("const wares =", "function triggerCombatFeedback")}
-    const press=(code,repeat=false)=>beltKey({code,repeat,preventDefault(){}});
+    const press=(code,repeat=false)=>beltKey({code,repeat,ctrlKey:code.startsWith("Control"),preventDefault(){}});
     for (const id of ["staff","water","care","food","sling"]) {
       press("KeyE");assert.equal(L,id);
     }
@@ -55,9 +55,11 @@ for(const lang of ["he","en","ko"]) {
     assert.deepEqual(readBag({food:-5,care:null,water:"oops"}),readBag());
     press("Escape");assert(!marketOpen&&!b);
     mt.sheep=[400,110,95,92].map((x,j)=>({position:pos(x),userData:{hp:j===3?100:34}}));
-    applySupply("care");assert.deepEqual(mt.sheep.map(s=>s.userData.hp),[34,34,84,100]);
-    applySupply("food");assert.equal(ut.hp,100);
-    applySupply("water");assert.equal(ut.thirst,77);
+    press("ControlLeft",true);assert.equal(bag.food,1);
+    b=true;press("ControlRight");b=false;assert.equal(bag.food,1);
+    L="care";press("ControlLeft");assert.deepEqual(mt.sheep.map(s=>s.userData.hp),[34,34,84,100]);
+    L="food";press("ControlRight");assert.equal(ut.hp,100);
+    L="water";press("ControlLeft");assert(!ct);assert.equal(ut.thirst,77);
     assert.deepEqual(bag,readBag());
     bag={water:1,care:1,food:1};ut.thirst=100;mt.sheep.length=0;
     for(const id of Object.keys(bag)) applySupply(id);
