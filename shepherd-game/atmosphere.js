@@ -264,7 +264,7 @@ function waterSurfaces(world) {
       ring.visible=false;
       if(tier>1 || p.distanceToSquared(group.position)>1100**2) continue;
       const spring=group===world.gihon;
-      const range=spring?190:240;
+      const range=spring?190:272;
       const visitor=world.sheep.find(a=>a.position.distanceToSquared(group.position)<range*range);
       const d=(visitor?.position||p);
       if(d.distanceToSquared(group.position)>range*range) continue;

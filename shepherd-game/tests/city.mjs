@@ -1,3 +1,4 @@
+import * as geo from "../geography.js";
 // Run with node shepherd-game/tests/city.mjs. Exercise the actual procedural
 // meshes and game update functions without a browser or downloaded GLB files.
 import {readFileSync} from "node:fs";
@@ -19,7 +20,7 @@ const setup = [
   part("const Ft = [", "function Qt("),
   part("function $t(", "function oe("),
   part("let ye = null;", "function ve("),
-  part("function he(", "function we("),
+  part("function he(", "function Me("),
   part("function canNpcMoveBetween", "function tryMoveGuard"),
   part("function isInsideTempleCourt", "function isBanditStreetPointClear"),
   part("const CITIZEN_CELL =", "function suspendGuardForCityBandits"),
@@ -38,8 +39,8 @@ const setup = [
   'createSouthernJerusalemUpgrade(); buildGateApproaches();',
 ].join("\n");
 function run(test, seed=42) {
-  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries", setup + "\n" + test)(
-    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries);
+  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo", setup + "\n" + test)(
+    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries,geo);
 }
 run(`
 mt.player=new t.Group();
@@ -155,14 +156,15 @@ run(simulate,9);
 run(`
 const david = mt.player=new t.Group();
 for(const fps of [24,30,60,120]){
-  // Actual downhill approaches, not teleports onto synthetic platforms.
+  // The new eastern slope puts the rampart beyond a street jump. Jump
+  // from the actual top landing and separately approach roofs from grade.
+  const landing=mt.gateFlights.find(f=>f.side==="east").course.at(-2);
   for(const [type,x,z0,angle,run] of [
-    ["wall",747.592,-827.864,Math.PI/4,280],
-    ["building",718.599,320.919,Math.PI/4,135],
-    ["building",408.02,291.593,Math.PI/4,160],
-    ["building",408.02,291.593,Math.PI/4,160],
+    ["wall",landing.x,landing.z,Math.PI/2,70],
+    ["building",695,289,Math.PI/4,135],
+    ["building",668,292,Math.PI/4,160],
   ]){
-    const start=te(x,z0);
+    const start=type==="wall"?samplePlayerSurface(x,z0,2000):te(x,z0);
     david.position.set(x,start+pt,z0);
     david.userData.grounded=true;
     assert(!jt(david.position,17));
@@ -212,7 +214,7 @@ for(const c of z.filter(c=>c.type==="lintel")){
     assert(!jt({x,z,y:te(x,z)+pt},17));
   }
 }
-for(const [x,z,id] of [[1065,300,"water"],[1035,2380,"water"],[1150,1350,"wadi"],[2000,100,"ridge"]]){
+for(const [x,z,id] of [[1220,760,"water"],[-690,2910,"water"],[1150,1350,"wadi"],[2000,100,"ridge"]]){
   david.position.set(x,0,z);
   updateRouteChoice(0);
   assert.equal(routeChoice.id,id);
@@ -397,7 +399,7 @@ const blank=()=>new t.DataTexture(new Uint8Array([128,128,255,255]),1,1);
 mt.terrain=new t.Mesh(g,new t.MeshStandardMaterial({map:blank(),normalMap:blank(),vertexColors:true}));
 i.add(mt.terrain);
 const q=[];
-(()=>{ ${part("const { x: e, z: o, r: n } = ft,","q.push({ x: poolX, z: e, r: 205")} 0; })();
+(()=>{ ${part("const { x: e, z: o, r: n } = ft,","\n              })();")} 0; })();
 const cam=new t.PerspectiveCamera(58,16/9,0.1,9000);
 cam.position.set(0,440,-2900);cam.lookAt(0,0,-1700);
 for(const torch of mt.cityTorches){torch.visible=!torch.userData.disabledByRoadValidation && torch.getWorldPosition(new t.Vector3()).distanceTo(mt.player.position)<(IS_MOBILE_DEVICE?1450:1800);torch.userData.flame.material.opacity=1;}
@@ -466,3 +468,114 @@ for(const night of [0,1]) for(const x of [-4000,4000]) for(const z of [-4000,400
 console.log("Plume at all map corners by day/night, off-camera cull and held torch passed");
 
 `,seed);
+run(`
+const q=[];
+(()=>{ ${part("const { x: e, z: o, r: n } = ft,","\n              })();")} 0; })();
+const ctx=new Proxy({},{get:()=>()=>{}});
+const original=globalThis.document;
+try {
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ geo.addMarkers(i,Ot);
+} finally {globalThis.document=original;}
+createSheepPen();
+function createSheepPen() {
+  mt.sheepShop=new t.Group();
+  mt.sheepShop.position.set(230,te(230,3190)+1,3190);
+}
+const player=mt.player=new t.Group();
+function walk(x,z) {
+ const p=player.position;
+ const n=Math.max(1,Math.ceil(Math.hypot(x-p.x,z-p.z)/4));
+ for(let j=n;j>0;j--) {
+   movePlayerWithSweptCollision(player,{x:(x-p.x)/j,z:(z-p.z)/j});
+   updatePlayerHeight(player,1/60,false);
+   assert(Math.abs(p.y-pt-te(p.x,p.z))<.01,"grade "+JSON.stringify(p));
+ }
+ assert(Math.hypot(x-p.x,z-p.z)<.01,"blocked "+JSON.stringify({x,z,p}));
+}
+function from(x,z) {
+ player.position.set(x,te(x,z)+pt,z);
+ player.userData={grounded:true};
+ assert(!jt(player.position,17));
+}
+for(const side of [-1,1]){
+ from(0,side*2850);
+ for(let z=2860;z<=3700;z+=10) walk(geo.road(z*side),z*side);
+ for(let z=3690;z>=2850;z-=10) walk(geo.road(z*side),z*side);
+}
+from(0,3200);
+walk(-690,3200);walk(-690,2910);walk(-690,3200);
+walk(-1000,3100);walk(-2000,2500);walk(-2250,450);walk(-3280,450);
+walk(-2240,450);walk(-1320,450);walk(-1320,1870);
+from(850,-120);walk(1500,-120);walk(1500,760);walk(1380,760);walk(1380,610);walk(1220,610);walk(1220,760);walk(1220,610);
+walk(1500,610);walk(2590,0);walk(2670,-800);
+for(const [x,z,key] of [[-3280,450,"히놈 골짜기"],[-1320,450,"티로포이온 골짜기"],
+ [1400,-120,"키드론 골짜기"],[-2250,450,"서쪽 언덕"],[2670,-800,"올리브산"]]) {
+ assert(!insideCityPerimeter(x,z));assert.equal(geo.district(x,z),key);
+}
+for(const w of [geo.spring,geo.pool]) {
+ assert(!insideCityPerimeter(w.x,w.z));
+ const edge={x:w.x+w.r-5,z:w.z};
+ assert(!isSheepBlockedAt(edge,38),JSON.stringify(edge));
+ assert(q.some(v=>Math.hypot(v.x-edge.x,v.z-edge.z)<v.r));
+}
+for(const x of [-580,720]) for (const z of [-2570,-1530]) {
+ assert(insideCityPerimeter(x,z));
+ assert(!jt({x,z,y:te(x,z)+pt},17));
+}
+for(const h of southernJerusalemUpgrade.houses) {
+ const f=geo.footing(h,te);
+ assert(h.ground>=f.high && h.ground+2-h.foundation<=f.low);
+}
+console.log("Walks to waystones, valleys, springs, both outer summits and all house footings passed");
+`);
+
+// Check the drawn triangles, not only the authored height function.
+run(`
+const panorama=geo.buildVista();
+const surface=new t.PlaneGeometry(2*geo.HALF,2*geo.HALF,geo.CELLS,geo.CELLS).rotateX(-Math.PI/2);
+const pos=surface.attributes.position;
+for(let j=0;j<pos.count;j++) pos.setY(j,geo.ground(pos.getX(j),pos.getZ(j)));
+const land=new t.Mesh(surface,new t.MeshBasicMaterial());
+const root=new t.Group();
+root.add(land);geo.tileGround(land);
+assert.equal(root.children.length,16);
+assert.equal(root.children.reduce((n,c)=>n+c.geometry.index.count,0),surface.index.count);
+const ray=new t.Raycaster(),dir=new t.Vector3(),v=new t.Vector3();
+for(let j=0;j<500;j++){
+  const x=3600*Math.cos(j*72.82),z=3600*Math.sin(j*78.32);
+  ray.set(v.set(x,2000,z),dir.set(0,-1,0));
+  assert(Math.abs(ray.intersectObjects(root.children)[0].point.y-geo.ground(x,z))<.002);
+}
+for(const w of [-2200,0,4500,5300]) {
+  const {left,right,level}=geo.banks(w);
+  const target=new t.Vector3((left+right)/2,level,w);
+  let seen=[];
+  for(const p of mt.rampartRoute.filter((p,j)=>p.x>400 && j%12===0)){
+    const eye=p.clone();eye.y+=68;
+    ray.far=eye.distanceTo(target)-2;
+    ray.set(eye,dir.copy(target).sub(eye).normalize());
+    if(ray.intersectObjects(root.children).length || ray.intersectObject(panorama).length) continue;
+    let blocked=false;
+    for(let k=10;k<2200;k+=16) {
+      ray.ray.at(k,v);
+      if(jt({x:v.x,y:v.y+pt,z:v.z},0)) {blocked=true;break;}
+    }
+    if(!blocked)seen.push([Math.round(p.x),Math.round(p.z),Math.round(p.y)]);
+  }
+  assert(seen.length>0,"Water obscured at z="+w);
+}
+console.log("Rendered height at 500 locations, Jordan and Dead Sea sightlines passed");
+`);
+
+import {runInNewContext} from "node:vm";
+const translations=readFileSync(new URL("../i18n.js",import.meta.url),"utf8");
+for(const [lang,expected] of [["ko",["쇼므론","키네레트","베이트 렉헴"]],
+    ["he",["שומרון","כנרת","בית לחם"]],["en",["Samaria","Kinneret","Bethlehem"]]]) {
+  const window={};
+  runInNewContext(translations,{window,document:{addEventListener(){}},location:{search:"?lang="+lang},
+    URLSearchParams,localStorage:{getItem:()=>null,setItem(){}}});
+  const labels=geo.markers.flatMap(m=>m.lines.map(window.ShepherdI18n.tr));
+  assert.deepEqual(labels,expected);
+}
+console.log("North and south sign translations passed in ko, he, en");
