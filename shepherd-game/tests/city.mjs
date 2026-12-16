@@ -39,9 +39,106 @@ const setup = [
   'createSouthernJerusalemUpgrade(); buildGateApproaches();',
 ].join("\n");
 function run(test, seed=42) {
-  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo", setup + "\n" + test)(
-    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries,geo);
+  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo","systems", setup + "\n" + test)(
+    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries,geo,systems);
 }
+import {createGuide,gather,pasture,slopePace} from "../flock.js";
+import {flockLevel} from "../soundscape.js";
+import {buildCaves,buildGrain,dressPen} from "../landscape.js";
+const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen};
+run(`
+const {createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen}=systems;
+const loadKohenModel=()=>Promise.resolve(new t.Group());
+${part("function isKohenPatrolPointClear(","function prepareCityCitizenTemplate(")}
+mt.player=new t.Group();
+const pen=mt.sheepShop=new t.Group();
+pen.position.set(230,te(230,3190),3190);
+dressPen(pen);
+buildCaves(i,Ot);
+const crops=buildGrain(i,false,ee(42));
+assert.equal(crops.length,3);
+for(const field of crops) assert(field.geometry.attributes.position.array.every(Number.isFinite));
+for(const c of geo.caves) {
+  const p=mt.player;
+  p.position.set(c.x-240,te(c.x-240,c.z)+pt,c.z);
+  p.userData={grounded:true};
+  for(const sign of [1,-1]){
+    for(let j=0;j<70;j++) {
+      movePlayerWithSweptCollision(p,{x:4*sign,z:0});
+      updatePlayerHeight(p,1/60,false);
+    }
+    assert(Math.abs(p.position.x-c.x-(sign===1?40:-240))<.01,"Cave entrance "+c.z);
+  }
+}
+ensureKohen();
+assert.equal(mt.kohanim.length,3);
+const visited=[new Set(),new Set(),new Set()];
+for(let j=0;j<6000;j++){
+  updateKohen(.04);
+  for(const k of mt.kohanim){
+    const p=k.position;
+    assert.equal(kohenZone(p),k.userData.zone);
+    assert(isKohenPatrolPointClear(p.x,p.z));
+    visited[k.userData.zone].add(Math.round(p.x/80)+","+Math.round(p.z/80));
+  }
+}
+console.log("Patrol coverage",visited.map(s=>s.size));
+assert(visited.every(s=>s.size>=5));
+assert.equal(flockLevel({x:0,z:2000},true,true),0);
+assert.equal(flockLevel({x:0,z:3000},true,true),1);
+assert.equal(flockLevel({x:980,z:-120},true,true),0);
+assert.equal(flockLevel({x:100,z:2750},true,true)>0,true);
+assert(pasture(2100,2300,[],true).thirst>1);
+assert(pasture(2100,50,[{x:2100,z:50}],true).thirst<1);
+const q=[];
+(()=>{ ${part("const { x: e, z: o, r: n } = ft,","\n              })();")} 0; })();
+mt.guide=createGuide(isSheepBlockedAt);
+mt.guide.build();
+let stamp=5000,nt=false;
+const performance={now:()=>stamp},K={KeyZ:true},Ne=()=>{},updateRiggedAnimalAnimation=()=>{},kt=()=>{};
+function simulateFlock(e){
+  const frameNow=stamp;
+  stamp+=e*1000;
+  ${part("      const n = mt.player;\n      const night = Ze(", "    })(o, n),\n    updateKohen(o)")}
+}
+ut.worldTime=.38;
+for(const [x,w,goalX,goalZ] of [[-990,2910,-385,2910],[450,3180,-60,3290],[1380,760,1190,530],[-1530,300,1700,200],[1990,1300,1460,1300]]) {
+  const sheep=new t.Group();
+  sheep.position.set(x,te(x,w)+1,w);
+  sheep.userData={lastPos:sheep.position.clone(),target:new t.Vector3(),hp:100,phase:0,fear:0,stuckTime:0,runPhase:0};
+  mt.sheep=[sheep]; mt.player.position.set(goalX,te(goalX,goalZ)+pt,goalZ);
+  const prev=sheep.position.clone();
+  let dist=Infinity;
+  for(let k=0;k<1600;k++){
+    simulateFlock(1/30);
+    const p=sheep.position;
+    assert(Math.hypot(p.x-prev.x,p.z-prev.z)<13,"Unexpected jump");
+    assert(!isSheepBlockedAt({x:p.x,y:te(p.x,p.z)+5,z:p.z},18));
+    prev.copy(p);
+    dist=Math.hypot(goalX-p.x,goalZ-p.z);
+    if(dist<150)break;
+  }
+  console.log("Recall",x,w,dist,sheep.position.x,sheep.position.z);
+  assert(dist<150,"Recall failed");
+}
+mt.sheep=[];
+for(let j=0;j<30;j++){
+  const x=-1970+(j%6)*72,w=-144+j%5*72;
+  const sheep=new t.Group();
+  const start=_t(x,w,true);
+  sheep.position.set(start.x,te(start.x,start.z)+1,start.z);
+  sheep.userData={lastPos:sheep.position.clone(),target:new t.Vector3(),hp:100,phase:j*.33,fear:0,stuckTime:0,runPhase:0};
+  mt.sheep.push(sheep);
+}
+mt.player.position.set(1700,te(1700,200)+pt,200);
+for(let j=0;j<1350;j++) simulateFlock(1/30);
+const gaps=mt.sheep.map(s=>Math.round(Math.hypot(s.position.x-1700,s.position.z-200)));
+console.log("Across Jerusalem",Math.max(...gaps),gaps.filter(x=>x>300).length);
+for(const sheep of mt.sheep)assert(!isSheepBlockedAt(sheep.position,18));
+assert(Math.max(...gaps)<300,"Stragglers on distant recall");
+
+`);
+
 run(`
 mt.player=new t.Group();
 mt.sheepShop=new t.Group();
@@ -577,5 +674,12 @@ for(const [lang,expected] of [["ko",["쇼므론","키네레트","베이트 렉�
     URLSearchParams,localStorage:{getItem:()=>null,setItem(){}}});
   const labels=geo.markers.flatMap(m=>m.lines.map(window.ShepherdI18n.tr));
   assert.deepEqual(labels,expected);
+  for(const c of geo.caves) assert.equal(geo.district(c.x,c.z),"실완 동굴");
+  for(const key of ["실완 동굴","기혼 샘","쉴로악흐","성전산","다비드의 도시",
+    "티로포이온 골짜기","히놈 골짜기","키드론 골짜기","서쪽 언덕","올리브산",
+    "예루샬라임 주변 광야","장비와 물품 왼쪽 전환","장비와 물품 오른쪽 전환"]){
+    const label=window.ShepherdI18n.tr(key);
+    assert(label && (lang==="ko"?label===key:!/[가-힣]/.test(label)),lang+" missing "+key);
+  }
 }
 console.log("North and south sign translations passed in ko, he, en");

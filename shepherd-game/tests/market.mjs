@@ -39,13 +39,13 @@ for(const lang of ["he","en","ko"]) {
     const setTimeout=()=>0;
     ${part("const wares =", "function triggerCombatFeedback")}
     const press=(code,repeat=false)=>beltKey({code,repeat,ctrlKey:code.startsWith("Control"),preventDefault(){}});
-    for (const id of ["staff","water","care","food","sling"]) {
+    for (const id of ["food","care","water","staff","sling"]) {
       press("Tab");assert.equal(L,id);press("Tab",true);assert.equal(L,id);
     }
-    assert(!press("KeyQ"));assert.equal(L,"sling");assert(!press("KeyR"));
+    assert(press("KeyQ"));assert.equal(L,"staff");press("KeyQ",true);assert.equal(L,"staff");press("Tab");assert.equal(L,"sling");assert(!press("KeyR"));
     press("KeyE");assert(ct && L==="sling");ct=false;
     press("KeyE",true);assert(!ct);
-    for(let j=0;j<4;j++) press("Tab");
+    for(let j=0;j<4;j++) press("KeyQ");
     assert.equal(L,"food");
     mt.player.position.x=490;press("KeyF");assert(!marketOpen);
     mt.player.position.x=90;press("KeyF");assert(marketOpen&&b);

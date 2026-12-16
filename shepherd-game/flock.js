@@ -1,0 +1,107 @@
+import {ground,road,kidron,central,cropAt} from "./geography.js?v=2.7.0";
+
+const step=64, size=115, mid=57, count=size*size;
+const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;
+const points=Array.from({length:count},(_,i)=>({x:(i%size-mid)*step,z:(Math.floor(i/size)-mid)*step}));
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+
+// Shared reverse breadth-first search. Even a distant recall around the entire
+// city needs just one flood for all animals. Only passable edges enter it.
+export function createGuide(blocked){
+  const probe={x:0,y:0,z:0};
+  function closed(x,z,pad=22){
+    probe.x=x;probe.z=z;probe.y=ground(x,z)+5;
+    return blocked(probe,pad);
+  }
+  function clear(a,b,pad=22){
+    const n=Math.ceil(distance(a,b)/12);
+    for(let j=1;j<=n;j++){
+      if(closed(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n,pad))return false;
+    }
+    return true;
+  }
+  const edges=new Uint8Array(count),dist=new Int16Array(count),queue=new Int32Array(count);
+  const directions=[1,size,-1,-size];
+  let last=-1,nextUpdate=0;
+  function build(){
+    const free=points.map(p=>!closed(p.x,p.z,27));
+    edges.fill(0);
+    for(let j=0;j<count;j++){
+      if(!free[j])continue;
+      for(let d=0;d<2;d++){
+        const k=j+directions[d];
+        if((d===0 && k%size===0)||!free[k]||!clear(points[j],points[k],25)) continue;
+        edges[j]|=1<<d;edges[k]|=1<<(d+2);
+      }
+    }
+    last=-1;
+  }
+  function flood(goal,now){
+    const center=key(goal.x,goal.z);
+    if(last===center || (last>=0 && now<nextUpdate)) return;
+    last=center;nextUpdate=now+240;
+    let best=Infinity,start=-1;
+    for(let j=0;j<count;j++) if(edges[j]){
+      const p=points[j],d=(p.x-goal.x)**2+(p.z-goal.z)**2;
+      if(d<best){best=d;start=j;}
+    }
+    dist.fill(-1);
+    if(start<0)return;
+    queue[0]=start;dist[start]=0;
+    let tail=1;
+    for(let h=0;h<tail;h++){
+      const j=queue[h];
+      for(let d=0;d<4;d++) if(edges[j]&(1<<d)){
+        const k=j+directions[d];
+        if(dist[k]<0){dist[k]=dist[j]+1;queue[tail++]=k;}
+      }
+    }
+  }
+  function steer(sheep,goal,player,now,recall) {
+    const p=sheep.position,data=sheep.userData;
+    // A circle of fixed radius cannot fit thirty bodies. Use two rings,
+    // with room for short detours at the shoreline and map boundaries.
+    if(data.hop && distance(data.hop,p)>16 && now<data.replan) return data.hop;
+    if(!data.hop && now<data.replan && !data.stuckTime) return goal;
+    data.hop=null;
+    data.replan=now+290+data.phase%1*90;
+    const far=distance(player,p)>220;
+    if(!far && !recall && !data.stuckTime) return goal;
+    if(clear(p,goal,20))return goal;
+    flood(player,now);
+    const center=key(p.x,p.z);
+    let best=Infinity;
+    for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
+      const j=center+z*size+x, candidate=points[j];
+      if(!candidate || dist[j]<0)continue;
+      const gap=distance(p,candidate);
+      if(gap>167 || (gap<19 && dist[j]))continue;
+      const score=dist[j]*step+gap*.73+distance(candidate,player)*.08;
+      if(score>=best || !clear(p,candidate,18)) continue;
+      best=score;data.hop=candidate;
+    }
+    return data.hop||goal;
+  }
+  return {build,steer,closed};
+}
+export function gather(index,count){
+  const outer=count>11 && index>=10;
+  const ring=outer?count-10:Math.min(10,count);
+  const angle=(index-(outer?10:0))*Math.PI*2/ring;
+  const radius=outer?Math.max(173,ring*10.6):Math.max(83,ring*10.6);
+  return {x:radius*Math.sin(angle),z:radius*Math.cos(angle)};
+}
+export function pasture(x,z,trees,day){
+  const lane=Math.abs(z)>2930 && Math.abs(x-road(z))<105;
+  const valley=Math.min(Math.abs(x-kidron(z)),Math.abs(x-central(z)))<165;
+  const grass=(x< -1570 && x> -2850 && z<1850 && z> -1800) ||
+    (valley && !cropAt(x,z));
+  const shade=trees?.some(p=>(p.x-x)**2+(p.z-z)**2<85**2);
+  const desert=x>1670 && z>1300;
+  return {pace:lane?1.13:1,cohesion:lane ? .28:valley?1.16:1,grass,
+    thirst:!day?1:shade ? .76:desert?1.23:grass ? .92:1};
+}
+export function slopePace(p,dx,dz,length) {
+  const rise=ground(p.x+dx*32/length,p.z+dz*32/length)-ground(p.x,p.z);
+  return 1-Math.min(.36,Math.max(0,rise)*.021);
+}

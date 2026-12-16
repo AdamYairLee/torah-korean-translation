@@ -31,6 +31,7 @@ function channels(x,z){
   return [abs(x-kidron(z)),tyro,hinnom(x,z)];
 }
 export function district(x,z) {
+  if(nearCave(x,z,64)) return "실완 동굴";
   if(Math.hypot(x-spring.x,z-spring.z)<240) return "기혼 샘";
   if(Math.hypot(x-pool.x,z-pool.z)<275) return "쉴로악흐";
   const [k,t,h]=channels(x,z);
@@ -41,8 +42,21 @@ export function district(x,z) {
   if(x<central(z) && x>-3140 && z<2660) return "서쪽 언덕";
   return "예루샬라임 주변 광야";
 }
+// The Silwan slope is on the eastern bank, looking west over the valley.
+export const caves=[{x:1780,z:1300,y:70},{x:1570,z:1930,y:2},{x:1430,z:2520,y:-32}];
+export function nearCave(x,z,pad=0) {
+  return caves.some(c=>abs(x-c.x)<181+pad && abs(z-c.z)<163+pad);
+}
+export const inCourt=(x,z,pad=0)=>abs(x-70)<=656+pad && abs(z+2050)<=526+pad;
+export const cropRuns=[[-1000,-360],[1270,1730],[1800,2250]];
+export function cropAt(x,z) {
+  const band=cropRuns.findIndex(([a,b])=>a<=z && z<=b);
+  if(band<0) return 0;
+  const d=kidron(z)-x;
+  return d>44 && d<183 ? 1+band%2 : 0;
+}
 export function reserved(x,z,r=0) {
-  return (abs(z)>2860 && abs(x-road(z))<270+r) ||
+  return inCourt(x,z,r) || nearCave(x,z,r) || cropAt(x,z)>0 || (abs(z)>2860 && abs(x-road(z))<270+r) ||
     Math.hypot(x-spring.x,z-spring.z)<216+r ||
     Math.hypot(x-pool.x,z-pool.z)<285+r;
 }
@@ -93,6 +107,11 @@ function elevation(x,z) {
   y=mix(37,y,s(Math.hypot(x-spring.x,z-spring.z),174,395));
   // Level the trading area, gate landing and pen without flattening the ravine.
   y=mix(29,y,s(Math.hypot(Math.max(0,abs(x-40)-290),Math.max(0,abs(z-2990)-242)),20,260));
+  for(const cave of caves) {
+    const dx=x-cave.x;
+    const margin=Math.hypot(Math.max(0,abs(dx)-138),Math.max(0,abs(z-cave.z)-107));
+    y=mix(cave.y,y,s(margin,20,203));
+  }
   return y;
 }
 // Use exactly the same diagonals as PlaneGeometry. No expensive procedural
@@ -122,6 +141,10 @@ export function surfaceTint(color,x,z) {
   color.lerp(shale,.47*s(steep,.22,.78));
   color.lerp(lichen,moisture*(.47+grain*.13)).lerp(dry,.72*(1-s(wash,5,56)));
   color.multiplyScalar(1+.06*grain+.065*sin(.18*ground(x,z)+.003*z)*s(steep,.24,.72));
+  const crop=cropAt(x,z);
+  if(crop) color.lerp(crop===1?dust:lichen,.46).multiplyScalar(.84+.12*sin(x*.1));
+  for(const c of caves) if(abs(z-c.z)<140 && x>c.x-150 && x<c.x+142)
+    color.multiplyScalar(1-.85*s(x-c.x,-150,45)*(1-s(abs(z-c.z),75,140)));
   if(abs(z)>2630){
     const d=abs(x-road(z)),blend=s(abs(z),2630,2900);
     color.lerp(dust,blend*(1-s(d,71,124+grain*11))*.93);
@@ -248,25 +271,31 @@ export function addMarkers(scene,collide,i18n) {
     const y=ground(m.x,m.z);
     monument.position.set(m.x,y,m.z);
     monument.name=m.lines.map(key=>i18n?.tr(key)??key).join(" · ");
-    const block=(width,height,depth,up)=>{
-      const piece=new T.Mesh(new T.BoxGeometry(width,height,depth),stone);
-      piece.position.y=up;
-      monument.add(piece);
-    };
-    block(168,68,78,-20);
-    block(145,138,49,80);
-    block(158,12,58,151);
+    // Uneven, chipped standing limestone with a shallow dressed front.
+    const rock=new T.DodecahedronGeometry(1,1);
+    const p=rock.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+      const wear=1+.081*sin(x*7+y*8+z*6)+.04*sin(y*19);
+      p.setXYZ(j,Math.sign(x)*Math.pow(abs(x),.58)*84*wear+y*10,
+        Math.sign(y)*Math.pow(abs(y),.72)*103+61+x*10,
+        clamp(z*53*wear,-35,35));
+    }
+    rock.computeVertexNormals();
+    monument.add(new T.Mesh(rock,stone));
     const canvas=document.createElement("canvas");
     canvas.width=canvas.height=512;
     const g=canvas.getContext("2d");
     g.direction=i18n?.getLanguage?.()==="he"?"rtl":"ltr";
-    g.fillStyle="#e1c290"; g.fillRect(0,0,512,512);
+    g.clearRect(0,0,512,512);
     for(let j=0;j<2200;j++) {
+      const u=(j*193)%512,v=(j*j*11+j*53)%511;
+      if((u-256)**2+(v-256)**2>230**2) continue;
       g.fillStyle=j%2?"#9f795327":"#fff0c333";
-      g.fillRect((j*193)%512,(j*j*11+j*53)%511,3+j%6,3);
+      g.fillRect(u,v,3+j%6,3);
     }
     g.strokeStyle="#734d33";g.lineWidth=6;
-    g.strokeRect(11,11,490,490);g.strokeRect(23,23,466,466);
+    g.shadowColor="#ffecb3";g.shadowOffsetY=4;g.shadowBlur=2;
     g.fillStyle="#51351f";g.textAlign="center";
     g.beginPath();g.moveTo(256,53);g.lineTo(341,142);g.lineTo(256,109);
     g.lineTo(171,142);g.closePath();g.fill();
@@ -274,9 +303,9 @@ export function addMarkers(scene,collide,i18n) {
     m.lines.forEach((key,j)=>g.fillText(i18n?.tr(key)??key,256,m.lines.length===1?322:265+129*j,423));
     const texture=new T.CanvasTexture(canvas);
     texture.colorSpace=T.SRGBColorSpace;
-    const face=new T.Mesh(new T.PlaneGeometry(142,130),
-      new T.MeshBasicMaterial({map:texture,toneMapped:false}));
-    face.position.set(0,80,-m.side*25.3);
+    const face=new T.Mesh(new T.PlaneGeometry(128,112),
+      new T.MeshBasicMaterial({map:texture,toneMapped:false,transparent:true,depthWrite:false}));
+    face.position.set(0,65,-m.side*35.6);
     if(m.side>0) face.rotation.y=Math.PI;
     monument.add(face);
     scene.add(monument);
@@ -290,7 +319,7 @@ export function addOutcrops(scene,inside) {
   const dummy=new T.Object3D();
   for(let j=0;j<1760;j++) {
     const x=3520*sin(j*214.57),z=3470*cos(j*43.118);
-    if(inside(x,z,200)||reserved(x,z,95)) continue;
+    if(inCourt(x,z,140)||inside(x,z,200)||reserved(x,z,95)) continue;
     const dx=ground(x+25,z)-ground(x-25,z),dz=ground(x,z+25)-ground(x,z-25);
     if(Math.hypot(dx,dz)<22) continue;
     dummy.rotation.y=Math.atan2(dx,dz);

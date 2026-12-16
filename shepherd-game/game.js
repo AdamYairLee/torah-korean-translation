@@ -1,11 +1,14 @@
-import * as geo from "./geography.js?v=2.6.0";
-import { installAtmosphere } from "./atmosphere.js?v=2.6.0";
+import {flockLevel,streets} from "./soundscape.js?v=2.7.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.7.0";
+import {buildCaves,buildGrain,dressPen} from "./landscape.js?v=2.7.0";
+import * as geo from "./geography.js?v=2.7.0";
+import { installAtmosphere } from "./atmosphere.js?v=2.7.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.6.0";
+import { createDavidModel } from "./davidModel.js?v=2.7.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -640,12 +643,7 @@ const Lt = {
   mission: new Audio("./assets/audio/mission.wav"),
   danger: new Audio("./assets/audio/danger.wav"),
   staff: new Audio("./assets/audio/staff.wav"),
-  sheep: [
-    new Audio("./assets/audio/sheep1.mp3"),
-    new Audio("./assets/audio/sheep2.mp3"),
-    new Audio("./assets/audio/sheep3.mp3"),
-    new Audio("./assets/audio/sheep4.mp3"),
-  ],
+  sheep: Array.from({length:6},(_,j)=>new Audio("./assets/audio/flock"+(j+1)+".mp3")),
 };
 Lt.sheep.forEach((audio) => {
   audio.preload = "auto";
@@ -657,6 +655,34 @@ Lt.sheep.forEach((audio) => {
   });
 });
 let currentSheepBleatAudio = null;
+let flockVolume=1;
+const bleatGains=new WeakMap();
+function setBleatVolume(audio,volume){
+  // Some mobile browsers ignore HTMLMediaElement.volume. Route the track
+  // through a gain node where possible, keeping one source per recording.
+  if(m?.state==="running" && m.createMediaElementSource && !bleatGains.has(audio)){
+    try {
+      const gain=m.createGain();
+      gain.connect(m.destination);
+      m.createMediaElementSource(audio).connect(gain);
+      bleatGains.set(audio,gain);
+      audio.volume=1;
+    } catch { bleatGains.set(audio,null); }
+  }
+  const node=bleatGains.get(audio);
+  if(node) node.gain.value=volume;
+  else audio.volume=volume;
+  audio.muted=volume<=0;
+}
+function updateSceneAudio(delta) {
+  const p=mt.player?.position;
+  if(!p)return;
+  const inside=playerInCity(0);
+  const target=flockLevel(p,inside,citySheepWaitingForPickup);
+  flockVolume=target===0?0:flockVolume+(target-flockVolume)*(1-Math.exp(-8*delta));
+  if(currentSheepBleatAudio) setBleatVolume(currentSheepBleatAudio,y ? .55*v*flockVolume : 0);
+  streets(m,M,mt,inside && !isInsideTempleCourt(p.x,p.z),mt.darkness>.5,y&&v>0);
+}
 function Ct() {
   const t = y ? v : 0;
   (Lt.wind.volume = 0.45 * t),
@@ -666,11 +692,12 @@ function Ct() {
     (Lt.mission.volume = 0.85 * t),
     (Lt.danger.volume = 0.92 * t),
     (Lt.staff.volume = 0.7 * t),
-    Lt.sheep.forEach((e) => (e.volume = 0.55 * t));
+    Lt.sheep.forEach(audio=>setBleatVolume(audio,.55*t*flockVolume));
 }
 function kt(t) {
   if (!y) return;
   if ("sheep" === t) {
+    if(!mt.sheep.length || flockVolume<.005) return;
     const playAvailableBleat = (attempt = 0) => {
       try {
         currentSheepBleatAudio &&
@@ -682,8 +709,11 @@ function kt(t) {
         if (!available.length || attempt >= Lt.sheep.length) return;
         const audio = available[Math.floor(Math.random() * available.length)];
         currentSheepBleatAudio = audio;
+        setBleatVolume(audio,.55*v*flockVolume);
+        audio.playbackRate=.95+.1*Math.random();
         audio.currentTime = 0;
-        audio.play().catch(() => {
+        audio.play().catch((error) => {
+          if(error?.name==="AbortError" || currentSheepBleatAudio!==audio)return;
           audio.dataset.unavailable = "1";
           playAvailableBleat(attempt + 1);
         });
@@ -723,7 +753,7 @@ function Rt() {
   if (!t) return;
   (m = new t()),
     (M = m.createGain()),
-    (M.gain.value = y ? Math.max(0.12, v) : 0),
+    (M.gain.value = y ? v : 0),
     M.connect(m.destination);
   const e = 2 * m.sampleRate,
     o = m.createBuffer(1, e, m.sampleRate),
@@ -745,7 +775,7 @@ function Vt(t) {
     M &&
     (M.gain.cancelScheduledValues(m.currentTime),
     M.gain.linearRampToValueAtTime(
-      t ? Math.max(0.12, v) : 0,
+      t ? v : 0,
       m.currentTime + 0.15,
     ));
 }
@@ -1401,7 +1431,7 @@ async function runGameStartup(e) {
                 for (let n = 0; n < 140; n++) {
                   const s = 7180 * (e() - 0.5),
                     a = 7180 * (e() - 0.5);
-                  if (geo.reserved(s, a, 40) || Kt(s, a, 110) || he(s, a) > 0.62) continue;
+                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 110) || he(s, a) > 0.62) continue;
                   const r = new t.Mesh(
                     new t.CircleGeometry(9 + 31 * e(), 5 + Math.floor(3 * e())),
                     o[n % o.length],
@@ -1420,7 +1450,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 640; o++) {
                   const s = 7100 * (e() - 0.5),
                     a = 7100 * (e() - 0.5);
-                  if (geo.reserved(s, a, 40) || Kt(s, a, 90) || he(s, a) > 0.74) continue;
+                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 90) || he(s, a) > 0.74) continue;
                   const r = 2.2 + 9.5 * e(),
                     c = r > 8 ? 1 : 0,
                     l = new t.Mesh(
@@ -1445,7 +1475,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 115; o++) {
                   const s = 6700 * (e() - 0.5),
                     a = 6700 * (e() - 0.5);
-                  if (geo.reserved(s, a, 40) || Kt(s, a, 220) || he(s, a) > 0.55) continue;
+                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 220) || he(s, a) > 0.55) continue;
                   const r = new t.Group(),
                     c = 3 + Math.floor(5 * e());
                   for (let s = 0; s < c; s++) {
@@ -1481,7 +1511,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 520; o++) {
                   const n = 6980 * (e() - 0.5),
                     a = 6980 * (e() - 0.5);
-                  if (geo.reserved(n, a, 40) || Kt(n, a, 150) || he(n, a) > 0.5) continue;
+                  if ((isInsideTempleCourt(n, a,110) || geo.reserved(n, a, 40)) || Kt(n, a, 150) || he(n, a) > 0.5) continue;
                   const r = Math.exp(
                       -((n - 1030 - 70 * Math.sin(0.00125 * (a + 180))) ** 2) /
                         24e4,
@@ -1511,7 +1541,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 190; o++) {
                   const n = 6900 * (e() - 0.5),
                     s = 6900 * (e() - 0.5);
-                  if (geo.reserved(n, s, 40) || Kt(n, s, 180) || he(n, s) > 0.42) continue;
+                  if ((isInsideTempleCourt(n, s,110) || geo.reserved(n, s, 40)) || Kt(n, s, 180) || he(n, s) > 0.42) continue;
                   const r = new t.Group(),
                     c = 4 + Math.floor(5 * e());
                   for (let n = 0; n < c; n++) {
@@ -1922,7 +1952,8 @@ async function runGameStartup(e) {
                     mt.terrain.geometry.computeVertexNormals();
                     mt.terrain.geometry.computeBoundingSphere();
                   }
-                  const templeMarble = new t.MeshToonMaterial({
+                  const templeMarble = mt.courtMarble = new t.MeshToonMaterial({
+                    emissive: 0x010101,
                     color: 15790320,
                   });
                   // The temple court is now cut directly into the summit terrain.
@@ -2100,7 +2131,7 @@ async function runGameStartup(e) {
                     980,
                     1.45,
                   );
-                  templeNightLight.position.set(-170, d + 255, 0);
+                  templeNightLight.position.set(90, d + 345, 0);
                   templeNightLight.castShadow = false;
                   r.add(templeNightLight);
                   mt.templeNightLight = templeNightLight;
@@ -2198,7 +2229,7 @@ async function runGameStartup(e) {
             for (let n = 0; n < 300; n++) {
               const s = (e() - 0.5) * X * 0.9,
                 a = (e() - 0.5) * X * 0.9;
-              if (geo.reserved(s,a,30) || Yt(s, a, 80)) continue;
+              if ((isInsideTempleCourt(s,a,110) || geo.reserved(s,a,30)) || Yt(s, a, 80)) continue;
               const r = 4 + 16 * e(),
                 c = new t.Mesh(new t.DodecahedronGeometry(r, 0), ge(o[n % 4]));
               c.scale.set(0.8 + 0.9 * e(), 0.45 + 0.55 * e(), 0.7 + 1.1 * e()),
@@ -2212,9 +2243,7 @@ async function runGameStartup(e) {
                 // Buildings, walls and trees retain collision, but open ground stays traversable.
               }
             batchJerusalemStaticGeometry(mt.wilderness,true);
-            oe(1550, 900, 1.05),
-              oe(1900, 250, 0.9),
-              oe(-1750, 850, 0.8),
+            oe(-1750, 850, 0.8),
               (function () {
                 const { x: e, z: o, r: n } = ft,
                   s = new t.Group(),
@@ -2425,7 +2454,7 @@ async function runGameStartup(e) {
                   }),
                 );
                 (m.position.y = 115), d.add(m);
-                const f = new t.PointLight(16753212, 0, 520, 1.2);
+                const f = new t.Object3D();
                 (f.position.y = 110),
                   (f.castShadow = !1),
                   d.add(f),
@@ -2637,6 +2666,15 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
   geo.tileGround(mt.terrain);
+  mt.guide=createGuide(isSheepBlockedAt);
+  mt.guide.build();
+  mt.torchPool=Array.from({length:lightingPerformance.maxLocalPointLights},()=>{
+    const light=new t.PointLight(0xffae61,0,430,1.25);
+    i.add(light);
+    return light;
+  });
+  mt.handLight = new t.PointLight(0xffb667,0,510,1.15);
+  i.add(mt.handLight);
   if (e) no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
@@ -2674,7 +2712,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.6.0",
+  Wt = "2.7.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3011,7 +3049,7 @@ function movePlayerWithSweptCollision(player, delta) {
 // Pull the camera in when a solid stands between it and David.
 // Reuse collision buckets instead of raycasting the whole residential mesh.
 function shortenCameraBoom(pivot,end) {
-  if (!insideCityPerimeter(pivot.x,pivot.z) && !aboveCityWall(pivot)) return;
+  if (!insideCityPerimeter(pivot.x,pivot.z) && !aboveCityWall(pivot) && !geo.nearCave(pivot.x,pivot.z,300)) return;
   if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
   const count=Math.ceil(pivot.distanceTo(end)/12);
   const point=new t.Vector3();
@@ -3019,7 +3057,7 @@ function shortenCameraBoom(pivot,end) {
     point.lerpVectors(pivot,end,j/count);
     const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
     const bucket=collisionGrid.get(cell);
-    if (bucket?.some(c=>playerPlatforms.has(c.type) && colliderBlocksPoint(c,point,4,4))) {
+    if (bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave") && colliderBlocksPoint(c,point,4,4))) {
       end.lerp(pivot,1-(j-1)/count);
       break;
     }
@@ -3463,7 +3501,7 @@ function Qt(t) {
   o.textContent = window.ShepherdI18n?.tr?.(t) || t;
   o.classList.add("show");
   clearTimeout(Qt.timer);
-  Qt.timer = setTimeout(() => o.classList.remove("show"), 2500);
+  Qt.timer = setTimeout(() => o.classList.remove("show"), 4500);
 }
 function $t(e, o) {
   return geo.ground(e, o);
@@ -3687,6 +3725,7 @@ function ce() {
       )),
       updateCampStoneGrounding(),
       updateCampPropGrounding());
+  if (mt.guide) mt.guideDirty=true;
   mt.sheep.forEach((sheep) => {
     sheep.userData.campArrivalCycle = -1;
   });
@@ -3798,6 +3837,12 @@ function updateCampStoneGrounding() {
     x: camp.position.x + localX * cosYaw + localZ * sinYaw,
     z: camp.position.z - localX * sinYaw + localZ * cosYaw,
   });
+  const palm=camp.userData.groundAnchors?.[2]?.[0];
+  if (palm) {
+    const tree=worldPoint(palm.position.x,palm.position.z);
+    palm.visible=geo.district(tree.x,tree.z)!=="올리브산";
+    camp.userData.campTreeLocal=palm.visible?palm.position.clone():null;
+  }
   // The fire circle is horizontal in local X/Y before its -90 degree
   // rotation. Match each vertex to the hillside, including its inner edge.
   const ring = mt.goal?.geometry;
@@ -4323,13 +4368,17 @@ function createSouthernJerusalemUpgrade() {
           0,
           1,
         );
-        const x = t.MathUtils.lerp(roadStart[0], roadEnd[0], amount);
-        const z = t.MathUtils.lerp(roadStart[1], roadEnd[1], amount);
+        const dx=roadEnd[0]-roadStart[0],dz=roadEnd[1]-roadStart[1];
+        const edge=(road.index%2 ? 1 : -1)*Math.max(22,road.width*.5)/Math.max(1,Math.hypot(dx,dz));
+        const x = roadStart[0]+amount*dx-dz*edge;
+        const z = roadStart[1]+amount*dz+dx*edge;
+        if (amount<.06 || amount>.94 || isInsideTempleCourt(x,z,80) ||
+            (Math.abs(x)<180 && Math.abs(z)>2360)) continue;
         const probe = new t.Vector3(x, te(x, z) + 48, z);
         if (
           jt(probe, 11) ||
           acceptedTorchPositions.some(
-            (other) => Math.hypot(other.x - x, other.z - z) < 175,
+            (other) => Math.hypot(other.x - x, other.z - z) < 310,
           )
         )
           continue;
@@ -4418,7 +4467,7 @@ function fe(e, o, n, s, a, i = 0) {
     }),
     p = new t.Mesh(new t.ConeGeometry(9, 27, 9), d);
   (p.position.y = 112), r.add(p);
-  const u = new t.PointLight(16752954, 0, 430, 1.25);
+  const u = new t.Object3D();
   return (
     (u.position.y = 108),
     r.add(u),
@@ -4956,7 +5005,7 @@ function De() {
           }),
           s = new t.Mesh(new t.ConeGeometry(8.5, 28, 9), n);
         (s.position.y = 18), o.add(s);
-        const a = new t.PointLight(0xffb667, 0, 510, 1.15);
+        const a = new t.Object3D();
         (a.position.y = 16),
           o.add(a),
           (o.userData = { flame: s, glow: a, phase: 6.28 * Math.random() }),
@@ -5063,6 +5112,7 @@ function Se(e) {
   );
 }
 function be(e, o, n) {
+  if (geo.inCourt(o,n,28)) return;
   const s = {
       "거친 돌": 7101513,
       "둥근 돌": 8945784,
@@ -6485,25 +6535,25 @@ function createMountOfOlivesGrove() {
       const random = ee(118611);
       // Desktop trees have a much denser mesh. Subdivide the long rows so
       // walking up to one tree does not promote an entire hillside.
-      const columns = n ? 1 : 3;
+      const columns = n ? 3 : 5;
       const zones = Array.from({ length: 8*columns }, () => []);
       let attempts = 0;
-      const treeTarget = n ? 64 : 88;
+      const treeTarget = n ? 132 : 176;
       while (zones.reduce((sum, zone) => sum + zone.length, 0) < treeTarget && attempts++ < 1800) {
         // Bias the distribution toward the western and central slopes rather
         // than stacking rows on the far-eastern summit.
-        const westBiased = random() < 0.62;
+        const westBiased = random() < 0.42;
         const x = westBiased
           ? 1460 + 780 * Math.pow(random(), 0.82)
-          : 2180 + 760 * random();
-        const z = -1900 + 3800 * random();
+          : 2180 + 1150 * random();
+        const z = -2920 + 5050 * random();
         const kidronCenter = geo.kidron(z);
         // Keep the Kidron floor completely treeless. A few trees begin only on
         // the rising route and western foot of the Mount of Olives.
-        if (x < kidronCenter + 300) continue;
+        if (x < kidronCenter + 300 || geo.nearCave(x,z,95)) continue;
         if (he(x, z, 34) > 0.57 || Kt(x, z, 70) || zt(x, z, 80)) continue;
-        const zone = Math.min(7, Math.max(0, Math.floor((z + 1900) / 475)));
-        const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)/500)));
+        const zone = Math.min(7, Math.max(0, Math.floor((z + 2920) / 635)));
+        const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)*columns/1900)));
         zones[zone*columns+column].push({
           x,
           z,
@@ -6511,6 +6561,7 @@ function createMountOfOlivesGrove() {
           rotation: random() * Math.PI * 2,
         });
       }
+      mt.olivePositions=zones.flat();
       const grove = new t.Group();
       grove.name = "MountOfOlivesGrove";
       const dummy = new t.Object3D();
@@ -6614,6 +6665,8 @@ function createDistantMountainHorizon() {
   i.add(mt.distantMountains);
   geo.addMarkers(i, Ot, window.ShepherdI18n);
   geo.addOutcrops(i, Yt);
+  buildCaves(i,Ot);
+  mt.grainFields=buildGrain(i,IS_MOBILE_DEVICE,ee(7829));
 }
 function applyBanditModel(enemy) {
   if (enemy.userData.banditModelAttachStarted) return;
@@ -6989,7 +7042,7 @@ function chooseKohenWaypoint(kohen) {
     distance: Math.hypot(node.x - kohen.position.x, node.z - kohen.position.z) }))
     .sort((a, b) => a.distance - b.distance);
   const anchor = anchors.find(({ node }) =>
-    isKohenSegmentClear(kohen, kohen.position, node));
+    kohenZone(node)===kohen.userData.zone && isKohenSegmentClear(kohen, kohen.position, node));
   if (!anchor) { kohen.userData.route = []; return; }
   const previous = new Array(nodes.length).fill(-1);
   const distance = new Array(nodes.length).fill(Infinity);
@@ -6998,7 +7051,7 @@ function chooseKohenWaypoint(kohen) {
   for (let head = 0; head < queue.length; head++) {
     const index = queue[head];
     for (const next of nodes[index].edges) {
-      if (distance[next] !== Infinity) continue;
+      if (distance[next] !== Infinity || kohenZone(nodes[next])!==kohen.userData.zone) continue;
       previous[next] = index;
       distance[next] = distance[index] + 1;
       queue.push(next);
@@ -7063,14 +7116,23 @@ function updateProceduralKohenWalk(kohen, moving, delta, visible) {
   setX("Spine01", moving ? Math.sin(phase * 0.5) * 0.025 : 0);
 }
 function ensureKohen() {
-  if (!i || !dt || mt.kohen?.parent) return;
+  if (!i || !dt || mt.kohanim?.[0]?.parent) return;
+  mt.kohanim=[];
+  for (let zone=0;zone<3;zone++) createKohen(zone);
+  mt.kohen=mt.kohanim[0];
+}
+function kohenZone(point) {
+  return point.z < -2300 ? 1 : point.z > -1960 ? 2 : 0;
+}
+function createKohen(zone) {
   const kohen = new t.Group();
   kohen.name = "TempleCourtKohen";
-  const startX = dt.courtXMin + 165;
-  const startZ = dt.courtZMax - 165;
+  kohen.userData.zone=zone;
+  const startX = [530,30,-70][zone];
+  const startZ = [-2060,-2460,-1760][zone];
   kohen.position.set(startX, te(startX, startZ), startZ);
   kohen.userData = {
-    isKohen: true,
+    isKohen: true, zone,
     bodyHeight: 106,
     collisionRadius: 20,
     maxStepUp: 10,
@@ -7091,9 +7153,9 @@ function ensureKohen() {
     animationAccumulator: 0,
   };
   i.add(kohen);
-  mt.kohen = kohen;
+  mt.kohanim.push(kohen);
   if (!isKohenPatrolPointClear(startX, startZ)) {
-    const nearest = buildKohenPatrolGraph(kohen).nodes.slice().sort((a, b) =>
+    const nearest = buildKohenPatrolGraph(kohen).nodes.filter(p=>kohenZone(p)===zone).sort((a, b) =>
       Math.hypot(a.x - startX, a.z - startZ) - Math.hypot(b.x - startX, b.z - startZ))[0];
     if (nearest) {
       kohen.position.set(nearest.x, te(nearest.x, nearest.z), nearest.z);
@@ -7102,7 +7164,7 @@ function ensureKohen() {
   }
   chooseKohenWaypoint(kohen);
   loadKohenModel().then((template) => {
-    if (!kohen.parent || mt.kohen !== kohen) return;
+    if (!kohen.parent || mt.kohanim?.[zone] !== kohen) return;
     const model = cloneSkinnedModel(template);
     model.name = "KohenOptimizedModel";
     model.updateMatrixWorld(true);
@@ -7125,7 +7187,9 @@ function ensureKohen() {
 }
 function updateKohen(delta) {
   ensureKohen();
-  const kohen = mt.kohen;
+  for (const priest of mt.kohanim || []) updatePriest(priest,delta);
+}
+function updatePriest(kohen,delta) {
   if (!kohen?.parent || !dt) return;
   kohen.userData.phase += delta;
   let target = kohen.userData.route?.[kohen.userData.routeIndex];
@@ -7148,7 +7212,7 @@ function updateKohen(delta) {
   if (model) model.visible = renderKohen;
   if (distance > 7) {
     updateProceduralKohenWalk(kohen, true, delta, renderKohen);
-    const step = Math.min(distance, 35 * delta);
+    const step = Math.min(distance, (35 + kohen.userData.zone*2) * delta);
     const beforeX = kohen.position.x;
     const beforeZ = kohen.position.z;
     if (moveNpcWithSweptCollision(kohen, Math.atan2(dx, dz), step) &&
@@ -8136,7 +8200,7 @@ function Te() {
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
   specialSlingAttack.active && finishSpecialSlingAttack();
-  [mt.player, mt.sheepShop, mt.southGateGuard, mt.kohen, ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
+  [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
     .forEach((t) => i.remove(t)),
     (mt.sheep = []),
@@ -8146,6 +8210,7 @@ function Te() {
     (mt.projectiles = []),
     (mt.southGateGuard = null),
     (mt.kohen = null),
+    (mt.kohanim = []),
     (mt.cityCitizens = []),
     (cityCitizenSchedulePhase = null),
     (kohenPatrolGraph = null),
@@ -8444,13 +8509,13 @@ function beltKey(event) {
     return true;
   }
   if (!S||b||specialSlingAttack.active||event.ctrlKey||event.metaKey||event.altKey||
-      !["Tab","KeyE","KeyF"].includes(key)) return false;
+      !["Tab","KeyQ","KeyE","KeyF"].includes(key)) return false;
   event.preventDefault();
   if (!event.repeat) {
     if (key==="KeyF") openMarket();
     else if (key==="KeyE") ct=true;
     else {
-      selectBelt(belt[(belt.indexOf(L)+1)%belt.length]);
+      selectBelt(belt[(belt.indexOf(L)+belt.length+(key==="Tab"?-1:1))%belt.length]);
       const preview=e("#beltPreview");
       [...preview.children].forEach((node,index)=>node.classList.toggle("current",belt[index]===L));
       preview.classList.remove("hidden");
@@ -8611,6 +8676,16 @@ function parkSheepAtJerusalemHold(sheep, index) {
   sheep.position.set(slot.x, te(slot.x, slot.z) + 1, slot.z);
   sheep.userData.lastPos.copy(sheep.position);
 }
+function releaseForCall() {
+  if (!citySheepWaitingForPickup || playerInCity(0) || nightWatch.active) return;
+  citySheepWaitingForPickup=false;
+  for(const sheep of mt.sheep){
+    const d=sheep.userData;
+    d.safeHold=d.cityGateHold=false;
+    d.jerusalemHoldSlot=d.hop=null;
+    d.replan=0;
+  }
+}
 function updateJerusalemSheepHold() {
   const player = mt.player;
   if (!player) return;
@@ -8694,15 +8769,7 @@ function createSheepShop() {
   if (mt.sheepShop) return mt.sheepShop;
   const shop = new t.Group();
   shop.position.set(230, te(230, 3190) + 1, 3190);
-  const mat = ge(11776947), dark = ge(6049085);
-  const canopy = new t.Mesh(new t.ConeGeometry(92, 48, 4), mat);
-  canopy.position.y = 92; canopy.rotation.y = Math.PI / 4; shop.add(canopy);
-  for (const x of [-58,58]) for (const zc of [-48,48]) {
-    const post = new t.Mesh(new t.CylinderGeometry(4,5,92,6), dark);
-    post.position.set(x,44,zc); shop.add(post);
-  }
-  const pen = new t.Mesh(new t.BoxGeometry(150,5,120), dark);
-  pen.position.y=3; shop.add(pen);
+  dressPen(shop);
   // Replace the temporary white marker with two small copies of the supplied
   // sheep graphic. Geometry and materials are shared with the flock model.
   loadSheepModel().then((template) => {
@@ -8766,7 +8833,7 @@ function updateRockRespawns(now) {
   for (let tries=0; tries<100 && made<4; tries++) {
     const angle=Math.random()*Math.PI*2, dist=850+Math.random()*1800;
     const x=mt.player.position.x+Math.sin(angle)*dist, zc=mt.player.position.z+Math.cos(angle)*dist;
-    if (Math.abs(x)>3300 || Math.abs(zc)>3300 || jt(new t.Vector3(x,te(x,zc)+4,zc),16) || he(x,zc)>0.5) continue;
+    if (isInsideTempleCourt(x,zc,28) || Math.abs(x)>3300 || Math.abs(zc)>3300 || jt(new t.Vector3(x,te(x,zc)+4,zc),16) || he(x,zc)>0.5) continue;
     be(qualities[Math.floor(Math.random()*qualities.length)],x,zc); made++;
   }
 }
@@ -9428,16 +9495,17 @@ document.addEventListener(
           (N = !0),
         "KeyZ" === t.code && S && !b && !t.repeat)
       ) {
+        releaseForCall();
         const t = performance.now();
         mt.sheep.forEach((e, o) => {
-          const n = (o / mt.sheep.length) * Math.PI * 2;
+          if(e.userData.safeHold)return;
+          const slot = gather(o,mt.sheep.length);
           e.userData.target.set(
-            mt.player.position.x + 90 * Math.sin(n),
+            mt.player.position.x + slot.x,
             0,
-            mt.player.position.z + 90 * Math.cos(n),
+            mt.player.position.z + slot.z,
           ),
-            (e.userData.recallUntil = t + 18e3),
-            (e.userData.stuckTime = 0);
+            (e.userData.recallUntil = t + 18e3);
         }),
           kt("sheep"),
           eo("양 떼 전체를 불러 모았습니다.");
@@ -9973,6 +10041,7 @@ function setupMobileControls() {
     const player = mt.player;
     if (!player) return;
     const now = performance.now();
+    releaseForCall();
     const callableSheep = mt.sheep.filter((sheep) => !sheep.userData.safeHold);
     callableSheep.forEach((sheep, index) => {
       const angle = (index / Math.max(1, callableSheep.length)) * Math.PI * 2;
@@ -9987,8 +10056,6 @@ function setupMobileControls() {
         0,
         player.position.z + 76 * Math.cos(angle),
       );
-      sheep.userData.stuckTime = 0;
-      sheep.userData.lostSince = 0;
     });
     kt("sheep");
     eo("양 떼 전체를 불러 모았습니다.");
@@ -10340,14 +10407,14 @@ function updateAdaptiveRendering(now) {
       const dx = player.x - (batch.userData.centerX || 0);
       const dz = player.z - (batch.userData.centerZ || 0);
       const distanceSq = dx * dx + dz * dz;
-      const nearRange = !n ? (consistentlySlow ? 665 : 925) :
+      const nearRange = !n ? (consistentlySlow ? 485 : 640) :
         performanceState.mobileThermalTier >= 2
-          ? 850
+          ? 450
           : consistentlySlow
-            ? 1000
+            ? 555
             : onOliveMount
-              ? 1300
-              : 1150;
+              ? 790
+              : 680;
       const farRange = !n ? 4600 :
         performanceState.mobileThermalTier >= 2
           ? 2750
@@ -10384,6 +10451,10 @@ function updateAdaptiveRendering(now) {
   }
   // Short grass and pebbles occupy only a few pixels at this range.
   const detailRange = n ? (performanceState.mobileThermalTier>=2 ? 800 : 1350) : 2100;
+  for(const field of mt.grainFields || []) {
+    const {center,radius}=field.geometry.boundingSphere;
+    field.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
+  }
   for (const patch of performanceState.wildernessCells || []) {
     const {center,radius}=patch.geometry.boundingSphere;
     patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
@@ -10453,6 +10524,7 @@ function _e(o, n) {
         : -o * 1.6),
   );
   updateAdaptiveRendering(frameNow);
+  updateSceneAudio(o);
   updateRouteChoice(frameNow);
   e("#marketPrompt").classList.toggle("hidden",!nearMarket()||at.active||specialSlingAttack.active);
   if (frameNow >= performanceState.nextAutoSaveAt) {
@@ -10545,6 +10617,8 @@ function _e(o, n) {
         v = Math.max(f, M),
         z = t.MathUtils.clamp((0.34 - l) / 0.34, 0, 1);
       mt.darkness = z;
+      const evening = s<0.25 ? 1-t.MathUtils.smoothstep(s,.063,.10) :
+        t.MathUtils.smoothstep(s,.638,.655);
       const torchUpdateDue = n * 1000 >= lightingPerformance.nextTorchUpdateAt;
       if (torchUpdateDue) {
         lightingPerformance.nextTorchUpdateAt = n * 1000 + (window.document.body.classList.contains("mobile-device") ? 180 : 100);
@@ -10567,9 +10641,17 @@ function _e(o, n) {
         torchCandidates.sort(
           (left, right) => left.userData.distanceSq - right.userData.distanceSq,
         );
-        const localLights = new Set(
-          torchCandidates.slice(0, lightingPerformance.maxLocalPointLights),
-        );
+        for (const light of mt.torchPool) light.intensity=0;
+        let lightIndex=0;
+        for (const torch of torchCandidates) {
+          const data=torch.userData;
+          const strength=data.campTorch ? Math.max(.62*evening,z) : z;
+          if(strength<.01) continue;
+          const light=mt.torchPool[lightIndex++];
+          data.glow.getWorldPosition(light.position);
+          light.intensity=(data.campTorch?410:310)*strength*(.92+.08*Math.sin(13*n+data.phase));
+          if(lightIndex===mt.torchPool.length) break;
+        }
         for (const t of mt.cityTorches || []) {
           if (!t?.userData) continue;
           if (t.userData.disabledByRoadValidation) {
@@ -10580,20 +10662,10 @@ function _e(o, n) {
             0.84 +
             0.16 * Math.sin(13 * n + t.userData.phase) +
             0.07 * Math.sin(27 * n + 2 * t.userData.phase),
-          o = t.userData.campTorch
-            ? "저녁" === a.name
-              ? Math.max(0.62, z)
-              : "밤" === a.name
-                ? Math.max(0.9, z)
-                : 0
-            : z;
+          o = t.userData.campTorch ? Math.max(.62*evening,z) : z;
         const showVisual =
           t.userData.campTorch ||
           t.userData.distanceSq <= lightingPerformance.torchVisualDistance ** 2;
-        const useRealLight = o > 0.025 && localLights.has(t);
-        t.userData.glow.visible = useRealLight;
-        (t.userData.glow.intensity =
-          useRealLight ? o * (t.userData.campTorch ? 4.5 : 3.8) * e : 0),
           (t.userData.flame.material.opacity = o * (0.78 + 0.18 * e)),
           (t.userData.flame.scale.y = 0.88 + 0.18 * e),
           (t.visible = o > 0.025 && showVisual);
@@ -10605,7 +10677,9 @@ function _e(o, n) {
             0.88 +
             0.12 * Math.sin(15 * n + t.userData.phase) +
             0.06 * Math.sin(31 * n),
-          o = ["저녁", "밤", "새벽"].includes(a.name) ? Math.max(0.78, z) : 0;
+          o = Math.max(0.78*evening, z);
+        t.userData.glow.getWorldPosition(mt.handLight.position);
+        mt.handLight.intensity=490*o*e;
         (t.userData.glow.intensity = 490 * o * e),
           (t.userData.flame.visible = !mt.updateAtmosphere),
           (t.userData.flame.material.opacity = o * (0.84 + 0.12 * e)),
@@ -10614,16 +10688,10 @@ function _e(o, n) {
       }
       if (mt.templeNightLight) {
         const playerPosition = mt.player?.position;
-        const nearTemple =
-          !!playerPosition &&
-          Math.hypot(playerPosition.x + 100, playerPosition.z + 2050) < 1180;
-        const templeDarkness =
-          ["저녁", "밤", "새벽"].includes(a.name) ? z : 0;
-        mt.templeNightLight.visible =
-          nearTemple && templeDarkness > 0.025;
-        mt.templeNightLight.intensity = mt.templeNightLight.visible
-          ? 2.75 * templeDarkness
-          : 0;
+        const distance=playerPosition ? Math.hypot(playerPosition.x-70,playerPosition.z+2050) : Infinity;
+        const fade=1-t.MathUtils.smoothstep(distance,900,1650);
+        mt.templeNightLight.intensity = 3500*z*fade;
+        mt.courtMarble.emissive.setRGB(.26*z,.235*z,.185*z);
       }
       geo.updateVista(mt.distantMountains, l, v);
       // Strong blue daylight sky.  The distant mountain meshes use their own
@@ -10654,9 +10722,10 @@ function _e(o, n) {
           );
         const needsSunShadow =
           !IS_MOBILE_DEVICE && l > 0.16 && performanceState.slowFrameFor <= 1.4;
+        h.shadow.intensity = needsSunShadow ? .77*t.MathUtils.smoothstep(l,.16,.31) : 0;
         if (lightingPerformance.sunShadowEnabled !== needsSunShadow) {
           lightingPerformance.sunShadowEnabled = needsSunShadow;
-          h.castShadow = needsSunShadow;
+          // Retain the compiled shadow layout. Freeze the map at night.
           c.shadowMap.needsUpdate = needsSunShadow;
           lightingPerformance.nextSunShadowUpdateAt = 0;
         }
@@ -11194,6 +11263,7 @@ function _e(o, n) {
     (function (e, o) {
       updateJerusalemBuildingLOD();
       updateJerusalemSheepHold(),
+        K.KeyZ && releaseForCall(),
         updateSouthGateGuard(e),
         y && !K.KeyZ && Math.random() < 0.012 * e && kt("sheep");
       if (IS_MOBILE_DEVICE) {
@@ -11208,6 +11278,7 @@ function _e(o, n) {
       }
       const n = mt.player;
       const night = Ze(ut.worldTime).name==="밤";
+      if(mt.guideDirty) {mt.guide.build();mt.guideDirty=false;}
       const spread = night ? 78 : 110;
       const activePredators = mt.enemies.filter(
         (enemy) => enemy.userData.hp > 0 && enemy.userData.type !== "bandit",
@@ -11230,6 +11301,7 @@ function _e(o, n) {
           let i = s.userData.target;
           const now = performance.now();
           if (nightWatch.active) {
+            s.userData.terrain=null;
             if (!s.userData.nightCampPosition)
               s.userData.nightCampPosition = s.position.clone();
             s.position.x = s.userData.nightCampPosition.x;
@@ -11248,19 +11320,21 @@ function _e(o, n) {
           } else if (s.userData.nightCampPosition) {
             s.userData.nightCampPosition = null;
           }
-          // While Z remains held, keep each running slot centred on David.
-          // Updating the target here lets the flock follow a moving/running
-          // player without retriggering either the notice or the bleat.
-          if (K.KeyZ && !s.userData.safeHold) {
-            const recallAngle =
-              (a / Math.max(1, mt.sheep.length)) * Math.PI * 2;
-            s.userData.target.set(
-              n.position.x + 90 * Math.sin(recallAngle),
-              0,
-              n.position.z + 90 * Math.cos(recallAngle),
-            );
-            s.userData.recallUntil = now + 250;
-            s.userData.stuckTime = 0;
+          const data=s.userData;
+          if(data.safeHold) {
+            data.terrain=null;
+            data.hop=null;data.replan=0;
+            updateRiggedAnimalAnimation(s,false,0,false);
+            return;
+          }
+          if(!data.terrain || now>=data.sampleTerrainAt) {
+            data.terrain=pasture(s.position.x,s.position.z,mt.olivePositions,!night);
+            data.sampleTerrainAt=now+390;
+          }
+          if(K.KeyZ) data.recallUntil=Math.max(data.recallUntil||0,now+5000);
+          if((K.KeyZ || data.recallUntil>now) && !(data.urgeUntil>now)){
+            const slot=gather(a,mt.sheep.length);
+            data.target.set(n.position.x+slot.x,0,n.position.z+slot.z);
           }
           let nearestPredator = null;
           let nearestPredatorDistance = Infinity;
@@ -11289,35 +11363,15 @@ function _e(o, n) {
             mobileFlockRush = false;
           }
           if (mobileFlockRush) {
-            const rushCount = Math.max(
-              1,
-              s.userData.mobileRushCount || mt.sheep.length,
-            );
-            const rushAngle =
-              ((s.userData.mobileRushSlot || 0) / rushCount) * Math.PI * 2;
-            s.userData.target.set(
-              n.position.x + 76 * Math.sin(rushAngle),
-              0,
-              n.position.z + 76 * Math.cos(rushAngle),
-            );
-            s.userData.recallUntil = now + 350;
-            s.userData.stuckTime = 0;
+            data.recallUntil=now+1500;
           }
-          // Repair sheep already embedded in the wall (including positions
-          // loaded from an older save) before any steering or flock separation.
-          if (
-            !s.userData.safeHold &&
-            isNearJerusalemWall(s.position) &&
-            Yt(s.position.x, s.position.z, 90)
-          ) {
-            const escape = findSheepWallEscape(s.position, 38);
-            if (escape) {
-              s.position.set(escape.x, te(escape.x, escape.z) + 1, escape.z);
-              s.userData.lastPos.copy(s.position);
-              s.userData.cityPath = null;
-              s.userData.stuckTime = 0;
-              s.userData.rescueAttempts = 0;
-            }
+          // Only repair pre-existing penetration. A valid sheep must walk
+          // around a bank, stall, cave or city wall even on a held recall.
+          if (isSheepBlockedAt(s.position,18)) {
+            const safe=_t(s.position.x,s.position.z,true);
+            s.position.set(safe.x,te(safe.x,safe.z)+1,safe.z);
+            data.lastPos.copy(s.position);
+            data.hop=null;
           }
           // Resolve flock overlap once per pair. Sheep keep their own physical
           // footprint instead of oscillating into the same point while idle or
@@ -11348,7 +11402,7 @@ function _e(o, n) {
               ) + 5,
               s.position.z - normalZ * correction,
             );
-            if (!isSheepBlockedAt(sCandidate, isNearJerusalemWall(s.position) ? 34 : 18)) {
+            if (!isSheepBlockedAt(sCandidate, 18)) {
               s.position.x = sCandidate.x;
               s.position.z = sCandidate.z;
             }
@@ -11363,7 +11417,7 @@ function _e(o, n) {
             if (
               !isSheepBlockedAt(
                 otherCandidate,
-                isNearJerusalemWall(other) ? 34 : 18,
+                18,
               )
             ) {
               other.position.x = otherCandidate.x;
@@ -11385,7 +11439,7 @@ function _e(o, n) {
             const calmingRate = playerDistance < 260 ? 0.56 : 0.18;
             s.userData.fear = Math.max(0, (s.userData.fear || 0) - e * calmingRate);
           }
-          if (mobileFlockRush) {
+          if (mobileFlockRush || K.KeyZ) {
             s.userData.fear = Math.max(0, (s.userData.fear || 0) - e * 3.2);
             i = s.userData.target;
           } else if ((s.userData.fear || 0) > 0.18 && !s.userData.safeHold) {
@@ -11428,72 +11482,13 @@ function _e(o, n) {
           if (0 === i.lengthSq()) {
             const t = (a / mt.sheep.length) * Math.PI * 2 + s.userData.phase;
             i = wt.set(
-              n.position.x - spread + spread * Math.sin(t),
+              n.position.x - spread + spread * data.terrain.cohesion * Math.sin(t),
               0,
-              n.position.z - spread + spread * Math.cos(t),
+              n.position.z - spread + spread * data.terrain.cohesion * Math.cos(t),
             );
           }
-          const baseGoalX = i.x;
-          const baseGoalZ = i.z;
-          const followsCityRoad =
-            !s.userData.safeHold &&
-            (Kt(s.position.x, s.position.z, -55) ||
-              playerInCity(-55));
-          if (followsCityRoad) {
-            if (jt(s.position, 22)) {
-              const clearRoadPoint = nearestClearCityRoadPoint(
-                s.position.x,
-                s.position.z,
-                28,
-              );
-              if (clearRoadPoint) {
-                s.position.x = clearRoadPoint.x;
-                s.position.z = clearRoadPoint.z;
-                s.position.y = te(clearRoadPoint.x, clearRoadPoint.z) + 1;
-                s.userData.cityPath = null;
-              }
-            }
-            const goalMoved =
-              !s.userData.cityPathGoal ||
-              Math.hypot(
-                baseGoalX - s.userData.cityPathGoal.x,
-                baseGoalZ - s.userData.cityPathGoal.z,
-              ) > 80;
-            if (
-              !s.userData.cityPath?.length ||
-              goalMoved ||
-              performance.now() > (s.userData.cityPathRefreshAt || 0)
-            ) {
-              s.userData.cityPath = makeCitySheepPath(
-                s.position.x,
-                s.position.z,
-                baseGoalX,
-                baseGoalZ,
-              );
-              s.userData.cityPathIndex = 0;
-              s.userData.cityPathGoal = { x: baseGoalX, z: baseGoalZ };
-              s.userData.cityPathRefreshAt = performance.now() + 1100;
-            }
-            while (
-              s.userData.cityPathIndex <
-                Math.max(0, s.userData.cityPath.length - 1) &&
-              Math.hypot(
-                s.position.x -
-                  s.userData.cityPath[s.userData.cityPathIndex].x,
-                s.position.z -
-                  s.userData.cityPath[s.userData.cityPathIndex].z,
-              ) < 34
-            ) {
-              s.userData.cityPathIndex++;
-            }
-            i =
-              s.userData.cityPath[s.userData.cityPathIndex] ||
-              closestPointOnCityRoad(baseGoalX, baseGoalZ) ||
-              i;
-          } else {
-            s.userData.cityPath = null;
-            s.userData.cityPathIndex = 0;
-            s.userData.cityPathGoal = null;
+          if(data.fear<=.18 || K.KeyZ || mobileFlockRush) {
+            i=mt.guide.steer(s,i,n.position,now,K.KeyZ || data.recallUntil>now);
           }
           const r = i,
             c = r.x - s.position.x,
@@ -11502,7 +11497,7 @@ function _e(o, n) {
             d = (s.userData.recallUntil || 0) > performance.now();
           const flockRunning = !!K.KeyZ || mobileFlockRush;
           if (h > 18) {
-            const o =
+            const o = data.terrain.pace*slopePace(s.position,c,l,h)*(
               flockRunning
                 ? 310
                 : (s.userData.fear || 0) > 0.18
@@ -11511,20 +11506,13 @@ function _e(o, n) {
                     ? 112
                   : d
                     ? 82
-                    : 58;
+                    : 58);
             let moveX = s.position.x;
             let moveZ = s.position.z;
             const desiredAngle = Math.atan2(l, c);
-            const turnOrder = followsCityRoad
-              ? [0, 0.28, -0.28, 0.52, -0.52, 0.82, -0.82, 1.2, -1.2]
-              : [0, 0.48, -0.48, 0.9, -0.9, 1.45, -1.45];
-            const clearance = isNearJerusalemWall(s.position)
-              ? 38
-              : followsCityRoad
-                ? 28
-                : 16;
-            const openMountain =
-              performanceState.onOliveMount && !followsCityRoad;
+            const turnOrder = [0,.42,-.42,.88,-.88,1.4,-1.4];
+            const clearance = 18;
+            const openMountain = performanceState.onOliveMount && !data.hop && !data.stuckTime;
             const shouldRefreshSteering =
               !openMountain ||
               now >= (s.userData.nextOpenGroundSteerAt || 0);
@@ -11585,50 +11573,20 @@ function _e(o, n) {
                 2 * Math.PI,
               ) - Math.PI;
             s.rotation.y += m * Math.min(1, 9 * e);
-            const f = s.position.distanceTo(s.userData.lastPos || s.position);
-            if (
-              ((s.userData.stuckTime =
-                f < 0.25 ? (s.userData.stuckTime || 0) + e : 0),
-              f > 0.8 && (s.userData.rescueAttempts = 0),
-              s.userData.stuckTime > (d ? 2.2 : 4.5))
-            ) {
-              (s.userData.rescueAttempts =
-                (s.userData.rescueAttempts || 0) + 1),
-                (s.userData.lostSince =
-                  s.userData.lostSince || performance.now()),
-                Ne();
-              const t = (a / Math.max(1, mt.sheep.length)) * Math.PI * 2,
-                cityRescue = followsCityRoad
-                  ? nearestClearCityRoadPoint(
-                      s.position.x,
-                      s.position.z,
-                      26,
-                    )
-                  : null,
-                e =
-                  cityRescue ||
-                  _t(
-                    n.position.x + 92 * Math.sin(t),
-                    n.position.z + 92 * Math.cos(t),
-                  );
-              s.userData.target.set(e.x, 0, e.z),
-                ((followsCityRoad &&
-                  s.userData.stuckTime > 1.1 &&
-                  s.userData.rescueAttempts >= 2) ||
-                  (performance.now() - s.userData.lostSince > 3e4 &&
-                    s.userData.rescueAttempts >= 6)) &&
-                  (s.position.set(e.x, te(e.x, e.z) + 1, e.z),
-                  s.userData.lastPos.copy(s.position),
-                  (s.userData.cityPath = null),
-                  (s.userData.rescueAttempts = 0),
-                  (s.userData.lostSince = 0)),
-                (s.userData.stuckTime = 0);
+            const advance=h-Math.hypot(r.x-moveX,r.z-moveZ);
+            data.stuckTime=advance<o*e*.14 ? data.stuckTime+e : 0;
+            if(data.stuckTime>.55) {
+              data.hop=null;data.replan=0;
+              data.stuckTime=0;
             }
-            s.userData.lastPos.copy(s.position);
-          } else
-            s.userData.target.lengthSq() > 0 &&
-              !s.userData.safeHold &&
-              (s.userData.target.set(0, 0, 0), (s.userData.recallUntil = 0));
+            data.lastPos.copy(s.position);
+          } else {
+            data.stuckTime=0;
+            if(!data.hop) data.target.set(0,0,0);
+            data.hop=null;
+            if(data.terrain.grass && !night && !flockRunning && data.fear<.1)
+              data.hp=Math.min(100,data.hp+.25*e);
+          }
           const p = h > 18;
           updateRiggedAnimalAnimation(
             s,
@@ -11672,7 +11630,6 @@ function _e(o, n) {
         mt.sheep.some(
           (t) =>
             t.position.distanceTo(n.position) > 680 ||
-            (t.userData.stuckTime || 0) > 3.5 ||
             (t.userData.lostSince &&
               performance.now() - t.userData.lostSince > 1800),
         ))
@@ -12178,7 +12135,7 @@ function _e(o, n) {
           )
         );
       i || (ut.gihonNoticeShown = !1),
-        (ut.thirst = t.MathUtils.clamp(ut.thirst - o * (100 / 720), 0, 100));
+        (ut.thirst = t.MathUtils.clamp(ut.thirst - o * (100 / 720) * (mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
       const r = e("#thirstHud"),
         c = e("#thirstBar"),
         l = e("#thirstValue");
