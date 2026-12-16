@@ -12,8 +12,8 @@ globalThis.Image = class {
 };
 globalThis.createImageBitmap = async () => ({width:1,height:1});
 const source = readFileSync(new URL("../game.js", import.meta.url), "utf8");
-const inPlace = new Function(source.slice(source.indexOf("function inPlaceCitizenWalk"),
-  source.indexOf("function addCityCitizen"))+"return inPlaceCitizenWalk;")();
+const inPlace = new Function("t",source.slice(source.indexOf("function inPlaceCitizenWalk"),
+  source.indexOf("function addCityCitizen"))+"return inPlaceCitizenWalk;")(t);
 const clearance = Number(source.match(/const CITIZEN_CLEARANCE = (\d+)/)[1]);
 for (const platform of ["", "mobile/"]) {
   for (const file of ["city_boy1_walk_game.glb","city_girl2_walk_game.glb"]) {
@@ -35,6 +35,9 @@ for (const platform of ["", "mobile/"]) {
     for(let j=0;j<60;j++){
       mixer.setTime(walk.duration*j/60);
       model.updateMatrixWorld(true);
+      const head=model.getObjectByName("Head").getWorldPosition(new t.Vector3());
+      const neck=model.getObjectByName("NeckTwist01").getWorldPosition(new t.Vector3());
+      assert(Math.abs(Math.atan2(head.z-neck.z,head.y-neck.y))<.11);
       model.traverse(mesh=>{
         if (!mesh.isSkinnedMesh) return;
         const p = new t.Vector3();

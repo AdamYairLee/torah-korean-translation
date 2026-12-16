@@ -1,10 +1,10 @@
-import { installAtmosphere } from "./atmosphere.js?v=2.4.1";
+import { installAtmosphere } from "./atmosphere.js?v=2.5.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.4.1";
+import { createDavidModel } from "./davidModel.js?v=2.5.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -551,13 +551,29 @@ function Tt() {
       ? (e("#pause").classList.remove("hidden"), (b = !0))
       : ((b = !1), n || c?.domElement.requestPointerLock?.()));
 }
-function openKeyGuide() {
+let guideOrigin="settings";
+function openKeyGuide(source) {
+  guideOrigin=typeof source==="string"?source:"settings";
+  if(guideOrigin==="title") document.body.classList.add("title-settings-open");
+  if(guideOrigin==="pause") e("#pause").classList.add("hidden");
+  e("#keyGuideCloseBtn").textContent=window.ShepherdI18n?.tr?.(
+    guideOrigin==="settings"?"설정으로 돌아가기":"닫기") || "닫기";
   e("#settingsPanel").classList.add("hidden");
   e("#keyGuidePanel").classList.remove("hidden");
   setTimeout(() => ke(e("#keyGuidePanel"), 0), 0);
 }
 function closeKeyGuide() {
   e("#keyGuidePanel").classList.add("hidden");
+  if(guideOrigin==="title"){
+    document.body.classList.remove("title-settings-open");
+    e("#titleGuideBtn").focus();
+    return;
+  }
+  if(guideOrigin==="pause"){
+    e("#pause").classList.remove("hidden");
+    e("#pauseGuideBtn").focus();
+    return;
+  }
   e("#settingsPanel").classList.remove("hidden");
   setTimeout(() => ke(e("#settingsPanel"), 0), 0);
 }
@@ -571,6 +587,8 @@ function closeKeyGuide() {
       localStorage.setItem("shepherdMouseSensitivity", String(E));
   }),
   (e("#settingsCloseBtn").onclick = Tt),
+  (e("#titleGuideBtn").onclick = ()=>openKeyGuide("title")),
+  (e("#pauseGuideBtn").onclick = ()=>openKeyGuide("pause")),
   (e("#keyGuideBtn").onclick = openKeyGuide),
   (e("#keyGuideCloseBtn").onclick = closeKeyGuide),
   St.addEventListener("change", () => {
@@ -2655,7 +2673,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.4.1",
+  Wt = "2.5.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2842,7 +2860,7 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
   // props are intentionally non-blocking for the player inside the watch area
   // so entering between several overlapping props cannot freeze every exit.
   if (
-    nightWatch.active && !insideCityPerimeter(candidate.x, candidate.z) &&
+    nightWatch.active && !aboveCityWall(current) && !insideCityPerimeter(candidate.x, candidate.z) &&
     Math.hypot(candidate.x - nightWatch.camp.x, candidate.z - nightWatch.camp.z) <
       520
   )
@@ -2854,6 +2872,25 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
     collisionPenetrationScore(candidate, clearance) <
     currentOverlap - 0.001
   );
+}
+// Resolve the player's location separately from world queries for sheep,
+// spawn sites and guards. The ellipse misses towers and the north extension.
+function aboveCityWall(point) {
+  if (!point || !Number.isFinite(point.y)) return false;
+  if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
+  const bucket=collisionGrid.get(collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),
+    Math.floor(point.z/COLLISION_CELL_SIZE)));
+  if (!bucket) return false;
+  for(const c of bucket) {
+    if(c.type!=="rampart" && c.type!=="stairs" && c.type!=="lintel" &&
+       !(c.type==="wall" && c.d!==98)) continue;
+    if(point.y-pt>=c.yMax-0.01 && colliderBlocksHorizontal(c,point.x,point.z,0)) return true;
+  }
+  return false;
+}
+function playerInCity(margin=0) {
+  const p=mt.player?.position;
+  return !!p && (Yt(p.x,p.z,margin) || aboveCityWall(p));
 }
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
@@ -2973,7 +3010,7 @@ function movePlayerWithSweptCollision(player, delta) {
 // Pull the camera in when a solid stands between it and David.
 // Reuse collision buckets instead of raycasting the whole residential mesh.
 function shortenCameraBoom(pivot,end) {
-  if (!insideCityPerimeter(pivot.x,pivot.z)) return;
+  if (!insideCityPerimeter(pivot.x,pivot.z) && !aboveCityWall(pivot)) return;
   if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
   const count=Math.ceil(pivot.distanceTo(end)/12);
   const point=new t.Vector3();
@@ -4539,7 +4576,7 @@ function buildGateApproaches() {
   grade();
   // Leave a level pad at each right-angle turn onto the wall.
   for(const [x,w] of [[354,2907],[480,-2938],[949,-489]]) {
-    const pad=ring.filter(p=>Math.hypot(p.x-x,p.z-w)<39);
+    const pad=ring.filter(p=>Math.hypot(p.x-x,p.z-w)<60);
     const height=Math.max(...pad.map(p=>p.y));
     for(const p of pad) p.y=height;
   }
@@ -4587,14 +4624,14 @@ function buildGateApproaches() {
     const landing=ring.reduce((best,p)=>Math.hypot(p.x-wall.x,p.z-wall.z)<
       Math.hypot(best.x-wall.x,best.z-wall.z)?p:best);
     const top=landing.y+1,ground=te(foot.x,foot.z);
-    path[path.length-1]=end.clone().lerp(path.at(-2),24/end.distanceTo(path.at(-2)));
+    path[path.length-1]=end.clone().lerp(path.at(-2),44/end.distanceTo(path.at(-2)));
     const flightCurve=new t.CatmullRomCurve3(path);
     const steps=Math.ceil((top-ground)/7.5);
     const course=flightCurve.getSpacedPoints(steps);
     const sign=side==="north"?1:-1;
     const direction=course[1].clone().sub(foot).normalize();
     const approach=foot.clone().addScaledVector(direction,-24);
-    const turn=end.clone().addScaledVector(end.clone().sub(course.at(-1)).normalize(),20);
+    const turn=end.clone().addScaledVector(end.clone().sub(course.at(-1)).normalize(),38);
     mt.gateFlights.push({side,course:[approach,...course,end,landing]});
     for(let j=0;j<steps;j++) {
       // Bond each tread into the wall without widening its street edge.
@@ -4606,7 +4643,12 @@ function buildGateApproaches() {
       stone(course[j],course[j+1],42,y,y-base<85?Math.min(base-16,y-14):y-14,1.2,"stairs",j);
     }
     stone(course.at(-1),turn,42,top,top-16,1,"stairs",0);
-    stone(end,landing,40,top,top-16,1,"stairs",0);
+    // One continuous turning platform overlaps both flights. Its street
+    // edge stays flush with the narrow flight, even on a curved section.
+    const across=landing.clone().setY(0).sub(end).normalize();
+    const inner=end.clone().addScaledVector(across,-20);
+    const outer=landing.clone().addScaledVector(across,12);
+    stone(inner,outer,76,top,top-16,1,"stairs",0);
   }
 
   // Attach the awning and counter to the curved inner face west of the south gate.
@@ -4626,7 +4668,6 @@ function buildGateApproaches() {
     const color=j%2?0xa83220:0xffdd91;
     stall(j*16,94,0,16,6,96,color);
     stall(j*16,86,46,16,14,5,color);
-    stall(j*13,43,32,11,10,12,[0x527881,0xefe5c8,0xe3a047][Math.floor((j+4)/3)]);
   }
   Ot(x,w,148,96,yaw,"building",-Infinity,y+97);
   const mesh = new t.InstancedMesh(new t.BoxGeometry(),new t.MeshLambertMaterial(),blocks.length);
@@ -5745,7 +5786,7 @@ function hitSouthGateGuard() {
   guard.userData.sightLostFor = 0;
   guard.userData.lastSeenX = mt.player.position.x;
   guard.userData.lastSeenZ = mt.player.position.z;
-  if (Yt(mt.player.position.x, mt.player.position.z, -55))
+  if (playerInCity(-55))
     guard.userData.chaseActivated = true;
   eo("남문 경비병이 다비드를 추격합니다.");
   return true;
@@ -5981,7 +6022,7 @@ function updateSouthGateGuard(delta) {
   const player = mt.player;
   if (!guard?.parent || !player) return;
   if (getActiveCityBandits().length) suspendGuardForCityBandits();
-  const playerInside = Yt(player.position.x, player.position.z, -55);
+  const playerInside = playerInCity(-55);
   if (guard.userData.alerted && playerInside)
     guard.userData.chaseActivated = true;
   if (guard.userData.alerted && !playerInside && guard.userData.chaseActivated)
@@ -7568,6 +7609,9 @@ function citizenPath(grid, citizen, start, goal) {
     }
   }
   if (parent[goal.index] < 0) return [];
+  return traceCitizenRoute(grid,citizen,start,goal);
+}
+function traceCitizenRoute({parent,points},citizen,start,goal) {
   const reversed = [goal];
   while (reversed.at(-1) !== start) reversed.push(points[parent[reversed.at(-1).index]]);
   // Shorten the staircase only along tested, walkable sight lines.
@@ -7602,6 +7646,31 @@ function citizenRetreat(citizen, blocked) {
       return p;
   }
 }
+// Search a small connected neighbourhood for an escape, preferring routes
+// that increase separation. Use the same pre-checked links as daily walking.
+function citizenEscapeRoute(grid,citizen,start,bandits) {
+  const {parent,points,queue,links,directions}=grid;
+  const initial=citizenThreatDistance(start.x,start.z,bandits);
+  let best=start,score=initial,end=1;
+  parent.fill(-1);
+  queue[0]=parent[start.index]=start.index;
+  for(let head=0;head<end && head<700;head++) {
+    const id=queue[head];
+    for(let k=0;k<4;k++) {
+      const next=id+directions[k];
+      if(!(links[id] & (1<<k)) || parent[next]!==-1) continue;
+      const p=points[next],distance=citizenThreatDistance(p.x,p.z,bandits);
+      if(distance<initial-55 || (distance<45 && distance<initial)) continue;
+      parent[next]=id;
+      queue[end++]=next;
+      if(distance>score && !isCityCitizenCrowdedAt(citizen,p.x,p.z)) {
+        score=distance;
+        best=p;
+      }
+    }
+  }
+  return best===start ? [] : traceCitizenRoute(grid,citizen,start,best);
+}
 function chooseCitizenDestination(citizen, fleeing) {
   const grid = getCitizenGrid(), data = citizen.userData;
   const start = citizenGridStart(grid, citizen.position);
@@ -7615,6 +7684,10 @@ function chooseCitizenDestination(citizen, fleeing) {
     }
   }
   const bandits = fleeing ? getActiveCityBandits() : [];
+  if(bandits.length) {
+    data.path=citizenEscapeRoute(grid,citizen,start,bandits);
+    if(data.path.length) return;
+  }
   const choices = [];
   for (const [district, lots] of grid.districts) {
     for (let pick = 0; pick < 3; pick++) {
@@ -7687,11 +7760,11 @@ function captureCitizenWalkRig(model) {
   const rig = {};
   const aliases = [
     "L_Thigh", "R_Thigh", "L_Calf", "R_Calf",
-    "L_Upperarm", "R_Upperarm", "Spine01",
+    "L_Upperarm", "R_Upperarm", "L_Forearm", "R_Forearm", "Spine01",
   ];
   model.traverse((part) => {
     if (!part.isBone || !aliases.includes(part.name)) return;
-    rig[part.name] = { bone: part, base: part.quaternion.clone() };
+    rig[part.name] = {bone:part,pose:part.quaternion.clone()};
   });
   return Object.keys(rig).length ? rig : null;
 }
@@ -7701,37 +7774,40 @@ function animateCityCitizen(citizen, moving, fleeing, delta, visible) {
   if (citizen.userData.animationAccumulator < 1 / 20) return;
   const elapsed = citizen.userData.animationAccumulator;
   citizen.userData.animationAccumulator = 0;
-  if (citizen.userData.walkMixer && citizen.userData.walkAction) {
-    citizen.userData.walkAction.paused = !moving;
-    // Original clips cover about 60–67 units/sec. Match stride to ground speed.
-    const speed = fleeing ? citizen.userData.fleeSpeed : citizen.userData.walkSpeed;
-    citizen.userData.walkAction.timeScale = speed / (citizen.userData.citizenKind === "boy1" ? 60 : 67);
-    if (moving) citizen.userData.walkMixer.update(Math.min(elapsed, 0.1));
-    return;
+  const data=citizen.userData,rig=data.walkRig;
+  const running=moving && fleeing;
+  if(moving) data.walkPhase+=elapsed*(fleeing?11.5:6.4);
+  const stride=moving?Math.sin(data.walkPhase):0;
+  // Restore the unmodified pose on every tick, including a paused mixer.
+  for(const entry of data.poseEntries) entry.bone.quaternion.copy(entry.pose);
+  if(data.walkMixer && data.walkAction) {
+    data.walkAction.paused=!moving;
+    data.walkAction.timeScale=(fleeing?data.fleeSpeed:data.walkSpeed)/(data.citizenKind==="boy1"?60:67);
+    if(moving) data.walkMixer.update(Math.min(elapsed,.1));
+    for(const entry of data.poseEntries) entry.pose.copy(entry.bone.quaternion);
   }
-  if (moving) citizen.userData.walkPhase += elapsed * (fleeing ? 10.5 : 6.4);
-  const stride = moving ? Math.sin(citizen.userData.walkPhase) : 0;
-  const rig = citizen.userData.walkRig;
-  if (rig) {
-    const setX = (name, angle) => {
-      const entry = rig[name];
-      if (!entry) return;
-      entry.bone.quaternion.copy(entry.base).multiply(
-        new t.Quaternion().setFromAxisAngle(new t.Vector3(1, 0, 0), angle),
-      );
-    };
-    setX("L_Thigh", stride * (fleeing ? 0.52 : 0.36));
-    setX("R_Thigh", -stride * (fleeing ? 0.52 : 0.36));
-    setX("L_Calf", Math.max(0, -stride) * 0.35);
-    setX("R_Calf", Math.max(0, stride) * 0.35);
-    setX("L_Upperarm", -stride * 0.24);
-    setX("R_Upperarm", stride * 0.24);
-    setX("Spine01", fleeing ? -0.08 : 0);
-  } else if (citizen.userData.importedModel) {
-    citizen.userData.importedModel.rotation.z = moving
-      ? Math.sin(citizen.userData.walkPhase) * 0.018
-      : 0;
-    citizen.userData.importedModel.rotation.x = fleeing ? -0.055 : 0;
+  const shock=Math.sin(Math.PI*Math.min(1,(data.startleFor||0)/.38));
+  if(rig) {
+    const bend=(name,amount)=>rig[name]?.bone.rotateX(amount);
+    if(!data.walkMixer) {
+      bend("L_Thigh",stride*(running ? .55:.36));
+      bend("R_Thigh",-stride*(running ? .55:.36));
+      bend("L_Calf",Math.max(0,-stride)*.35);
+      bend("R_Calf",Math.max(0,stride)*.35);
+      bend("L_Upperarm",-stride*(running ? .4:.24));
+      bend("R_Upperarm",stride*(running ? .4:.24));
+    }
+    if(fleeing) {
+      // Brief recoil and raised forearms, followed by a forward running pose.
+      bend("Spine01",.14*shock-(running ? .11:0));
+      bend("L_Forearm",.37+.48*shock);
+      bend("R_Forearm",.37+.48*shock);
+      bend("L_Upperarm",.28*shock);
+      bend("R_Upperarm",.28*shock);
+    }
+  } else if(data.importedModel) {
+    data.importedModel.rotation.z=stride*.018;
+    data.importedModel.rotation.x=running ? .09:0;
   }
 }
 const cityCitizenProfiles = {
@@ -7769,6 +7845,15 @@ function inPlaceCitizenWalk(clip, model) {
   const track = walk.tracks.find(track => track.name === "Hip.position");
   if (hip && track && track.getValueSize() === 3)
     for (let k = 1; k < track.values.length; k += 3) track.values[k] = hip.position.y;
+  // Both adult clips tip the neck about 18 degrees towards the ground.
+  // Correct only the cloned local rotation keys, retaining head turns and nods.
+  const neck=walk.tracks.find(k=>k.name==="NeckTwist01.quaternion");
+  if(neck && neck.getValueSize()===4) {
+    const lift=new t.Quaternion().setFromAxisAngle(new t.Vector3(1,0,0),.265);
+    const q=new t.Quaternion();
+    for(let j=0;j<neck.values.length;j+=4)
+      q.fromArray(neck.values,j).multiply(lift).normalize().toArray(neck.values,j);
+  }
   return walk;
 }
 function addCityCitizen(kind, index, template) {
@@ -7807,7 +7892,7 @@ function addCityCitizen(kind, index, template) {
     progressPosition: new t.Vector3(x, te(x, z), z),
     progressCheckFor: 1.2,
     blockedWaypointFor: 0,
-    panicFor: 0,
+    startleFor: 0,
     dangerRepathFor: 0,
     updateOffset: index * 0.025,
     entryActive: false,
@@ -7840,9 +7925,9 @@ function addCityCitizen(kind, index, template) {
     action.play();
     citizen.userData.walkMixer = mixer;
     citizen.userData.walkAction = action;
-  } else {
-    citizen.userData.walkRig = captureCitizenWalkRig(model);
   }
+  citizen.userData.walkRig=captureCitizenWalkRig(model);
+  citizen.userData.poseEntries=Object.values(citizen.userData.walkRig || {});
   i.add(citizen);
   mt.cityCitizens.push(citizen);
   citizen.visible = false;
@@ -7908,7 +7993,7 @@ function placeCitizenOnGrid(citizen) {
   data.blockedPoint = null;
   data.path = [];
   data.pathIndex = data.blockedWaypointFor = data.stuckFor = data.repathFor = 0;
-  data.panicFor = data.dangerRepathFor = data.attackedFleeFor = 0;
+  data.startleFor = data.dangerRepathFor = data.attackedFleeFor = 0;
   data.fleeing = false;
   return true;
 }
@@ -7969,7 +8054,7 @@ function ensureCityCitizens() {
     // asset finishes loading. That late whole-group reset was perceived as a
     // blink/alternation. Only the first complete creation receives start slots.
     if (!hadCitizens) {
-      const playerInside = !!mt.player && Yt(mt.player.position.x, mt.player.position.z, -55);
+      const playerInside = !!mt.player && playerInCity(-55);
       if (playerInside) resetCityCitizensForEntry();
       else mt.cityCitizens.forEach((citizen) => {
         citizen.userData.entryActive = false;
@@ -8033,35 +8118,15 @@ function beginCityBanditEmergency() {
   if (!bandits.length) return;
   cityBanditEmergencyActive = true;
   suspendGuardForCityBandits();
-  for (const citizen of mt.cityCitizens) {
-    if (!citizen?.parent || !citizen.userData.entryActive) continue;
-    citizen.userData.fleeing = true;
-    citizen.userData.panicFor = 1.35;
-    citizen.userData.dangerRepathFor = 0.7;
-    citizen.userData.blockedWaypointFor = 0;
-    planCityCitizenRoute(citizen, true);
-  }
 }
 function endCityBanditEmergency() {
   cityBanditEmergencyActive = false;
-  for (const citizen of mt.cityCitizens) {
-    if (
-      !citizen?.parent ||
-      !citizen.userData.entryActive ||
-      citizen.userData.attackedFleeFor > 0
-    ) continue;
-    citizen.userData.fleeing = false;
-    citizen.userData.panicFor = 0;
-    citizen.userData.path = [];
-    citizen.userData.pathIndex = 0;
-    planCityCitizenRoute(citizen, false);
-  }
 }
 function updateCityCitizens(delta) {
   const playerInside = !!mt.player &&
-    Yt(mt.player.position.x, mt.player.position.z, -55);
+    playerInCity(-55);
   const playerNearCity = !!mt.player &&
-    Yt(mt.player.position.x, mt.player.position.z, 320);
+    playerInCity(320);
   if (playerNearCity && mt.cityCitizens.length < 4 && !mt.cityCitizensLoading)
     ensureCityCitizens();
   if (playerInside && !citizensPlayerWasInsideJerusalem) {
@@ -8117,55 +8182,30 @@ function updateCityCitizens(delta) {
       0,
       (citizen.userData.attackedFleeFor || 0) - stepDelta,
     );
-    const fleeing = banditActive || citizen.userData.attackedFleeFor > 0;
-    const fleeStateChanged = citizen.userData.fleeing !== fleeing;
-    if (fleeStateChanged || (!citizen.userData.path.length && citizen.userData.repathFor <= 0)) {
-      citizen.userData.fleeing = fleeing;
-      if (fleeing) citizen.userData.panicFor = Math.max(citizen.userData.panicFor || 0, 0.8);
-      planCityCitizenRoute(citizen, fleeing);
+    const data=citizen.userData;
+    const danger=citizenThreatDistance(citizen.position.x,citizen.position.z,activeBandits);
+    // Separate trigger and release radii prevent rapid toggling at the boundary.
+    const threatened=danger<(data.fleeing?820:600);
+    const fleeing=threatened || data.attackedFleeFor>0;
+    if(data.fleeing!==fleeing) {
+      data.fleeing=fleeing;
+      data.startleFor=fleeing ? .38:0;
+      data.blockedPoint=null;
+      data.blockedWaypointFor=0;
+      data.dangerRepathFor=.8;
+      planCityCitizenRoute(citizen,fleeing);
+    } else if(!data.path.length && data.repathFor<=0) {
+      planCityCitizenRoute(citizen,fleeing);
     }
-    if (fleeing && banditActive && citizen.userData.dangerRepathFor <= 0) {
-      const nextWaypoint = citizen.userData.path[citizen.userData.pathIndex];
-      const currentThreat = citizenThreatDistance(
-        citizen.position.x,
-        citizen.position.z,
-        activeBandits,
-      );
-      const nextThreat = nextWaypoint
-        ? citizenThreatDistance(nextWaypoint.x, nextWaypoint.z, activeBandits)
-        : -Infinity;
-      if (!nextWaypoint || nextThreat < currentThreat - 18)
-        planCityCitizenRoute(citizen, true);
-      citizen.userData.dangerRepathFor = 0.85;
+    if(threatened && data.dangerRepathFor<=0) {
+      const next=data.path[data.pathIndex];
+      if(!next || citizenThreatDistance(next.x,next.z,activeBandits)<danger-18)
+        planCityCitizenRoute(citizen,true);
+      data.dangerRepathFor=.8;
     }
-    let waypoint = citizen.userData.path[citizen.userData.pathIndex];
-    let moving = false;
-    if (fleeing && banditActive && waypoint && citizen.userData.panicFor > 0) {
-      let nearestBandit = null;
-      let nearestDistance = Infinity;
-      for (const bandit of activeBandits) {
-        const distance = Math.hypot(
-          citizen.position.x - bandit.position.x,
-          citizen.position.z - bandit.position.z,
-        );
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestBandit = bandit;
-        }
-      }
-      citizen.userData.panicFor = Math.max(0, citizen.userData.panicFor - stepDelta);
-      if (nearestBandit) {
-        const awayAngle = Math.atan2(
-          citizen.position.x - nearestBandit.position.x,
-          citizen.position.z - nearestBandit.position.z,
-        );
-        moving = tryMoveCityCitizen(
-          citizen,
-          awayAngle,
-          citizen.userData.fleeSpeed * stepDelta,
-        );
-      }
-    }
+    data.startleFor=Math.max(0,(data.startleFor||0)-stepDelta);
+    let waypoint=data.path[data.pathIndex];
+    let moving=false;
     for (let advance = 0; waypoint && advance < 3; advance++) {
       const distance = Math.hypot(
         waypoint.x - citizen.position.x,
@@ -8240,7 +8280,7 @@ function hitCityCitizen(citizen) {
     guard.userData.searchFor = 0;
     guard.userData.lastSeenX = mt.player.position.x;
     guard.userData.lastSeenZ = mt.player.position.z;
-    guard.userData.chaseActivated = Yt(mt.player.position.x, mt.player.position.z, -55);
+    guard.userData.chaseActivated = playerInCity(-55);
   } else if (banditEmergency) {
     suspendGuardForCityBandits();
   }
@@ -8503,7 +8543,7 @@ function showMarket(index,message="") {
     row.querySelector("strong").textContent=marketText(name)+" ×"+bag[id];
     row.querySelector("small").textContent=marketText(effect);
     row.querySelector("b").textContent=price+" "+marketText("셰켈");
-    if (j===selectedWare) row.focus();
+    if (j===selectedWare) row.focus({preventScroll:true});
   });
 }
 function openMarket() {
@@ -8516,6 +8556,7 @@ function openMarket() {
   document.exitPointerLock?.();
   e("#marketPrompt").classList.add("hidden");
   e("#marketPanel").classList.remove("hidden");
+  e("#marketPanel").scrollTop=0;
   showMarket(0);
 }
 function closeMarket() {
@@ -8542,8 +8583,8 @@ function beltKey(event) {
     event.preventDefault();
     if (event.repeat) return true;
     if (key==="Escape"||key==="KeyF") closeMarket();
-    else if (key==="KeyQ"||key==="ArrowUp") showMarket(selectedWare-1);
-    else if (key==="KeyE"||key==="ArrowDown") showMarket(selectedWare+1);
+    else if (key==="ArrowUp") showMarket(selectedWare-1);
+    else if (key==="ArrowDown") showMarket(selectedWare+1);
     else if (key==="Tab") {
       const buttons=[...e("#marketPanel").querySelectorAll("button")];
       buttons[(buttons.indexOf(document.activeElement)+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
@@ -8564,12 +8605,13 @@ function beltKey(event) {
     return true;
   }
   if (!S||b||specialSlingAttack.active||event.ctrlKey||event.metaKey||event.altKey||
-      !["KeyQ","KeyE","KeyF"].includes(key)) return false;
+      !["Tab","KeyE","KeyF"].includes(key)) return false;
   event.preventDefault();
   if (!event.repeat) {
     if (key==="KeyF") openMarket();
+    else if (key==="KeyE") ct=true;
     else {
-      selectBelt(belt[(belt.indexOf(L)+(key==="KeyE"?1:-1)+belt.length)%belt.length]);
+      selectBelt(belt[(belt.indexOf(L)+1)%belt.length]);
       const preview=e("#beltPreview");
       [...preview.children].forEach((node,index)=>node.classList.toggle("current",belt[index]===L));
       preview.classList.remove("hidden");
@@ -8608,7 +8650,7 @@ function Re() {
     pack.disabled=!bag[id];
   }
   const t = e("#weaponIcon");
-  if (t) t.style.backgroundImage=item?'url("./assets/ui/'+L+'.svg?v=2.4.1")':"";
+  if (t) t.style.backgroundImage=item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
   t &&
     (t.classList.toggle("sling", "sling" === L),
     t.classList.toggle("staff", "staff" === L),
@@ -8695,40 +8737,28 @@ function Ue(t) {
 
 
 const JERUSALEM_SHEEP_PICKUP = { x: -80, z: 3225, radius: 285 };
-function findJerusalemSheepHoldSlot(index) {
-  const columns = 5;
-  const preferredColumn = index % columns;
-  const preferredRow = Math.floor(index / columns);
-  const candidates = [];
-  for (let ring = 0; ring <= 8; ring++) {
-    for (let column = 0; column < columns; column++) {
-      const orderedColumn = (preferredColumn + column) % columns;
-      const x =
-        JERUSALEM_SHEEP_PICKUP.x +
-        (orderedColumn - (columns - 1) / 2) * 39 +
-        (preferredRow % 2) * 12;
-      const z =
-        JERUSALEM_SHEEP_PICKUP.z +
-        preferredRow * 42 +
-        ring * 36;
-      candidates.push({ x, z });
-      if (ring > 0) candidates.push({ x, z: z - ring * 72 });
-    }
+// Reuse open positions in the south pen for purchases and city visits.
+// Respect the same 64-unit minimum spacing as the moving flock.
+function findJerusalemSheepHoldSlot(index,purchase=false) {
+  const cols=7,rows=8;
+  for(let k=0;k<cols*rows;k++) {
+    const slot=(index+k)%(cols*rows);
+    const x=35-(slot%cols)*66,z=3200+Math.floor(slot/cols)*66;
+    if(isSheepBlockedAt({x,z},30)) continue;
+    if(mt.sheep.some((sheep,j)=>{
+      if(j===index) return false;
+      const p=purchase?sheep.position:sheep.userData.jerusalemHoldSlot;
+      return p && (p.x-x)**2+(p.z-z)**2<64**2;
+    })) continue;
+    return {x,z};
   }
-  for (const candidate of candidates) {
-    if (!isSheepBlockedAt(candidate, 28)) return candidate;
-  }
-  // Fixed last-resort strip south-west of the shop. It is deliberately outside
-  // Jerusalem and beyond both the shop and Siloam collision radii.
-  return {
-    x: -145 - (index % 4) * 38,
-    z: 3290 + Math.floor(index / 4) * 42,
-  };
+  return null;
 }
 function parkSheepAtJerusalemHold(sheep, index) {
   let slot = sheep.userData.jerusalemHoldSlot;
   if (!slot || isSheepBlockedAt(slot, 28)) {
     slot = findJerusalemSheepHoldSlot(index);
+    if(!slot) return;
     sheep.userData.jerusalemHoldSlot = slot;
   }
   sheep.userData.safeHold = !0;
@@ -8745,7 +8775,7 @@ function parkSheepAtJerusalemHold(sheep, index) {
 function updateJerusalemSheepHold() {
   const player = mt.player;
   if (!player) return;
-  const insideJerusalem = Yt(player.position.x, player.position.z, -55);
+  const insideJerusalem = playerInCity(-55);
   // The night camp lock takes priority over Jerusalem's usual gate hold.
   if (nightWatch.active) {
     playerWasInsideJerusalem = insideJerusalem;
@@ -8871,11 +8901,17 @@ function createSheepShop() {
 function tryBuySheep() {
   const shop = mt.sheepShop;
   if (!shop || !mt.player || mt.player.position.distanceTo(shop.position) > 185) return false;
+  if (mt.sheep.length>=30) {
+    eo("양은 최대 30마리까지 살 수 있습니다.");
+    return true;
+  }
   if (ut.money < 100) { eo("양 한 마리는 100셰켈입니다. 셰켈이 부족합니다."); return true; }
-  ut.money -= 100;
-  const sheep = Se(mt.sheep.length);
-  const angle = Math.random()*Math.PI*2;
-  sheep.position.set(shop.position.x + Math.sin(angle)*105, te(shop.position.x + Math.sin(angle)*105, shop.position.z + Math.cos(angle)*105)+1, shop.position.z + Math.cos(angle)*105);
+  const slot=findJerusalemSheepHoldSlot(mt.sheep.length,true);
+  if(!slot) {eo("양 대기장에 빈자리가 없습니다.");return true;}
+  const sheep=Se(mt.sheep.length);
+  sheep.position.set(slot.x,te(slot.x,slot.z)+1,slot.z);
+  sheep.userData.lastPos.copy(sheep.position);
+  ut.money-=100;
   sheep.userData.recallUntil = performance.now()+15000;
   eo("양 한 마리를 100셰켈에 샀습니다. 현재 " + mt.sheep.length + "마리");
   $e();
@@ -8984,7 +9020,7 @@ function canTriggerSpecialSlingAttack() {
     player &&
     !at.active &&
     player.userData.specialSlingReady &&
-    !Yt(player.position.x, player.position.z, 0)
+    !playerInCity(0)
   );
 }
 function findSpecialSlingAnimalTarget() {
@@ -9476,6 +9512,11 @@ document.addEventListener(
       t.preventDefault();
       return;
     }
+    if (t.code==="Escape" && !e("#keyGuidePanel").classList.contains("hidden")) {
+      t.preventDefault();
+      if(!t.repeat) closeKeyGuide();
+      return;
+    }
     if (beltKey(t)) return;
     if (
       (Et(),
@@ -9543,22 +9584,6 @@ document.addEventListener(
           specialSlingAttack.active ||
           t.repeat ||
           ((A = (A + 1) % F.length), Be(F[A].name)),
-        "Tab" === t.code &&
-          S &&
-          !b &&
-          !specialSlingAttack.active &&
-          (t.preventDefault(),
-          (L = "sling" === L ? "staff" : "sling"),
-          (G = !1),
-          (P = !1),
-          (e("#crosshair").style.display = "none"),
-          (e("#charge").style.display = "none"),
-          Re(),
-          eo(
-            "sling" === L
-              ? "회전식 돌팔매를 들었습니다."
-              : "지팡이를 들었습니다.",
-          )),
         ("ShiftLeft" !== t.code && "ShiftRight" !== t.code) ||
           !S || b || t.repeat ||
           (N = !0),
@@ -9578,19 +9603,11 @@ document.addEventListener(
           kt("sheep"),
           eo("양 떼 전체를 불러 모았습니다.");
       }
-      if (t.code==="KeyR" && S && !b && !t.repeat && !t.ctrlKey && !t.metaKey) {
-        t.preventDefault();
-        ct=true;
-      }
       if (t.code==="Enter" && S) {Ee(); t.preventDefault();}
       "Escape" === t.code &&
         S &&
         !e("#quitConfirm").classList.contains("hidden")
           ? cancelQuitConfirm()
-          : "Escape" === t.code &&
-        S &&
-        !e("#keyGuidePanel").classList.contains("hidden")
-          ? closeKeyGuide()
           : "Escape" === t.code &&
             S &&
             !e("#settingsPanel").classList.contains("hidden")
@@ -9976,7 +9993,7 @@ function updateMobileCharge(value = 0) {
   button.classList.toggle("charging", charge > 0 || P);
 }
 function dispatchMobileKey(code, type = "keydown") {
-  const keyByCode = { Tab: "Tab", KeyR: "r", Space: " ", KeyZ: "z" };
+  const keyByCode = { Tab: "Tab", KeyE: "e", Space: " ", KeyZ: "z" };
   document.dispatchEvent(
     new KeyboardEvent(type, {
       code,
@@ -10108,8 +10125,8 @@ function setupMobileControls() {
   collectButton?.addEventListener("click", (event) => {
     event.preventDefault();
     if (!S || b || specialSlingAttack.active) return;
-    dispatchMobileKey("KeyR");
-    dispatchMobileKey("KeyR", "keyup");
+    dispatchMobileKey("KeyE");
+    dispatchMobileKey("KeyE", "keyup");
   });
   callButton?.addEventListener("click", (event) => {
     event.preventDefault();
@@ -10212,7 +10229,7 @@ function qe(e, o) {
 }
 function Ne() {
   const e = mt.player?.position;
-  if (!e || Yt(e.x, e.z, -55) || citySheepWaitingForPickup) {
+  if (!e || playerInCity(-55) || citySheepWaitingForPickup) {
     nt = !1;
     return;
   }
@@ -10227,7 +10244,7 @@ function Ne() {
 }
 function Oe(t = !1) {
   const e = mt.player?.position,
-    o = !!e && Yt(e.x, e.z, -80),
+    o = !!e && playerInCity(-80),
     n = Ze(ut.worldTime).name;
   let s = o ? (t ? 240 : 360) : t ? 190 : 285,
     a = o ? (t ? 480 : 720) : t ? 390 : 560;
@@ -10341,7 +10358,7 @@ function Ze(t) {
 }
 function updateRouteChoice(now) {
   const player = mt.player?.position;
-  if (!player || Yt(player.x, player.z, -60) || nightWatch.active) return;
+  if (!player || playerInCity(-60) || nightWatch.active) return;
   let next = null;
   // The lower Kidron/wadi route is the shortest direct crossing, but exposes
   // the flock to far more predators. The olive ridge is longer and safer.
@@ -10382,7 +10399,7 @@ function updateAdaptiveRendering(now) {
   performanceState.nextAdaptiveQualityAt = now + 900;
   const player = mt.player.position;
   const onOliveMount = player.x > 1050 && player.x < 3300;
-  const insideCity = Yt(player.x, player.z, -70);
+  const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;
   const consistentlySlow =
     performanceState.slowFrameFor > 1.4 ||
@@ -10815,7 +10832,7 @@ function _e(o, n) {
           n * 1000 >= lightingPerformance.nextSunShadowUpdateAt
         ) {
           const playerInsideCity = !!mt.player &&
-            Yt(mt.player.position.x, mt.player.position.z, -70);
+            playerInCity(-70);
           lightingPerformance.nextSunShadowUpdateAt =
             n * 1000 + (playerInsideCity ? 520 : 360);
           c.shadowMap.needsUpdate = true;
@@ -10888,7 +10905,7 @@ function _e(o, n) {
       if (frameNow < performanceState.nextRegionUiAt) return;
       performanceState.nextRegionUiAt =
         frameNow + (IS_MOBILE_DEVICE ? 260 : 120);
-      const o = Ht(Ft[0], t.x, t.z, -70) < 1,
+      const o = playerInCity(-70),
         n = e("#jerusalemLandmark");
       n && n.classList.toggle("show", o),
         zt(t.x, t.z, 135)
@@ -10909,7 +10926,7 @@ function _e(o, n) {
         frameNow < performanceState.nextOcclusionAt
       )
         return;
-      const playerInsideCity = Yt(e.position.x, e.position.z, -70);
+      const playerInsideCity = playerInCity(-70);
       performanceState.nextOcclusionAt =
         frameNow + (window.document.body.classList.contains("mobile-device")
           ? playerInsideCity
@@ -11187,7 +11204,7 @@ function _e(o, n) {
               2 * Math.PI,
             ) -
             Math.PI;
-          const insideCitySteering = Yt(o.position.x, o.position.z, -55);
+          const insideCitySteering = playerInCity(-55);
           // Camera inertia is intentionally heavier than David's movement.
           // Movement direction is immediate, but the view follows with a
           // capped, predictable pan and is even calmer inside Jerusalem.
@@ -11594,7 +11611,7 @@ function _e(o, n) {
           const followsCityRoad =
             !s.userData.safeHold &&
             (Kt(s.position.x, s.position.z, -55) ||
-              Kt(n.position.x, n.position.z, -55));
+              playerInCity(-55));
           if (followsCityRoad) {
             if (jt(s.position, 22)) {
               const clearRoadPoint = nearestClearCityRoadPoint(
@@ -11844,7 +11861,7 @@ function _e(o, n) {
     updateCityCitizens(o),
     (function (t) {
       j > 0 && (j -= t);
-      const e = Yt(mt.player.position.x, mt.player.position.z, -80);
+      const e = playerInCity(-80);
       for (const t of mt.enemies)
         e &&
           "bandit" !== t.userData.type &&
@@ -11876,7 +11893,7 @@ function _e(o, n) {
           !(e && isInsideTempleCourt(mt.player.position.x, mt.player.position.z)) &&
           ((function () {
             const t = mt.player.position,
-              e = Yt(t.x, t.z, -80),
+              e = playerInCity(-80),
               o = Math.random(),
               n = e
                 ? "bandit"
@@ -12306,7 +12323,7 @@ function _e(o, n) {
       )
         return;
       const n = mt.player?.position,
-        s = n && Kt(n.x, n.z, -40),
+        s = n && playerInCity(-40),
         a = mt.sheep.some(
           (t) => Math.hypot(t.position.x - ft.x, t.position.z - ft.z) < ft.r,
         ),
@@ -13059,6 +13076,7 @@ function restoreSavedSheep(savedSheep, playerPosition) {
   if (!Array.isArray(savedSheep)) return;
   const entries = savedSheep
     .filter((sheep) => sheep && Number.isFinite(Number(sheep.x)) && Number.isFinite(Number(sheep.z)))
+    // Preserve legacy flocks larger than the new purchase limit.
     .slice(0, 50);
   while (mt.sheep.length > entries.length) {
     const sheep = mt.sheep.pop();

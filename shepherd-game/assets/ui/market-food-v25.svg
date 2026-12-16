@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+ <defs>
+  <linearGradient id="pita" x1="0" y1="0" x2=".45" y2="1"><stop stop-color="#ffefbd"/><stop offset=".58" stop-color="#f2bf72"/><stop offset="1" stop-color="#b46528"/></linearGradient>
+  <radialGradient id="crust" cx=".3" cy=".25" r=".8"><stop stop-color="#e29937"/><stop offset=".65" stop-color="#954311"/><stop offset="1" stop-color="#4d240e"/></radialGradient>
+  <g id="falafel">
+   <path fill="url(#crust)" stroke="#4c250f" stroke-width="2.4" d="M-11-2Q-9-12 0-11Q10-12 11-2Q13 7 4 11Q-7 13-11 5Z"/>
+   <path d="M-7-3l2-3M0-7l3 1M-2 0l2-1M4 5l1-2" stroke="#ffc464" stroke-width="2.1"/>
+   <path d="M5-3l2 1M-6 3l3 2" stroke="#59320f" stroke-width="2.4"/>
+  </g>
+ </defs>
+ <ellipse fill="#50270b" opacity=".23" cx="40" cy="72" rx="25" ry="4"/>
+ <g stroke-linejoin="round" stroke-linecap="round">
+  <path d="M7 39C0 8 27 5 38 9C62 4 80 14 72 42L55 68H26Z" fill="url(#pita)" stroke="#55270d" stroke-width="3"/>
+  <path d="M8 39Q-2 21 12 23Q7 9 21 14Q26 3 35 14H50Q66 2 65 20Q80 16 71 38L36 50Z" fill="#84bf37" stroke="#32541d" stroke-width="2.5"/>
+  <path d="M14 20L24 9L33 17L24 26ZM48 19L61 13L65 24L51 29Z" fill="#ef4026" stroke="#95290f" stroke-width="2"/>
+  <use href="#falafel" x="39" y="18"/><use href="#falafel" x="18" y="31"/><use href="#falafel" x="60" y="31"/><use href="#falafel" x="39" y="38"/>
+  <path d="M10 38L20 43L25 36L35 48L42 44L49 48L56 37L62 40L71 34L60 52L25 56Z" fill="#76a833" stroke="#355a1a" stroke-width="2"/>
+  <path d="M20 37L28 39L26 46L18 44ZM47 41L54 38L58 45L50 49Z" fill="#ed4121"/>
+  <path d="M13 27Q20 23 25 31T37 32T51 32T65 28" stroke="#fffae3" stroke-width="3.7" fill="none"/>
+  <path d="M6 35Q39 56 74 35Q67 75 40 74Q13 74 6 35Z" fill="url(#pita)" stroke="#50250d" stroke-width="3"/>
+  <path d="M11 41Q41 58 69 41" stroke="#fff4d1" fill="none" stroke-width="3.5"/>
+  <path d="M23 54l3 1M30 63l4 1M43 55l4 1M55 52h2M49 63l2-1M33 55h1" stroke="#ac5d23" stroke-width="3.5"/>
+ </g>
+</svg>
