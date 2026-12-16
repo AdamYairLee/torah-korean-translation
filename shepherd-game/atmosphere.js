@@ -502,7 +502,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     contact(player,86,limit,p);
     for(const actor of world.sheep) contact(actor,92,limit,p);
     for(const actor of world.cityCitizens) contact(actor,72,limit,p);
-    contact(world.kohen,78,limit,p);
+    for (const priest of world.kohanim || []) contact(priest,78,limit,p);
     for(const actor of world.enemies) contact(actor,94,limit,p);
     dummy.quaternion.copy(camera.quaternion);
     putHand(sec,tier);

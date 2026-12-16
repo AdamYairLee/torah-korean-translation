@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v2.6.0";
+const CACHE_VERSION = "protect-the-flock-v2.7.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -11,6 +11,10 @@ const SHELL_FILES = [
   "./gd-sdk.js",
   "./game.js",
   "./geography.js",
+  "./landscape.js",
+  "./flock.js",
+  "./soundscape.js",
+  ...Array.from({length:6},(_,i)=>"./assets/audio/flock"+(i+1)+".mp3"),
   "./atmosphere.js",
   "./davidModel.js",
   "./three.module.js",

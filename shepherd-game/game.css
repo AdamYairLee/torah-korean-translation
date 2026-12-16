@@ -110,8 +110,8 @@
 }
 
 #volumeRange{width:100%;accent-color:#7f633c}
-#worldRegionLabel{position:absolute;left:50%;bottom:105px;transform:translateX(-50%);font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;font-weight:800;letter-spacing:.08em;color:#f2e4c8;text-shadow:0 2px 5px #000,0 0 12px #0009;opacity:0;transition:opacity .5s;pointer-events:none}
-#worldRegionLabel.show{opacity:.82}
+#worldRegionLabel{position:absolute;left:50%;bottom:clamp(105px,19vh,185px);width:max-content;max-width:85vw;text-align:center;transform:translateX(-50%);font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-size:clamp(20px,2.15vw,30px);font-weight:800;letter-spacing:.08em;color:#f2e4c8;text-shadow:0 2px 5px #000,0 0 12px #0009;opacity:0;transition:opacity .5s;pointer-events:none}
+#worldRegionLabel.show{opacity:1}
 
 #rendererHost:after{opacity:.18!important;mix-blend-mode:multiply!important;background-image:url('./assets/painterly/paper_brush.png'),repeating-linear-gradient(7deg,transparent 0 7px,#57473712 8px,transparent 10px)!important;background-size:512px 512px,100% 12px!important}
 #rendererHost:before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 54%,#6a57451c 100%),linear-gradient(#f5dfbd0d,#5b493c15);mix-blend-mode:multiply}
