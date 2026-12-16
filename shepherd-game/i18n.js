@@ -17,6 +17,9 @@
       : null;
 
   const he = {
+    '쇼므론':'שומרון','키네레트':'כנרת','베이트 렉헴':'בית לחם',
+    '다비드의 도시':'עיר דוד','올리브산':'הר הזיתים','서쪽 언덕':'הגבעה המערבית',
+    '히놈 골짜기':'גיא בן הינום','티로포이온 골짜기':'גיא הטירופיאון',
     "남문 상점":"שוק השער הדרומי",
     "물주머니":"נאד מים",
     "양 치료용품":"ערכת טיפול לכבשים",
@@ -104,6 +107,9 @@
   };
 
   const en = {
+    '쇼므론':'Samaria','키네레트':'Kinneret','베이트 렉헴':'Bethlehem',
+    '다비드의 도시':'City of David','올리브산':'Mount of Olives','서쪽 언덕':'Western Hill',
+    '히놈 골짜기':'Hinnom Valley','티로포이온 골짜기':'Tyropoeon Valley',
     "남문 상점":"South Gate Market",
     "물주머니":"Waterskin",
     "양 치료용품":"Sheep care kit",
@@ -327,13 +333,13 @@
     if (document.body) document.body.classList.toggle('lang-he', lang === 'he');
     const description = document.querySelector('meta[name="description"]');
     if (lang === 'he') {
-      document.title = 'שמור על הצאן · v2.5.0';
+      document.title = 'שמור על הצאן · v2.6.0';
       if (description) description.content = 'הרפתקת רועים תלת־ממדית למחשבים ולמכשירים ניידים, בירושלים העתיקה ובמדבר יהודה.';
     } else if (lang === 'ko') {
-      document.title = '양떼를 지켜라 · v2.5.0';
+      document.title = '양떼를 지켜라 · v2.6.0';
       if (description) description.content = '고대 예루샬라임과 유대 광야를 배경으로 양 떼를 지키는 데스크톱·모바일 3D 양치기 모험입니다.';
     } else {
-      document.title = 'Protect the Flock · v2.5.0';
+      document.title = 'Protect the Flock · v2.6.0';
       if (description) description.content = 'A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness.';
     }
   }

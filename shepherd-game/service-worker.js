@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v2.5.0";
+const CACHE_VERSION = "protect-the-flock-v2.6.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -10,6 +10,7 @@ const SHELL_FILES = [
   "./install-pwa.js",
   "./gd-sdk.js",
   "./game.js",
+  "./geography.js",
   "./atmosphere.js",
   "./davidModel.js",
   "./three.module.js",

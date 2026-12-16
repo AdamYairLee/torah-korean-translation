@@ -1,10 +1,11 @@
-import { installAtmosphere } from "./atmosphere.js?v=2.5.0";
+import * as geo from "./geography.js?v=2.6.0";
+import { installAtmosphere } from "./atmosphere.js?v=2.6.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.5.0";
+import { createDavidModel } from "./davidModel.js?v=2.6.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -235,7 +236,7 @@ const performanceState = {
   mobileTriangles: 0,
   nextThermalEvaluationAt: 0,
   campStoneNear: false,
-  distantFogDensity: 0.00046,
+  distantFogDensity: 0.00029,
   cityStaticBatches: [],
   cityCitizenAccumulator: 0,
   nextLightingAt: 0,
@@ -311,7 +312,7 @@ let N = !1,
   j = 0,
   H = !1;
 const K = {},
-  X = 7600;
+  X = 2 * geo.HALF;
 updateOrientationGate();
 let Z = new t.Vector3(-1150, 0, 1050),
   Y = "",
@@ -480,7 +481,7 @@ const pt = 33,
     cityCitizens: [],
     cityCitizensLoading: false,
   },
-  ft = { x: 1065, z: 300, r: 145 },
+  ft = geo.spring,
   wt = new t.Vector3(),
   Mt = new t.Vector3(),
   yt = -2050,
@@ -1186,8 +1187,8 @@ async function runGameStartup(e) {
           (r = new t.PerspectiveCamera(
             58,
             innerWidth / innerHeight,
-            0.1,
-            9e3,
+            0.75,
+            20000,
           )),
           (c = new t.WebGLRenderer({
             antialias: !1,
@@ -1228,7 +1229,7 @@ async function runGameStartup(e) {
           e.shadow.camera.updateProjectionMatrix(),
           i.add(e),
           (function () {
-            const e = new t.SphereGeometry(5200, 24, 12),
+            const e = new t.SphereGeometry(18000, 24, 12),
               o = new t.ShaderMaterial({
                 side: t.BackSide,
                 depthWrite: !1,
@@ -1244,6 +1245,7 @@ async function runGameStartup(e) {
               });
             p = o;
             const n = new t.Mesh(e, o);
+            n.renderOrder = -100;
             i.add(n);
             // A single GPU draw call supplies the whole star field.  Per-star
             // reveal thresholds let dusk uncover stars gradually without
@@ -1324,7 +1326,7 @@ async function runGameStartup(e) {
               (u = s);
           })(),
           (function () {
-            const e = new t.PlaneGeometry(X, X, 220, 220);
+            const e = new t.PlaneGeometry(X, X, geo.CELLS, geo.CELLS);
             e.rotateX(-Math.PI / 2);
             const o = e.attributes.position,
               n = [],
@@ -1343,7 +1345,7 @@ async function runGameStartup(e) {
             for (let e = 0; e < o.count; e++) {
               const i = o.getX(e),
                 m = o.getZ(e),
-                f = te(i, m);
+                f = geo.ground(i, m);
               o.setY(e, f);
               const w = t.MathUtils.smoothstep(m, -1700, 1700),
                 M = t.MathUtils.smoothstep(i, 650, 2800),
@@ -1368,6 +1370,7 @@ async function runGameStartup(e) {
                 x > 0.72 && z.offsetHSL(0, -0.025, 0.025),
                 x < 0.24 && z.offsetHSL(0, 0.01, -0.055),
                 z.lerp(d, Math.min(0.2, Math.max(0, f / 1450))),
+                geo.surfaceTint(z, i, m),
                 n.push(z.r, z.g, z.b);
             }
             e.setAttribute("color", new t.Float32BufferAttribute(n, 3)),
@@ -1376,7 +1379,7 @@ async function runGameStartup(e) {
             const normalMap = createWildernessNormalTexture();
             const f = new t.MeshStandardMaterial({
                 vertexColors: !0,
-                flatShading: !0,
+                flatShading: false,
                 map: m,
                 normalMap,
                 normalScale: new t.Vector2(0.42, 0.42),
@@ -1398,23 +1401,26 @@ async function runGameStartup(e) {
                 for (let n = 0; n < 140; n++) {
                   const s = 7180 * (e() - 0.5),
                     a = 7180 * (e() - 0.5);
-                  if (Kt(s, a, 110) || he(s, a) > 0.62) continue;
+                  if (geo.reserved(s, a, 40) || Kt(s, a, 110) || he(s, a) > 0.62) continue;
                   const r = new t.Mesh(
                     new t.CircleGeometry(9 + 31 * e(), 5 + Math.floor(3 * e())),
                     o[n % o.length],
                   );
-                  (r.rotation.x = -Math.PI / 2),
-                    (r.rotation.z = e() * Math.PI),
-                    r.scale.set(1.5 + 3.5 * e(), 0.6 + 0.55 * e(), 1),
-                    r.position.set(s, te(s, a) + 0.34, a),
-                    (r.receiveShadow = !0),
+                  r.geometry.rotateX(-Math.PI/2)
+                    .scale(1.5 + 3.5 * e(), 1, 0.6 + 0.55 * e()).rotateY(e() * Math.PI);
+                  const vertices = r.geometry.attributes.position;
+                  for (let j=0; j<vertices.count; j++)
+                    vertices.setY(j, te(s+vertices.getX(j), a+vertices.getZ(j)) + 0.34);
+                  r.geometry.computeVertexNormals();
+                  r.position.set(s, 0, a);
+                  r.receiveShadow = true;
                     dressing.add(r);
                 }
                 const n = [ge(6246465), ge(7758157), ge(9598810), ge(11571816)];
                 for (let o = 0; o < 640; o++) {
                   const s = 7100 * (e() - 0.5),
                     a = 7100 * (e() - 0.5);
-                  if (Kt(s, a, 90) || he(s, a) > 0.74) continue;
+                  if (geo.reserved(s, a, 40) || Kt(s, a, 90) || he(s, a) > 0.74) continue;
                   const r = 2.2 + 9.5 * e(),
                     c = r > 8 ? 1 : 0,
                     l = new t.Mesh(
@@ -1439,7 +1445,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 115; o++) {
                   const s = 6700 * (e() - 0.5),
                     a = 6700 * (e() - 0.5);
-                  if (Kt(s, a, 220) || he(s, a) > 0.55) continue;
+                  if (geo.reserved(s, a, 40) || Kt(s, a, 220) || he(s, a) > 0.55) continue;
                   const r = new t.Group(),
                     c = 3 + Math.floor(5 * e());
                   for (let s = 0; s < c; s++) {
@@ -1467,6 +1473,7 @@ async function runGameStartup(e) {
                   }
                   r.position.set(s, te(s, a) + 0.2, a),
                     (r.rotation.y = e() * Math.PI),
+                    geo.seatCluster(r, te),
                     dressing.add(r);
                 }
                 const s = [ge(10192220), ge(11639404), ge(7759950)],
@@ -1474,7 +1481,7 @@ async function runGameStartup(e) {
                 for (let o = 0; o < 520; o++) {
                   const n = 6980 * (e() - 0.5),
                     a = 6980 * (e() - 0.5);
-                  if (Kt(n, a, 150) || he(n, a) > 0.5) continue;
+                  if (geo.reserved(n, a, 40) || Kt(n, a, 150) || he(n, a) > 0.5) continue;
                   const r = Math.exp(
                       -((n - 1030 - 70 * Math.sin(0.00125 * (a + 180))) ** 2) /
                         24e4,
@@ -1498,12 +1505,13 @@ async function runGameStartup(e) {
                   l.position.set(n, te(n, a) + 0.15, a),
                     (l.rotation.y = e() * Math.PI),
                     l.scale.setScalar(0.75 + 0.75 * e()),
+                    geo.seatCluster(l, te),
                     dressing.add(l);
                 }
                 for (let o = 0; o < 190; o++) {
                   const n = 6900 * (e() - 0.5),
                     s = 6900 * (e() - 0.5);
-                  if (Kt(n, s, 180) || he(n, s) > 0.42) continue;
+                  if (geo.reserved(n, s, 40) || Kt(n, s, 180) || he(n, s) > 0.42) continue;
                   const r = new t.Group(),
                     c = 4 + Math.floor(5 * e());
                   for (let n = 0; n < c; n++) {
@@ -1525,6 +1533,7 @@ async function runGameStartup(e) {
                   }
                   r.position.set(n, te(n, s) + 0.2, s),
                     (r.rotation.y = e() * Math.PI),
+                    geo.seatCluster(r, te),
                     dressing.add(r);
                 }
               })();
@@ -1553,9 +1562,9 @@ async function runGameStartup(e) {
                   o = 1 + 0.035 * Math.sin(3 * e) - 0.018 * Math.cos(5 * e);
                 let wallX = Math.sin(e) * s * o,
                   wallZ = Math.cos(e) * a * o;
-                // Expand only the north-east city wall toward the Kidron shoulder.
-                // The extension stops before the valley and creates a broad interior
-                // circulation area beside the Temple Mount without enlarging the west.
+                // Both shoulders enclose the court. Keep the western hill
+                // and the valley floors outside the gates.
+                if (wallX < 0) wallX -= geo.westShoulder(wallZ);
                 if (wallX > 0 && wallZ < -700) {
                   const northBlend = t.MathUtils.smoothstep(-wallZ, 700, 2350),
                     eastBlend = t.MathUtils.smoothstep(wallX, 0, s);
@@ -2142,14 +2151,6 @@ async function runGameStartup(e) {
                 (mt.jerusalem = r);
             })(Ft[0]),
               (function () {
-                ge(10125923);
-                for (let t = 0; t < 7; t++) {
-                  const e = 2480 + 105 * t,
-                    o = [];
-                  for (let n = -1900; n <= 1700; n += 180)
-                    o.push([e + 30 * Math.sin(0.002 * (n + 80 * t)), n]);
-                  we(o, 10125923, 12, 0.72);
-                }
                 // Only the Mount of Olives receives olive trees. The imported
                 // model is instanced in several spatial batches so the grove is
                 // dense without multiplying geometry, materials, or draw calls.
@@ -2197,7 +2198,7 @@ async function runGameStartup(e) {
             for (let n = 0; n < 300; n++) {
               const s = (e() - 0.5) * X * 0.9,
                 a = (e() - 0.5) * X * 0.9;
-              if (Yt(s, a, 80)) continue;
+              if (geo.reserved(s,a,30) || Yt(s, a, 80)) continue;
               const r = 4 + 16 * e(),
                 c = new t.Mesh(new t.DodecahedronGeometry(r, 0), ge(o[n % 4]));
               c.scale.set(0.8 + 0.9 * e(), 0.45 + 0.55 * e(), 0.7 + 1.1 * e()),
@@ -2242,6 +2243,8 @@ async function runGameStartup(e) {
                     (i.rotation.y = o),
                     (i.castShadow = !0),
                     s.add(i);
+                  Ot(ft.x+i.position.x,ft.z+i.position.z,30,44,o,"spring-rock",
+                    -Infinity,l+8+i.geometry.parameters.height/2);
                 }
                 const p = new t.Mesh(
                   new t.CylinderGeometry(64, 72, 20, 20),
@@ -2259,21 +2262,15 @@ async function runGameStartup(e) {
                 (u.rotation.x = -Math.PI / 2),
                   (u.position.y = 15),
                   s.add(u),
-                  s.position.set(e, l, o),
+                  s.position.set(e, l - 10, o),
                   i.add(s),
                   (mt.gihon = s),
                   q.push({ x: e, z: o, r: n });
-                const m = new t.Group();
-                me(m, [840, 110], [915, 165], 52, 0, 0, ge(11836019)),
-                  me(m, [915, 165], [990, 230], 48, 0, 0, ge(11836019)),
-                  me(m, [990, 230], [1065, 300], 44, 0, 0, ge(11836019)),
-                  i.add(m);
               })(),
               (function () {
-                // The pool belongs outside the south-east wall on the Kidron
-                // shoulder, rather than projecting through the southern gate.
-                const poolX = 1035,
-                  e = 2380,
+                // Below the southern tip of the ridge, in the Tyropoeon.
+                const poolX = geo.pool.x,
+                  e = geo.pool.z,
                   o = new t.Group(),
                   n = ge(10849385),
                   s = ge(7889999),
@@ -2305,10 +2302,10 @@ async function runGameStartup(e) {
                   const p = d.clone();
                   (p.position.x = -a / 2 + 9), o.add(p);
                 }
-                o.position.set(poolX, r + 28.35, e),
+                o.position.set(poolX, r + 12.5, e),
                   i.add(o),
                   (mt.siloam = o),
-                  q.push({ x: poolX, z: e, r: 205, name: "쉴로악흐" });
+                  q.push({ x: poolX, z: e, r: geo.pool.r, name: "쉴로악흐" });
               })();
           })(),
           (function () {
@@ -2445,6 +2442,9 @@ async function runGameStartup(e) {
                   ge(13859388),
                 );
                 w.position.set(160, 11, -35), e.add(w);
+                e.userData.groundAnchors = [[d,0],[w,11]];
+                if (a) e.userData.groundAnchors.push([a,0]);
+                else delete e.userData.campTreeLocal;
                 loadCampProp(e, {
                   name: "CampHayTrough",
                   url: "./assets/models/camp_hay_trough_game.glb",
@@ -2636,6 +2636,7 @@ async function runGameStartup(e) {
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
+  geo.tileGround(mt.terrain);
   if (e) no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
@@ -2673,7 +2674,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.5.0",
+  Wt = "2.6.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2766,7 +2767,7 @@ function colliderBlocksHorizontal(collider, x, zValue, clearance) {
     collider.r + clearance;
 }
 function jt(t, e = 18) {
-  if (Math.abs(t.x) > 4050 || Math.abs(t.z) > 4050) return !0;
+  if (Math.abs(t.x) > 3720 || Math.abs(t.z) > 3720) return !0;
   indexedCollisionRevision !== collisionRevision && rebuildCollisionIndex();
   collisionQueryStamp++;
   const testCollider = (collider) => {
@@ -3031,7 +3032,8 @@ function northBypassWidth(x, z) {
 function Ht(t, e, o, n = 0) {
   let s = (t.wallRX || t.wallR) + n;
   const a = (t.wallRZ || t.wallR) + n,
-    localX = e - t.x - northBypassWidth(e - t.x, o - t.z),
+    localX = e - t.x - northBypassWidth(e - t.x, o - t.z) +
+      (e < t.x ? geo.westShoulder(o - t.z) : 0),
     localZ = o - t.z;
   // Match the visible north-east wall extension. This preserves the Kidron drop
   // outside the wall while giving the Temple Mount a usable interior forecourt.
@@ -3404,7 +3406,7 @@ function findSheepWallEscape(point, clearance = 38) {
   }
   return null;
 }
-function _t(e, o) {
+function _t(e, o, forSheep = false) {
   const n = [[e, o]];
   for (let t = 1; t <= 24; t++) {
     const s = 95 * t;
@@ -3416,9 +3418,10 @@ function _t(e, o) {
   for (const [e, o] of n)
     if (
       !(
-        Math.abs(e) > 3980 ||
-        Math.abs(o) > 3980 ||
+        Math.abs(e) > 3720 ||
+        Math.abs(o) > 3720 ||
         he(e, o) > 0.68 ||
+        (forSheep && isSheepBlockedAt({x:e,z:o},30)) ||
         jt(new t.Vector3(e, te(e, o) + 4, o), 28)
       )
     )
@@ -3456,88 +3459,21 @@ function Qt(t) {
   if (D === t) return;
   D = t;
   const o = e("#worldRegionLabel");
-  // Keep region state for ambience and missions without showing a feature
-  // banner every time the player crosses a regional boundary.
-  o?.classList.remove("show");
+  if (!o) return;
+  o.textContent = window.ShepherdI18n?.tr?.(t) || t;
+  o.classList.add("show");
+  clearTimeout(Qt.timer);
+  Qt.timer = setTimeout(() => o.classList.remove("show"), 2500);
 }
 function $t(e, o) {
-  // v1.0 playable geography: City of David ridge, Temple Mount,
-  // Kidron Valley and the Mount of Olives. Western terrain remains open pasture.
-  let n = 58;
-
-  // Broad natural undulation.
-  n += 11 * Math.sin(0.0036 * e) + 8 * Math.cos(0.0041 * o);
-  n += 5 * Math.sin(0.0052 * (e + o));
-
-  // Narrow north-south ridge of ancient Jerusalem / City of David.
-  const ridgeWidth = 520 + 80 * t.MathUtils.clamp((900 - o) / 2400, 0, 1);
-  const ridge = Math.exp(-(e * e) / (ridgeWidth * ridgeWidth));
-  const northRise = 105 + 150 * t.MathUtils.clamp((1250 - o) / 2700, 0, 1);
-  n += ridge * northRise;
-
-  // Southern City of David spur, descending toward Siloam.
-  n += 62 * Math.exp(-((e + 20) ** 2) / 170000 - ((o - 720) ** 2) / 720000);
-  n -= 70 * Math.exp(-((e + 10) ** 2) / 240000 - ((o - 1720) ** 2) / 220000);
-  // Inside Jerusalem the southern ridge now descends continuously away from
-  // the Temple Mount. This removes the old raised southern lip.
-  const cityRidgeMask = Math.exp(-(e * e) / 760000);
-  n -= cityRidgeMask * 126 * t.MathUtils.smoothstep(o, 260, 2850);
-
-  // Temple Mount: a broad continuation of the northern ridge. The mountain rises
-  // gradually from the city on the south and west, while its eastern shoulder stops
-  // before the Kidron Valley instead of spilling down into it.
-  const templeBase = Math.exp(-((e - 40) ** 2) / 3600000 - ((o + 1780) ** 2) / 4700000);
-  const templeShoulder = Math.exp(-((e - 10) ** 2) / 2600000 - ((o + 1500) ** 2) / 3400000);
-  const templeSummit = Math.exp(-((e - 70) ** 2) / 1750000 - ((o + 2050) ** 2) / 1550000);
-  // Keep the Temple Mount lower than the previous versions. It is a broad,
-  // gently raised continuation of the city ridge, not a separate earthen tower.
-  n += 22 * templeBase + 14 * templeShoulder + 16 * templeSummit;
-  n += 16 * Math.exp(-((e - 430) ** 2) / 1700000 - ((o + 1050) ** 2) / 2200000);
-  n += 18 * Math.exp(-((e - 650) ** 2) / 1300000 - ((o + 1450) ** 2) / 2100000);
-  n += 20 * Math.exp(-((e - 760) ** 2) / 1100000 - ((o + 1800) ** 2) / 1700000);
-  n += 16 * Math.exp(-((e + 380) ** 2) / 2200000 - ((o + 1700) ** 2) / 3200000);
-  // A wide low summit replaces the former steep mound. The blend is smooth,
-  // so the eastern road reaches the court without a sudden climb or drop.
-  const lowSummitInfluence = Math.exp(-((e - 70) ** 2) / 2100000 - ((o + 2050) ** 2) / 2200000);
-  n = t.MathUtils.lerp(n, 172, 0.82 * lowSummitInfluence);
-
-  // Kidron Valley: a deep, traversable north-south valley east of the city.
-  const kidronX = 1080 + 70 * Math.sin(0.0014 * (o + 300));
-  n -= 245 * Math.exp(-((e - kidronX) ** 2) / 105000);
-  n -= 55 * Math.exp(-((e - kidronX - 150) ** 2) / 250000);
-
-  // Mount of Olives rises east of Kidron, with broad climbable slopes.
-  n += 245 * Math.exp(-((e - 2200) ** 2) / 820000) *
-       Math.exp(-((o + 100) ** 2) / 5000000);
-
-  // Tyropoeon / western saddle. West remains open grazing terrain.
-  n -= 55 * Math.exp(-((e + 720) ** 2) / 170000);
-  n += 45 * Math.exp(-((e + 1750) ** 2) / 1800000) *
-       Math.exp(-((o - 200) ** 2) / 5000000);
-
-  // Siloam basin and Gihon spring vicinity.
-  n -= 42 * Math.exp(-((e - 900) ** 2 + (o - 1050) ** 2) / 150000);
-  n -= 52 * Math.exp(-((e - 1035) ** 2 + (o - 2380) ** 2) / 170000);
-
-  // Keep distant map edges below the core elevations without creating cliffs.
-  const edge = Math.max(Math.abs(e), Math.abs(o));
-  if (edge > 3100) n -= 90 * t.MathUtils.smoothstep(edge, 3100, 5200);
-
-  return n;
+  return geo.ground(e, o);
 }
 function initializeCourt(n, s) {
   const a = 70,
     i = -2050;
   const c = 650,
     l = 520,
-    h = [];
-  for (const t of [-500, -250, 0, 250, 500])
-    for (const e of [-460, -230, 0, 230, 460])
-      h.push($t(n + a + t, s + i + e));
-  // Keep the court only slightly above the natural summit. The previous
-  // max+18 calculation forced a visible artificial pedestal.
-  const summitAverage = h.reduce((sum, value) => sum + value, 0) / h.length,
-    d = t.MathUtils.clamp(summitAverage + 2, 166, 178),
+    d = geo.court,
     p = [
       { x: n + 360, z: s - 720 },
       { x: n + 470, z: s - 980 },
@@ -3583,62 +3519,9 @@ function initializeCourt(n, s) {
   };
 }
 function te(e, o) {
-  const n = $t(e, o),
-    s = dt;
-  if (!s) return n;
-  const a = (function (e, o, n) {
-    if (!n?.points?.length) return null;
-    let s = null,
-      a = 0;
-    const i = [];
-    for (let t = 0; t < n.points.length - 1; t++) {
-      const e = n.points[t],
-        o = n.points[t + 1],
-        s = Math.hypot(o.x - e.x, o.z - e.z);
-      i.push(s), (a += s);
-    }
-    let r = 0;
-    for (let c = 0; c < n.points.length - 1; c++) {
-      const l = n.points[c],
-        h = n.points[c + 1],
-        d = h.x - l.x,
-        p = h.z - l.z,
-        u = d * d + p * p || 1,
-        m = t.MathUtils.clamp(((e - l.x) * d + (o - l.z) * p) / u, 0, 1),
-        f = l.x + d * m,
-        w = l.z + p * m,
-        M = Math.hypot(e - f, o - w),
-        y = (r + i[c] * m) / Math.max(a, 1);
-      (!s || M < s.distance) &&
-        (s = { distance: M, progress: y, px: f, pz: w }),
-        (r += i[c]);
-    }
-    return s;
-  })(e, o, s);
-  // Smooth the north end of the access ramp into the bypass. Blend
-  // against the original shoulder too, so neither edge creates a cliff.
-  const bypass = o < -2200 && e > 430 && (e > s.courtXMax || o < s.courtZMin)
-    ? t.MathUtils.smoothstep(e, 430, 700) * (1 - t.MathUtils.smoothstep(e, 875, 1200)) *
-      t.MathUtils.smoothstep(-o, 2200, 2320) * (1 - t.MathUtils.smoothstep(-o, 2610, 2940))
-    : 0;
-  if (a && a.distance <= s.halfWidth) {
-    const e = a.progress * a.progress * (3 - 2 * a.progress),
-      o = t.MathUtils.lerp(s.startY, s.courtY, e),
-      i = t.MathUtils.smoothstep(a.distance, 0.68 * s.halfWidth, s.halfWidth);
-    return t.MathUtils.lerp(t.MathUtils.lerp(o, n, i), s.courtY, bypass);
-  }
-  // Blend the temple court into the surrounding summit instead of cutting a hard
-  // rectangular cliff. The inner court stays level, while a broad shoulder transitions
-  // smoothly back to the natural hill on all sides.
-  const dx = Math.max(s.courtXMin - e, 0, e - s.courtXMax);
-  const dz = Math.max(s.courtZMin - o, 0, o - s.courtZMax);
-  const outsideDistance = Math.hypot(dx, dz);
-  const inside =
-    e >= s.courtXMin &&
-    e <= s.courtXMax &&
-    o >= s.courtZMin &&
-    o <= s.courtZMax;
-  if (inside) {
+  const s = dt;
+  if (s && e >= s.courtXMin && e <= s.courtXMax &&
+      o >= s.courtZMin && o <= s.courtZMax) {
     const courtSurfaceY = s.courtSurfaceY ?? s.courtY + 4;
 
     // Purchased temple entrance: the broad eastern approach rises smoothly to
@@ -3702,13 +3585,7 @@ function te(e, o) {
     // No natural terrain height is allowed to leak through this area.
     return courtSurfaceY;
   }
-  if (outsideDistance < 560) {
-    // The lowered court merges into the natural ridge without producing a mound.
-    const shoulderBlend = 1 - t.MathUtils.smoothstep(outsideDistance, 70, 560);
-    const shoulder = t.MathUtils.lerp(n, s.courtY, 0.5 * shoulderBlend * shoulderBlend);
-    return t.MathUtils.lerp(shoulder, s.courtY, bypass);
-  }
-  return t.MathUtils.lerp(n, s.courtY, bypass);
+  return geo.ground(e, o);
 }
 function ee(t) {
   let e = t >>> 0;
@@ -3921,6 +3798,22 @@ function updateCampStoneGrounding() {
     x: camp.position.x + localX * cosYaw + localZ * sinYaw,
     z: camp.position.z - localX * sinYaw + localZ * cosYaw,
   });
+  // The fire circle is horizontal in local X/Y before its -90 degree
+  // rotation. Match each vertex to the hillside, including its inner edge.
+  const ring = mt.goal?.geometry;
+  if (ring) {
+    const points = ring.attributes.position;
+    for (let j=0; j<points.count; j++) {
+      const x=camp.position.x+points.getX(j), z=camp.position.z-points.getY(j);
+      points.setZ(j,te(x,z)-mt.goal.position.y+1.2);
+    }
+    points.needsUpdate=true;
+    ring.computeBoundingSphere();
+  }
+  for (const [prop,offset] of camp.userData.groundAnchors || []) {
+    const p=worldPoint(prop.position.x,prop.position.z);
+    prop.position.y=te(p.x,p.z)-camp.position.y+offset;
+  }
   placements.forEach((placement, index) => {
     const center = worldPoint(placement.x, placement.z);
     const plusX = worldPoint(placement.x + 8, placement.z);
@@ -3948,7 +3841,7 @@ function updateCampStoneGrounding() {
 }
 function le(e, o) {
   if (!Number.isFinite(e) || !Number.isFinite(o)) return !1;
-  if (Math.abs(e) > 3280 || Math.abs(o) > 3280) return !1;
+  if (Math.abs(e) > 3280 || Math.abs(o) > 3280 || geo.reserved(e,o,220)) return !1;
   if (Kt(e, o, 760)) return !1;
   if (e > 3040) return !1;
   const n = te(e, o);
@@ -4064,11 +3957,9 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
   de(e, i + 12, v + 58, s, a, l, r, 34, 36 * Math.sign(s * w + a * M || 1));
 }
 function ue(e, o, n, s, a, i, r, c, l, h = 0) {
-  const d = [];
-  for (const t of [0.5 * -s, 0, 0.5 * s])
-    for (const e of [0.5 * -a, 0, 0.5 * a]) d.push(te(c + o + t, l + n + e));
-  const p = Math.min(...d),
-    u = Math.max(...d) - 3,
+  const bearing = geo.footing({x:c+o,z:l+n,width:s+8,depth:a+8,rotation:h},te);
+  const p = bearing.low - 4,
+    u = bearing.high - 3,
     m = Math.max(20, u - p + 18),
     f = new t.Mesh(new t.BoxGeometry(s + 8, m, a + 8), ge(10257766));
   f.position.set(o, p + m / 2 - 2, n),
@@ -4234,6 +4125,9 @@ function createSouthernJerusalemUpgrade() {
   // reconstruction artifacts. Keep every lot on the stable instanced house
   // renderer so geometry, collision and roof height remain consistent.
   houses.forEach((house) => {
+    const footing = geo.footing(house, te);
+    house.ground = footing.high;
+    house.foundation = footing.high - footing.low + 6;
     house.detailed = false;
   });
 
@@ -4267,9 +4161,9 @@ function createSouthernJerusalemUpgrade() {
     const mesh = new t.InstancedMesh(houseGeometry, stoneMaterials[materialIndex], selected.length);
     const dummy = new t.Object3D();
     selected.forEach((house, index) => {
-      dummy.position.set(house.x, house.ground + house.height / 2 + 2, house.z);
+      dummy.position.set(house.x, house.ground + (house.height - house.foundation) / 2 + 2, house.z);
       dummy.rotation.set(0, house.rotation, 0);
-      dummy.scale.set(house.width, house.height, house.depth);
+      dummy.scale.set(house.width, house.height + house.foundation, house.depth);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
     });
@@ -4334,7 +4228,8 @@ function createSouthernJerusalemUpgrade() {
     house.doorX = house.x + alongX * outward;
     house.doorZ = house.z + alongZ * outward;
     house.doorDirection = direction;
-    doorDummy.position.set(house.doorX, ground + 23, house.doorZ);
+    const threshold = te(house.doorX, house.doorZ);
+    doorDummy.position.set(house.doorX, threshold + 21, house.doorZ);
     doorDummy.rotation.set(0, direction, 0);
     doorDummy.scale.set(18, 42, 3);
     doorDummy.updateMatrix();
@@ -4575,7 +4470,7 @@ function buildGateApproaches() {
   }
   grade();
   // Leave a level pad at each right-angle turn onto the wall.
-  for(const [x,w] of [[354,2907],[480,-2938],[949,-489]]) {
+  for(const [x,w] of [[354,2907],[480,-2938],[949,-489],[-225,-2885]]) {
     const pad=ring.filter(p=>Math.hypot(p.x-x,p.z-w)<60);
     const height=Math.max(...pad.map(p=>p.y));
     for(const p of pad) p.y=height;
@@ -4593,7 +4488,10 @@ function buildGateApproaches() {
     const p=at(j);
     // Combine consecutive level stones. Limit chord length on bends.
     let end=j+1;
-    while(end<count && at(end).y===p.y && end-j<5) end++;
+    // A long chord across the north-west bend left a hole at the
+    // outer edge. Keep each tread separate and widen its bearing.
+    const corner=p.x< -130 && p.x> -410 && p.z< -2760;
+    while(!corner && end<count && at(end).y===p.y && end-j<5) end++;
     const a=at(j-1).clone().lerp(p,0.5),b=at(end-1).clone().lerp(at(end),0.5);
     let base=p.y-12;
     for(let k=j;k<end;k++) {
@@ -4603,7 +4501,7 @@ function buildGateApproaches() {
         support=c.yMax;
       base=Math.min(base,Math.max(support-3,p.y-210));
     }
-    stone(a,b,48,p.y+1,base,8,"rampart",j);
+    stone(a,b,corner?60:48,p.y+1,base,8,"rampart",j);
     j=end;
   }
 
@@ -4684,19 +4582,6 @@ function buildGateApproaches() {
   mesh.name = "Gate stairs and south market";
   i.add(mesh);
   mt.gateMasonry = mesh;
-}
-function we(e, o, n = 22, s = 0.72) {
-  const a = e.map(([e, o]) => new t.Vector3(e, te(e, o) + 2, o)),
-    r = new t.CatmullRomCurve3(a),
-    c = new t.Mesh(
-      new t.TubeGeometry(r, 220, n, 8, !1),
-      new t.MeshToonMaterial({
-        color: o,
-        transparent: !0,
-        opacity: s,
-      }),
-    );
-  return (c.scale.y = 0.035), (c.receiveShadow = !0), i.add(c), c;
 }
 function Me(e, o, n = 1) {
   if (zt(e, o, 120) || Kt(e, o, -20)) return null;
@@ -6612,7 +6497,7 @@ function createMountOfOlivesGrove() {
           ? 1460 + 780 * Math.pow(random(), 0.82)
           : 2180 + 760 * random();
         const z = -1900 + 3800 * random();
-        const kidronCenter = 1080 + 70 * Math.sin(0.0014 * (z + 300));
+        const kidronCenter = geo.kidron(z);
         // Keep the Kidron floor completely treeless. A few trees begin only on
         // the rising route and western foot of the Mount of Olives.
         if (x < kidronCenter + 300) continue;
@@ -6725,57 +6610,10 @@ function createMountOfOlivesGrove() {
 }
 function createDistantMountainHorizon() {
   if (!i || mt.distantMountains) return;
-  const horizon = new t.Group();
-  horizon.name = "DistantDetailedMountainHorizon";
-  const materials = [
-    new t.MeshToonMaterial({ color: 10062454, fog: false }),
-    new t.MeshToonMaterial({ color: 11180920, fog: false }),
-    new t.MeshToonMaterial({ color: 12234612, fog: false }),
-  ];
-  const segments = 80;
-  for (let layer = 0; layer < 3; layer++) {
-    const positions = [];
-    const indices = [];
-    for (let index = 0; index <= segments; index++) {
-      const angle = (index / segments) * Math.PI * 2;
-      const eastness = Math.max(0, Math.cos(angle));
-      // East of Jerusalem opens toward the Dead Sea descent, so its opposite
-      // ridge sits substantially farther away than the north/west/south ring.
-      const radius =
-        5350 + layer * 620 +
-        eastness * eastness * (2600 + layer * 320) +
-        180 * Math.sin(angle * 5 + layer * 1.7);
-      const outer = radius + 360 + 80 * Math.sin(angle * 9 + layer);
-      const baseY = -35 + layer * 22;
-      const peak =
-        230 + layer * 105 +
-        95 * Math.sin(angle * 7 + layer * 2.1) +
-        52 * Math.sin(angle * 17 - layer);
-      const x = Math.cos(angle);
-      const zc = Math.sin(angle);
-      positions.push(x * (radius - 260), baseY, zc * (radius - 260));
-      positions.push(x * radius, baseY + Math.max(115, peak), zc * radius);
-      positions.push(x * outer, baseY - 20, zc * outer);
-      if (index < segments) {
-        const a = index * 3;
-        const b = (index + 1) * 3;
-        indices.push(a, b, a + 1, b, b + 1, a + 1);
-        indices.push(a + 1, b + 1, a + 2, b + 1, b + 2, a + 2);
-      }
-    }
-    const geometry = new t.BufferGeometry();
-    geometry.setAttribute("position", new t.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const ridge = new t.Mesh(geometry, materials[layer]);
-    ridge.castShadow = false;
-    ridge.receiveShadow = false;
-    ridge.frustumCulled = true;
-    ridge.renderOrder = -2 - layer;
-    horizon.add(ridge);
-  }
-  i.add(horizon);
-  mt.distantMountains = horizon;
+  mt.distantMountains = geo.buildVista();
+  i.add(mt.distantMountains);
+  geo.addMarkers(i, Ot, window.ShepherdI18n);
+  geo.addOutcrops(i, Yt);
 }
 function applyBanditModel(enemy) {
   if (enemy.userData.banditModelAttachStarted) return;
@@ -8375,7 +8213,7 @@ function Te() {
           s = Math.cos(e) * o;
         if (
           !(
-            Kt(n, s, 220) ||
+            geo.reserved(n,s,155) || Kt(n, s, 220) ||
             zt(n, s, 260) ||
             he(n, s) > 0.48 ||
             jt(new t.Vector3(n, te(n, s) + 4, s), 34)
@@ -8396,7 +8234,8 @@ function Te() {
     const e = Se(t),
       o = mt.player.position.x - 80 + (t % 4) * 55,
       n = mt.player.position.z - 130 + 62 * Math.floor(t / 4);
-    e.position.set(o, te(o, n) + 1, n);
+    const spot = _t(o, n, true);
+    e.position.set(spot.x, te(spot.x, spot.z) + 1, spot.z);
   }
   const s = ["거친 돌", "둥근 돌", "좋은 돌", "큰 돌"];
   let a = 0,
@@ -8404,7 +8243,7 @@ function Te() {
   for (; a < 90 && r++ < 700; ) {
     const e = 5400 * Math.random() - 2700,
       o = 5400 * Math.random() - 2700;
-    Kt(e, o, 40) ||
+    geo.reserved(e,o,20) || Kt(e, o, 40) ||
       he(e, o) > 0.48 ||
       jt(new t.Vector3(e, te(e, o) + 5, o), 14) ||
       (be(s[a % 4], e, o), a++);
@@ -10364,7 +10203,7 @@ function updateRouteChoice(now) {
   // the flock to far more predators. The olive ridge is longer and safer.
   if (
     Math.hypot(player.x - ft.x, player.z - ft.z) < ft.r + 360 ||
-    Math.hypot(player.x - 1035, player.z - 2380) < 520
+    Math.hypot(player.x - geo.pool.x, player.z - geo.pool.z) < 520
   )
     next = {
       id: "water",
@@ -10373,7 +10212,7 @@ function updateRouteChoice(now) {
       rewardRespect: 0,
       notice: "샘길: 기혼 샘이나 쉴로악흐에서 양 떼의 갈증을 채울 수 있습니다.",
     };
-  else if (player.x > 720 && player.x < 1420)
+  else if (Math.abs(player.x - geo.kidron(player.z)) < 325)
     next = {
       id: "wadi",
       name: "짧고 위험한 와디 길",
@@ -10381,7 +10220,7 @@ function updateRouteChoice(now) {
       rewardRespect: 2,
       notice: "짧은 와디 길: 맹수가 자주 나타나지만 도착 시 존중 보너스를 받습니다.",
     };
-  else if (player.x >= 1420 && player.x < 3100)
+  else if (geo.district(player.x,player.z) === "올리브산")
     next = {
       id: "ridge",
       name: "길고 안전한 올리브산 능선길",
@@ -10389,7 +10228,13 @@ function updateRouteChoice(now) {
       rewardRespect: 0,
       notice: "올리브산 능선길: 더 멀지만 맹수 출현이 적습니다.",
     };
-  if (!next || routeChoice.id === next.id) return;
+  if (!next) {
+    // End the encounter modifier when leaving the route. Keep earned
+    // respect until the next route or camp, as in earlier saves.
+    if (routeChoice.id) Object.assign(routeChoice, {id:"",name:"",spawnMultiplier:1,notice:""});
+    return;
+  }
+  if (routeChoice.id === next.id) return;
   Object.assign(routeChoice, next);
   // Route effects remain active, but entering a road no longer interrupts play
   // with a feature-description notice.
@@ -10417,39 +10262,26 @@ function updateAdaptiveRendering(now) {
   // range. This avoids the large heat cost of a depth-of-field post-process.
   const focusedBaseFog = n
     ? insideCity
-      ? 0.00052
+      ? 0.00033
       : onOliveMount
-        ? 0.0005
+        ? 0.00032
         : 0.00048
     : performanceState.distantFogDensity;
   const targetFogDensity = consistentlySlow
     ? n
       ? onOliveMount
-        ? 0.00062
+        ? 0.00042
         : insideCity
-          ? 0.0006
-          : 0.00057
+          ? 0.00040
+          : 0.00039
       : onOliveMount
-        ? 0.00059
+        ? 0.00038
         : insideCity
-          ? 0.00056
-          : 0.00054
+          ? 0.00037
+          : 0.00036
     : focusedBaseFog;
   if (i.fog)
     i.fog.density = t.MathUtils.lerp(i.fog.density, targetFogDensity, 0.45);
-  const targetFar = n
-    ? performanceState.mobileThermalTier >= 2
-      ? 5400
-      : consistentlySlow
-        ? 6300
-        : 7700
-    : consistentlySlow
-      ? 7600
-      : 9000;
-  if (r.far !== targetFar) {
-    r.far = targetFar;
-    r.updateProjectionMatrix();
-  }
   // Spatially merged city cells disappear only after they are already deep in
   // the distance haze. Nearby streets keep the exact same geometry/materials.
   // This is real draw-call culling, not a post-processing blur.
@@ -10793,6 +10625,7 @@ function _e(o, n) {
           ? 2.75 * templeDarkness
           : 0;
       }
+      geo.updateVista(mt.distantMountains, l, v);
       // Strong blue daylight sky.  The distant mountain meshes use their own
       // fog-free materials, so their authored colours remain untouched.
       const D = Ye(1516347, 4034513, l).lerp(new t.Color(4886441), 0.18 * v),
@@ -10908,13 +10741,8 @@ function _e(o, n) {
       const o = playerInCity(-70),
         n = e("#jerusalemLandmark");
       n && n.classList.toggle("show", o),
-        zt(t.x, t.z, 135)
-          ? Qt("성전산")
-          : o
-            ? Qt("예루샬라임 성내")
-            : t.x > 520
-              ? Qt("키드론 골짜기")
-              : Qt("예루샬라임 주변 광야");
+        Qt(isInsideTempleCourt(t.x,t.z) ? "성전산" :
+          o ? "다비드의 도시" : geo.district(t.x,t.z));
     })(),
     (function () {
       const e = mt.player;
@@ -11183,16 +11011,15 @@ function _e(o, n) {
           o.userData.grounded = true;
         }
       }
+      o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
+      o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       updatePlayerHeight(o, e, !specialSlingAttack.active && N);
       N = false;
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.grounded ? 0 : 5,
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
-      (o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720)),
-        (o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720)),
-        o.userData.lastSafePosition?.copy(o.position),
-        o.position.x > 3300 && (o.position.x = 3300);
+      o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
         A = 3;
         const mobileAimPitch = G ? -0.56 : -Math.PI / 4;
@@ -12570,6 +12397,7 @@ function _e(o, n) {
             rz: c,
           };
         };
+      geo.drawMap(s, i);
       s.fillStyle = "#eee2bc";
       for (const t of mt.sheep) {
         const e = i(t.position);
@@ -13091,9 +12919,10 @@ function restoreSavedSheep(savedSheep, playerPosition) {
     const safe = _t(
       Number.isFinite(savedX) ? savedX : fallbackX,
       Number.isFinite(savedZ) ? savedZ : fallbackZ,
+      true,
     );
     const sheep = mt.sheep[index];
-    sheep.position.set(safe.x, te(safe.x, safe.z) + 22, safe.z);
+    sheep.position.set(safe.x, te(safe.x, safe.z) + 1, safe.z);
     const savedHp = Number(saved.hp);
     sheep.userData.hp = t.MathUtils.clamp(Number.isFinite(savedHp) ? savedHp : 100, 1, 100);
     sheep.userData.safeHold = false;
