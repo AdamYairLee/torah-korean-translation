@@ -859,18 +859,55 @@ body.mobile-device #quitConfirm button{padding:8px 12px;margin:6px auto}
 #beltPreview img{width:46px;height:46px;border-radius:10px;padding:5px;background:#edcf9c30}
 #beltPreview .current{background:#f4d694;outline:2px solid #ffc564}
 #marketPrompt{bottom:25%;margin:0;width:max-content;padding:10px 18px;background:#533219;color:#ffecb8;border:2px solid #e6ba6b;border-radius:20px}
-#marketPanel{z-index:120;overflow:auto;padding:18px;background:#21160988;touch-action:pan-y}
-.marketScroll{position:relative;margin:auto;flex-shrink:0;width:min(450px,90vw);padding:24px;color:#3a2110;text-align:start;border:2px solid #9f6a38;background:linear-gradient(90deg,#c89b56,#f5d797 9%,#ffe6b2 45%,#f2d394 91%,#cc9a54);box-shadow:inset 0 0 24px #98592377,0 10px 34px #160f09ab}
-.marketScroll:before,.marketScroll:after{content:"";position:absolute;inset:-10px -12px auto;height:18px;border:1px solid #502c16;border-radius:9px;background:linear-gradient(#754420,#ffc567 35%,#ae672b 72%,#60341b);box-shadow:0 3px 5px #48231488}
-.marketScroll:after{top:auto;bottom:-10px}
+#marketPanel{z-index:120;overflow:auto;padding:28px 22px;background:radial-gradient(ellipse,#321a0e64,#180e0cbb);touch-action:pan-y}
+.scrollFrame{position:relative;margin:auto;flex-shrink:0;width:min(476px,88vw);filter:drop-shadow(0 12px 15px #1c0d08a8)}
+.marketScroll{
+  position:relative;padding:26px 28px 24px;color:#40220e;text-align:start;
+  border-inline:2px solid #83542b;outline:1px solid #8e562b99;outline-offset:-10px;
+  background:
+    radial-gradient(ellipse at 25% 85%,#94461528,transparent 24%),
+    radial-gradient(ellipse at 76% 9%,#ac611631,transparent 27%),
+    repeating-linear-gradient(4deg,#8045000b 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(93deg,#fff0b91a 0 1px,transparent 1px 4px),
+    linear-gradient(90deg,#ac6a32,#deb477 5%,#f7d99e 15%,#ffe6b5 48%,#eec786 93%,#a86b34);
+  box-shadow:inset 0 0 32px #6f351a99;
+  animation:unrollPaper .53s cubic-bezier(.19,.72,.24,1) both;
+}
+.scrollFrame::before,.scrollFrame::after{
+  content:"";position:absolute;z-index:1;left:-14px;right:-14px;height:24px;pointer-events:none;
+  border-radius:11px;border:1px solid #41210f;
+  background:
+    linear-gradient(90deg,#48240f 0 1%,#d89a41 1% 1.8%,#6f3818 1.8% 3%,transparent 3% 97%,#6f3818 97% 98.2%,#d89a41 98.2% 99%,#48240f 99%),
+    linear-gradient(#824114,#dfaf68 17%,#ffe4a0 32%,#d39b52 64%,#77421d 90%,#a36a34);
+  box-shadow:0 4px 6px #51250d80,inset 0 -2px 5px #3e1e0f6b;
+  animation:unrollTop .53s cubic-bezier(.19,.72,.24,1) both;
+}
+.scrollFrame::before{top:-12px}
+.scrollFrame::after{bottom:-12px;animation-name:unrollBottom}
+@keyframes unrollPaper{from{clip-path:inset(49% 0)}to{clip-path:inset(0)}}
+@keyframes unrollTop{from{top:calc(50% - 23px)}to{top:-12px}}
+@keyframes unrollBottom{from{bottom:calc(50% - 23px)}to{bottom:-12px}}
+@media(prefers-reduced-motion:reduce){
+  .scrollFrame::before,.scrollFrame::after,.marketScroll{animation:none}
+}
+.guideWares,.guideWares>span{display:flex;align-items:center;justify-content:center;gap:6px}
+.guideWares{gap:16px;flex-wrap:wrap;margin:8px 0;font-weight:bold;color:#4e2d18}
+.guideWares img{width:44px;height:44px}
+#keyGuidePanel .stone-panel{max-height:92dvh;overflow-y:auto}
+@media(max-width:600px),(max-height:520px){
+  .guideWares{font-size:12px;gap:6px;margin:3px}
+  .guideWares img{width:30px;height:30px}
+  .key-guide-panel{min-width:0}
+}
 .marketScroll header,.marketScroll footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .marketScroll header{padding-bottom:8px;border-bottom:1px solid #84532e;margin-bottom:10px}
-#marketTitle{font-size:22px}
+#marketTitle{font-size:22px;letter-spacing:.045em}
+#marketTitle:before{content:"❧";margin-inline-end:9px;color:#885325}
 .marketScroll button,#pocket button{margin:0;min-width:0;padding:6px;border-radius:9px;box-shadow:none;text-shadow:none;cursor:pointer}
 .marketScroll>button{display:flex;align-items:center;gap:10px;width:100%;background:transparent;color:inherit;border:2px solid transparent;text-align:start;font-size:16px}
 .marketScroll>button[aria-pressed=true]{background:#ffefc3ad;border-color:#8a4a1e}
 .marketScroll button:focus-visible{outline:2px solid #285c65;outline-offset:-2px}
-.marketScroll button img{width:50px;height:50px}
+.marketScroll button img{width:58px;height:58px;flex-shrink:0;filter:drop-shadow(0 2px 2px #5e360e42)}
 .marketScroll small{display:block;font-size:13px;margin-top:4px}
 .marketScroll button b{margin-inline-start:auto;white-space:nowrap;font-size:14px}
 .marketScroll footer button{width:50%;background:#603418;color:#fff2cc;border:1px solid #563014;padding:10px}
@@ -885,7 +922,7 @@ body.mobile-device #quitConfirm button{padding:8px 12px;margin:6px auto}
 #mobileJump{width:58px;height:58px;right:107px;bottom:56px}
 body.mobile-device #marketPrompt kbd,body.mobile-device .marketKeys{display:none}
 @media(max-height:510px),(max-width:480px){
-  .marketScroll{padding:12px}
+  .marketScroll{padding:17px 13px;outline-offset:-6px}
   .marketScroll header{margin-bottom:2px;padding-bottom:4px}
   .marketScroll>button{font-size:14px;padding:3px;gap:6px}
   .marketScroll button img{width:36px;height:36px}

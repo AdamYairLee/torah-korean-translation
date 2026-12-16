@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="hide" cx=".35" cy=".3" r=".75"><stop stop-color="#ffcf86"/><stop offset=".68" stop-color="#ba652c"/><stop offset="1" stop-color="#71341f"/></radialGradient>
+    <linearGradient id="water" x2=".3" y2="1"><stop stop-color="#bdfdff"/><stop offset="1" stop-color="#0062ac"/></linearGradient>
+  </defs>
+  <g stroke="#402112" stroke-width="3" stroke-linejoin="round">
+    <path d="M38 17C7-1-4 44 18 51" stroke-width="6" fill="none"/>
+    <path d="M38 17C7-1-4 44 18 51" stroke="#cd9057" stroke-width="2" fill="none"/>
+    <path d="M36 10L51 16L46 25C71 56 27 72 13 49C5 34 19 24 31 21Z" fill="url(#hide)"/>
+    <path d="M37 4L53 11L50 18L34 11Z" fill="#986338"/>
+    <path d="M32 12L52 20L49 27L29 19Z" fill="#fed183"/>
+  </g>
+  <path d="M19 34Q11 50 31 55Q51 56 49 38" fill="none" stroke="#ebad61" stroke-width="2" stroke-dasharray="3 3"/>
+  <path d="M33 26C31 31 23 37 23 42A10 10 0 1 0 43 42C43 36 35 30 33 26Z" fill="url(#water)" stroke="#ffedb9" stroke-width="3"/>
+  <path d="M28 42Q28 46 32 47" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+</svg>

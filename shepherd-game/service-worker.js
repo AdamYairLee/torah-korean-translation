@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v2.4.1";
+const CACHE_VERSION = "protect-the-flock-v2.5.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -23,9 +23,9 @@ const SHELL_FILES = [
   "./assets/icons/icon-maskable-512.png",
   "./assets/icons/apple-touch-icon-180.png",
   "./assets/icons/favicon-64.png",
-  "./assets/ui/water.svg",
-  "./assets/ui/care.svg",
-  "./assets/ui/food.svg",
+  "./assets/ui/market-water-v25.svg",
+  "./assets/ui/market-care-v25.svg",
+  "./assets/ui/market-food-v25.svg",
   "./assets/ui/weapon-sling.svg",
   "./assets/ui/weapon-staff.svg"
 ];
@@ -92,7 +92,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (/\.(?:js|css|webmanifest)$/i.test(url.pathname)) {
+  if (/\.(?:js|css|webmanifest)$/i.test(url.pathname) || /\/ui\/market-[^/]+\.svg$/i.test(url.pathname)) {
     event.respondWith(networkFirst(request));
     return;
   }

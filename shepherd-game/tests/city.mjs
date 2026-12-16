@@ -25,6 +25,8 @@ const setup = [
   part("const CITIZEN_CELL =", "function suspendGuardForCityBandits"),
   part("function captureCitizenWalkRig", "async function loadCityCitizenWithRetry"),
   'const suspendGuardForCityBandits=()=>{}, window={}, A=0,B=0,I=0,L="",Z={},$=1,citySheepWaitingForPickup=false,playerWasInsideJerusalem=false;',
+  part("const JERUSALEM_SHEEP_PICKUP", "function updateJerusalemSheepHold"),
+  part("function tryBuySheep()", "function updateRockRespawns"),
   part("const wares =", "function trade("),
   part("function nearMarket()", "function showMarket"),
   part("function buildSaveRecord", "let saveStatusTimer"),
@@ -39,6 +41,34 @@ function run(test, seed=42) {
   return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries", setup + "\n" + test)(
     THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries);
 }
+run(`
+mt.player=new t.Group();
+mt.sheepShop=new t.Group();
+mt.sheepShop.position.set(230,te(230,3190)+1,3190);
+mt.player.position.copy(mt.sheepShop.position);
+ut.money=3100;
+const eo=()=>{},$e=()=>{};
+function Se(){
+  const a=new t.Group();
+  a.userData={target:new t.Vector3(),lastPos:new t.Vector3()};
+  mt.sheep.push(a);
+  return a;
+}
+for(let j=0;j<31;j++)assert(tryBuySheep());
+assert.equal(ut.money,100);
+assert.equal(mt.sheep.length,30);
+function checkPen(){
+  for(const [j,a] of mt.sheep.entries()){
+    assert(!isSheepBlockedAt(a.position,30));
+    for(const b of mt.sheep.slice(0,j))
+      assert(Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)>=64);
+  }
+}
+checkPen();
+mt.sheep.forEach(parkSheepAtJerusalemHold);
+checkPen();
+console.log("30 valid, separated sheep slots on purchase and re-entry passed");
+`);
 const simulate = `
 mt.player=new t.Group();
 i.add(mt.player);
@@ -97,6 +127,19 @@ const bandit=new t.Group();
 bandit.userData={type:"bandit",hp:100};
 i.add(bandit);
 mt.enemies.push(bandit);
+const origin=residents[0].position.clone();
+bandit.position.copy(origin);bandit.position.z-=80;
+const expected=residents.map(c=>Math.hypot(c.position.x-origin.x,c.position.z-bandit.position.z)<600);
+updateCityCitizens(delta);
+assert.deepEqual(residents.map(c=>c.userData.fleeing),expected);
+assert(residents[0].userData.startleFor>0);
+for(let j=0;j<60;j++)updateCityCitizens(delta);
+assert(residents[0].position.distanceTo(origin)>90);
+assert(citizenThreatDistance(residents[0].position.x,residents[0].position.z,[bandit])>130);
+bandit.position.set(3800,0,3800);
+updateCityCitizens(delta);
+assert(residents.every(c=>!c.userData.fleeing));
+console.log("Local startle, safe escape and calm recovery passed",expected);
 for(let j=0;j<500;j++){
   bandit.position.copy(residents[0].position);
   bandit.position.z-=80;
@@ -186,7 +229,7 @@ const s={moveTo:(x,z)=>drawn.push({x,z}),lineTo:(x,z)=>drawn.push({x,z})};
 assert.deepEqual(drawn,southernJerusalemUpgrade.perimeter);
 assert.equal(drawn.length,132);
 `);
-const thirst=part("const n = mt.player?.position,\n        s = n && Kt", "i || (ut.gihonNoticeShown");
+const thirst=part("const n = mt.player?.position,\n        s = n && playerInCity", "i || (ut.gihonNoticeShown");
 run(`
 const bar={style:{},classList:{add(){}}}, e=()=>bar, eo=()=>{}, q=[ft];
 mt.player=new t.Group();
@@ -217,6 +260,29 @@ for(const tower of z.filter(c=>c.type==="wall" && [122,148].includes(c.d))) {
   assert(route.some(p=>colliderBlocksHorizontal(tower,p.x,p.z,0) && p.y>=tower.yMax));
 }
 const ground=(p)=>te(p.x,p.z)+pt;
+// Sample the entire landing including the former side holes. Cut diagonally
+// between stair and parapet and return, instead of always taking a 90° turn.
+for(const {course,side} of mt.gateFlights) {
+  const turn=course.at(-2),top=course.at(-1);
+  const normal=top.clone().setY(0).sub(turn).normalize();
+  const tangent=new t.Vector3(normal.z,0,-normal.x);
+  for(let x=-35;x<=35;x++)for(let y=-17;y<=82;y++){
+    const p=turn.clone().addScaledVector(normal,y).addScaledVector(tangent,x);
+    const floor=samplePlayerSurface(p.x,p.z,top.y+pt+1);
+    assert(Math.abs(floor-top.y-1)<.01,JSON.stringify({side,x,y,floor,top}));
+    player.position.set(p.x,floor+pt,p.z);
+    assert(!jt(player.position,17) && playerInCity(-80));
+  }
+  for(const offset of [-34,-24,0,24,34]) {
+    const first=turn.clone().addScaledVector(tangent,offset);
+    const last=top.clone().addScaledVector(tangent,-offset);
+    player.position.copy(first);player.position.y=top.y+1+pt;
+    player.userData={grounded:true};
+    walk(last,24);walk(first,60);
+  }
+}
+player.position.set(0,te(0,3000)+pt,3000);
+assert(!aboveCityWall(player.position));
 function walk(goal,fps) {
   for(let j=0;j<200;j++) {
     const p=player.position;
@@ -255,6 +321,7 @@ for(const fps of [24,30,60,120]) {
       for(let j=1;j<=ring.length;j++) {
         const goal=ring[(ring.length+sign*j)%ring.length];
         walk(goal,fps);
+        assert(aboveCityWall(player.position) && playerInCity(-80));
         assert(Math.abs(player.position.y-goal.y-pt-1)<=(offset?7.51:0.01));
       }
     }
@@ -372,6 +439,15 @@ hand.visible=false;
 mt.player.position.copy(mt.gihon.position);
 runFx(400,cam,0,0);
 assert(mt.gihon.children.some(mesh=>mesh.geometry?.type==="RingGeometry" && mesh.visible));
+assert(mt.wallStone.normalMap && mt.wallStone.normalMap.image.width===256);
+mt.player.position.copy(mt.market);
+runFx(402,cam,0,0);
+assert(i.getObjectByName("South gate goods").visible);
+assert(i.getObjectByName("Clay jars").count>0);
+assert(i.getObjectByName("Striped awnings").count>0);
+mt.player.position.set(-3700,10,3700);runFx(404,cam,0,2);
+for(const name of ["Clay jars","Striped awnings","South gate goods"])
+  assert(!i.getObjectByName(name).visible);
 const mist=i.getObjectByName("Altar smoke");
 const {clock,detail,darkness}=mist.material.uniforms;
 cam.far=5400;cam.updateProjectionMatrix();

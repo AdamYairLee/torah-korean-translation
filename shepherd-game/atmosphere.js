@@ -29,6 +29,135 @@ function limestone() {
     return [f,f*0.98,f*(0.92+0.07*rand())];
   },true);
 }
+// Derive a tiled normal map from the same mortar lines as the colour texture.
+// Mip levels average out the small chips at long range.
+function relief(map) {
+  const {data,width:n}=map.image;
+  const height=(x,y)=>data[4*(((y+n)%n)*n+(x+n)%n)]/255;
+  const normal=texture(n,(u,v)=>{
+    const x=u*n,y=v*n;
+    const a=(height(x-1,y)-height(x+1,y))*1.9;
+    const b=(height(x,y-1)-height(x,y+1))*1.9;
+    const len=.5/Math.hypot(a,b,1);
+    return [.5+a*len,.5+b*len,.5+len];
+  },true);
+  normal.repeat.copy(map.repeat);
+  return normal;
+}
+
+// Small, static counter models share a single coloured mesh and draw.
+function stockCounter(scene,world,mobile) {
+  if(!world.market) return ()=>{};
+  const points=[],colors=[],normals=[];
+  function add(shape,color,x,y,z,rz=0) {
+    shape.rotateZ(rz).translate(x,y,z);
+    const tint=new T.Color(color),p=shape.attributes.position,n=shape.attributes.normal;
+    for(let k=0;k<(shape.index?.count||p.count);k++) {
+      const j=shape.index?shape.index.getX(k):k;
+      points.push(p.getX(j),p.getY(j),p.getZ(j));
+      normals.push(n.getX(j),n.getY(j),n.getZ(j));
+      colors.push(tint.r,tint.g,tint.b);
+    }
+    shape.dispose();
+  }
+  const oval=(x,y,z,w,h,d,color)=>add(new T.SphereGeometry(1,mobile?8:12,6).scale(w,h,d),color,x,y,z);
+  const box=(x,y,z,w,h,d,color,rz)=>add(new T.BoxGeometry(w,h,d),color,x,y,z,rz);
+  // Two stitched waterskins with stoppers and leather carrying loops.
+  for(const x of [-51,-35]) {
+    oval(x,48,-32,7,10,5,0xb3642b);
+    add(new T.CylinderGeometry(2,3,6,8),0x82441f,x,58,-32);
+    add(new T.CylinderGeometry(3,3,1.6,8),0xf1bc73,x,58,-32);
+    add(new T.TorusGeometry(5,.7,4,10),0x633417,x+3,55,-32);
+    oval(x,48,-36.8,2.6,3.4,.7,0x369ac5);
+  }
+  // The label faces the customer on the inside of the wall.
+  box(0,48,-32,28,20,11,0x8e4526);
+  box(0,55,-32,29,6,12,0xc68e4e);
+  box(0,48,-38.4,18,18,.7,0xfff2cd);
+  add(new T.TorusGeometry(5,1,5,12),0x673719,0,58,-32);
+  for(const dir of [-1,1]) for(let j=0;j<3;j++) {
+    const a=j*2*Math.PI/3;
+    box(dir*3.6*Math.sin(a),48-dir*3.6*Math.cos(a),-39,12.6,1.55,.55,0xcf1024,a);
+  }
+  // Open pita pockets, greens, tomato and round falafel.
+  for(const x of [33,53]) {
+    oval(x,46,-30,10,9,4,0xe3a856);
+    for(let k=-1;k<=1;k++) {
+      oval(x+k*6,51,-33,4,3,3,k?0x77a73d:0xbc3824);
+      oval(x+k*5.3,52+(k===0?3:0),-34,3,3,3,0x924314);
+    }
+    oval(x,44,-36,9.4,6.5,3,0xf2c274);
+    oval(x,39,-34,10,1,7,0x9b6245);
+  }
+  const g=new T.BufferGeometry();
+  for(const [key,data] of [["position",points],["normal",normals],["color",colors]])
+    g.setAttribute(key,new T.Float32BufferAttribute(data,3));
+  const display=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}));
+  display.name="South gate goods";
+  display.position.copy(world.market);
+  display.rotation.y=Math.atan2(-world.marketForward.x,-world.marketForward.z);
+  scene.add(display);
+  return (p,tier)=>{display.visible=p.distanceToSquared(display.position)<(tier?440:mobile?690:1050)**2;};
+}
+
+// Pack only nearby household fixtures, retaining one draw for each shape.
+function streetDetails(quarter,desktop,groundAt) {
+  const pots=[],stripes=[],local=new T.Object3D();
+  const pottery=new T.LatheGeometry([[0,0],[.55,0],[1,.42],[.88,.7],[.5,.86],
+    [.5,.92],[.65,.95],[.65,1],[.38,1],[.36,.78],[0,.76]].map(([x,y])=>new T.Vector2(x,y)),desktop?10:7);
+  for(const [j,h] of quarter.houses.entries()) {
+    const angle=h.doorDirection;
+    if(!Number.isFinite(angle)) continue;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    function add(list,offset,depth,y,w,height,d,tilt,tint) {
+      const x=h.doorX+offset*c+depth*s,z=h.doorZ-offset*s+depth*c;
+      local.position.set(x,y??groundAt(x,z)-1,z);
+      local.rotation.set(tilt,angle,0,"YXZ");
+      local.scale.set(w,height,d);
+      local.updateMatrix();
+      list.push({x,z,matrix:local.matrix.clone(),color:new T.Color(tint)});
+    }
+    // Stay within the existing facade clearance so lanes remain usable.
+    const side=j%2?1:-1;
+    add(pots,side*20,7,null,6,14+(j%4)*2,6,0,[0xaf5533,0xc78850,0x845039][j%3]);
+    if(j%4===0) add(pots,-side*20,7,null,5,13,5,0,0xaa643b);
+    const fabric=[0x903e28,0x356765,0x9d7133,0x6c444c][j%4];
+    for(let k=-2;k<=2;k++) {
+      add(stripes,k*8,7,h.ground+h.height-12,8,1.6,17,.27,k%2?0xe9d09e:fabric);
+      add(stripes,k*8,15,h.ground+h.height-16.5,8,4+(k%2?1:0),1.2,0,k%2?0xe9d09e:fabric);
+    }
+  }
+  function batch(geometry,name,parts) {
+    const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length);
+    mesh.name=name;
+    mesh.count=0;
+    mesh.frustumCulled=false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    quarter.proceduralGroup.add(mesh);
+    return {mesh,parts};
+  }
+  const groups=[batch(pottery,"Clay jars",pots),batch(new T.BoxGeometry(),"Striped awnings",stripes)];
+  let lastX=Infinity,lastZ=Infinity,quality=-1;
+  return (p,tier)=>{
+    if(tier===quality && (lastX-p.x)**2+(lastZ-p.z)**2<65**2) return;
+    lastX=p.x; lastZ=p.z; quality=tier;
+    for(const {mesh,parts} of groups) {
+      const range=(desktop?1250:tier>1?420:tier?600:800)*(parts===pots ? .72 : 1);
+      mesh.count=0;
+      for(const part of parts) {
+        if((part.x-p.x)**2+(part.z-p.z)**2>range*range) continue;
+        mesh.setMatrixAt(mesh.count,part.matrix);
+        mesh.setColorAt(mesh.count++,part.color);
+      }
+      mesh.visible=mesh.count>0;
+      if(mesh.visible) {
+        mesh.instanceMatrix.needsUpdate=true;
+        mesh.instanceColor.needsUpdate=true;
+      }
+    }
+  };
+}
+
 function dressBuildings(world,quarter,desktop) {
   const wall=limestone(), high=wall.clone();
   high.repeat.y=3;
@@ -37,6 +166,8 @@ function dressBuildings(world,quarter,desktop) {
   // earlier would exclude every individual block from the merge pass.
   if(world.wallStone) {
     world.wallStone.map=high;
+    world.wallStone.normalMap=relief(high);
+    world.wallStone.normalScale.setScalar(desktop ? .95 : .67);
     world.wallStone.needsUpdate=true;
   }
   for(const material of quarter.stoneMaterials||[]) {
@@ -54,7 +185,6 @@ function dressBuildings(world,quarter,desktop) {
       dummy.updateMatrix();
       group.push([dummy.matrix.clone(),tint]);
     };
-    const fabric=[0x95442e,0x326367,0xaca068,0x855232][j%4];
     const count=1+(j%3===0?1:0);
     for(let k=0;k<count;k++) {
       const offset=k===0?22:-22, y=height*(j%2?0.61:0.7);
@@ -62,7 +192,6 @@ function dressBuildings(world,quarter,desktop) {
       box(panes,offset,y,1.8,11,16,1,j%4?0xffdc99:0x82583e);
       box(details,offset,y-11,1,19,3,5,0xe4cb9d);
     }
-    if(j%3!==1) box(details,0,51,3,32,4,11,fabric);
     if(j%3===1 || height>115) box(details,0,height-11,0,house.width*0.7,4,4,0xe0c591);
   });
   function fixtures(parts,material) {
@@ -179,7 +308,7 @@ function altarPlume(scene,origin,mobile) {
         vec3 n=texture2D(grain,coord/128.).rgb;
         if(detail>.5) n=mix(n,texture2D(grain,(coord*2.62+vec2(0.,clock*.27))/128.).rgb,.34);
         if(detail>1.5) n=mix(n,texture2D(grain,(coord*6.5-clock*.4)/128.).rgb,.18);
-        float center=.50+.083*sin(rise*.61)+.045*sin(21.*h-clock*.24)+.12*(n.r-.5);
+        float center=.50+.016*sin(rise*.61)+.009*sin(21.*h-clock*.24)+.038*(n.r-.5);
         float radius=.16+.21*n.g+.026*sin(rise*2.4);
         float opacity=1.-smoothstep(.01,radius,abs(st.x-center));
         opacity*=(1.+.2*darkness)*smoothstep(0.,.005,h)*(1.-smoothstep(.63,1.,h))*(.28+.53*n.b);
@@ -256,6 +385,8 @@ function softenSun(scene) {
 // in the animation loop. Alpha textures are generated once during loading.
 export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,footOffset) {
   const facades=dressBuildings(world,quarter,!mobile);
+  const goods=stockCounter(scene,world,mobile);
+  const street=streetDetails(quarter,!mobile,groundAt);
   dressWilderness(world.terrain,mobile);
   const water=waterSurfaces(world);
   const dummy=new T.Object3D(), center=new T.Vector3(), normal=new T.Vector3();
@@ -361,6 +492,8 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     next=sec+(mobile?(tier?0.09:0.05):0);
     const player=world.player,p=player.position;
     facades(night,p,tier);
+    goods(p,tier);
+    street(p,tier);
     water(sec,p,tier);
     for(const mesh of batches) mesh.count=0;
     const limit=tier>1?5:tier?9:shadows.instanceMatrix.count;

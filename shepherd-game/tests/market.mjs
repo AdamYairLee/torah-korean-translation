@@ -15,7 +15,7 @@ for(const lang of ["he","en","ko"]) {
   const document={addEventListener(){},exitPointerLock(){}};
   vm.runInNewContext(strings,{window:win,document,location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const tr=win.ShepherdI18n.tr;
-  for(const word of ["Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
+  for(const word of ["양 대기장에 빈자리가 없습니다.","돌 줍기 · 양 구매","양은 최대 30마리까지 살 수 있습니다.","↑ ↓ 선택 · Enter 구매 · Esc 닫기","Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
@@ -40,14 +40,19 @@ for(const lang of ["he","en","ko"]) {
     ${part("const wares =", "function triggerCombatFeedback")}
     const press=(code,repeat=false)=>beltKey({code,repeat,ctrlKey:code.startsWith("Control"),preventDefault(){}});
     for (const id of ["staff","water","care","food","sling"]) {
-      press("KeyE");assert.equal(L,id);
+      press("Tab");assert.equal(L,id);press("Tab",true);assert.equal(L,id);
     }
-    press("KeyQ");assert.equal(L,"food");assert(!press("KeyR"));
+    assert(!press("KeyQ"));assert.equal(L,"sling");assert(!press("KeyR"));
+    press("KeyE");assert(ct && L==="sling");ct=false;
+    press("KeyE",true);assert(!ct);
+    for(let j=0;j<4;j++) press("Tab");
+    assert.equal(L,"food");
     mt.player.position.x=490;press("KeyF");assert(!marketOpen);
     mt.player.position.x=90;press("KeyF");assert(marketOpen&&b);
+    press("KeyE");press("KeyQ");assert.equal(selectedWare,0);assert(!ct);
     press("Enter",true);assert.equal(ut.money,30);
     for(const left of [25,10,0]) {
-      press("Enter");assert.equal(ut.money,left);press("KeyE");
+      press("Enter");assert.equal(ut.money,left);press("ArrowDown");
     }
     press("Enter");assert.equal(ut.money,0);
     assert.deepEqual(bag,{food:1,water:1,care:1});
@@ -69,6 +74,20 @@ for(const lang of ["he","en","ko"]) {
     ut.hp=20;e("#pack-food").onclick();assert.equal(ut.hp,50);assert.equal(bag.food,1);
   `);
   run(e,document,win,T,assert);
+  new Function("t","assert","translate",`
+    const mt={player:{position:new t.Vector3()},sheepShop:{position:new t.Vector3()},
+      sheep:Array(29).fill(null)},ut={money:200},te=()=>0,$e=()=>{};
+    let message="";
+    const eo=text=>message=translate(text);
+    const findJerusalemSheepHoldSlot=()=>({x:0,z:0});
+    function Se(){const a=new t.Group();a.userData.lastPos=new t.Vector3();mt.sheep.push(a);return a;}
+    ${part("function tryBuySheep", "function updateRockRespawns")}
+    assert(tryBuySheep());assert.equal(mt.sheep.length,30);assert.equal(ut.money,100);
+    assert(tryBuySheep());assert.equal(mt.sheep.length,30);assert.equal(ut.money,100);
+    assert.equal(message,translate("양은 최대 30마리까지 살 수 있습니다."));
+    ut.money=0;assert(tryBuySheep());assert(message.includes("30"));
+    mt.sheep.push(null);assert(tryBuySheep());assert.equal(mt.sheep.length,31);
+  `)(T,assert,tr);
   console.log(lang,"inventory, trade, usage, recovery caps, key cycling, touch actions passed");
 }
 const watch=part('      const phase = Ze(ut.worldTime).name;\n      if (nightWatch.active)', '    })(),\n    mt.updateAtmosphere');
@@ -117,3 +136,12 @@ const glb=fs.readFileSync(new URL("../"+trough,import.meta.url));
 assert.equal(glb.toString("ascii",0,4),"glTF");
 assert.equal(glb.readUInt32LE(8),glb.length);
 console.log("Camp water trough GLB byte count passed");
+
+const worker=read("service-worker.js");
+for(const id of ["food","water","care"]) {
+  const path="assets/ui/market-"+id+"-v25.svg";
+  assert.equal(html.split(path).length-1,4);
+  assert(worker.includes(path) && read(path).includes("<svg"));
+}
+assert(!html.includes("Q / E") && !html.includes("Q/E"));
+console.log("30 sheep limit, notices and all item image paths passed");
