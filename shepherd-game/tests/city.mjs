@@ -26,6 +26,7 @@ const setup = [
   part("function captureCitizenWalkRig", "async function loadCityCitizenWithRetry"),
   'const suspendGuardForCityBandits=()=>{}, window={}, A=0,B=0,I=0,L="",Z={},$=1,citySheepWaitingForPickup=false,playerWasInsideJerusalem=false;',
   part("const wares =", "function trade("),
+  part("function nearMarket()", "function showMarket"),
   part("function buildSaveRecord", "let saveStatusTimer"),
   part("function planCityCitizenRoute", "function updateCityCitizens"),
   part("function updateCityCitizens", "function hitCityCitizen"),
@@ -46,7 +47,7 @@ for (const [index,kind] of Object.keys(cityCitizenProfiles).entries())
 const residents=mt.cityCitizens;
 const g=getCitizenGrid();
 const tracks=residents.map(()=>({x:[],z:[],seen:new Set(),stalled:0,max:0,goals:0}));
-const occupied = z.filter(c=>c.type!=='lintel');
+const occupied = z.filter(c=>c.type!=='lintel' && c.type!=='rampart');
 const delta=IS_MOBILE_DEVICE ? 1/24 : 1/30;
 for (let frame=0;frame<1800/delta;frame++) {
   updateCityCitizens(delta);
@@ -67,6 +68,7 @@ for (let frame=0;frame<1800/delta;frame++) {
     track.goal=actor.userData.path.at(-1);
     track.seen.add(Math.floor((z+3200)/800)*3+(x < -290 ? 0 : x > 290 ? 2 : 1));
     for(const c of occupied) {
+      if(c.type==="stairs" && c.yMin>=y+120) continue;
       const dx=x-c.x, dz=z-c.z;
       if(Math.abs(dx)>c.w/2+c.d/2+60||Math.abs(dz)>c.w/2+c.d/2+60)continue;
       const local=new t.Vector3(dx,0,dz).applyAxisAngle(new t.Vector3(0,1,0),-c.rotation);
@@ -129,7 +131,7 @@ for(const fps of [24,30,60,120]){
       peak=Math.max(peak,david.position.y-pt-start);
     }
     const pos=david.position.clone();
-    const top=z.find(c=>c.type===type && Math.abs(c.yMax-pos.y+pt)<0.001 &&
+    const top=z.find(c=>(c.type===type || (type==="wall" && c.type==="rampart")) && Math.abs(c.yMax-pos.y+pt)<0.001 &&
       colliderBlocksHorizontal(c,pos.x,pos.z,0));
     assert(top, JSON.stringify({type,x,z0,fps,pos}));
     assert(peak>59 && peak<=66 && david.userData.grounded);
@@ -203,38 +205,62 @@ console.log("Minimap and thirst display passed");
 `);
 run(`
 const player=mt.player=new t.Group();
-for (const fps of [24,30,60,120]) {
-  for (const [x,start,end,target] of [[316,2500,2935,316],[204,-2782,-3000,204],[796,-765,-313,980]]) {
-    const sign=Math.sign(end-start);
-    const foot=x===204 ? [590,-2740] : [x,start-sign*26];
-    player.position.set(foot[0],te(...foot)+pt,foot[1]);
-    player.userData={grounded:true};
-    assert(!jt(player.position,17));
-    function walk(key,goal) {
-      for(let j=0;j<600;j++){
-        const diff=goal-player.position[key];
-        if(Math.abs(diff)<0.001) return;
-        const delta={x:0,z:0};
-        delta[key]=Math.sign(diff)*Math.min(Math.abs(diff),310/fps);
-        const prev=player.position.clone();
-        movePlayerWithSweptCollision(player,delta);
-        updatePlayerHeight(player,1/fps,false);
-        assert(prev.distanceTo(player.position)>0.001,JSON.stringify({fps,x,goal,pos:player.position}));
-      }
-      assert.fail("Unreachable step");
+const route=mt.rampartRoute;
+assert.equal(mt.gateFlights.length,3);
+assert(route.length>1000);
+const oldCrown=z.find(c=>c.type==="lintel" && c.z===3000);
+Jt(oldCrown.x,oldCrown.z,oldCrown.yMax);
+assert.equal(player.position.x,oldCrown.x);
+assert.equal(player.position.z,oldCrown.z);
+assert.equal(player.position.y,route[0].y+1+pt);
+for(const tower of z.filter(c=>c.type==="wall" && [122,148].includes(c.d))) {
+  assert(route.some(p=>colliderBlocksHorizontal(tower,p.x,p.z,0) && p.y>=tower.yMax));
+}
+const ground=(p)=>te(p.x,p.z)+pt;
+function walk(goal,fps) {
+  for(let j=0;j<200;j++) {
+    const p=player.position;
+    const dx=goal.x-p.x,dz=goal.z-p.z,dist=Math.hypot(dx,dz);
+    if(dist<0.001) return;
+    const scale=Math.min(1,310/fps/dist);
+    const prev=p.clone();
+    movePlayerWithSweptCollision(player,{x:dx*scale,z:dz*scale});
+    updatePlayerHeight(player,1/fps,false);
+    if(prev.distanceTo(p)<0.001 || !player.userData.grounded) {
+      assert.fail("Unreachable step "+JSON.stringify({fps,prev,p,goal}));
     }
-    if(x===204) walk("x",204);
-    walk("z",end);
-    walk("x",target);
-    assert(z.some(c=>c.type==="wall" && colliderBlocksHorizontal(c,target,end,0) &&
-      Math.abs(c.yMax-player.position.y+pt)<0.001));
-    walk("x",x);
-    walk("z",foot[1]);
-    walk("x",foot[0]);
-    assert(Math.abs(player.position.y-pt-te(...foot))<0.01);
+  }
+  assert.fail("stuck");
+}
+for(const fps of [24,30,60,120]) {
+  for(const {side,course} of mt.gateFlights) {
+    player.position.copy(course[0]);
+    player.position.y=ground(player.position);
+    player.userData={grounded:true};
+    assert(!jt(player.position,17),side);
+    for(const goal of course) walk(goal,fps);
+    const end=course.at(-1);
+    assert(Math.abs(end.y+1+pt-player.position.y)<0.01,side);
+    for(const goal of [...course].reverse()) walk(goal,fps);
+    assert(Math.abs(player.position.y-ground(course[0]))<0.01);
+  }
+  for(const offset of [0,-14,14]) {
+    const ring=route.map((p,j)=>{
+      const d=route[(j+1)%route.length].clone().sub(route.at(j-1));
+      return p.clone().addScaledVector(new t.Vector3(-d.z,0,d.x).normalize(),offset);
+    });
+    for(const sign of [1,-1]) {
+      player.position.copy(ring[0]);player.position.y+=pt+1;
+      player.userData={grounded:true};
+      for(let j=1;j<=ring.length;j++) {
+        const goal=ring[(ring.length+sign*j)%ring.length];
+        walk(goal,fps);
+        assert(Math.abs(player.position.y-goal.y-pt-1)<=(offset?7.51:0.01));
+      }
+    }
   }
 }
-console.log("All three stairs, ascent and descent at 24/30/60/120 Hz passed");
+console.log("Full circuit, both directions, all three flights at 24/30/60/120 Hz passed");
 `);
 run(`
 const david=mt.player=new t.Group();
@@ -272,11 +298,22 @@ for(let j=0;j<150;j++){
   updatePlayerHeight(david,1/60,false);
 }
 assert(david.position.distanceTo(safe)<0.001);
-const start=new t.Vector3(0,te(0,2610)+50,2610);
-const camera=start.clone();camera.x=-280;
+const start=mt.market.clone().addScaledVector(mt.marketForward,89);
+start.y=te(start.x,start.z)+pt;
+david.position.copy(start);
+assert(nearMarket());
+const camera=mt.market.clone();
+camera.y=start.y;
 shortenCameraBoom(start,camera);
-assert(camera.x<0&&camera.x>-94);
+assert(camera.distanceTo(start)>0 && camera.distanceTo(start)<41);
 assert(!jt(start,17));
+for(const dist of [-75,105,180]){
+  david.position.copy(mt.market).addScaledVector(mt.marketForward,dist);
+  david.position.y+=pt;
+  assert(!nearMarket());
+}
+david.position.copy(start);david.position.y+=97;
+assert(!nearMarket());
 console.log("Narrow seam, trapped fall, market camera and entrance passed");
 `);
 
@@ -297,6 +334,10 @@ const q=[];
 const cam=new t.PerspectiveCamera(58,16/9,0.1,9000);
 cam.position.set(0,440,-2900);cam.lookAt(0,0,-1700);
 for(const torch of mt.cityTorches){torch.visible=!torch.userData.disabledByRoadValidation && torch.getWorldPosition(new t.Vector3()).distanceTo(mt.player.position)<(IS_MOBILE_DEVICE?1450:1800);torch.userData.flame.material.opacity=1;}
+const hand=mt.staffNightLight=new t.Group();
+hand.userData.glow=new t.PointLight(0xffb667,490,510,1.15);
+hand.add(hand.userData.glow);
+mt.player.add(hand);
 const runFx=installAtmosphere(i,mt,southernJerusalemUpgrade,IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
 for(const tier of (IS_MOBILE_DEVICE?[0,2]:[0])) {
  const start=performance.now();
@@ -309,12 +350,43 @@ for(const tier of (IS_MOBILE_DEVICE?[0,2]:[0])) {
  }
  assert(i.getObjectByName("Contact shade").count<=(tier?5:IS_MOBILE_DEVICE?14:32));
  assert(i.getObjectByName("Fire").count>=4);
- assert(i.getObjectByName("Altar smoke").count===(tier?4:IS_MOBILE_DEVICE?7:13));
+ const mist=i.getObjectByName("Altar smoke");
+ assert(mist.visible && mist.material.uniforms.darkness.value===1);
+ assert.equal(mist.material.uniforms.detail.value,tier?0:IS_MOBILE_DEVICE?1:2);
+ assert(i.getObjectByName("Fire").count>=(tier?6:IS_MOBILE_DEVICE?9:15));
+ const shade=i.getObjectByName("Contact shade");
+ assert(shade.instanceColor.getX(0)>shade.instanceColor.getX(shade.count-1) || tier===2);
+
 
  assert(performanceState.cityStaticBatches.length<=(IS_MOBILE_DEVICE?90:180));
 }
+// The staff moves every display frame even with throttled city lighting.
+runFx(390,cam,1,2);
+const glow=i.getObjectByName("Torch glow");
+const previousX=glow.instanceMatrix.array[12],count=glow.count;
+hand.position.x+=18;
+runFx(390.01,cam,1,2);
+assert.equal(glow.instanceMatrix.array[12],previousX+18);
+assert.equal(glow.count,count);
+hand.visible=false;
 mt.player.position.copy(mt.gihon.position);
 runFx(400,cam,0,0);
 assert(mt.gihon.children.some(mesh=>mesh.geometry?.type==="RingGeometry" && mesh.visible));
-assert(!i.getObjectByName("Altar smoke").visible);
+const mist=i.getObjectByName("Altar smoke");
+const {clock,detail,darkness}=mist.material.uniforms;
+cam.far=5400;cam.updateProjectionMatrix();
+let tick=410;
+for(const night of [0,1]) for(const x of [-4000,4000]) for(const z of [-4000,4000]) {
+  cam.position.set(x,100,z);
+  const target=mt.altarFire.clone();target.y+=1300;
+  cam.lookAt(target);
+  runFx(tick++,cam,night,2);
+  assert(mist.visible && detail.value===0 && darkness.value===night);
+  const time=clock.value;
+  cam.rotateY(Math.PI);
+  runFx(tick++,cam,night,2);
+  assert(!mist.visible && clock.value===time);
+}
+console.log("Plume at all map corners by day/night, off-camera cull and held torch passed");
+
 `,seed);

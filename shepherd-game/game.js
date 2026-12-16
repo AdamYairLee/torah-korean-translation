@@ -1,10 +1,10 @@
-import { installAtmosphere } from "./atmosphere.js?v=2.4.0";
+import { installAtmosphere } from "./atmosphere.js?v=2.4.1";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.1.39";
+import { createDavidModel } from "./davidModel.js?v=2.4.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1180,7 +1180,7 @@ async function runGameStartup(e) {
           c.setPixelRatio(performanceState.currentPixelRatio),
           c.setSize(innerWidth, innerHeight),
           (c.shadowMap.enabled = !n),
-          (c.shadowMap.type = t.BasicShadowMap),
+          (c.shadowMap.type = t.PCFSoftShadowMap),
           // The sun completes a cycle over many real minutes. Re-rendering the
           // entire city shadow map every display frame wastes a second city
           // draw with no visible benefit, so refresh it on a measured cadence.
@@ -1197,15 +1197,16 @@ async function runGameStartup(e) {
         (h = e),
           e.position.set(-700, 1200, 500),
           (e.castShadow = !n),
-          e.shadow.mapSize.set(512, 512),
+          e.shadow.mapSize.set(1024, 1024),
+          (e.shadow.intensity = 0.77),
           (e.shadow.camera.far = 4400),
-          (e.shadow.normalBias = 2.2),
-          (e.shadow.bias = -0.00035),
+          (e.shadow.normalBias = 1.5),
+          (e.shadow.bias = -0.00019),
           i.add(e.target),
-          (e.shadow.camera.left = -1300),
-          (e.shadow.camera.right = 1300),
-          (e.shadow.camera.top = 1300),
-          (e.shadow.camera.bottom = -1300),
+          (e.shadow.camera.left = -980),
+          (e.shadow.camera.right = 980),
+          (e.shadow.camera.top = 980),
+          (e.shadow.camera.bottom = -980),
           e.shadow.camera.updateProjectionMatrix(),
           i.add(e),
           (function () {
@@ -2654,7 +2655,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.4.0",
+  Wt = "2.4.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2719,7 +2720,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel", "stairs"]);
+const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2728,7 +2729,7 @@ function outsideColliderHeight(collider, y, padding) {
 function colliderBlocksPoint(collider, point, clearance, verticalPadding = 0) {
   return !outsideColliderHeight(collider, point.y, verticalPadding) &&
     colliderBlocksHorizontal(collider, point.x, point.z,
-      collider.type === "stairs" && verticalPadding === pt ? 0 : clearance);
+      (collider.type === "stairs" || collider.type === "rampart") && verticalPadding === pt ? 0 : clearance);
 }
 function colliderBlocksHorizontal(collider, x, zValue, clearance) {
   if ("rect" === collider.shape) {
@@ -2805,7 +2806,7 @@ function collisionPenetrationScore(point, clearance = 18) {
     }
   for (const collider of nearby) {
     if (outsideColliderHeight(collider, point.y, pt)) continue;
-    if (collider.type === "stairs" && !colliderBlocksHorizontal(collider,point.x,point.z,0)) continue;
+    if ((collider.type === "stairs" || collider.type === "rampart") && !colliderBlocksHorizontal(collider,point.x,point.z,0)) continue;
     if ("rect" === collider.shape) {
       const dx = point.x - collider.x,
         dz = point.z - collider.z,
@@ -2900,6 +2901,17 @@ function updatePlayerHeight(player, delta, jump) {
     data.verticalVelocity -= 455 * delta;
     // Compensate for the extra gravity of long frames, using the existing
     // 60 Hz jump arc as the ceiling. Faster frames retain their original arc.
+    if (data.verticalVelocity>0) {
+      const cell=collisionGrid.get(collisionCellKey(Math.floor(position.x/COLLISION_CELL_SIZE),
+        Math.floor(position.z/COLLISION_CELL_SIZE)));
+      for(const c of cell || []) {
+        if(c.type!=="stairs" || c.yMin<position.y+pt-0.001 ||
+           c.yMin>position.y+pt+data.verticalVelocity*delta+1 ||
+           !colliderBlocksHorizontal(c,position.x,position.z,0)) continue;
+        data.verticalVelocity=0;
+        return;
+      }
+    }
     position.y += (data.verticalVelocity + 455 * 0.5 * Math.max(0, delta - 1/60)) * delta;
     if (position.y > floor) return;
   }
@@ -3384,9 +3396,20 @@ function Jt(t, e, savedFloor) {
   if (Number.isFinite(savedFloor) && Math.abs(t) <= 3720 && Math.abs(e) <= 3720) {
     const floor = samplePlayerSurface(t, e, savedFloor + pt);
     const point = { x: t, y: floor + pt, z: e };
-    if (Math.abs(savedFloor - floor) < 0.001 && !jt(point, 17)) {
-      player.position.copy(point);
-      return point;
+    if (Math.abs(savedFloor-floor)<0.001) {
+      // A v2.4.0 wall save can now be inside a new watchtower tread.
+      // Lift only a verified old crown, never a save underneath a gate.
+      if (jt(point,17) && z.some(c=>(c.type==="wall" || c.type==="lintel") &&
+          Math.abs(c.yMax-savedFloor)<0.001 && colliderBlocksHorizontal(c,t,e,0))) {
+        for(const c of z) {
+          if(c.type==="rampart" && c.yMax>point.y-pt && colliderBlocksHorizontal(c,t,e,0))
+            point.y=c.yMax+pt;
+        }
+      }
+      if(!jt(point,17)) {
+        player.position.copy(point);
+        return point;
+      }
     }
   }
   const o = _t(t, e);
@@ -4001,7 +4024,7 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
         e.add(i);
     }
   }
-  de(e, i + 12, v + 58, s, a, l, r, 34, 18 * Math.sign(s * w + a * M || 1));
+  de(e, i + 12, v + 58, s, a, l, r, 34, 36 * Math.sign(s * w + a * M || 1));
 }
 function ue(e, o, n, s, a, i, r, c, l, h = 0) {
   const d = [];
@@ -4473,64 +4496,144 @@ function fe(e, o, n, s, a, i = 0) {
     r
   );
 }
-// Gate stairs are solid masonry. Each visible tread is also its exact floor.
-// Landings overlap the inner edge of an actual rampart, clear of the gateway.
+// The city wall is generated in perimeter order. Follow its actual crowns,
+// replacing the missing segments at the gates with their tower and arch tops.
 function buildGateApproaches() {
   if (mt.gateMasonry) return;
   const blocks = [];
-  function block(x, y, w, width, height, depth, color) {
-    blocks.push({x,y,w,width,height,depth,color});
+  function block(x,y,z,width,height,depth,color,rotation=0) {
+    blocks.push({x,y,z,width,height,depth,color,rotation});
   }
-  for (const [x,start,end,wallX,wallZ] of [
-    [316, 2500, 2810, 307, 2935],
-    [204,-2782,-2890, 204,-3000],
-    [796, -765, -354, 980, -324],
+  const walls=z.filter(c=>c.type==="wall" && c.d===96);
+  const crowns=z.filter(c=>c.type==="lintel" || (c.type==="wall" && c.d!==98));
+  const points=[];
+  const add=(x,z)=>points.push(new t.Vector3(x,0,z));
+  add(0,3000);
+  add(190,3000);
+  for(const c of walls) {
+    if(c.x>900 && c.z>0 && c.z<100) {
+      add(980,84); add(980,-120); add(980,-324);
+    } else if(c.x>900 && c.z<0 && c.z>-400) continue;
+    else if(c.z<-3040) {
+      add(204,-3000); add(0,-3000); add(-204,-3000);
+    } else if(c.z < (c.x<0?2870:2900) || c.x>290) add(c.x,c.z);
+  }
+  add(-174,2896); add(-178,2960); add(-143,2997);
+  const curve=new t.CatmullRomCurve3(points,true);
+  curve.arcLengthDivisions=points.length*14;
+  const count=Math.ceil(curve.getLength()/12);
+  const ring=mt.rampartRoute=curve.getSpacedPoints(count).slice(0,-1);
+  const at=j=>ring[(j%count+count)%count];
+  for(const p of ring) {
+    // Leave space for David's shoulders before reaching a vertical face.
+    for(const c of crowns)
+      if(c.yMax>p.y && colliderBlocksHorizontal(c,p.x,p.z,40)) p.y=c.yMax;
+  }
+  // Propagate the maximum rise in both directions, including the loop seam.
+  function grade() {
+    for(const sign of [1,-1]) for(let j=0;j<2*count;j++) {
+      const p=at(sign*j);
+      p.y=Math.max(p.y,at(sign*(j-1)).y-7.5);
+    }
+  }
+  grade();
+  // Leave a level pad at each right-angle turn onto the wall.
+  for(const [x,w] of [[354,2907],[480,-2938],[949,-489]]) {
+    const pad=ring.filter(p=>Math.hypot(p.x-x,p.z-w)<39);
+    const height=Math.max(...pad.map(p=>p.y));
+    for(const p of pad) p.y=height;
+  }
+  grade();
+  function stone(a,b,width,top,base,overlap,type,j) {
+    const x=(a.x+b.x)/2,w=(a.z+b.z)/2;
+    const length=Math.hypot(b.x-a.x,b.z-a.z)+overlap;
+    const yaw=Math.atan2(a.z-b.z,b.x-a.x);
+    const tint=type==="rampart" ? Math.round(top/7.5) : j;
+    block(x,(base+top)/2,w,length,top-base,width,tint%2?0xd2b58d:0xdec49d,yaw);
+    Ot(x,w,length,width,yaw,type,base,top);
+  }
+  for(let j=0;j<count;) {
+    const p=at(j);
+    // Combine consecutive level stones. Limit chord length on bends.
+    let end=j+1;
+    while(end<count && at(end).y===p.y && end-j<5) end++;
+    const a=at(j-1).clone().lerp(p,0.5),b=at(end-1).clone().lerp(at(end),0.5);
+    let base=p.y-12;
+    for(let k=j;k<end;k++) {
+      const q=at(k);
+      let support=0;
+      for(const c of crowns) if(c.yMax>support && colliderBlocksHorizontal(c,q.x,q.z,0))
+        support=c.yMax;
+      base=Math.min(base,Math.max(support-3,p.y-210));
+    }
+    stone(a,b,48,p.y+1,base,8,"rampart",j);
+    j=end;
+  }
+
+  // Narrow corbelled flights run parallel to the inner face. Only the
+  // first treads reach the street. Upper slabs are clear underneath.
+  mt.gateFlights=[];
+  for(const [side,from,to] of [
+    ["south",617,354],["north",954,480],["east",-911,-489],
   ]) {
-    const wall = z.find(c => c.type === "wall" && (c.d === 96 || c.d === 148) &&
-      Math.hypot(c.x-wallX,c.z-wallZ)<3);
-    if (!wall) throw Error("Missing rampart at " + wallX);
-    // Turn the north flight along the wall so it cannot fence off the
-    // public lane behind the temple.
-    const turn = start < -2000;
-    const foot = turn ? te(564,-2740) : te(x,start);
-    const top = wall.yMax, bottom = turn ? foot+(top-foot)*0.75 : foot;
-    const count = Math.ceil((top-bottom)/8);
-    const stride = (end-start)/count;
-    function tread(cx,cz,width,depth,y,index) {
-      const base = Math.min(foot,te(cx,cz))-24;
-      block(cx,(base+y)/2,cz,width,y-base,depth,index%2?0xc9ad83:0xe1c59a);
-      Ot(cx,cz,width,depth,0,"stairs",-Infinity,y);
+    const strip=walls.filter(c=>side==="south"?c.z>2400 && c.x>0:
+      side==="north"?c.z<-2300 && c.x>0:c.x>900 && c.z<0);
+    const coord=c=>side==="east"?c.z:c.x;
+    const index=v=>strip.findIndex(c=>Math.round(coord(c))===v);
+    const section=strip.slice(Math.min(index(from),index(to)),Math.max(index(from),index(to))+1);
+    if(index(from)>index(to)) section.reverse();
+    const path=section.map(c=>new t.Vector3(c.x-74*Math.sin(c.rotation),0,c.z-74*Math.cos(c.rotation)));
+    const foot=path[0],end=path.at(-1),wall=section.at(-1);
+    const landing=ring.reduce((best,p)=>Math.hypot(p.x-wall.x,p.z-wall.z)<
+      Math.hypot(best.x-wall.x,best.z-wall.z)?p:best);
+    const top=landing.y+1,ground=te(foot.x,foot.z);
+    path[path.length-1]=end.clone().lerp(path.at(-2),24/end.distanceTo(path.at(-2)));
+    const flightCurve=new t.CatmullRomCurve3(path);
+    const steps=Math.ceil((top-ground)/7.5);
+    const course=flightCurve.getSpacedPoints(steps);
+    const sign=side==="north"?1:-1;
+    const direction=course[1].clone().sub(foot).normalize();
+    const approach=foot.clone().addScaledVector(direction,-24);
+    const turn=end.clone().addScaledVector(end.clone().sub(course.at(-1)).normalize(),20);
+    mt.gateFlights.push({side,course:[approach,...course,end,landing]});
+    for(let j=0;j<steps;j++) {
+      // Bond each tread into the wall without widening its street edge.
+      const a=course[j],b=course[j+1],yaw=Math.atan2(a.z-b.z,b.x-a.x);
+      const y=ground+(top-ground)*(j+1)/steps;
+      block((a.x+b.x)/2+sign*26*Math.sin(yaw),y-7,
+        (a.z+b.z)/2+sign*26*Math.cos(yaw),a.distanceTo(b)+1,12,34,0xc3a37c,yaw);
+      const base=te(course[j].x,course[j].z);
+      stone(course[j],course[j+1],42,y,y-base<85?Math.min(base-16,y-14):y-14,1.2,"stairs",j);
     }
-    if (turn) {
-      const steps = Math.ceil((bottom-foot)/8), dx = 318/steps;
-      for(let j=0;j<steps;j++)
-        tread(564-(j+0.5)*dx,-2740,dx+0.04,84,foot+(bottom-foot)*(j+1)/steps,j);
-      tread(x,-2740,84.04,84.04,bottom,0);
-    }
-    for(let j=0;j<count;j++)
-      tread(x,start+(j+0.5)*stride,84,Math.abs(stride)+0.04,
-        bottom+(top-bottom)*(j+1)/count,j);
-    if (wallX>900) tread((x-42+wallX)/2,end+42,wallX-x+42,84.04,top,count);
-    else tread(x,(wallZ+end)/2,84,Math.abs(wallZ-end)+0.04,top,count);
+    stone(course.at(-1),turn,42,top,top-16,1,"stairs",0);
+    stone(end,landing,40,top,top-16,1,"stairs",0);
   }
-  // South gate market. Face the central approach, leaving the gate axis open.
-  const x=-142, w=2610, y=te(x,w);
-  mt.market = new t.Vector3(x,y,w);
-  block(x,y-10,w,94,40,148,0xcba574);
-  block(x+30,y+23,w,26,30,142,0x7c4727);
-  for (const a of [-32,32]) for (const b of [-64,64])
-    block(x+a,y+49,w+b,6,90,6,0x65402b);
-  for (let j=-4;j<=4;j++) {
-    const color = j%2 ? 0xa83220 : 0xffdd91;
-    block(x,y+94,w+j*16,96,6,16,color);
-    block(x+46,y+86,w+j*16,5,14,16,color);
-    block(x+30,y+43,w+j*13,12,10,11,[0x527881,0xefe5c8,0xe3a047][Math.floor((j+4)/3)]);
+
+  // Attach the awning and counter to the curved inner face west of the south gate.
+  const wall=walls.find(c=>Math.round(c.x)===-246 && c.z>2700);
+  const yaw=wall.rotation;
+  const forward=mt.marketForward=new t.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const x=wall.x+forward.x*88,w=wall.z+forward.z*88,y=te(x,w);
+  mt.market=new t.Vector3(x,y,w);
+  function stall(right,up,out,width,height,depth,color) {
+    block(x-forward.z*right+forward.x*out,y+up,w+forward.x*right+forward.z*out,
+      width,height,depth,color,yaw);
   }
-  Ot(x,w,96,148,0,"building",-Infinity,y+97);
+  stall(0,-16,0,148,52,94,0xcba574);
+  stall(0,23,32,142,30,26,0x7c4727);
+  for(const a of [-64,64]) for(const b of [-39,38]) stall(a,49,b,6,90,6,0x65402b);
+  for(let j=-4;j<=4;j++) {
+    const color=j%2?0xa83220:0xffdd91;
+    stall(j*16,94,0,16,6,96,color);
+    stall(j*16,86,46,16,14,5,color);
+    stall(j*13,43,32,11,10,12,[0x527881,0xefe5c8,0xe3a047][Math.floor((j+4)/3)]);
+  }
+  Ot(x,w,148,96,yaw,"building",-Infinity,y+97);
   const mesh = new t.InstancedMesh(new t.BoxGeometry(),new t.MeshLambertMaterial(),blocks.length);
   const dummy = new t.Object3D();
-  blocks.forEach(({x,y,w,width,height,depth,color},index)=>{
-    dummy.position.set(x,y,w);
+  blocks.forEach(({x,y,z,width,height,depth,color,rotation},index)=>{
+    dummy.position.set(x,y,z);
+    dummy.rotation.y=rotation;
     dummy.scale.set(width,height,depth);
     dummy.updateMatrix();
     mesh.setMatrixAt(index,dummy.matrix);
@@ -4927,7 +5030,7 @@ function De() {
           }),
           s = new t.Mesh(new t.ConeGeometry(8.5, 28, 9), n);
         (s.position.y = 18), o.add(s);
-        const a = new t.PointLight(16752957, 0, 520, 1.15);
+        const a = new t.PointLight(0xffb667, 0, 510, 1.15);
         (a.position.y = 16),
           o.add(a),
           (o.userData = { flame: s, glow: a, phase: 6.28 * Math.random() }),
@@ -7336,14 +7439,16 @@ function citizenGroundClear(x, z, margin = 0) {
     return false;
   if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
   // Ground structures always block, even on a slope where the ground could
-  // lie below a model's foundation. The high gate arch is the only exception.
+  // lie below a model's foundation. Leave clear headroom below suspended stone.
   const r = CITIZEN_CLEARANCE + margin;
   for (let cx = Math.floor((x-r)/COLLISION_CELL_SIZE); cx <= Math.floor((x+r)/COLLISION_CELL_SIZE); cx++)
     for (let cz = Math.floor((z-r)/COLLISION_CELL_SIZE); cz <= Math.floor((z+r)/COLLISION_CELL_SIZE); cz++) {
       const bucket = collisionGrid.get(collisionCellKey(cx, cz));
       if (!bucket) continue;
       for (const solid of bucket)
-        if (solid.type !== "lintel" && colliderBlocksHorizontal(solid, x, z, r)) return false;
+        if (solid.type !== "lintel" && solid.type !== "rampart" &&
+            colliderBlocksHorizontal(solid,x,z,r) &&
+            (solid.type !== "stairs" || solid.yMin < te(x,z)+120)) return false;
     }
   return true;
 }
@@ -8382,8 +8487,11 @@ function selectBelt(id) {
 }
 function nearMarket() {
   const p=mt.player?.position;
-  return !!(p && mt.market && p.distanceTo(mt.market)<194 &&
-    p.y<mt.market.y+90 && p.x>mt.market.x+45);
+  const m=mt.market,f=mt.marketForward;
+  if(!p || !m || !f || Math.abs(p.y-m.y-pt)>35) return false;
+  const dx=p.x-m.x,dz=p.z-m.z;
+  const depth=dx*f.x+dz*f.z,side=dz*f.x-dx*f.z;
+  return depth>=48 && depth<=95 && Math.abs(side)<=70;
 }
 function showMarket(index,message="") {
   selectedWare=(index+wares.length)%wares.length;
@@ -8447,6 +8555,14 @@ function beltKey(event) {
     }
     return true;
   }
+  if (key==="ControlLeft" || key==="ControlRight") {
+    if (S && !b && !event.repeat && !event.metaKey && !event.altKey &&
+        !at.active && wares.some(item=>item.id===L)) {
+      event.preventDefault();
+      useSelected();
+    }
+    return true;
+  }
   if (!S||b||specialSlingAttack.active||event.ctrlKey||event.metaKey||event.altKey||
       !["KeyQ","KeyE","KeyF"].includes(key)) return false;
   event.preventDefault();
@@ -8492,7 +8608,7 @@ function Re() {
     pack.disabled=!bag[id];
   }
   const t = e("#weaponIcon");
-  if (t) t.style.backgroundImage=item?'url("./assets/ui/'+L+'.svg")':"";
+  if (t) t.style.backgroundImage=item?'url("./assets/ui/'+L+'.svg?v=2.4.1")':"";
   t &&
     (t.classList.toggle("sling", "sling" === L),
     t.classList.toggle("staff", "staff" === L),
@@ -9351,8 +9467,7 @@ document.addEventListener(
         "KeyW" === t.code &&
         (t.preventDefault(),
         t.stopImmediatePropagation(),
-        (K.KeyW = !1),
-        (ct = !0));
+        (K.KeyW = !0));
     },
     { capture: !0 },
   ),
@@ -9463,18 +9578,12 @@ document.addEventListener(
           kt("sheep"),
           eo("양 떼 전체를 불러 모았습니다.");
       }
-      ("ControlLeft" !== t.code &&
-        "ControlRight" !== t.code &&
-        "KeyR" !== t.code) ||
-        !S ||
-        b ||
-        t.repeat ||
-        (t.preventDefault(),
-        (ct = !0),
-        t.code.startsWith("Control") && (K.KeyW = !1)),
-        t.ctrlKey && "KeyW" === t.code && (t.preventDefault(), (K.KeyW = !1)),
-        "Enter" === t.code && S && (Ee(), t.preventDefault()),
-        "Escape" === t.code &&
+      if (t.code==="KeyR" && S && !b && !t.repeat && !t.ctrlKey && !t.metaKey) {
+        t.preventDefault();
+        ct=true;
+      }
+      if (t.code==="Enter" && S) {Ee(); t.preventDefault();}
+      "Escape" === t.code &&
         S &&
         !e("#quitConfirm").classList.contains("hidden")
           ? cancelQuitConfirm()
@@ -10648,7 +10757,8 @@ function _e(o, n) {
             0.12 * Math.sin(15 * n + t.userData.phase) +
             0.06 * Math.sin(31 * n),
           o = ["저녁", "밤", "새벽"].includes(a.name) ? Math.max(0.78, z) : 0;
-        (t.userData.glow.intensity = 6.2 * o * e),
+        (t.userData.glow.intensity = 490 * o * e),
+          (t.userData.flame.visible = !mt.updateAtmosphere),
           (t.userData.flame.material.opacity = o * (0.84 + 0.12 * e)),
           (t.userData.flame.scale.y = 0.92 + 0.18 * e),
           (t.visible = o > 0.02);

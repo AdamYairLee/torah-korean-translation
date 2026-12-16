@@ -1,10 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<g stroke="#402b22" stroke-width="3" stroke-linejoin="round">
-<rect x="20" y="7" width="24" height="19" rx="6" fill="#bb8249"/>
-<rect x="6" y="16" width="52" height="40" rx="8" fill="#99603b"/>
-<path d="M6 22q0-6 8-6h36q8 0 8 6v9l-26 8-26-8z" fill="#d9a461"/>
-<path fill="#fff1cb" d="M20 29q-10-9 4-10 8-8 16 0 13 0 5 10l3 6-9 2-7 10-8-10-9-2z"/>
-<path d="M23 30q9 5 18 0l-3 11-6 4-6-4z" fill="#604237"/></g>
-<circle cx="29" cy="36" r="1.5" fill="white"/><circle cx="35" cy="36" r="1.5" fill="white"/>
-<path d="M46 42v14m-7-7h14" stroke="#ffe6a6" stroke-width="5"/>
+  <defs>
+    <linearGradient id="hide" x2="0" y2="1"><stop stop-color="#c78747"/><stop offset="1" stop-color="#74391f"/></linearGradient>
+  </defs>
+  <g stroke="#472318" stroke-width="3" stroke-linejoin="round">
+    <path fill="none" stroke-width="7" d="M20 20V12Q20 7 25 7H39Q44 7 44 12V20"/>
+    <rect x="4" y="15" width="56" height="42" rx="8" fill="url(#hide)"/>
+    <path fill="#e7ac61" d="M4 30V22Q4 15 12 15H52Q60 15 60 22V30Q32 47 4 30Z"/>
+    <path d="M11 35V50M53 35V50" stroke="#58301f" stroke-width="5"/>
+    <circle cx="32" cy="36" r="18" fill="#fff5d9" stroke-width="2"/>
+  </g>
+  <path d="M32 21.5L44.6 43.25H19.4ZM32 50.5L19.4 28.75H44.6Z" fill="none" stroke="#cd1822" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#ffc669"><circle cx="11" cy="40" r="2"/><circle cx="53" cy="40" r="2"/></g>
 </svg>

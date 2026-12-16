@@ -149,6 +149,109 @@ function waterSurfaces(world) {
   };
 }
 
+// A tapered, camera-facing sheet uses a single draw even beyond the mobile
+// scenery range. The depth test still lets nearer buildings hide the base.
+function altarPlume(scene,origin,mobile) {
+  if(!origin) return ()=>{};
+  const field=texture(128,(_x,_y,random)=>[random(),random(),random()],true);
+  field.minFilter=T.LinearFilter;
+  const height=3900;
+  const uniforms={grain:{value:field},clock:{value:0},darkness:{value:0},detail:{value:0}};
+  const material=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 st;
+      void main(){
+        st=uv;
+        vec3 p=position;
+        p.x*=0.115+0.885*sqrt(uv.y);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_Position.z=min(gl_Position.z,gl_Position.w);
+      }`,
+    fragmentShader:`
+      varying vec2 st;
+      uniform sampler2D grain;
+      uniform float clock,darkness,detail;
+      void main(){
+        float h=st.y;
+        float rise=h*28.-clock*.39;
+        vec2 coord=vec2(st.x*4.+clock*.08,rise);
+        vec3 n=texture2D(grain,coord/128.).rgb;
+        if(detail>.5) n=mix(n,texture2D(grain,(coord*2.62+vec2(0.,clock*.27))/128.).rgb,.34);
+        if(detail>1.5) n=mix(n,texture2D(grain,(coord*6.5-clock*.4)/128.).rgb,.18);
+        float center=.50+.083*sin(rise*.61)+.045*sin(21.*h-clock*.24)+.12*(n.r-.5);
+        float radius=.16+.21*n.g+.026*sin(rise*2.4);
+        float opacity=1.-smoothstep(.01,radius,abs(st.x-center));
+        opacity*=(1.+.2*darkness)*smoothstep(0.,.005,h)*(1.-smoothstep(.63,1.,h))*(.28+.53*n.b);
+        vec3 tint=mix(vec3(.57,.54,.48),vec3(.98,.94,.85),n.r);
+        tint=mix(tint,vec3(.26,.31,.40)*(.72+.53*n.r),darkness);
+        gl_FragColor=vec4(tint,opacity);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh=new T.Mesh(new T.PlaneGeometry(710,height,8,72).translate(0,height/2,0),material);
+  mesh.name="Altar smoke";
+  mesh.position.copy(origin).y+=19;
+  mesh.frustumCulled=false;
+  mesh.visible=false;
+  scene.add(mesh);
+  const frustum=new T.Frustum(),vp=new T.Matrix4();
+  const bounds=new T.Box3();
+  let next=0;
+  return (sec,camera,night,tier)=>{
+    camera.updateWorldMatrix(true,false);
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    // In the bundled Three release plane 4 is the far plane only.
+    frustum.planes[4].constant=Infinity;
+    const {x,y,z}=mesh.position;
+    const dx=camera.position.x-x,dz=camera.position.z-z;
+    const distance=Math.hypot(dx,dz);
+    // Test narrow lower and wider upper sections, even when the altar itself
+    // lies below the viewport. No texture animation or submission off camera.
+    mesh.visible=false;
+    for(let j=0;j<4;j++) {
+      const low=(j/4)**2,high=((j+1)/4)**2;
+      const radius=355*(0.115+0.885*(j+1)/4);
+      const halfX=radius*Math.abs(dz)/Math.max(1,distance);
+      const halfZ=radius*Math.abs(dx)/Math.max(1,distance);
+      bounds.min.set(x-halfX,y+height*low,z-halfZ);
+      bounds.max.set(x+halfX,y+height*high,z+halfZ);
+      if(frustum.intersectsBox(bounds)) {mesh.visible=true;break;}
+    }
+    if(!mesh.visible) return;
+    mesh.rotation.y=Math.atan2(dx,dz);
+    const detail=distance>3200 || tier>1 ? 0 : mobile || distance>1350 || tier ? 1 : 2;
+    uniforms.detail.value=detail;
+    uniforms.darkness.value=night;
+    if(sec>=next) {
+      uniforms.clock.value=sec;
+      next=sec+(detail===0?1/12:mobile?1/20:0);
+    }
+  };
+}
+
+// Feather the edge of the local sun map. Use the bundled Three shadow
+// function so lighting, bias and PCF sampling stay in sync with the renderer.
+function softenSun(scene) {
+  const chunk=T.ShaderChunk.shadowmap_pars_fragment.replace(
+    "return mix( 1.0, shadow, shadowIntensity );",
+    `vec2 edge=abs(shadowCoord.xy-.5);
+     float weight=1.-smoothstep(.34,.495,max(edge.x,edge.y));
+     return mix(1.,shadow,shadowIntensity*weight);`);
+  const materials=new Set();
+  scene.traverse(node=>{
+    if(!node.receiveShadow || !node.material) return;
+    for(const m of Array.isArray(node.material)?node.material:[node.material]) materials.add(m);
+  });
+  for(const m of materials) {
+    if(m.isShaderMaterial || m.onBeforeCompile!==T.Material.prototype.onBeforeCompile) continue;
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <shadowmap_pars_fragment>",chunk);
+    };
+    m.needsUpdate=true;
+  }
+}
+
 // Fixed-capacity batches bound draw submissions and avoid spawning objects
 // in the animation loop. Alpha textures are generated once during loading.
 export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,footOffset) {
@@ -175,10 +278,21 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     return mesh;
   }
   const shadows=batch("Contact shade",mobile?14:32,soft);
+  // The loading screen compiles invisible batches before their first update.
+  shadows.setColorAt(0,new T.Color(0xffffff));
   const halos=batch("Torch glow",mobile?10:22,soft,true);
   const flames=batch("Fire",mobile?16:32,flame,true);
-  const smoke=batch("Altar smoke",mobile?7:13,soft);
-  const batches=[shadows,halos,flames,smoke];
+  const plume=altarPlume(scene,world.altarFire,mobile);
+  if(!mobile) softenSun(scene);
+  const batches=[shadows,halos,flames];
+  // Store contact opacity in the red instance channel, independently from tint.
+  shadows.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",
+      "diffuseColor.a *= vColor.r; diffuseColor.rgb = vec3(.017,.011,.009);");
+  };
+  shadows.material.polygonOffset=true;
+  shadows.material.polygonOffsetFactor=-1;
+  shadows.material.polygonOffsetUnits=-1;
   const color=new T.Color();
   function put(batch,x,y,z,w,h,tint,intensity=1) {
     if (batch.count>=batch.instanceMatrix.count) return;
@@ -188,8 +302,12 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     batch.setMatrixAt(batch.count,dummy.matrix);
     batch.setColorAt(batch.count++,color.setHex(tint).multiplyScalar(intensity));
   }
+  let cutoff;
   function contact(actor,radius,limit,p) {
-    if(!actor?.visible || shadows.count>=limit || actor.position.distanceToSquared(p)>850**2) return;
+    if(!actor?.visible || shadows.count>=limit) return;
+    const dist2=actor.position.distanceToSquared(p);
+    if(dist2>=cutoff*cutoff) return;
+    const fade=1-T.MathUtils.smoothstep(dist2,(cutoff*.52)**2,cutoff*cutoff);
     const {x,y,z}=actor.position;
     const terrain=groundAt(x,z);
     const floor=actor===world.player ? floorAt(x,z,y) : terrain;
@@ -199,24 +317,62 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     else normal.set(groundAt(x-12,z)-groundAt(x+12,z),24,groundAt(x,z-12)-groundAt(x,z+12)).normalize();
     dummy.quaternion.setFromUnitVectors(up,normal);
     const size=radius*(1-gap/117);
-    put(shadows,x,floor+1.6,z,size,size*0.82,0x211711);
+    put(shadows,x,floor+1.25,z,size,size*0.82,0xffffff,fade*(1-gap/100));
   }
-  let next=0;
+  function putHand(sec,tier) {
+    // Reserve slots for the hand first, even on the lowest thermal tier.
+    const hand=world.staffNightLight;
+    if(hand?.visible && hand.userData.glow.intensity>0) {
+      hand.userData.glow.getWorldPosition(center);
+      const {x,y,z}=center;
+      const pulse=1+.1*Math.sin(14*sec)+.06*Math.sin(23*sec);
+      put(halos,x,y,z,76,93,0xff7927,pulse*.63);
+      const tongues=tier>1?2:mobile?3:5;
+      for(let j=0;j<tongues;j++) {
+        const phase=sec*(10+j)+j*2.4;
+        const h=(j?15:24)*pulse+4*Math.sin(phase);
+        put(flames,x+3*Math.sin(j*3.8)+1.4*Math.sin(phase),y-8+h*.5,
+          z+2*Math.cos(j*3.8),j?10:16,h,j?0xffb147:0xfff2ca,j ? .68 : 1);
+      }
+    }
+  }
+  let next=0,lastTier=-1,lit=false;
   return function update(sec,camera,night,tier) {
-    if(sec<next) return;
+    plume(sec,camera,night,tier);
+    const hand=world.staffNightLight;
+    const active=!!(hand?.visible && hand.userData.glow.intensity>0);
+    if(sec<next && active===lit && tier===lastTier) {
+      // Keep the small hand layer locked to the moving staff between
+      // lower-frequency updates of city torches and ground effects.
+      if(active) {
+        dummy.quaternion.copy(camera.quaternion);
+        const fireCount=flames.count,glowCount=halos.count;
+        flames.count=halos.count=0;
+        putHand(sec,tier);
+        flames.count=fireCount;
+        halos.count=glowCount;
+        flames.instanceMatrix.needsUpdate=halos.instanceMatrix.needsUpdate=true;
+        halos.instanceColor.needsUpdate=true;
+      }
+      return;
+    }
+    lit=active;
+    lastTier=tier;
     next=sec+(mobile?(tier?0.09:0.05):0);
     const player=world.player,p=player.position;
     facades(night,p,tier);
     water(sec,p,tier);
     for(const mesh of batches) mesh.count=0;
     const limit=tier>1?5:tier?9:shadows.instanceMatrix.count;
-    shadows.material.opacity=0.75-0.28*night;
+    cutoff=tier>1?420:tier?570:mobile?760:1050;
+    shadows.material.opacity=0.69-0.28*night;
     contact(player,86,limit,p);
     for(const actor of world.sheep) contact(actor,92,limit,p);
     for(const actor of world.cityCitizens) contact(actor,72,limit,p);
     contact(world.kohen,78,limit,p);
     for(const actor of world.enemies) contact(actor,94,limit,p);
     dummy.quaternion.copy(camera.quaternion);
+    putHand(sec,tier);
     const fire=world.altarFire;
     if(fire && fire.distanceToSquared(p)<(tier>1?1100:2300)**2) {
       const tongues=tier?4:mobile?6:10;
@@ -227,14 +383,6 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
           fire.z+14*Math.sin(j*2.4),30,height,0xffecbe);
       }
       put(halos,fire.x,fire.y+19,fire.z,146,125,0xff7628,0.65);
-      const count=tier?4:smoke.instanceMatrix.count;
-      smoke.material.opacity=0.31;
-      for(let j=0;j<count;j++) {
-        const f=(j/count+sec*0.14)%1;
-        const width=(49+125*f)*Math.min(1,(1-f)*4);
-        put(smoke,fire.x+f*(48+14*Math.sin(4*f+sec)),fire.y+32+330*f,
-          fire.z+15*Math.sin(f*4+sec*0.8),width,width*1.35,0xbfb8a9);
-      }
     }
     const range=tier?500:mobile?850:1250;
     for(const torch of world.cityTorches) {
