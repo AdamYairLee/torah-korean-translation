@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <title>Protect the Flock · v2.3.14</title>
+    <title>Protect the Flock · v2.4.0</title>
     <meta
       name="description"
       content="A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness."
@@ -18,10 +18,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Protect the Flock" />
-    <link rel="manifest" href="manifest.webmanifest?v=2.3.14" />
+    <link rel="manifest" href="manifest.webmanifest?v=2.4.0" />
     <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-    <link rel="stylesheet" href="game.css?v=2.3.14" />
+    <link rel="stylesheet" href="game.css?v=2.4.0" />
   </head>
   <body>
     <div id="languageGate" class="overlay language-gate">
@@ -60,7 +60,7 @@
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양떼를 지켜라</h1>
-          <p class="alpha-badge">v2.3.14</p>
+          <p class="alpha-badge">v2.4.0</p>
           <p class="subtitle">고대 예루샬라임과 유대 광야의 3D 양치기 모험</p>
           <p class="alpha-note">
             <span>양 떼를 이끌고 물과 안전한 야영지를 찾으십시오.</span><br /><span>야생 동물과 성 안의 위험으로부터 양 떼를 지키십시오.</span>
@@ -122,14 +122,14 @@
             <div id="money">0 셰켈</div>
           </div>
           <div id="weaponHud">
-            <span>무기</span>
+            <span id="beltName"></span>
             <div
               id="weaponIcon"
               class="weapon-icon sling"
               role="img"
               aria-label="회전식 돌팔매"
             ></div>
-            <small>Tab으로 전환</small>
+            <small>Q / E</small>
           </div>
         </div>
         <div id="minimapScroll" role="img" aria-label="두루마리 형태의 미니맵">
@@ -161,7 +161,21 @@
         </div>
         <div id="notice"></div>
       </div>
+      <div id="beltPreview" class="hidden" aria-hidden="true"><img src="assets/ui/weapon-sling.svg" alt=""><img src="assets/ui/weapon-staff.svg" alt=""><img src="assets/ui/water.svg" alt=""><img src="assets/ui/care.svg" alt=""><img src="assets/ui/food.svg" alt=""></div>
+      <button id="marketPrompt" class="hidden"><kbd>F · </kbd><span>남문 상점</span></button>
+      <div id="marketPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="marketTitle">
+        <div class="marketScroll">
+          <header><strong id="marketTitle">남문 상점</strong><b id="marketMoney"></b></header>
+          <button id="buy-water"><img src="assets/ui/water.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
+          <button id="buy-care"><img src="assets/ui/care.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
+          <button id="buy-food"><img src="assets/ui/food.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
+          <div id="marketMessage" role="status"></div>
+          <footer><button id="confirmPurchase">구매</button><button id="marketBack">닫기</button></footer>
+          <div class="marketKeys">Q/E 선택 · Enter 구매 · Esc 닫기</div>
+        </div>
+      </div>
       <div id="mobileControls" aria-label="모바일 게임 조작">
+        <div id="pocket"><button id="pack-water"><img src="assets/ui/water.svg" alt=""><small></small></button><button id="pack-care"><img src="assets/ui/care.svg" alt=""><small></small></button><button id="pack-food"><img src="assets/ui/food.svg" alt=""><small></small></button></div>
         <button id="mobilePauseBtn" class="mobile-stone-button mobile-pause-button" type="button" aria-label="일시정지">
           <span aria-hidden="true">Ⅱ</span>
         </button>
@@ -169,6 +183,7 @@
           <div id="mobileJoystickKnob" class="mobile-joystick-knob"></div>
         </div>
         <div class="mobile-action-cluster">
+          <button id="mobileJump" class="mobile-stone-button" aria-label="점프"><svg viewBox="0 0 40 40"><path d="M20 30V6M9 17L20 6L31 17M8 36H32"/></svg></button>
           <button id="mobileCallBtn" class="mobile-stone-button mobile-call-button" type="button" aria-label="양떼 부르기">
             <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 39c-6-2-7-10-2-14-2-7 6-12 12-8 4-6 14-4 15 3 7-4 15 3 12 10 5 5 1 14-7 14H20c-3 0-5-2-6-5Zm8 2v11m18-11v11M7 18l-4-4m8-2-1-6m39 9 6-4m-2 10 7 1"/></svg>
           </button>
@@ -283,7 +298,10 @@
             <p><strong>Z</strong><span>양 호출</span></p>
             <p><strong>우클릭</strong><span>조준</span></p>
             <p><strong>좌클릭</strong><span>발사</span></p>
-            <p><strong>E / Ctrl</strong><span>돌 줍기</span></p>
+            <p><strong>R / Ctrl</strong><span>돌 줍기</span></p>
+            <p><strong>Q / E</strong><span>장비와 물품 전환</span></p>
+            <p><strong>F</strong><span>남문 상점 열기</span></p>
+            <p><strong>좌클릭</strong><span>물품 사용</span></p>
             <p><strong>Tab</strong><span>무기 전환</span></p>
             <p><strong>Enter</strong><span>치트 콘솔</span></p>
             <p><strong>Esc</strong><span>메뉴</span></p>
@@ -312,9 +330,9 @@
       <span id="loadingPercent">0%</span>
       <p id="loadingStatus" class="loading-status">게임을 준비하고 있습니다…</p>
     </div>
-    <script src="i18n.js?v=2.3.14"></script>
+    <script src="i18n.js?v=2.4.0"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
-    <script src="install-pwa.js?v=2.3.14" defer></script>
-    <script type="module" src="game.js?v=2.3.14"></script>
+    <script src="install-pwa.js?v=2.4.0" defer></script>
+    <script type="module" src="game.js?v=2.4.0"></script>
   </body>
 </html>

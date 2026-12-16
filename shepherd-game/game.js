@@ -1,3 +1,4 @@
+import { installAtmosphere } from "./atmosphere.js?v=2.4.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -77,7 +78,6 @@ const MOBILE_MODEL_ASSETS = new Set([
   "first_temple_game.glb",
   "camp_tent_game.glb",
   "camp_hay_trough_game.glb",
-  "camp_water_trough_game.glb",
   "david_rotating_sling.glb",
 ]);
 function modelAssetPath(path) {
@@ -1198,10 +1198,15 @@ async function runGameStartup(e) {
           e.position.set(-700, 1200, 500),
           (e.castShadow = !n),
           e.shadow.mapSize.set(512, 512),
+          (e.shadow.camera.far = 4400),
+          (e.shadow.normalBias = 2.2),
+          (e.shadow.bias = -0.00035),
+          i.add(e.target),
           (e.shadow.camera.left = -1300),
           (e.shadow.camera.right = 1300),
           (e.shadow.camera.top = 1300),
           (e.shadow.camera.bottom = -1300),
+          e.shadow.camera.updateProjectionMatrix(),
           i.add(e),
           (function () {
             const e = new t.SphereGeometry(5200, 24, 12),
@@ -1364,6 +1369,11 @@ async function runGameStartup(e) {
               i.add(w),
               (mt.terrain = w),
               (function () {
+                // Only immutable ground dressing goes into these cells.
+                // Collectible stones keep their independent respawn state.
+                const dressing = mt.wilderness = new t.Group();
+                dressing.name="Wilderness";
+                i.add(dressing);
                 const e = ee(210041),
                   o = [ge(9269845), ge(11111269), ge(12624501), ge(7495500)];
                 for (let n = 0; n < 140; n++) {
@@ -1379,7 +1389,7 @@ async function runGameStartup(e) {
                     r.scale.set(1.5 + 3.5 * e(), 0.6 + 0.55 * e(), 1),
                     r.position.set(s, te(s, a) + 0.34, a),
                     (r.receiveShadow = !0),
-                    i.add(r);
+                    dressing.add(r);
                 }
                 const n = [ge(6246465), ge(7758157), ge(9598810), ge(11571816)];
                 for (let o = 0; o < 640; o++) {
@@ -1405,7 +1415,7 @@ async function runGameStartup(e) {
                     l.position.set(s, te(s, a) + 0.23 * r, a),
                     (l.castShadow = !0),
                     (l.receiveShadow = !0),
-                    i.add(l);
+                    dressing.add(l);
                 }
                 for (let o = 0; o < 115; o++) {
                   const s = 6700 * (e() - 0.5),
@@ -1438,7 +1448,7 @@ async function runGameStartup(e) {
                   }
                   r.position.set(s, te(s, a) + 0.2, a),
                     (r.rotation.y = e() * Math.PI),
-                    i.add(r);
+                    dressing.add(r);
                 }
                 const s = [ge(10192220), ge(11639404), ge(7759950)],
                   a = [ge(9143401), ge(10327674), ge(7564377)];
@@ -1469,7 +1479,7 @@ async function runGameStartup(e) {
                   l.position.set(n, te(n, a) + 0.15, a),
                     (l.rotation.y = e() * Math.PI),
                     l.scale.setScalar(0.75 + 0.75 * e()),
-                    i.add(l);
+                    dressing.add(l);
                 }
                 for (let o = 0; o < 190; o++) {
                   const n = 6900 * (e() - 0.5),
@@ -1479,7 +1489,7 @@ async function runGameStartup(e) {
                     c = 4 + Math.floor(5 * e());
                   for (let n = 0; n < c; n++) {
                     const s = new t.Mesh(
-                      new t.DodecahedronGeometry(3.2 + 4.8 * e(), 1),
+                      new t.DodecahedronGeometry(3.2 + 4.8 * e(), IS_MOBILE_DEVICE ? 0 : 1),
                       a[(o + n) % a.length],
                     );
                     s.scale.set(
@@ -1496,7 +1506,7 @@ async function runGameStartup(e) {
                   }
                   r.position.set(n, te(n, s) + 0.2, s),
                     (r.rotation.y = e() * Math.PI),
-                    i.add(r);
+                    dressing.add(r);
                 }
               })();
           })(),
@@ -1507,7 +1517,8 @@ async function runGameStartup(e) {
                 a = e.wallRZ || e.wallR,
                 r = new t.Group(),
                 c = [ge(10454629), ge(12099192), ge(13810577)],
-                l = (ge(6049085), c[1]);
+                l = c[1];
+              mt.wallStone = l;
               r.position.set(o, 0, n);
               // Size foundations and walls against the same terrain as the player.
               initializeCourt(o, n);
@@ -2052,40 +2063,7 @@ async function runGameStartup(e) {
                   Ot(dt.altarX - dt.altarHalfX + 3, dt.altarZ, 6, dt.altarHalfZ * 2, 0, "temple", d + 2, dt.altarTopY);
                   Ot(dt.altarX + dt.altarHalfX - 3, dt.altarZ, 6, dt.altarHalfZ * 2, 0, "temple", d + 2, dt.altarTopY);
                   Ot(dt.altarX, dt.altarZ - dt.altarHalfZ + 3, dt.altarHalfX * 2, 6, 0, "temple", d + 2, dt.altarTopY);
-                  const V = new t.Group();
-                  // Flame spread is derived from the current altar footprint, so it
-                  // remains centred and proportionate if the court is resized again.
-                  const flameSpreadX = dt.altarHalfX * 0.46;
-                  const flameSpreadZ = dt.altarHalfZ * 0.28;
-                  const altarFireY = dt.altarTopY + 10;
-                  for (let e = 0; e < 4; e++) {
-                    const column = e % 2;
-                    const row = Math.floor(e / 2);
-                    const o = new t.MeshBasicMaterial({
-                        color: e % 3 === 0 ? 16772125 : e % 2 ? 16757051 : 16735008,
-                        transparent: !0,
-                        opacity: 0.82,
-                        depthWrite: !1,
-                      }),
-                      n = new t.Mesh(
-                        new t.ConeGeometry(
-                          10 + (e % 2) * 3,
-                          30 + (e % 2) * 6,
-                          6,
-                        ),
-                        o,
-                      );
-                    n.position.set(
-                      b + t.MathUtils.lerp(-flameSpreadX, flameSpreadX, column),
-                      altarFireY + (e % 2) * 2,
-                      altarLocalZ + t.MathUtils.lerp(-flameSpreadZ, flameSpreadZ, row),
-                    ),
-                      (n.rotation.y = 0.61 * e),
-                      (n.userData.phase = 0.73 * e),
-                      (n.userData.baseY = n.position.y),
-                      V.add(n);
-                  }
-                  r.add(V), (mt.templeFlames = V);
+                  mt.altarFire = new t.Vector3(dt.altarX,dt.altarTopY+1,dt.altarZ);
                   // One shadow-free light keeps the Temple readable at night.
                   // It is enabled only while David is near the Temple Mount.
                   const templeNightLight = new t.PointLight(
@@ -2098,30 +2076,6 @@ async function runGameStartup(e) {
                   templeNightLight.castShadow = false;
                   r.add(templeNightLight);
                   mt.templeNightLight = templeNightLight;
-                  // Restore the earlier continuous white translucent smoke pillar.
-                  // Its lower edge begins directly over the fire and its tapered body
-                  // continues beyond the visible sky ceiling without puff clusters.
-                  const smokeHeight = 16000;
-                  const smokeMaterial = new t.MeshBasicMaterial({
-                    color: 0xf3f1e8,
-                    transparent: !0,
-                    opacity: 0.105,
-                    depthWrite: !1,
-                    side: t.DoubleSide,
-                  });
-                  const A = new t.Mesh(
-                    new t.CylinderGeometry(48, 30, smokeHeight, 10, 1, true),
-                    smokeMaterial,
-                  );
-                  A.name = "TempleAltarContinuousSmokeColumn";
-                  A.position.set(
-                    b,
-                    altarFireY + 28 + smokeHeight / 2,
-                    altarLocalZ,
-                  );
-                  A.userData.baseX = A.position.x;
-                  A.userData.baseZ = A.position.z;
-                  r.add(A), (mt.templeSmoke = A);
                   // Do not recreate the later procedural bronze basin. The purchased
                   // model contains the original authored laver restored in the GLB.
                   e.add(r);
@@ -2233,10 +2187,11 @@ async function runGameStartup(e) {
                 // Decorative wilderness rocks do not need hundreds of
                 // individual sun-shadow submissions.
                 (c.castShadow = !1),
-                i.add(c);
+                mt.wilderness.add(c);
                 // Decorative wilderness rocks no longer create invisible movement blockers.
                 // Buildings, walls and trees retain collision, but open ground stays traversable.
               }
+            batchJerusalemStaticGeometry(mt.wilderness,true);
             oe(1550, 900, 1.05),
               oe(1900, 250, 0.9),
               oe(-1750, 850, 0.8),
@@ -2480,7 +2435,9 @@ async function runGameStartup(e) {
                 });
                 loadCampProp(e, {
                   name: "CampWaterTrough",
-                  url: "./assets/models/camp_water_trough_game.glb",
+                  // Desktop GLB is truncated (10,944,512 of 16,132,264 bytes).
+                  // Use the complete same-design asset on both profiles.
+                  url: "./assets/models/mobile/camp_water_trough_game.glb",
                   position: [-204, -76],
                   size: 127,
                   yaw: Math.PI / 2,
@@ -2656,6 +2613,10 @@ async function runGameStartup(e) {
   } catch (error) {
     console.error("예루샬라임 주택·골목 생성 실패:", error);
   }
+  buildGateApproaches();
+  if (southernJerusalemUpgrade.proceduralGroup)
+    mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
+      IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
   if (e) no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
@@ -2693,7 +2654,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.3.14",
+  Wt = "2.4.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2733,6 +2694,12 @@ function rebuildCollisionIndex() {
     } else {
       halfX = halfZ = collider.r;
     }
+    // The landing query uses one bucket. Include David's clearance even
+    // when a rotated roof edge sits just across a cell boundary.
+    if (collider.type==="building" || collider.type==="wall") {
+      halfX+=25;
+      halfZ+=25;
+    }
     const minX = Math.floor((collider.x - halfX) / COLLISION_CELL_SIZE),
       maxX = Math.floor((collider.x + halfX) / COLLISION_CELL_SIZE),
       minZ = Math.floor((collider.z - halfZ) / COLLISION_CELL_SIZE),
@@ -2752,7 +2719,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel"]);
+const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel", "stairs"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2760,7 +2727,8 @@ function outsideColliderHeight(collider, y, padding) {
 }
 function colliderBlocksPoint(collider, point, clearance, verticalPadding = 0) {
   return !outsideColliderHeight(collider, point.y, verticalPadding) &&
-    colliderBlocksHorizontal(collider, point.x, point.z, clearance);
+    colliderBlocksHorizontal(collider, point.x, point.z,
+      collider.type === "stairs" && verticalPadding === pt ? 0 : clearance);
 }
 function colliderBlocksHorizontal(collider, x, zValue, clearance) {
   if ("rect" === collider.shape) {
@@ -2837,6 +2805,7 @@ function collisionPenetrationScore(point, clearance = 18) {
     }
   for (const collider of nearby) {
     if (outsideColliderHeight(collider, point.y, pt)) continue;
+    if (collider.type === "stairs" && !colliderBlocksHorizontal(collider,point.x,point.z,0)) continue;
     if ("rect" === collider.shape) {
       const dx = point.x - collider.x,
         dz = point.z - collider.z,
@@ -2895,17 +2864,30 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   const bucket = collisionGrid.get(collisionCellKey(
     Math.floor(worldX / COLLISION_CELL_SIZE), Math.floor(worldZ / COLLISION_CELL_SIZE),
   ));
+  // A centre-only floor could let David fall between two overlapping body
+  // clearances. Bridge only a narrow seam, never a free roof edge.
+  const terrain = surface;
+  let edges = 0, ledge = surface;
   for (const collider of bucket || []) {
+    if ((collider.type === "wall" || collider.type === "building") &&
+        collider.yMax > terrain && colliderBlocksHorizontal(collider,worldX,worldZ,17)) {
+      edges++;
+      if (feet+0.001 >= collider.yMax) ledge = Math.max(ledge,collider.yMax);
+    }
     if (playerPlatforms.has(collider.type) && collider.yMax > surface &&
         feet + 0.001 >= collider.yMax &&
         colliderBlocksHorizontal(collider, worldX, worldZ, 0))
       surface = collider.yMax;
   }
-  return surface;
+  return edges>1 ? Math.max(surface,ledge) : surface;
 }
 function updatePlayerHeight(player, delta, jump) {
   const data = player.userData, position = player.position;
   const floor = samplePlayerSurface(position.x, position.z, position.y) + pt;
+  // Remember the last clear departure, not an airborne frame. A deeper pocket
+  // may fit the player yet have no way out within the normal jump arc.
+  if (data.grounded && (jump || position.y > floor+10) && data.clearFooting)
+    data.departure = data.clearFooting.clone();
   if (data.grounded && !jump && position.y > floor + 10) {
     data.grounded = false;
     data.verticalVelocity = 0;
@@ -2924,20 +2906,42 @@ function updatePlayerHeight(player, delta, jump) {
   position.y = floor;
   data.verticalVelocity = 0;
   data.grounded = true;
+  if (data.departure && position.y < data.departure.y-66 &&
+      position.distanceToSquared(data.departure)<650*650) {
+    let exits = 0;
+    for (let j=0;j<12 && !exits;j++) {
+      const angle = j*Math.PI/6;
+      let clear=true;
+      for (let d=6;d<=48;d+=6) {
+        if (jt({x:position.x+d*Math.cos(angle),z:position.z+d*Math.sin(angle),
+                y:position.y+60},17)) {clear=false; break;}
+      }
+      if (clear) exits++;
+    }
+    // A narrow corridor may have a valid exit in just one direction.
+    // Also recover if gravity put the body inside opposing solid faces.
+    if ((!exits || jt(position,17)) && !jt(data.departure,17))
+      position.copy(data.departure);
+  }
+  data.departure = null;
+  if ((!data.clearFooting || !data.clearFooting.equals(position)) && !jt(position,17))
+    (data.clearFooting ??= position.clone()).copy(position);
 }
 function movePlayerWithSweptCollision(player, delta) {
   // Check the whole travelled segment instead of only its end point.  This
   // prevents fast diagonal movement and frame-time spikes from crossing walls.
   const distance = Math.hypot(delta.x, delta.z);
-  const steps = Math.max(1, Math.min(10, Math.ceil(distance / 7)));
+  const steps = Math.max(1, Math.min(10, Math.ceil(distance / 5)));
   const stepX = delta.x / steps;
   const stepZ = delta.z / steps;
   // Walk over minor seams between adjacent wall sections. Airborne players
   // must clear the full height before moving across a side face.
-  const canStep = player.userData.grounded &&
-    player.position.y - pt > te(player.position.x, player.position.z) + 0.001;
+  const canStep = player.userData.grounded;
+  if (canStep && !player.userData.clearFooting && !jt(player.position,17))
+    player.userData.clearFooting=player.position.clone();
   const height = canStep ? 10 : 0;
   for (let step = 0; step < steps; step++) {
+    const p = player.position;
     const xProbe = player.position.clone();
     xProbe.y += height;
     xProbe.x += stepX;
@@ -2948,10 +2952,27 @@ function movePlayerWithSweptCollision(player, delta) {
     zProbe.z += stepZ;
     if (canPlayerMoveTo(player.position, zProbe, 17))
       player.position.z = zProbe.z;
+    if (canStep) {
+      const stepFloor = samplePlayerSurface(p.x,p.z,p.y+height)+pt;
+      if ((stepFloor>p.y || stepFloor>te(p.x,p.z)+pt+0.001) && Math.abs(stepFloor-p.y)<=height) p.y = stepFloor;
+    }
   }
-  if (canStep) {
-    const p = player.position;
-    p.y = Math.max(p.y, samplePlayerSurface(p.x, p.z, p.y + height) + pt);
+}
+// Pull the camera in when a solid stands between it and David.
+// Reuse collision buckets instead of raycasting the whole residential mesh.
+function shortenCameraBoom(pivot,end) {
+  if (!insideCityPerimeter(pivot.x,pivot.z)) return;
+  if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
+  const count=Math.ceil(pivot.distanceTo(end)/12);
+  const point=new t.Vector3();
+  for(let j=1;j<=count;j++) {
+    point.lerpVectors(pivot,end,j/count);
+    const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
+    const bucket=collisionGrid.get(cell);
+    if (bucket?.some(c=>playerPlatforms.has(c.type) && colliderBlocksPoint(c,point,4,4))) {
+      end.lerp(pivot,1-(j-1)/count);
+      break;
+    }
   }
 }
 function northBypassWidth(x, z) {
@@ -3357,6 +3378,7 @@ function _t(e, o) {
 }
 function Jt(t, e, savedFloor) {
   const player = mt.player;
+  player.userData.departure = player.userData.clearFooting = null;
   player.userData.grounded = true;
   player.userData.verticalVelocity = 0;
   if (Number.isFinite(savedFloor) && Math.abs(t) <= 3720 && Math.abs(e) <= 3720) {
@@ -4045,6 +4067,7 @@ function createSouthernJerusalemUpgrade() {
     new t.MeshToonMaterial({ color: 0xcab58a }),
     new t.MeshToonMaterial({ color: 0xa98f65 }),
   ];
+  southernJerusalemUpgrade.stoneMaterials = stoneMaterials;
   const roofMaterials = [
     new t.MeshToonMaterial({ color: 0xd5c39c }),
     new t.MeshToonMaterial({ color: 0xc6b187 }),
@@ -4450,6 +4473,74 @@ function fe(e, o, n, s, a, i = 0) {
     r
   );
 }
+// Gate stairs are solid masonry. Each visible tread is also its exact floor.
+// Landings overlap the inner edge of an actual rampart, clear of the gateway.
+function buildGateApproaches() {
+  if (mt.gateMasonry) return;
+  const blocks = [];
+  function block(x, y, w, width, height, depth, color) {
+    blocks.push({x,y,w,width,height,depth,color});
+  }
+  for (const [x,start,end,wallX,wallZ] of [
+    [316, 2500, 2810, 307, 2935],
+    [204,-2782,-2890, 204,-3000],
+    [796, -765, -354, 980, -324],
+  ]) {
+    const wall = z.find(c => c.type === "wall" && (c.d === 96 || c.d === 148) &&
+      Math.hypot(c.x-wallX,c.z-wallZ)<3);
+    if (!wall) throw Error("Missing rampart at " + wallX);
+    // Turn the north flight along the wall so it cannot fence off the
+    // public lane behind the temple.
+    const turn = start < -2000;
+    const foot = turn ? te(564,-2740) : te(x,start);
+    const top = wall.yMax, bottom = turn ? foot+(top-foot)*0.75 : foot;
+    const count = Math.ceil((top-bottom)/8);
+    const stride = (end-start)/count;
+    function tread(cx,cz,width,depth,y,index) {
+      const base = Math.min(foot,te(cx,cz))-24;
+      block(cx,(base+y)/2,cz,width,y-base,depth,index%2?0xc9ad83:0xe1c59a);
+      Ot(cx,cz,width,depth,0,"stairs",-Infinity,y);
+    }
+    if (turn) {
+      const steps = Math.ceil((bottom-foot)/8), dx = 318/steps;
+      for(let j=0;j<steps;j++)
+        tread(564-(j+0.5)*dx,-2740,dx+0.04,84,foot+(bottom-foot)*(j+1)/steps,j);
+      tread(x,-2740,84.04,84.04,bottom,0);
+    }
+    for(let j=0;j<count;j++)
+      tread(x,start+(j+0.5)*stride,84,Math.abs(stride)+0.04,
+        bottom+(top-bottom)*(j+1)/count,j);
+    if (wallX>900) tread((x-42+wallX)/2,end+42,wallX-x+42,84.04,top,count);
+    else tread(x,(wallZ+end)/2,84,Math.abs(wallZ-end)+0.04,top,count);
+  }
+  // South gate market. Face the central approach, leaving the gate axis open.
+  const x=-142, w=2610, y=te(x,w);
+  mt.market = new t.Vector3(x,y,w);
+  block(x,y-10,w,94,40,148,0xcba574);
+  block(x+30,y+23,w,26,30,142,0x7c4727);
+  for (const a of [-32,32]) for (const b of [-64,64])
+    block(x+a,y+49,w+b,6,90,6,0x65402b);
+  for (let j=-4;j<=4;j++) {
+    const color = j%2 ? 0xa83220 : 0xffdd91;
+    block(x,y+94,w+j*16,96,6,16,color);
+    block(x+46,y+86,w+j*16,5,14,16,color);
+    block(x+30,y+43,w+j*13,12,10,11,[0x527881,0xefe5c8,0xe3a047][Math.floor((j+4)/3)]);
+  }
+  Ot(x,w,96,148,0,"building",-Infinity,y+97);
+  const mesh = new t.InstancedMesh(new t.BoxGeometry(),new t.MeshLambertMaterial(),blocks.length);
+  const dummy = new t.Object3D();
+  blocks.forEach(({x,y,w,width,height,depth,color},index)=>{
+    dummy.position.set(x,y,w);
+    dummy.scale.set(width,height,depth);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index,dummy.matrix);
+    mesh.setColorAt(index,new t.Color(color));
+  });
+  mesh.receiveShadow = true;
+  mesh.name = "Gate stairs and south market";
+  i.add(mesh);
+  mt.gateMasonry = mesh;
+}
 function we(e, o, n = 22, s = 0.72) {
   const a = e.map(([e, o]) => new t.Vector3(e, te(e, o) + 2, o)),
     r = new t.CatmullRomCurve3(a),
@@ -4508,7 +4599,7 @@ function ge(e) {
 // slowdown. Merge only opaque, untextured toon meshes into spatial cells:
 // silhouettes, colours and collision data stay unchanged, while the renderer
 // can cull whole neighbourhood cells and draw them in a small number of calls.
-function batchJerusalemStaticGeometry(root) {
+function batchJerusalemStaticGeometry(root,wilderness=false) {
   if (!root || root.userData.staticGeometryBatched) return;
   root.userData.staticGeometryBatched = true;
   root.updateMatrixWorld(true);
@@ -4551,8 +4642,15 @@ function batchJerusalemStaticGeometry(root) {
       !geometry?.attributes?.position
     ) return;
     mesh.getWorldPosition(worldPosition);
-    const cellX = Math.floor(worldPosition.x / 620);
-    const cellZ = Math.floor(worldPosition.z / 620);
+    const cellSize=wilderness?900:620;
+    const cellX = Math.floor(worldPosition.x / cellSize);
+    const cellZ = Math.floor(worldPosition.z / cellSize);
+    // Bake untextured, opaque colours into the vertices. Different tints
+    // in a street can then share one draw, keeping the mapped walls separate.
+    const bakeTint=material!==mt.wallStone && !geometry.attributes.color &&
+      !material.vertexColors && material.emissive.getHex()===0;
+    const cast=!wilderness && !IS_MOBILE_DEVICE && mesh.castShadow;
+    const receive=!IS_MOBILE_DEVICE && (wilderness || mesh.receiveShadow);
     const attributes = Object.entries(geometry.attributes)
       .map(([name, attribute]) => `${name}:${attribute.itemSize}:${attribute.normalized ? 1 : 0}`)
       .sort()
@@ -4560,28 +4658,36 @@ function batchJerusalemStaticGeometry(root) {
     const key = [
       cellX,
       cellZ,
-      material.color?.getHexString?.() || "none",
+      bakeTint ? "baked" : material.uuid,
       material.gradientMap?.uuid || "no-gradient",
       material.side,
       material.vertexColors ? 1 : 0,
       material.fog ? 1 : 0,
       material.depthTest ? 1 : 0,
       material.depthWrite ? 1 : 0,
-      mesh.castShadow ? 1 : 0,
-      mesh.receiveShadow ? 1 : 0,
+      cast ? 1 : 0,
+      receive ? 1 : 0,
       geometry.index ? 1 : 0,
       attributes,
     ].join("|");
     if (!buckets.has(key))
       buckets.set(key, {
         geometries: [],
-        material,
-        castShadow: mesh.castShadow,
-        receiveShadow: mesh.receiveShadow,
+        material: bakeTint ? Object.assign(material.clone(),{
+          color:new t.Color(0xffffff),vertexColors:true,
+        }) : material,
+        castShadow: cast,
+        receiveShadow: receive,
       });
     relativeMatrix.multiplyMatrices(rootInverse, mesh.matrixWorld);
-    const transformed = geometry.clone();
+    const transformed = wilderness ? geometry : geometry.clone();
     transformed.applyMatrix4(relativeMatrix);
+    if (bakeTint) {
+      const tint=new t.BufferAttribute(new Uint8Array(transformed.attributes.position.count*3),3,true);
+      const {r,g,b}=material.color;
+      for (let j=0;j<tint.count;j++) tint.setXYZ(j,r,g,b);
+      transformed.setAttribute("color",tint);
+    }
     buckets.get(key).geometries.push(transformed);
     candidates.push(mesh);
   });
@@ -4598,9 +4704,9 @@ function batchJerusalemStaticGeometry(root) {
       merged.computeBoundingSphere();
       merged.computeBoundingBox();
       // Camera obstruction code uses this lightweight height hint.
-      merged.parameters = { height: 220 };
+      merged.parameters = { height: merged.boundingBox.max.y-merged.boundingBox.min.y };
       const batch = new t.Mesh(merged, bucket.material);
-      batch.name = `JerusalemStaticBatch_${batches.length}`;
+      batch.name = (wilderness?"WildernessCell_":"JerusalemStaticBatch_")+batches.length;
       batch.castShadow = bucket.castShadow;
       batch.receiveShadow = bucket.receiveShadow;
       batch.frustumCulled = true;
@@ -4613,6 +4719,12 @@ function batchJerusalemStaticGeometry(root) {
       root.add(batch);
       batches.push(batch);
     }
+  }
+  if(wilderness) {
+    // Empty grouping nodes would still be visited every frame.
+    for(const node of [...root.children]) if(node.isGroup && !node.children.length) root.remove(node);
+    performanceState.wildernessCells=batches;
+    return;
   }
   performanceState.cityStaticBatches = batches;
   console.info(
@@ -6342,9 +6454,10 @@ function createMountOfOlivesGrove() {
       const source = getBakedInstancingSource(template);
       if (!source) return;
       const random = ee(118611);
-      // Eight smaller instance batches allow whole sections behind the camera
-      // or beyond the fog to be culled, instead of drawing all 88 detailed trees.
-      const zones = Array.from({ length: 8 }, () => []);
+      // Desktop trees have a much denser mesh. Subdivide the long rows so
+      // walking up to one tree does not promote an entire hillside.
+      const columns = n ? 1 : 3;
+      const zones = Array.from({ length: 8*columns }, () => []);
       let attempts = 0;
       const treeTarget = n ? 64 : 88;
       while (zones.reduce((sum, zone) => sum + zone.length, 0) < treeTarget && attempts++ < 1800) {
@@ -6361,7 +6474,8 @@ function createMountOfOlivesGrove() {
         if (x < kidronCenter + 300) continue;
         if (he(x, z, 34) > 0.57 || Kt(x, z, 70) || zt(x, z, 80)) continue;
         const zone = Math.min(7, Math.max(0, Math.floor((z + 1900) / 475)));
-        zones[zone].push({
+        const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)/500)));
+        zones[zone*columns+column].push({
           x,
           z,
           scale: 112 + 42 * random(),
@@ -6446,7 +6560,9 @@ function createMountOfOlivesGrove() {
         const farGroup = new t.Group();
         farGroup.name = "OliveGroveDistantSilhouette";
         farGroup.add(farTrunks, farCanopies);
-        farGroup.visible = false;
+        // Warm up with the inexpensive silhouette until the first LOD pass.
+        farGroup.visible = true;
+        detailedInstances.visible = false;
         batch.userData.centerX = centerX / zone.length;
         batch.userData.centerZ = centerZ / zone.length;
         batch.userData.detailedInstances = detailedInstances;
@@ -6456,6 +6572,7 @@ function createMountOfOlivesGrove() {
       }
       i.add(grove);
       mt.oliveGrove = grove;
+      performanceState.nextAdaptiveQualityAt=0;
     })
     .catch(() => {
       // Keep the wilderness treeless rather than substituting acacias on the
@@ -8031,6 +8148,10 @@ function hitCityCitizen(citizen) {
   return true;
 }
 function Te() {
+  bag=readBag();
+  nightWatch.perfect=false;
+  nightWatch.warned=false;
+  nightWatch.nextBleat=0;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, mt.kohen, ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
@@ -8210,12 +8331,172 @@ function Ee() {
       ? ((b = !1), n || c.domElement.requestPointerLock?.())
       : ((b = !0), document.exitPointerLock?.(), e("#cheatInput").focus());
 }
+const wares = [
+  {id:"water", name:"물주머니", price:5, effect:"양 떼 수분 +40"},
+  {id:"care", name:"양 치료용품", price:15, effect:"가까운 양 한 마리 체력 +50"},
+  {id:"food", name:"비상 식량", price:10, effect:"다비드 체력 +30"},
+];
+const belt = ["sling","staff",...wares.map(item=>item.id)];
+function readBag(source) {
+  return Object.fromEntries(wares.map(({id})=>[id,
+    Number.isSafeInteger(source?.[id]) ? Math.max(0,Math.min(999,source[id])) : 0]));
+}
+let bag = readBag(), marketOpen = false, selectedWare = 0;
+function trade(item) {
+  if (ut.money < item.price) return "셰켈이 부족합니다.";
+  if (bag[item.id]>=999) return "가방이 가득 찼습니다.";
+  ut.money -= item.price;
+  bag[item.id]++;
+  return "구매했습니다.";
+}
+function applySupply(id) {
+  if (!bag[id]) return "보유한 수량이 없습니다.";
+  if (id==="care") {
+    let target, closest=220;
+    for (const sheep of mt.sheep) {
+      const distance = sheep.position.distanceTo(mt.player.position);
+      if (distance<closest && sheep.userData.hp>0 && sheep.userData.hp<100) {
+        target=sheep;
+        closest=distance;
+      }
+    }
+    if (!target) return "다친 양에게 더 가까이 가세요.";
+    target.userData.hp = Math.min(100,target.userData.hp+50);
+    target.userData.lowHpWarned = false;
+  } else {
+    const stat = id==="food" ? "hp" : "thirst";
+    if (ut[stat]>=100) return "이미 가득 차 있습니다.";
+    ut[stat]=Math.min(100,ut[stat]+(id==="food"?30:40));
+    if (stat==="thirst") ut.lowThirstWarned=false;
+  }
+  bag[id]--;
+  return "사용했습니다.";
+}
+const marketText = key => window.ShepherdI18n?.tr?.(key) || key;
+function selectBelt(id) {
+  L=id;
+  G=P=false;
+  T=0;
+  e("#crosshair").style.display=e("#charge").style.display="none";
+  Re();
+}
+function nearMarket() {
+  const p=mt.player?.position;
+  return !!(p && mt.market && p.distanceTo(mt.market)<194 &&
+    p.y<mt.market.y+90 && p.x>mt.market.x+45);
+}
+function showMarket(index,message="") {
+  selectedWare=(index+wares.length)%wares.length;
+  e("#marketMoney").textContent=ut.money+" "+marketText("셰켈");
+  e("#marketMessage").textContent=marketText(message);
+  wares.forEach(({id,name,price,effect},j)=>{
+    const row=e("#buy-"+id);
+    row.setAttribute("aria-pressed",String(j===selectedWare));
+    row.querySelector("strong").textContent=marketText(name)+" ×"+bag[id];
+    row.querySelector("small").textContent=marketText(effect);
+    row.querySelector("b").textContent=price+" "+marketText("셰켈");
+    if (j===selectedWare) row.focus();
+  });
+}
+function openMarket() {
+  if (!S||b||!nearMarket()||specialSlingAttack.active||at.active) return;
+  marketOpen=b=true;
+  resetMobileMovement();
+  mobileInput.running=ct=N=false;
+  for(const key of Object.keys(K)) K[key]=false;
+  selectBelt(L);
+  document.exitPointerLock?.();
+  e("#marketPrompt").classList.add("hidden");
+  e("#marketPanel").classList.remove("hidden");
+  showMarket(0);
+}
+function closeMarket() {
+  if (!marketOpen) return;
+  e("#marketPanel").classList.add("hidden");
+  marketOpen=b=false;
+  if (!IS_MOBILE_DEVICE) c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+}
+function buySelected() {
+  if (!marketOpen||!nearMarket()) return;
+  showMarket(selectedWare,trade(wares[selectedWare]));
+  Re();
+  $e();
+}
+function useSelected() {
+  if (!S||b||specialSlingAttack.active||!wares.some(w=>w.id===L)) return;
+  eo(applySupply(L));
+  Re();
+  $e();
+}
+function beltKey(event) {
+  const key=event.code;
+  if (marketOpen) {
+    event.preventDefault();
+    if (event.repeat) return true;
+    if (key==="Escape"||key==="KeyF") closeMarket();
+    else if (key==="KeyQ"||key==="ArrowUp") showMarket(selectedWare-1);
+    else if (key==="KeyE"||key==="ArrowDown") showMarket(selectedWare+1);
+    else if (key==="Tab") {
+      const buttons=[...e("#marketPanel").querySelectorAll("button")];
+      buttons[(buttons.indexOf(document.activeElement)+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
+    } else if (key==="Enter"||key==="Space") {
+      const button=document.activeElement;
+      if (button===e("#marketBack")) closeMarket();
+      else if (button?.id?.startsWith("buy-") && button!==e("#buy-"+wares[selectedWare].id)) button.click();
+      else buySelected();
+    }
+    return true;
+  }
+  if (!S||b||specialSlingAttack.active||event.ctrlKey||event.metaKey||event.altKey||
+      !["KeyQ","KeyE","KeyF"].includes(key)) return false;
+  event.preventDefault();
+  if (!event.repeat) {
+    if (key==="KeyF") openMarket();
+    else {
+      selectBelt(belt[(belt.indexOf(L)+(key==="KeyE"?1:-1)+belt.length)%belt.length]);
+      const preview=e("#beltPreview");
+      [...preview.children].forEach((node,index)=>node.classList.toggle("current",belt[index]===L));
+      preview.classList.remove("hidden");
+      clearTimeout(beltKey.timer);
+      beltKey.timer=setTimeout(()=>preview.classList.add("hidden"),1400);
+    }
+  }
+  return true;
+}
+function setupMarket() {
+  e("#marketPrompt").onclick=openMarket;
+  e("#marketBack").onclick=closeMarket;
+  e("#confirmPurchase").onclick=buySelected;
+  for(const [j,item] of wares.entries()) {
+    e("#buy-"+item.id).onclick=()=>showMarket(j);
+    e("#pack-"+item.id).onclick=()=>{
+      if (!S||b||specialSlingAttack.active) return;
+      selectBelt(item.id);
+      useSelected();
+    };
+  }
+  e("#mobileJump").onclick=()=>{if (S&&!b&&!specialSlingAttack.active) N=true;};
+}
+setupMarket();
 function Re() {
+  const signature=[L,bag.water,bag.care,bag.food].join("/");
+  if (signature===Re.last) return;
+  Re.last=signature;
+  const item=wares.find(w=>w.id===L);
+  const label=marketText(item?.name || (L==="sling"?"회전식 돌팔매":"지팡이"));
+  e("#beltName").textContent=label+(item?" ×"+bag[L]:"");
+  for(const {id,name} of wares) {
+    const pack=e("#pack-"+id);
+    pack.querySelector("small").textContent=bag[id];
+    pack.setAttribute("aria-label",marketText(name)+" ×"+bag[id]);
+    pack.disabled=!bag[id];
+  }
   const t = e("#weaponIcon");
+  if (t) t.style.backgroundImage=item?'url("./assets/ui/'+L+'.svg")':"";
   t &&
     (t.classList.toggle("sling", "sling" === L),
     t.classList.toggle("staff", "staff" === L),
-    t.setAttribute("aria-label", "sling" === L ? "회전식 돌팔매" : "지팡이"));
+    t.setAttribute("aria-label",label));
   const mobileAttack = e("#mobileAttackBtn");
   const mobileWeaponButton = e("#mobileWeaponBtn");
   const mobileWeaponIcon = e("#mobileWeaponIcon");
@@ -8249,13 +8530,13 @@ function triggerCombatFeedback(kind) {
     }
   }
 }
-function Ve(t) {
+function Ve(t,reward) {
   kt("mission"),
     Ut(440, 0.2, 0.085, "sine", 180),
     setTimeout(() => Ut(660, 0.22, 0.04, "sine", 210), 180);
   const o = e("#missionResult");
   (o.querySelector("strong").textContent = "미션 성공!"),
-    (o.querySelector("span").textContent = "존중 +" + t + " 상승 · 셰켈 +15"),
+    (o.querySelector("span").textContent = "존중 +" + t + " 상승 · 셰켈 +"+reward),
     o.classList.remove("show"),
     o.offsetWidth,
     o.classList.add("show"),
@@ -8503,6 +8784,7 @@ function removeSheepFromFlock(sheep, attacker) {
   if (!sheep || !mt.sheep.includes(sheep) || sheep.userData.safeHold) return !1;
   const index = mt.sheep.indexOf(sheep);
   if (index < 0) return !1;
+  if (nightWatch.active) nightWatch.perfect=false;
   mt.sheep.splice(index, 1);
   i.remove(sheep);
   kt("sheep");
@@ -9079,6 +9361,7 @@ document.addEventListener(
       t.preventDefault();
       return;
     }
+    if (beltKey(t)) return;
     if (
       (Et(),
       !(function (t) {
@@ -9182,7 +9465,7 @@ document.addEventListener(
       }
       ("ControlLeft" !== t.code &&
         "ControlRight" !== t.code &&
-        "KeyE" !== t.code) ||
+        "KeyR" !== t.code) ||
         !S ||
         b ||
         t.repeat ||
@@ -9219,7 +9502,7 @@ document.addEventListener(
       b ||
       specialSlingAttack.active ||
       ((B -= e.movementX * E),
-      (I -= e.movementY * E * 0.42),
+      (I -= e.movementY * E * 0.68),
       (I = t.MathUtils.clamp(I, -1.3, 1.1)));
   }),
   a.addEventListener("click", () => {
@@ -9246,6 +9529,11 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
+    if (o.target?.closest?.("button, #marketPanel")) return;
+    if (o.button===0 && wares.some(w=>w.id===L)) {
+      if (document.pointerLockElement===c?.domElement) useSelected();
+      return;
+    }
     S &&
       !b &&
       !specialSlingAttack.active &&
@@ -9502,7 +9790,7 @@ document.addEventListener(
         (I = -0.04),
         (A = 1),
         (e("#crosshair").style.display = "block"),
-        (n || c.domElement.requestPointerLock?.()),
+        (IS_MOBILE_DEVICE || c.domElement.requestPointerLock?.()),
         eo("과녁을 향해 돌팔매를 5번 연습하십시오.");
     })()),
   (e("#practiceNoBtn").onclick = () => {
@@ -9579,7 +9867,7 @@ function updateMobileCharge(value = 0) {
   button.classList.toggle("charging", charge > 0 || P);
 }
 function dispatchMobileKey(code, type = "keydown") {
-  const keyByCode = { Tab: "Tab", KeyE: "e", Space: " ", KeyZ: "z" };
+  const keyByCode = { Tab: "Tab", KeyR: "r", Space: " ", KeyZ: "z" };
   document.dispatchEvent(
     new KeyboardEvent(type, {
       code,
@@ -9711,8 +9999,8 @@ function setupMobileControls() {
   collectButton?.addEventListener("click", (event) => {
     event.preventDefault();
     if (!S || b || specialSlingAttack.active) return;
-    dispatchMobileKey("KeyE");
-    dispatchMobileKey("KeyE", "keyup");
+    dispatchMobileKey("KeyR");
+    dispatchMobileKey("KeyR", "keyup");
   });
   callButton?.addEventListener("click", (event) => {
     event.preventDefault();
@@ -9855,14 +10143,14 @@ function je(t, o = 4200) {
       }, o));
 }
 let He = !1;
-function Ke() {
+function Ke(reward=15) {
   (ut.respect = Math.min(100, ut.respect + 2 + routeChoice.rewardRespect)),
-    (ut.money = Math.min(1e7, ut.money + 15)),
+    (ut.money = Math.min(1e7, ut.money + reward)),
     (ut.thirst = 100),
     ut.hp < 100 && (ut.hp = Math.min(100, ut.hp + 14)),
     e("#thirstHud").classList.add("show"),
     (e("#mission").style.display = "none"),
-    Ve(2 + routeChoice.rewardRespect),
+    Ve(2 + routeChoice.rewardRespect,reward),
     $e();
   const o = !(
     at.active ||
@@ -10094,13 +10382,7 @@ function updateAdaptiveRendering(now) {
       const dx = player.x - (batch.userData.centerX || 0);
       const dz = player.z - (batch.userData.centerZ || 0);
       const distanceSq = dx * dx + dz * dz;
-      if (!n) {
-        detailed.visible = true;
-        farGroup.visible = false;
-        batch.visible = true;
-        return;
-      }
-      const nearRange =
+      const nearRange = !n ? (consistentlySlow ? 665 : 925) :
         performanceState.mobileThermalTier >= 2
           ? 850
           : consistentlySlow
@@ -10108,13 +10390,14 @@ function updateAdaptiveRendering(now) {
             : onOliveMount
               ? 1300
               : 1150;
-      const farRange =
+      const farRange = !n ? 4600 :
         performanceState.mobileThermalTier >= 2
           ? 2750
           : consistentlySlow
             ? 3150
             : 3900;
-      const showDetailed = distanceSq < nearRange * nearRange;
+      const enterDistance = nearRange + (detailed.visible ? 90 : 0);
+      const showDetailed = distanceSq < enterDistance * enterDistance;
       const showFar = !showDetailed && distanceSq < farRange * farRange;
       detailed.visible = showDetailed;
       farGroup.visible = showFar;
@@ -10140,6 +10423,12 @@ function updateAdaptiveRendering(now) {
           2,
         );
     });
+  }
+  // Short grass and pebbles occupy only a few pixels at this range.
+  const detailRange = n ? (performanceState.mobileThermalTier>=2 ? 800 : 1350) : 2100;
+  for (const patch of performanceState.wildernessCells || []) {
+    const {center,radius}=patch.geometry.boundingSphere;
+    patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
   }
   // Loose pickup stones are useful only near David. Ninety separate meshes no
   // longer remain in the draw list across the whole map.
@@ -10207,6 +10496,7 @@ function _e(o, n) {
   );
   updateAdaptiveRendering(frameNow);
   updateRouteChoice(frameNow);
+  e("#marketPrompt").classList.toggle("hidden",!nearMarket()||at.active||specialSlingAttack.active);
   if (frameNow >= performanceState.nextAutoSaveAt) {
     performanceState.nextAutoSaveAt = frameNow + 45000;
     oo(!0);
@@ -10272,6 +10562,11 @@ function _e(o, n) {
         (ut.worldTime = (ut.worldTime + o / 1320) % 1);
       const s = ut.worldTime,
         a = Ze(s);
+      if (s<0.64) nightWatch.warned=false;
+      if (s>=0.735 && s<0.78 && !nightWatch.warned && !at.active) {
+        nightWatch.warned=true;
+        eo("해가 지기 전에 양 떼를 모아 야영지로 향하세요.");
+      }
       const phaseLabel = e("#timePhaseLabel");
       if (phaseLabel)
         phaseLabel.textContent =
@@ -10291,6 +10586,7 @@ function _e(o, n) {
         M = Math.max(0, 1 - Math.abs(s - 0.7) / 0.12),
         v = Math.max(f, M),
         z = t.MathUtils.clamp((0.34 - l) / 0.34, 0, 1);
+      mt.darkness = z;
       const torchUpdateDue = n * 1000 >= lightingPerformance.nextTorchUpdateAt;
       if (torchUpdateDue) {
         lightingPerformance.nextTorchUpdateAt = n * 1000 + (window.document.body.classList.contains("mobile-device") ? 180 : 100);
@@ -10387,15 +10683,17 @@ function _e(o, n) {
         const e = (s - 0.25) * Math.PI * 2;
         h.position.set(
           1500 * Math.cos(e),
-          Math.max(-250, 1250 * Math.sin(e)),
+          150+1250*l,
           850 * Math.sin(e),
         ),
+          h.target.position.copy(mt.player.position),
+          h.position.add(h.target.position),
           (h.intensity = 0.34 + 2.72 * l),
           h.color.copy(
             Ye(10200776, 16769187, l).lerp(new t.Color(16756088), 0.5 * v),
           );
         const needsSunShadow =
-          l > 0.16 && performanceState.slowFrameFor <= 1.4;
+          !IS_MOBILE_DEVICE && l > 0.16 && performanceState.slowFrameFor <= 1.4;
         if (lightingPerformance.sunShadowEnabled !== needsSunShadow) {
           lightingPerformance.sunShadowEnabled = needsSunShadow;
           h.castShadow = needsSunShadow;
@@ -10529,6 +10827,7 @@ function _e(o, n) {
       for (const t of s) {
         const e = t.object;
         e?.isMesh &&
+          !e.userData.cityStaticBatch &&
           !e.userData.distanceHidden &&
           !e.userData.neverOcclude &&
           t.distance > 45 &&
@@ -10649,7 +10948,7 @@ function _e(o, n) {
                 maximumPlayerTurn * e,
               );
             })()
-          : l * Math.min(1, 12 * e)),
+          : l * (1-Math.exp(-24*e))),
           (o.userData.walkPhase += e * (running ? 17.2 : 9));
         const h = running,
           d = Math.sin(o.userData.walkPhase) * (h ? 0.8 : 0.38),
@@ -10833,6 +11132,12 @@ function _e(o, n) {
           o.position.y + (v ? 74 : G ? 55 : 68),
           o.position.z,
         ).add(g);
+      // Smooth only small vertical footstep changes in third person.
+      if (!mobileFollowView && !v && !G && o.userData.grounded) {
+        const last=o.userData.cameraFloor ?? z.y;
+        if (Math.abs(last-z.y)<24) z.y=t.MathUtils.lerp(last,z.y,1-Math.exp(-30*e));
+      }
+      o.userData.cameraFloor=z.y;
       let D;
       if (mobileFollowView) {
         const flatForward = new t.Vector3(Math.sin(B), 0, Math.cos(B));
@@ -10847,8 +11152,8 @@ function _e(o, n) {
         D = z.clone().addScaledVector(y, -R);
         D.y += G ? 8 : 3 === A ? 34 : 24;
       }
-      const S = te(D.x, D.z) + 18;
-      D.y < S && (D.y = S),
+      if (!v && !specialSlingAttack.active) shortenCameraBoom(z,D);
+      D.y=Math.max(D.y,te(D.x,D.z)+18),
         [o.position.x, o.position.y, o.position.z, D.x, D.y, D.z].every(
           Number.isFinite,
         ) ||
@@ -10856,7 +11161,9 @@ function _e(o, n) {
           (o.userData.verticalVelocity = 0),
           (o.userData.grounded = !0),
           D.set(o.position.x, o.position.y + V, o.position.z + R)),
-        r.position.lerp(D, f);
+        // Desktop orbit shares this frame's heading with WASD. Keep the
+        // spring for zoom/FOV and mobile follow, never for pointer yaw.
+        mobileFollowView ? r.position.lerp(D,f) : r.position.copy(D);
       const b = mobileFollowView
         ? new t.Vector3(
             o.position.x + Math.sin(B) * (mobileFocusedAim ? 330 : 150),
@@ -10946,9 +11253,24 @@ function _e(o, n) {
         e *= 1.5;
       }
       const n = mt.player;
+      const night = Ze(ut.worldTime).name==="밤";
+      const spread = night ? 78 : 110;
       const activePredators = mt.enemies.filter(
         (enemy) => enemy.userData.hp > 0 && enemy.userData.type !== "bandit",
       );
+      // Include resting sheep, which skip the regular movement loop.
+      if (night && activePredators.length && frameNow>=(nightWatch.nextBleat||0)) {
+        let nearest=Infinity;
+        for(const enemy of activePredators) for (const sheep of mt.sheep)
+          if (!sheep.userData.safeHold)
+            nearest=Math.min(nearest,enemy.position.distanceToSquared(sheep.position));
+        nightWatch.nextBleat=frameNow+400;
+        if (nearest<380*380) {
+          kt("sheep");
+          nightWatch.nextBleat=frameNow+(nearest<155*155 ? 2400 : 6500);
+          if (nearest<155*155) je("맹수가 양 떼에 접근합니다!",1900);
+        }
+      }
       if (
         (mt.sheep.forEach((s, a) => {
           let i = s.userData.target;
@@ -11139,22 +11461,22 @@ function _e(o, n) {
               centerZ += other.position.z;
               nearbyCount++;
             }
-            if (nearbyCount && playerDistance > 125) {
+            if (nearbyCount && playerDistance > (night ? 95 : 125)) {
               centerX /= nearbyCount;
               centerZ /= nearbyCount;
               i = wt.set(
-                centerX * 0.46 + (n.position.x - 105) * 0.54,
+                centerX * 0.46 + (n.position.x - (night ? 70 : 105)) * 0.54,
                 0,
-                centerZ * 0.46 + (n.position.z - 105) * 0.54,
+                centerZ * 0.46 + (n.position.z - (night ? 70 : 105)) * 0.54,
               );
             }
           }
           if (0 === i.lengthSq()) {
             const t = (a / mt.sheep.length) * Math.PI * 2 + s.userData.phase;
             i = wt.set(
-              n.position.x - 110 + 110 * Math.sin(t),
+              n.position.x - spread + spread * Math.sin(t),
               0,
-              n.position.z - 110 + 110 * Math.cos(t),
+              n.position.z - spread + spread * Math.cos(t),
             );
           }
           const baseGoalX = i.x;
@@ -11930,31 +12252,7 @@ function _e(o, n) {
       if (IS_MOBILE_DEVICE && frameNow < performanceState.nextCosmeticAt) return;
       performanceState.nextCosmeticAt =
         frameNow + (IS_MOBILE_DEVICE ? 66 : 0);
-      mt.templeSmoke &&
-        ((mt.templeSmoke.position.x =
-          mt.templeSmoke.userData.baseX + 3.5 * Math.sin(0.23 * e)),
-        (mt.templeSmoke.position.z =
-          mt.templeSmoke.userData.baseZ + 2.8 * Math.cos(0.19 * e)),
-        (mt.templeSmoke.scale.x = 1 + 0.055 * Math.sin(0.31 * e)),
-        (mt.templeSmoke.scale.z = 1 + 0.045 * Math.cos(0.27 * e)),
-        (mt.templeSmoke.material.opacity =
-          0.105 + 0.015 * Math.sin(0.21 * e))),
-        mt.templeEmber &&
-          (mt.templeEmber.material.color.setHSL(
-            0.055 + 0.012 * Math.sin(5 * e),
-            1,
-            0.52,
-          ),
-          (mt.templeEmber.scale.y = 0.8 + 0.18 * Math.sin(6 * e))),
-        mt.templeFlames &&
-          mt.templeFlames.children.forEach((t, o) => {
-            const n = 5 * e + t.userData.phase;
-            (t.scale.y = 0.75 + 0.28 * Math.sin(n)),
-              (t.scale.x = 0.9 + 0.12 * Math.cos(0.8 * n)),
-            (t.position.y = t.userData.baseY + 2.4 * Math.sin(n)),
-              (t.material.opacity = 0.72 + 0.16 * Math.sin(0.7 * n));
-          }),
-        mt.birds &&
+      mt.birds &&
           ((mt.birds.position.x += 10 * t),
           (mt.birds.position.z += 3 * t),
           (mt.birds.position.y = 720 + 28 * Math.sin(0.35 * e)),
@@ -11978,8 +12276,11 @@ function _e(o, n) {
           releaseNightFlockAtCamp();
           nightWatch.lastPhase = phase;
           ut.missionDone = !0;
-          eo("새벽이 되었습니다. 양 떼가 야영지에서 다시 이동을 시작합니다.");
-          Ke();
+          const bonus = nightWatch.perfect && mt.sheep.length>0;
+          nightWatch.perfect = false;
+          eo(bonus ? "양을 모두 지켰습니다! 야간 보너스 10셰켈" :
+            "새벽이 되었습니다. 양 떼가 야영지에서 다시 이동을 시작합니다.");
+          Ke(bonus ? 25 : 15);
         } else {
           nightWatch.lastPhase = phase;
           const playerDistance = Math.hypot(
@@ -12030,6 +12331,9 @@ function _e(o, n) {
       sheepAtCampCount >= requiredSheep &&
           ("밤" === phase
             ? ((nightWatch.active = !0),
+              // Arrive during the first minute of night. Late arrival still
+              // completes the watch, but cannot earn an instant dawn bonus.
+              (nightWatch.perfect = ut.worldTime <= 0.78+60/1320),
               nightWatch.camp.copy(Z),
               (nightWatch.startedAt = performance.now()),
               (nightWatch.lastPhase = "밤"),
@@ -12047,6 +12351,7 @@ function _e(o, n) {
               eo("야영지에 도착했습니다. 이곳에서 밤이 끝날 때까지 양 떼를 지키십시오."))
             : ((ut.missionDone = !0), Ke()));
     })(),
+    mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0),
     updateRockRespawns(frameNow),
     mt.sheep.length <= 0 && !ut.flockLost && triggerFlockGameOver(),
     ut.hp <= 0 && !ut.flockLost &&
@@ -12544,6 +12849,7 @@ function buildSaveRecord() {
     language: window.ShepherdI18n?.getLanguage?.() || "en",
     state,
     weapon: L,
+    supplies: {...bag},
     cameraMode: A,
     view: { yaw: B, pitch: I },
     missionCycle: $,
@@ -12564,6 +12870,8 @@ function buildSaveRecord() {
       playerWasInsideJerusalem,
       nightWatch: {
         active: nightWatch.active,
+        perfect: !!nightWatch.perfect,
+        warned: !!nightWatch.warned,
         camp: { x: nightWatch.camp.x, z: nightWatch.camp.z },
         lastPhase: nightWatch.lastPhase,
       },
@@ -12700,7 +13008,8 @@ function no() {
       : 0.29;
     ut.thirstFailed = !1;
     ut.flockLost = !1;
-    L = ["sling", "staff"].includes(saved.weapon) ? saved.weapon : "sling";
+    bag = readBag(saved.supplies);
+    L = belt.includes(saved.weapon) ? saved.weapon : "sling";
     A = IS_MOBILE_DEVICE
       ? 3
       : Number.isInteger(saved.cameraMode)
@@ -12740,6 +13049,8 @@ function no() {
       citySheepWaitingForPickup = !!saved.flock.waitingForPickup;
       playerWasInsideJerusalem = !!saved.flock.playerWasInsideJerusalem;
       const watch = saved.flock.nightWatch;
+      nightWatch.perfect = !!watch?.active && watch.perfect === true;
+      nightWatch.warned = watch?.warned === true;
       if (
         watch?.active &&
         Number.isFinite(Number(watch.camp?.x)) &&
