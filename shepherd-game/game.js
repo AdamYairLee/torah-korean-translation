@@ -1,15 +1,15 @@
-import * as town from "./town.js?v=3.0.0";
-import {flockLevel,streets,footstep} from "./soundscape.js?v=3.0.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.0.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.0.0";
-import * as geo from "./geography.js?v=3.0.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.0.0";
+import * as town from "./town.js?v=3.0.1";
+import {flockLevel,streets} from "./soundscape.js?v=3.0.1";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.0.1";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.0.1";
+import * as geo from "./geography.js?v=3.0.1";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.0.1";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.0.0";
+import { createDavidModel } from "./davidModel.js?v=3.0.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -199,7 +199,6 @@ const s = e("#minimap").getContext("2d"),
 let i,
   r,
   c,
-  l,
   h = null,
   d = null,
   p = null,
@@ -228,7 +227,7 @@ const performanceState = {
   onOliveMount: false,
   smoothedFrameMs: 16.7,
   lastObservedFrameMs: 16.7,
-  lastMobileRenderAt: 0,
+  nextDisplayAt:null,lastDisplayAt:null,
   lastMobileFrameCompletedAt: 0,
   slowFrameFor: 0,
   mobileFrameInterval: 1000 / 30,
@@ -1121,8 +1120,7 @@ async function revealPlayableGame(loadingScreen, loadingBar, loadingPercent, loa
   // This includes the long first-frame work that previously looked like a hang.
   S = true;
   b = false;
-  l?.start();
-  l?.getDelta();
+  performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
   await settleWithin(
     new Promise((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -1243,7 +1241,6 @@ async function runGameStartup(e) {
           (c.toneMapping = t.ACESFilmicToneMapping),
           (c.toneMappingExposure = 1.13),
           a.appendChild(c.domElement),
-          (l = new t.Clock()),
           (d = new t.HemisphereLight(13098736, 6243373, 2.2)),
           i.add(d);
         const e = new t.DirectionalLight(16769706, 3);
@@ -2420,6 +2417,7 @@ async function runGameStartup(e) {
   // All heavy synchronous world work stays behind the loading screen. This is
   // the stage that used to run after the overlay disappeared on mobile.
   setLoadingStage(90, "finalizing");
+  placeSheepStall();
   Te();
   try {
     createSouthernJerusalemUpgrade();
@@ -2434,6 +2432,8 @@ async function runGameStartup(e) {
   geo.tileGround(mt.terrain);
   mt.guide=createGuide(isSheepBlockedAt);
   mt.guide.build();
+  mt.huntGuide=createGuide(predatorBlocked);
+  mt.huntGuide.build();
   mt.torchPool=Array.from({length:lightingPerformance.maxLocalPointLights},()=>{
     const light=new t.PointLight(0xffae61,0,430,1.25);
     i.add(light);
@@ -2478,7 +2478,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.0.0",
+  Wt = "3.0.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2967,14 +2967,23 @@ function shortenCameraBoom(pivot,end) {
   if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
   const count=Math.ceil(pivot.distanceTo(end)/12);
   const point=new t.Vector3();
-  for(let j=1;j<=count;j++) {
-    point.lerpVectors(pivot,end,j/count);
+  function blocked(fraction){
+    point.lerpVectors(pivot,end,fraction);
     const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
     const bucket=collisionGrid.get(cell);
-    if (bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="spring-rock"||c.type==="temple") && colliderBlocksPoint(c,point,4,4))) {
-      end.lerp(pivot,1-(j-1)/count);
-      break;
+    return bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="spring-rock"||
+      c.type==="temple"||c.type==="pen-post") && colliderBlocksPoint(c,point,4,4));
+  }
+  for(let j=1;j<=count;j++) {
+    if(!blocked(j/count))continue;
+    // Refine the contact instead of snapping the view in 12-unit increments.
+    let lo=(j-1)/count,hi=j/count;
+    for(let k=0;k<6;k++){
+      const mid=(lo+hi)/2;
+      if(blocked(mid))hi=mid;else lo=mid;
     }
+    end.lerp(pivot,1-lo);
+    break;
   }
 }
 function northBypassWidth(x, z) {
@@ -3255,17 +3264,86 @@ function Zt(t, e, o = 95) {
 function Yt(t, e, o = 0) {
   return Ft.some((n) => Ht(n, t, e, o) < 1);
 }
+// The navigation grid tests the same ground-height collision volume as
+// David. Keep away from the map edge, cave ceilings and steep cliff lips.
+function predatorBlocked(p,pad){
+  return Math.abs(p.x)>3720-pad || Math.abs(p.z)>3720-pad ||
+    Yt(p.x,p.z,-70) || geo.passage(p.x,p.z)!=null ||
+    jt({x:p.x,z:p.z,y:p.y-5+pt},pad) || he(p.x,p.z,18)>.82;
+}
+function wildSpawn(origin,index){
+  const guide=mt.huntGuide;
+  if(guide.closed(origin.x,origin.z,17))return null;
+  for(let j=0;j<48;j++){
+    const angle=Math.random()*Math.PI*2,radius=720+420*Math.random()+50*index;
+    const p={x:origin.x+Math.sin(angle)*radius,z:origin.z+Math.cos(angle)*radius};
+    if(guide.closed(p.x,p.z,32) || he(p.x,p.z)>.62 ||
+       insideCityPerimeter(p.x,p.z) || geo.nearCave(p.x,p.z,44) ||
+       mt.enemies.some(e=>Math.hypot(e.position.x-p.x,e.position.z-p.z)<82))continue;
+    const path=guide.route(p,origin);
+    if(path)return {p,path};
+  }
+  return null;
+}
+function pursueWildAnimal(animal,target,delta,now){
+  const p=animal.position,d=animal.userData,guide=mt.huntGuide;
+  const goal=target.position,gap=Math.hypot(goal.x-p.x,goal.z-p.z);
+  // A short horizontal distance does not give a bite through stone.
+  if(gap<=42 && Math.abs(te(goal.x,goal.z)-te(p.x,p.z))<=32 &&
+     !guide.closed(p.x,p.z,16) && guide.clear(p,goal,13)){
+    d.blockedTime=0;
+    return "attack";
+  }
+  const path=d.huntPath,last=path?.at(-1);
+  if(d.huntTarget!==target || (last && Math.hypot(goal.x-last.x,goal.z-last.z)>42 && now>=d.huntRefresh)){
+    d.huntPath=null;d.huntRefresh=0;d.huntTarget=target;
+  }
+  if(!d.huntPath && now>=(d.huntRefresh||0)){
+    d.huntPath=guide.route(p,goal);d.huntRefresh=now+400;
+    d.huntIndex=0;
+  }
+  const route=d.huntPath;
+  if(route){
+    let k=d.huntIndex||0;
+    while(k<route.length && Math.hypot(p.x-route[k].x,p.z-route[k].z)<.01)k++;
+    // Cut corners only when the entire shortcut is clear.
+    if(now>=(d.shortcutAt||0)){
+      for(let j=Math.min(k+4,route.length-1);j>k;j--)
+        if(guide.clear(p,route[j],18)){k=j;break;}
+      d.shortcutAt=now+320;
+    }
+    d.huntIndex=k;
+    if(k<route.length){
+      const dx=route[k].x-p.x,dz=route[k].z-p.z;
+      const f=Math.min(1,d.speed*delta/Math.hypot(dx,dz));
+      const next={x:p.x+dx*f,z:p.z+dz*f};
+      if(guide.clear(p,next,17)){
+        p.x=next.x;p.z=next.z;
+        animal.rotation.y=Math.atan2(dx,dz);
+        d.blockedTime=0;
+        return "move";
+      }
+    }
+    d.huntPath=null;d.huntRefresh=0;
+  }
+  d.blockedTime=(d.blockedTime||0)+delta;
+  if(target!==mt.player){d.targetEntity=mt.player;d.nextTargetAt=now+2500;}
+  // A moving camp, inaccessible ledge or blocked exit can invalidate a path.
+  // Retire without a kill reward instead of leaving an active frozen threat.
+  return d.blockedTime>2?"retire":"wait";
+}
 function isSheepBlockedAt(point, clearance = 24) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return !0;
   if (jt(point, clearance)) return !0;
   // Sheep never enter Jerusalem. This also prevents a sheep from being
   // squeezed into a wall segment while trying to follow a player through a gate.
   if (Yt(point.x, point.z, 72 + clearance)) return !0;
+  const pen=mt.penSite;
   if (
-    mt.sheepShop &&
+    pen &&
     Math.hypot(
-      point.x - mt.sheepShop.position.x,
-      point.z - mt.sheepShop.position.z,
+      point.x - pen.x,
+      point.z - pen.z,
     ) <
       158 + clearance
   )
@@ -3330,6 +3408,8 @@ function Jt(t, e, savedFloor) {
   const player = mt.player;
   player.userData.climb=null;player.userData.takeoff=null;
   player.userData.restoreFallPose?.();
+  player.userData.airTime=player.userData.landTime=0;
+  player.userData.cameraFloor=undefined;
   player.userData.wallDeparture=false;
   player.userData.departure = player.userData.clearFooting = null;
   player.userData.grounded = true;
@@ -3410,7 +3490,19 @@ function plantPalacePalms(){
       collisionRevision++;
     }
   }
-  if(!sites.length)return;
+  // Flank the porticoes, leaving the columns, doors and approach open.
+  for(const [kind,offset,front,back,size] of [
+    ["palace",258,111,-126,.82],["government",307,184,-135,.72]
+  ]){
+    const slab=z.find(c=>c.type===kind);
+    for(const side of [-1,1])for(const depth of [front,back]){
+      const x=slab.x+side*(kind==="government" && depth===back?338:offset);
+      const w=slab.z+depth,y=slab.yMax;
+      sites.push({x,y,z:w,size});
+      z.push({shape:"circle",x,z:w,r:11,type:"palace-palm",yMin:y-2,yMax:y+136*size});
+      collisionRevision++;
+    }
+  }
   const place=template=>{
     const source=getBakedInstancingSource(template);
     if(source && !mt.palacePalms)mt.palacePalms=palaceAvenue(i,sites,source,IS_MOBILE_DEVICE);
@@ -3916,6 +4008,13 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
         e.add(i);
     }
   }
+  // Outer approach of each city gate. The north gate faces -Z.
+  const sign=a< -2000?-1:1;
+  const mark=new t.Mesh(new t.BoxGeometry(2.5,8,2).rotateZ(.22).rotateX(-.16),ge(0x482714));
+  mark.rotation.y=l+(sign<0?Math.PI:0);
+  mark.position.set(s+sign*(m*(i/2+1)+w*66.4),g+(v-41*h-g)*2/3+4,
+    a+sign*(f*(i/2+1)+M*66.4));
+  e.add(mark);
   de(e, i + 12, v + 58, s, a, l, r, 34, 36 * Math.sign(s * w + a * M || 1));
 }
 function createSouthernJerusalemUpgrade() {
@@ -4022,9 +4121,22 @@ function fe(e, o, n, s, a, i = 0) {
     r
   );
 }
+function placeSheepStall(){
+  if(mt.penSite)return;
+  // Tie the rear beam to the outer face of the south gate's east tower.
+  // Register the posts once, even when the player starts another game.
+  const eastTower=z.find(c=>c.type==="wall" && c.x>0 && c.z===3000 && c.d===148);
+  const pen=mt.penSite=new t.Vector3(eastTower.x,0,eastTower.z+eastTower.d/2+62);
+  pen.y=te(pen.x,pen.z)+1;
+  for(const side of [-1,1]){
+    Ot(pen.x+side*78,pen.z-31,8,70,0,"pen-post",-Infinity,pen.y+115);
+    Ot(pen.x+side*34,pen.z-14,36,42,0,"pen-display",-Infinity,pen.y+40);
+  }
+}
 // The city wall is generated in perimeter order. Follow its actual crowns,
 // replacing the missing segments at the gates with their tower and arch tops.
 function buildGateApproaches() {
+  placeSheepStall();
   if (mt.gateMasonry) return;
   const blocks = [];
   function block(x,y,z,width,height,depth,color,rotation=0) {
@@ -5347,16 +5459,15 @@ function footSurface(p){
 function davidStride(player,x,z,moving,running,dt){
   const d=player.userData,p=player.position;
   const travel=Math.hypot(p.x-x,p.z-z);
-  if(!moving || !d.grounded || travel<.001 || travel>310*dt+2){
+  if(!running || !moving || !d.grounded || travel<.001 || travel>310*dt+2){
     d.stride=0;return;
   }
-  const quick=running && travel>185*dt;
-  d.stride=(d.stride||0)+travel/(quick?65:51);
+  if(travel<=185*dt){d.stride=0;return;}
+  d.stride=(d.stride||0)+travel/65;
   if(d.stride<1)return;
   d.stride%=1;
   const surface=footSurface(p);
-  if(y && v>0)footstep(m,M,surface,quick);
-  if(quick && surface==="sand")mt.kickDust?.(p.x,p.y-pt,p.z);
+  if(surface==="sand")mt.kickDust?.(p.x,p.y-pt,p.z);
 }
 function updateDavidEvents(player,delta){
   const d=player.userData,p=player.position;
@@ -5372,6 +5483,13 @@ function updateDavidEvents(player,delta){
       updateDavidEvents.timer=setTimeout(()=>verse.classList.add("hidden"),duration);
     }
   }
+  if(!d.grounded && !d.climb){
+    d.airTime=(d.airTime||0)+delta;
+    d.landTime=0;
+  }else{
+    if(d.airTime>.15 && !d.climb)d.landTime=.18;
+    d.airTime=0;
+  }
   const falling=!d.grounded && d.wallDeparture && d.verticalVelocity< -65 &&
     d.wallDeparture-samplePlayerSurface(p.x,p.z,p.y)-pt>75;
   if(falling){
@@ -5382,6 +5500,13 @@ function updateDavidEvents(player,delta){
   } else {
     d.fallTime=0;
     if(d.grounded)d.criedOnFall=false;
+    if(!d.climb && !d.specialSlingPlaying){
+      if(d.airTime)d.poseJump?.(d.verticalVelocity,d.airTime);
+      else if(d.landTime>0){
+        d.landTime=Math.max(0,d.landTime-delta);
+        d.poseJump?.(0,0,Math.sin(Math.PI*d.landTime/.18));
+      }
+    }
   }
 }
 function wallCry(){
@@ -8317,7 +8442,8 @@ function damageSheep(sheep, attacker) {
 function createSheepShop() {
   if (mt.sheepShop) return mt.sheepShop;
   const shop = new t.Group();
-  shop.position.set(230, te(230, 3190) + 1, 3190);
+  shop.position.copy(mt.penSite);
+  shop.rotation.y=Math.PI; // The open side and sign face the wilderness (+Z).
   dressPen(shop);
   // Replace the temporary white marker with two small copies of the supplied
   // sheep graphic. Geometry and materials are shared with the flock model.
@@ -8326,7 +8452,7 @@ function createSheepShop() {
     for (const [index, localX] of [-34, 34].entries()) {
       const sheepDisplay = cloneSkinnedModel(template);
       sheepDisplay.name = `SouthGateSheepShopDisplay${index + 1}`;
-      sheepDisplay.rotation.y = Math.PI / 4 + (index ? -0.24 : 0.24);
+      sheepDisplay.rotation.y = -Math.PI / 2 + (index ? -0.24 : 0.24);
       sheepDisplay.updateMatrixWorld(true);
       let bounds = new t.Box3().setFromObject(sheepDisplay);
       const size = bounds.getSize(new t.Vector3());
@@ -8339,7 +8465,7 @@ function createSheepShop() {
       sheepDisplay.position.set(
         localX - center.x,
         5 - bounds.min.y,
-        -center.z,
+        14-center.z,
       );
       sheepDisplay.traverse((obj) => {
         if (!obj.isMesh) return;
@@ -8375,7 +8501,7 @@ function nearSheepPen(){
   const shop=mt.sheepShop?.position,p=mt.player?.position;
   if(!shop || !p)return false;
   const dx=p.x-shop.x,dz=p.z-shop.z;
-  return Math.abs(dx)<105 && dz>=-177 && dz<=14 && Math.abs(p.y-pt-shop.y)<28;
+  return Math.abs(dx)<=85 && dz>=20 && dz<=156 && Math.abs(p.y-pt-shop.y)<28;
 }
 function updateRockRespawns(now) {
   if (!mt.player || now < (ut.nextRockSpawnAt || 0)) return;
@@ -10379,16 +10505,18 @@ function _e(o, n) {
       raycaster.set(r.position, o.normalize()),
         (raycaster.near = 0),
         (raycaster.far = Math.max(0, n - 28));
-      const s = raycaster.intersectObjects(mt.jerusalem.children, !0);
+      // Only low, unbatched props can be hidden. Never raycast against
+      // the full temple, instanced trees or merged city to discard them later.
+      const props=performanceState.occlusionProps ??= [];
+      props.length=0;
+      mt.jerusalem.traverse(mesh=>{
+        if(mesh.isMesh && !mesh.userData.cityStaticBatch && !mesh.userData.neverOcclude &&
+           !mesh.userData.distanceHidden && mesh.geometry?.parameters?.height<260)props.push(mesh);
+      });
+      const s = raycaster.intersectObjects(props,false);
       for (const t of s) {
         const e = t.object;
-        e?.isMesh &&
-          !e.userData.cityStaticBatch &&
-          !e.userData.distanceHidden &&
-          !e.userData.neverOcclude &&
-          t.distance > 45 &&
-          t.distance < n - 25 &&
-          e.geometry?.parameters?.height < 260 &&
+        t.distance > 45 && t.distance < n - 25 &&
           ((e.visible = !1),
           (e.userData.cameraHidden = !0),
           performanceState.hiddenCameraMeshes.push(e));
@@ -10597,7 +10725,7 @@ function _e(o, n) {
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
-      h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (o.userData.grounded ? 0 : 5),
+      h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (o.userData.grounded ? -6*Math.sin(Math.PI*(o.userData.landTime||0)/.18) : 5),
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
@@ -10669,7 +10797,7 @@ function _e(o, n) {
           o.position.z,
         ).add(g);
       // Smooth only small vertical footstep changes in third person.
-      if (!mobileFollowView && !v && !G && o.userData.grounded) {
+      if (!v && !G && o.userData.grounded) {
         const last=o.userData.cameraFloor ?? z.y;
         if (Math.abs(last-z.y)<24) z.y=t.MathUtils.lerp(last,z.y,1-Math.exp(-30*e));
       }
@@ -10679,7 +10807,7 @@ function _e(o, n) {
         const flatForward = new t.Vector3(Math.sin(B), 0, Math.cos(B));
         D = new t.Vector3(
           o.position.x - flatForward.x * R,
-          o.position.y + V,
+          z.y - 21 + V,
           o.position.z - flatForward.z * R,
         );
       } else if (v) {
@@ -11208,25 +11336,23 @@ function _e(o, n) {
                     : 1,
               a = "wolf" === n ? ++it : 0;
             for (let o = 0; o < s; o++) {
-              let s, i, foundStreet = false;
-              for (let n = 0; n < 80; n++) {
-                const n = Math.random() * Math.PI * 2,
-                  a = e
-                    ? 360 + 260 * Math.random()
-                    : 720 + 420 * Math.random() + 50 * o;
-                (s = t.x + Math.sin(n) * a), (i = t.z + Math.cos(n) * a);
-                const r = Yt(s, i, -90);
-                if (e && r && isBanditStreetPointClear(s, i, 24)) {
-                  foundStreet = true;
-                  break;
-                }
-                if (!e && !r) break;
+              if(!e){
+                const spawn=wildSpawn(t,o);
+                if(!spawn)continue;
+                const animal=Pe(n),{x,z}=spawn.p;
+                animal.position.set(x,te(x,z)+1,z);
+                Object.assign(animal.userData,{packId:a,huntTarget:mt.player,
+                  huntPath:spawn.path,huntIndex:0,huntRefresh:0});
+                continue;
               }
-              // Do not create a robber inside geometry when no street point
-              // can be resolved around the player in this frame.
-              if (e && !foundStreet) continue;
-              const r = Pe(n);
-              (r.userData.packId = a), r.position.set(s, te(s, i) + 1, i);
+              for(let trial=0;trial<80;trial++){
+                const angle=Math.random()*Math.PI*2,radius=360+260*Math.random();
+                const x=t.x+Math.sin(angle)*radius,z=t.z+Math.cos(angle)*radius;
+                if(!Yt(x,z,-90)||!isBanditStreetPointClear(x,z,24))continue;
+                const robber=Pe(n);
+                robber.position.set(x,te(x,z)+1,z);
+                break;
+              }
             }
             // A city robbery cancels the guard's wanted-star state. Robbers
             // and the guard never share one pursuit state.
@@ -11288,27 +11414,18 @@ function _e(o, n) {
           r = Math.hypot(s, a);
         if (e.userData.walkAction)
           e.userData.walkAction.paused = r <= 42;
-        if (isAnimal)
-          updateRiggedAnimalAnimation(
-            e,
-            r > 42,
-            r > 42 ? Math.min(1, e.userData.speed / 88) : 0,
-            r <= 42,
-          );
-        if (r > 42) {
-          if (e.userData.type === "bandit") {
-            moveBanditAlongStreets(e, o, t);
-          } else {
-            const stepX = (s / r) * e.userData.speed * t;
-            const stepZ = (a / r) * e.userData.speed * t;
-            const fullX = e.position.x + stepX;
-            const fullZ = e.position.z + stepZ;
-            if (!jt({ x: fullX, z: fullZ }, 12)) {
-              e.position.x = fullX;
-              e.position.z = fullZ;
-            }
-            e.rotation.y = Math.atan2(s, a);
-          }
+        const action=isAnimal?pursueWildAnimal(e,o,t,now):(r>42?"move":"attack");
+        if(action==="retire"){
+          e.userData.hp=0;i.remove(e);continue;
+        }
+        if(isAnimal){
+          const moving=action==="move";
+          updateRiggedAnimalAnimation(e,moving,moving?Math.min(1,e.userData.speed/88):0,action==="attack");
+          if(moving)e.position.y=te(e.position.x,e.position.z)+1;
+          if(action!=="attack")continue;
+        }
+        if(action==="move"){
+          moveBanditAlongStreets(e,o,t);
         } else if (o === mt.player) {
           // Ground pursuers cannot reach David through an elevated roof.
           const onPlatform = samplePlayerSurface(o.position.x, o.position.z, o.position.y) >
@@ -12073,20 +12190,28 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
   if (previousTier !== performanceState.mobileThermalTier)
     performanceState.nextAdaptiveQualityAt = 0;
 }
-function Qe() {
-  if (!S || b || document.visibilityState === "hidden") return;
-  const now = performance.now();
-  if (
-    n &&
-    now - performanceState.lastMobileRenderAt <
-      performanceState.mobileFrameInterval - 1
-  )
+// WebGLRenderer supplies the display timestamp. A late callback must
+// not shift every subsequent 30/20 Hz deadline by another screen refresh.
+function frameDue(clock,stamp,interval){
+  const due=clock.nextDisplayAt??stamp;
+  if(stamp<due-1)return false;
+  clock.nextDisplayAt=(stamp-due>=interval?stamp:due)+interval;
+  return true;
+}
+function Qe(stamp) {
+  if (!S || b || document.visibilityState === "hidden") {
+    performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
     return;
-  performanceState.lastMobileRenderAt = now;
-  const frameWorkStartedAt = performance.now();
-  const rawDelta = l.getDelta();
-  performanceState.lastObservedFrameMs = rawDelta * 1000;
-  _e(Math.min(0.045, rawDelta), now / 1e3);
+  }
+  const now=performance.now();
+  if(!Number.isFinite(stamp))stamp=now;
+  if(n && !frameDue(performanceState,stamp,performanceState.mobileFrameInterval))return;
+  const previous=performanceState.lastDisplayAt;
+  performanceState.lastDisplayAt=stamp;
+  const rawDelta=previous==null || stamp<=previous ? 1/60 : (stamp-previous)/1000;
+  const frameWorkStartedAt=now;
+  performanceState.lastObservedFrameMs=rawDelta*1000;
+  _e(Math.min(.05,rawDelta),now/1e3);
   c.render(i, r);
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;

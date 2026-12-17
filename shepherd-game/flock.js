@@ -1,4 +1,4 @@
-import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.0.0";
+import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.0.1";
 
 const step=64, size=115, mid=57, count=size*size;
 const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;
@@ -83,7 +83,46 @@ export function createGuide(blocked){
     }
     return data.hop||goal;
   }
-  return {build,steer,closed};
+  // Predators need a verified route before spawning. Search from a local
+  // connector at each end, never snapping across a wall to the nearest cell.
+  const parent=new Int16Array(count);
+  function connector(p){
+    const col=Math.round(p.x/step)+mid,row=Math.round(p.z/step)+mid;
+    let best=-1,range=step*2.6;
+    for(let y=Math.max(0,row-2);y<=Math.min(size-1,row+2);y++)
+      for(let x=Math.max(0,col-2);x<=Math.min(size-1,col+2);x++){
+        const j=y*size+x;
+        if(!edges[j])continue;
+        const gap=distance(p,points[j]);
+        if(gap<range && clear(p,points[j],18)){range=gap;best=j;}
+      }
+    return best;
+  }
+  function route(a,b){
+    if(closed(a.x,a.z,17) || closed(b.x,b.z,17))return null;
+    const goal={x:b.x,z:b.z};
+    if(clear(a,b,18))return [goal];
+    const start=connector(a),end=connector(b);
+    if(start<0 || end<0)return null;
+    parent.fill(-1);
+    parent[start]=start;
+    queue[0]=start;
+    let tail=1;
+    for(let head=0;head<tail && parent[end]<0;head++){
+      const j=queue[head];
+      for(let d=0;d<4;d++)if(edges[j]&(1<<d)){
+        const k=j+directions[d];
+        if(parent[k]!==-1)continue;
+        parent[k]=j;queue[tail++]=k;
+      }
+    }
+    if(parent[end]<0)return null;
+    const path=[goal];
+    for(let k=end;k!==start;k=parent[k])path.push(points[k]);
+    path.push(points[start]);
+    return path.reverse();
+  }
+  return {build,steer,closed,route,clear};
 }
 export function gather(index,count){
   const outer=count>11 && index>=10;

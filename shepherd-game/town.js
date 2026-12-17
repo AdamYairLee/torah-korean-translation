@@ -180,6 +180,10 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
       front(lime,sign*(wide/2+3),doorH/2,1,6,doorH+1,6,0xdabf99);
       front(wood,0,doorH/2+sign*24,2.5,wide,4,2,0x53311d);
     }
+    // Looking in from the lane, +local X is the right jamb. The upper
+    // end leans into the opening and toward the interior (-local Z).
+    front(wood,wide/2+1,doorH*2/3+3,4,1.9,6.6,1.6,0x482714);
+    wood.at(-1).mezuzah=true;
     front(lime,0,doorH+4,1,wide+17,8,7,0xe3cfab);
     if(H>175)blocks(lime,x,y+109,z,w+4,6,d+4,a,0xd4b994);
     // Gaps in the parapets are deliberate access points for roof traversals.
@@ -226,10 +230,10 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
     const mat=new T.MeshLambertMaterial();
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),mat,list.length);
     mesh.name=name;
-    list.forEach(({x,y,z,w,h,d,yaw,tint},j)=>{
+    list.forEach(({x,y,z,w,h,d,yaw,tint,mezuzah},j)=>{
       dummy.position.set(x,y,z);
       dummy.scale.set(w,h,d);
-      dummy.rotation.set(0,yaw,0);
+      dummy.rotation.set(mezuzah?-.16:0,yaw,mezuzah ? .22 : 0,"YXZ");
       dummy.updateMatrix();
       mesh.setMatrixAt(j,dummy.matrix);
       mesh.setColorAt(j,new T.Color(tint));

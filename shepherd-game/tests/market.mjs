@@ -82,8 +82,8 @@ for(const lang of ["he","en","ko"]) {
     const findJerusalemSheepHoldSlot=()=>({x:0,z:0});
     function Se(){const a=new t.Group();a.userData.lastPos=new t.Vector3();mt.sheep.push(a);return a;}
     ${part("function tryBuySheep", "function updateRockRespawns")}
-    mt.player.position.set(0,33,92);assert(!nearSheepPen()&&!tryBuySheep());
-    mt.player.position.set(0,33,-110);assert(nearSheepPen());
+    mt.player.position.set(0,33,-92);assert(!nearSheepPen()&&!tryBuySheep());
+    mt.player.position.set(0,33,110);assert(nearSheepPen());
     assert(tryBuySheep());assert.equal(mt.sheep.length,30);assert.equal(ut.money,100);
     assert(tryBuySheep());assert.equal(mt.sheep.length,30);assert.equal(ut.money,100);
     assert.equal(message,translate("양은 최대 30마리까지 살 수 있습니다."));

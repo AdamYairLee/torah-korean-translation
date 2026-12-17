@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.0.0";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.0.1";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -132,7 +132,6 @@ export function dressPen(shop) {
     }
     for(const y of [21,44]){
       block(side*78,y,32,5,7,64,cedar);
-      if(side===1)block(0,y,62,160,7,5,cedar);
     }
     block(0,103,side*62,186,7,7,cedar);
     block(side*78,104,0,6,6,145,cedar);
@@ -200,6 +199,8 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks){
     }
     block(x,51,front+1,37,71,3,cedar);
     for(let j=-2;j<=2;j++)block(x+j*7,51,front+3,5.8,67,2,0x805032);
+    for(const sign of [-1,1])block(x+sign*21,51,front+3,5,71,5,ivory);
+    put(new T.BoxGeometry(2,6.6,1.7).rotateZ(.22).rotateX(-.16),0x482714,x+19.7,66,front+5.7);
     block(x,89,front+3,49,7,9,ivory);
   }
   for(let row=0;row<Math.ceil((level-bottom+35)/19);row++){
@@ -374,7 +375,7 @@ export function oliveBatch(trees,levels,groundAt){
 }
 
 export function dressHall(parent,x,y,z,blocks){
-  const {block,finish}=builder();
+  const {block,put,finish}=builder();
   const cedar=0x71482e,cream=0xe1c292;
   for(const [dx,dz,w,d,h] of blocks){
     const face=dz+d/2;
@@ -388,6 +389,7 @@ export function dressHall(parent,x,y,z,blocks){
         block(slot,h*.68+15,face+2,14,4,5,cream);
       }
     }
+    put(new T.BoxGeometry(2,6.6,1.7).rotateZ(.22).rotateX(-.16),0x482714,dx+21.5,71,face+4.9);
     block(dx,96,face+2,61,8,5,cream);
   }
   // Short, square piers under a cedar beam echo the palace colonnade.
@@ -430,13 +432,13 @@ export function palaceAvenue(scene,sites,source,mobile){
     });
     if(!changed)return;
     for(const mesh of batches)mesh.count=0;
-    sites.forEach(({x,y,z},j)=>{
+    sites.forEach(({x,y,z,size=1},j)=>{
       const mesh=batches[previous[j]];
       if(!mesh)return;
-      const sy=mesh.userData.sy;
+      const sy=mesh.userData.sy*size;
       dummy.position.set(x,y-2-mesh.geometry.boundingBox.min.y*sy,z);
       dummy.rotation.y=j*2.4;
-      const scale=179.42/height;
+      const scale=179.42*size/height;
       dummy.scale.set(scale,sy,scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(mesh.count++,dummy.matrix);
