@@ -19,6 +19,7 @@ export function createDavidModel({
   THREE,
   material,
   groundOffset,
+  height,
   scene,
   runtime,
 }) {
@@ -223,7 +224,7 @@ export function createDavidModel({
       const arm=rig?.[key+"Upperarm"],elbow=rig?.[key+"Forearm"],hand=rig?.[key+"Hand"];
       if(!hand || !elbow || !arm){bend(limbs[limb+"Arm"],-2.35);continue;}
       // Aim both hands at the stationary stone lip until the hips clear it.
-      const target=player.localToWorld(new T.Vector3(side*11,rise-31,gap+1).divideScalar(player.scale.x));
+      const target=player.localToWorld(new T.Vector3(side*8,rise-groundOffset,gap+1).divideScalar(player.scale.x));
       remember(arm);remember(elbow);
       const start=posed.length-2;
       for(let k=0;k<4;k++)for(const bone of [elbow,arm]){
@@ -494,7 +495,10 @@ export function createDavidModel({
   clubFallback.name = "DavidLeftWaistClubFallback";
   player.userData.waistClub = clubEquipment;
 
-  player.scale.setScalar(0.54);
+  player.scale.setScalar(height / 164);
+  // The imported avatar and attached equipment share a sole plane at -58.
+  player.userData.bodyBaseY=58-groundOffset/player.scale.y;
+  bodyRoot.position.y=player.userData.bodyBaseY;
   player.userData.groundOffset = groundOffset;
   scene.add(player);
   runtime.player = player;

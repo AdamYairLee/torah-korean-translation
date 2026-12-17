@@ -1,14 +1,15 @@
-import {flockLevel,streets,footstep} from "./soundscape.js?v=2.10.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.10.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=2.10.0";
-import * as geo from "./geography.js?v=2.10.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=2.10.0";
+import * as town from "./town.js?v=3.0.0";
+import {flockLevel,streets,footstep} from "./soundscape.js?v=3.0.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.0.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.0.0";
+import * as geo from "./geography.js?v=3.0.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.0.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.10.0";
+import { createDavidModel } from "./davidModel.js?v=3.0.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -296,17 +297,17 @@ let D = "",
   B = Math.PI,
   I = -0.1,
   E = Number(localStorage.getItem("shepherdMouseSensitivity")) || 0.006,
-  R = 190,
-  V = 135,
+  R = 156,
+  V = 96,
   U = 58,
   A = 0;
 let startupPromise = null;
 let startupComplete = false;
 const F = [
-    { name: "기본 시점", distance: 190, height: 135, fov: 58 },
-    { name: "사람 확대 시점", distance: 95, height: 105, fov: 52 },
+    { name: "기본 시점", distance: 156, height: 96, fov: 58 },
+    { name: "사람 확대 시점", distance: 78, height: 75, fov: 52 },
     { name: "눈 시점", distance: 0, height: 77, fov: 64, firstPerson: !0 },
-    { name: "원거리 시점", distance: 335, height: 205, fov: 61 },
+    { name: "원거리 시점", distance: 278, height: 155, fov: 61 },
   ],
   W = 1900,
   q = [];
@@ -350,7 +351,6 @@ let Z = new t.Vector3(-1150, 0, 1050),
   oliveTreeModelTemplate = null,
   datePalmModelPromise = null,
   datePalmModelTemplate = null,
-  houseModelTemplates = null,
   datePalmPlacements = [],
   _ = null,
   J = null,
@@ -436,9 +436,10 @@ const southernJerusalemUpgrade = {
   detailedGroup: null,
   proceduralGroup: null,
   detailedVisible: false,
-  projectileColliders: new Set(["building", "wall", "temple", "temple-wall", "jerusalem-map"]),
+  projectileColliders: new Set(["building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
 };
-const pt = 33,
+const playerRadius = 13;
+const pt = town.human.david / 2,
   ut = {
     hp: 100,
     stones: 15,
@@ -1374,7 +1375,8 @@ async function runGameStartup(e) {
               h = new t.Color(15199431),
               d = new t.Color(10853515),
               p = new t.Color(14341809),
-              u = new t.Color(12628878);
+              u = new t.Color(12628878),
+              wornStone = new t.Color(0xedd4a9);
             for (let e = 0; e < o.count; e++) {
               const i = o.getX(e),
                 m = o.getZ(e),
@@ -1404,6 +1406,7 @@ async function runGameStartup(e) {
                 x < 0.24 && z.offsetHSL(0, 0.01, -0.055),
                 z.lerp(d, Math.min(0.2, Math.max(0, f / 1450))),
                 geo.surfaceTint(z, i, m),
+                z.lerp(wornStone,town.streetWear(i,m)*(.55+.2*x)),
                 n.push(z.r, z.g, z.b);
             }
             e.setAttribute("color", new t.Float32BufferAttribute(n, 3)),
@@ -1642,7 +1645,7 @@ async function runGameStartup(e) {
                   P = Math.max(...b),
                   T = Math.atan2(-v, g),
                   southWallBlend = t.MathUtils.smoothstep(y, 2050, 2760),
-                  L = t.MathUtils.lerp(300 + 32 * Math.sin(3 * i), 176, southWallBlend),
+                  L = t.MathUtils.lerp(320 + 32 * Math.sin(3 * i), 260, southWallBlend),
                   C = G - 18,
                   k = P + L,
                   B = k - C,
@@ -1709,7 +1712,7 @@ async function runGameStartup(e) {
                   Ot(o + M, n + y, x + 14, 96, T, "wall", -Infinity, k),
                   e % 15 == 0)
                 ) {
-                  const e = L + 105,
+                  const e = Math.max(418, L + 112),
                     o = 118,
                     n = 122,
                     s = new t.Mesh(new t.BoxGeometry(o, e + (P - G), n), c[2]);
@@ -1733,95 +1736,7 @@ async function runGameStartup(e) {
                 }
               }
               for (const t of d) pe(r, o, n, t.x, t.z, 270, l, 0, t.rot, 1);
-              (function (e, o, n, s, a, i, r) {
-                const c = ee(20260716);
-                for (let t = 1; t <= 7; t++) {
-                  const o = 8 + 5 * t,
-                    n = 0.1 + 0.087 * t;
-                  for (let a = 0; a < o; a++) {
-                    const l = (a / o) * Math.PI * 2 + (t % 2) * 0.055,
-                      h = 610 * Math.sin(l) * n + 30 * (c() - 0.5),
-                      d = 1520 * Math.cos(l) * n + 38 * (c() - 0.5);
-                    if (!Kt(i + h, r + d, -145)) continue;
-                    if (Zt(h, d, 126)) continue;
-                    if (zt(i + h, r + d, 175)) continue;
-                    // Temple Mount and its eastern access road must contain no houses.
-                    if (d < -620) continue;
-                    if (h > 170 && d < 120) continue;
-                    const p = d > 250;
-                    ue(
-                      e,
-                      h,
-                      d,
-                      (p ? 78 : 92) + c() * (p ? 52 : 66),
-                      (p ? 68 : 82) + c() * (p ? 45 : 58),
-                      (p ? 125 : 155) + c() * (p ? 100 : 145),
-                      s[(a + t) % s.length],
-                      i,
-                      r,
-                      -l + 0.08 * (c() - 0.5),
-                    );
-                  }
-                }
-                const l = new t.MeshToonMaterial({
-                  color: 13283722,
-                });
-                for (const [t, o, n] of Xt)
-                  zt(i + (t[0] + o[0]) / 2, r + (t[1] + o[1]) / 2, 85) ||
-                    me(e, t, o, n, i, r, l);
-                const h = [
-                  [[0, 1500], [-620, 1320], 62],
-                  [[0, 1500], [610, 1340], 62],
-                  [[0, 930], [-760, 760], 66],
-                  [[0, 930], [760, 760], 66],
-                  [[0, 360], [-820, 160], 68],
-                  [[0, 360], [760, 120], 70],
-                  [[0, -250], [-650, -430], 72],
-                ];
-                for (const [t, o, n] of h) me(e, t, o, n, i, r, ge(12559742));
-              })(r, 0, 0, c, 0, o, n),
-                // Restore a dense southern residential quarter while preserving all mapped roads.
-                (function (group, materials, cityX, cityZ) {
-                  const rnd = ee(2026071903);
-                  let placed = 0;
-                  // The southern quarter is built by createSouthernJerusalemUpgrade().
-                  // Keeping this older random pass as well made the final density depend
-                  // on collision-registration order and could paradoxically remove houses.
-                  for (let attempt = 0; attempt < 0 && placed < 0; attempt++) {
-                    const localX = -650 + rnd() * 1300;
-                    const localZ = 300 + rnd() * 1500;
-                    const worldX = cityX + localX;
-                    const worldZ = cityZ + localZ;
-                    if (!Kt(worldX, worldZ, -125)) continue;
-                    if (Zt(localX, localZ, 125)) continue;
-                    if (zt(worldX, worldZ, 145)) continue;
-                    // Keep the Siloam approach and main southern gate plaza open.
-                    if (localZ > 1320 && Math.abs(localX) < 190) continue;
-                    // Keep the entire northern Temple Mount and curved eastern approach clear.
-                    if (localZ < -620) continue;
-                    if (localX > 170 && localZ < 140) continue;
-                    const width = 62 + rnd() * 54;
-                    const depth = 58 + rnd() * 48;
-                    const height = 92 + rnd() * 88;
-                    const rot = (rnd() - 0.5) * 0.22;
-                    // Reject overlaps with already registered houses/walls.
-                    if (jt(new t.Vector3(worldX, te(worldX, worldZ) + 4, worldZ), 42)) continue;
-                    ue(
-                      group,
-                      localX,
-                      localZ,
-                      width,
-                      depth,
-                      height,
-                      materials[placed % materials.length],
-                      cityX,
-                      cityZ,
-                      rot,
-                    );
-                    placed++;
-                  }
-                })(r, c, o, n),
-                (function (e, o, n, s) {
+              (function (e, o, n, s) {
                   const a = 40,
                     i = -410,
                     r = 720,
@@ -1841,7 +1756,7 @@ async function runGameStartup(e) {
                   const m = new t.Mesh(new t.BoxGeometry(r, 18, c), o[2]);
                   m.position.set(a, d + 9, i), (m.receiveShadow = !0), e.add(m);
                   const f = [
-                    [-205, -70, 225, 190, 191],
+                    [-205, -70, 225, 190, 234],
                     [40, -80, 245, 205, 146],
                     [257, 77, 170, 150, 167],
                     [-95, 100, 230, 135, 124],
@@ -1897,8 +1812,8 @@ async function runGameStartup(e) {
                   const f = new t.Mesh(new t.BoxGeometry(c, 14, l), o[2]);
                   f.position.set(i, p + 8, r), (f.receiveShadow = !0), a.add(f);
                   const w = [
-                    [-150, 0, 165, 170, 170],
-                    [55, -55, 205, 155, 215],
+                    [-150, 0, 165, 170, 225],
+                    [55, -55, 205, 155, 310],
                     [120, 80, 120, 105, 150],
                     [-50, 90, 115, 90, 145],
                   ];
@@ -2040,12 +1955,6 @@ async function runGameStartup(e) {
                   // model contains the original authored laver restored in the GLB.
                   e.add(r);
                 })(r, c, o, n);
-              const m = ge(13086339),
-                f = [
-                  [[s - 135, 120], [330, -320], 84],
-                  [[330, -320], [260, -1030], 92],
-                ];
-              for (const [t, e, s] of f) me(r, t, e, s, o, n, m);
               (function (e, o, n) {
                 const candidates = [];
                 for (const [start, end, width] of Xt) {
@@ -2569,7 +2478,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.10.0",
+  Wt = "3.0.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2634,7 +2543,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["building", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
+const playerPlatforms = new Set(["building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2800,7 +2709,7 @@ function collisionPenetrationScore(point, clearance = 18) {
   }
   return score;
 }
-function canPlayerMoveTo(current, candidate, clearance = 17) {
+function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
   // During a night watch the flock and camp stay fixed, never David.  Camp
   // props are intentionally non-blocking for the player inside the watch area
   // so entering between several overlapping props cannot freeze every exit.
@@ -2811,6 +2720,7 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
   )
     return !0;
   if(isInsideTempleCourt(candidate.x,candidate.z)){
+    clearance=Math.max(17,clearance);
     if(forbiddenApproach(candidate) && !forbiddenApproach(current)){
       courtWarning();
       return false;
@@ -2867,7 +2777,7 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let edges = 0, ledge = surface;
   for (const collider of bucket || []) {
     if ((collider.type === "wall" || collider.type === "building") &&
-        collider.yMax > terrain && colliderBlocksHorizontal(collider,worldX,worldZ,17)) {
+        collider.yMax > terrain && colliderBlocksHorizontal(collider,worldX,worldZ,playerRadius)) {
       edges++;
       if (feet+0.001 >= collider.yMax) ledge = Math.max(ledge,collider.yMax);
     }
@@ -2905,8 +2815,8 @@ function catchLedge(player,dx,dz){
     Math.floor(lookZ/COLLISION_CELL_SIZE)));
   for(const c of bucket||[]){
     if(!["building","wall","palace","government","rampart"].includes(c.type) ||
-       !Number.isFinite(c.yMax) || c.yMax-d.takeoff<=66 || c.yMax-d.takeoff>155 ||
-       c.yMax-feet>91 || c.yMax-feet<14 || c.yMin>feet+35 ||
+       !Number.isFinite(c.yMax) || c.yMax-d.takeoff<=66 || c.yMax-d.takeoff>126 ||
+       c.yMax-feet>64 || c.yMax-feet<14 || c.yMin>feet+35 ||
        !colliderBlocksHorizontal(c,lookX,lookZ,0))continue;
     const co=Math.cos(c.rotation),si=Math.sin(c.rotation);
     const u=(p.x-c.x)*co-(p.z-c.z)*si,v=(p.x-c.x)*si+(p.z-c.z)*co;
@@ -2916,7 +2826,7 @@ function catchLedge(player,dx,dz){
     const nx=a>b?-Math.sign(u)*co:-Math.sign(v)*si;
     const nz=a>b?Math.sign(u)*si:-Math.sign(v)*co;
     if((dx*nx+dz*nz)/forward<.56)continue;
-    const start=p.clone(),end=new t.Vector3(p.x+nx*(gap+19),c.yMax+pt,p.z+nz*(gap+19));
+    const start=p.clone(),end=new t.Vector3(p.x+nx*(gap+16),c.yMax+pt,p.z+nz*(gap+16));
     if(isInsideTempleCourt(end.x,end.z,20) ||
       Math.abs(samplePlayerSurface(end.x,end.z,end.y)-c.yMax)>.01)continue;
     // Sweep up outside the wall, then across the top. A roof overhang,
@@ -2924,7 +2834,7 @@ function catchLedge(player,dx,dz){
     let clear=true;
     const probe=start.clone();
     function blocked(){
-      return jt(probe,17)||jt({x:probe.x,z:probe.z,y:probe.y+22},16);
+      return jt(probe,playerRadius)||jt({x:probe.x,z:probe.z,y:probe.y+2},playerRadius);
     }
     for(let y=start.y;y<end.y;y+=4){
       probe.y=y;
@@ -2980,7 +2890,7 @@ function updatePlayerHeight(player, delta, jump) {
       const cell=collisionGrid.get(collisionCellKey(Math.floor(position.x/COLLISION_CELL_SIZE),
         Math.floor(position.z/COLLISION_CELL_SIZE)));
       for(const c of cell || []) {
-        if((c.type!=="stairs" && c.type!=="cave") || c.yMin<position.y+pt-0.001 ||
+        if((c.type!=="stairs" && c.type!=="bridge" && c.type!=="cave") || c.yMin<position.y+pt-0.001 ||
            c.yMin>position.y+pt+data.verticalVelocity*delta+1 ||
            !colliderBlocksHorizontal(c,position.x,position.z,0)) continue;
         data.verticalVelocity=0;
@@ -3001,19 +2911,19 @@ function updatePlayerHeight(player, delta, jump) {
       let clear=true;
       for (let d=6;d<=48;d+=6) {
         if (jt({x:position.x+d*Math.cos(angle),z:position.z+d*Math.sin(angle),
-                y:position.y+60},17)) {clear=false; break;}
+                y:position.y+60},playerRadius)) {clear=false; break;}
       }
       if (clear) exits++;
     }
     // A narrow corridor may have a valid exit in just one direction.
     // Also recover if gravity put the body inside opposing solid faces.
-    if ((!exits || jt(position,17)) && !jt(data.departure,17))
+    if ((!exits || jt(position,playerRadius)) && !jt(data.departure,playerRadius))
       position.copy(data.departure);
   }
   data.departure = null;
   data.takeoff=null;
   data.wallDeparture=false;
-  if ((!data.clearFooting || !data.clearFooting.equals(position)) && !jt(position,17))
+  if ((!data.clearFooting || !data.clearFooting.equals(position)) && !jt(position,playerRadius))
     (data.clearFooting ??= position.clone()).copy(position);
 }
 function movePlayerWithSweptCollision(player, delta) {
@@ -3029,7 +2939,7 @@ function movePlayerWithSweptCollision(player, delta) {
   const canStep = player.userData.grounded;
   if(!canStep && catchLedge(player,delta.x,delta.z))return;
   if(canStep && aboveCityWall(player.position))player.userData.wallDeparture=player.position.y;
-  if (canStep && !player.userData.clearFooting && !jt(player.position,17))
+  if (canStep && !player.userData.clearFooting && !jt(player.position,playerRadius))
     player.userData.clearFooting=player.position.clone();
   const height = canStep ? 10 : 0;
   for (let step = 0; step < steps; step++) {
@@ -3037,12 +2947,12 @@ function movePlayerWithSweptCollision(player, delta) {
     const xProbe = player.position.clone();
     xProbe.y += height;
     xProbe.x += stepX;
-    if (canPlayerMoveTo(p, xProbe, 17) && (!canStep || stepSupported(p,xProbe)))
+    if (canPlayerMoveTo(p, xProbe,playerRadius) && (!canStep || stepSupported(p,xProbe)))
       player.position.x = xProbe.x;
     const zProbe = player.position.clone();
     zProbe.y += height;
     zProbe.z += stepZ;
-    if (canPlayerMoveTo(p, zProbe, 17) && (!canStep || stepSupported(p,zProbe)))
+    if (canPlayerMoveTo(p, zProbe,playerRadius) && (!canStep || stepSupported(p,zProbe)))
       player.position.z = zProbe.z;
     if (canStep) {
       const stepFloor = samplePlayerSurface(p.x,p.z,p.y+height)+pt;
@@ -3089,63 +2999,8 @@ function Ht(t, e, o, n = 0) {
 function Kt(t, e, o = 0) {
   return Ht(Ft[0], t, e, o) < 1;
 }
-const Xt = [
-  [[0, 1700], [0, -1320], 108],
-  [[-420, 1180], [420, 1180], 72],
-  [[-500, 680], [500, 680], 76],
-  [[-520, 180], [520, 180], 78],
-  [[-460, -340], [460, -340], 84],
-  [[0, 1260], [310, 850], 74],
-  [[310, 850], [430, 360], 76],
-  [[430, 360], [350, -260], 82],
-  [[350, -260], [350, -760], 92],
-  // Broad eastern approach to the Temple Mount: the road leaves the eastern
-  // city lane, bends north, then turns gently west into the eastern gate.
-  [[350, -760], [430, -780], 110],
-  [[430, -780], [560, -1050], 126],
-  [[560, -1050], [690, -1320], 132],
-  [[690, -1320], [790, -1560], 138],
-  [[790, -1560], [800, -1780], 142],
-  [[800, -1780], [760, -1930], 146],
-  [[760, -1930], [720, -2050], 150],
-  [[0, 980], [-350, 620], 68],
-  [[-350, 620], [-390, -260], 70],
-  // Narrow southern-quarter alleys. These exact center lines are also drawn
-  // by the minimap, so the map and the playable lanes cannot drift apart.
-  [[-420, 1180], [-610, 1510], 52],
-  [[-610, 1510], [-480, 1840], 48],
-  [[420, 1180], [600, 1490], 54],
-  [[600, 1490], [470, 1830], 48],
-  [[-480, 1840], [-250, 2130], 50],
-  [[470, 1830], [250, 2130], 50],
-  [[-250, 2130], [250, 2130], 52],
-  [[-390, 620], [-610, 900], 48],
-  [[430, 360], [610, 900], 50],
-  [[-610, 900], [-300, 1080], 44],
-  [[-300, 1080], [0, 1260], 44],
-  [[610, 900], [300, 1080], 44],
-  [[300, 1080], [0, 1260], 44],
-  [[-610, 1510], [-250, 1580], 42],
-  [[-250, 1580], [120, 1510], 42],
-  [[120, 1510], [600, 1490], 42],
-  [[-480, 1840], [-100, 1900], 40],
-  [[-100, 1900], [250, 2130], 40],
-  // Fine-grained lanes between the southern housing blocks.  The same
-  // segments drive placement clearance, navigation, torches and the minimap.
-  [[-700, 560], [-700, 2050], 28],
-  [[-520, 500], [-520, 2160], 28],
-  [[-335, 470], [-335, 2200], 26],
-  [[-165, 440], [-165, 2240], 26],
-  [[165, 440], [165, 2240], 26],
-  [[335, 470], [335, 2200], 26],
-  [[520, 500], [520, 2160], 28],
-  [[700, 560], [700, 2050], 28],
-  [[-760, 760], [760, 760], 28],
-  [[-780, 1030], [780, 1030], 26],
-  [[-800, 1320], [800, 1320], 28],
-  [[-790, 1600], [790, 1600], 26],
-  [[-720, 1880], [720, 1880], 28],
-];
+const Xt=town.roads;
+const eastSteps=town.terraceSteps(geo.ground);
 
 // 성내 양 이동용 도로 그래프. 양은 건물 사이를 직선으로 가로지르지
 // 않고 이 도로망의 중심선을 따라가며, 각 선분의 폭은 안전 여유로 쓴다.
@@ -3489,9 +3344,25 @@ function Jt(t, e, savedFloor) {
       if(!z.some(c=>["wall","lintel","rampart"].includes(c.type) &&
           Math.abs(c.yMax-savedFloor)<.001 && colliderBlocksHorizontal(c,t,e,0)))continue;
       const safe={x:turn.x,y:landing.y+1+pt,z:turn.z};
-      if(!jt(safe,17) && !forbiddenApproach(safe)){
+      if(!jt(safe,playerRadius) && !forbiddenApproach(safe)){
         player.position.copy(safe);
         return safe;
+      }
+    }
+    // The new crowns are higher. Recover pre-rebuild wall saves only on
+    // verified rampart footprints, never inside or beneath a gate.
+    if(savedFloor>te(t,e)+140){
+      const crown=mt.rampartRoute?.reduce((best,p)=>{
+        const d=Math.hypot(t-p.x,e-p.z);
+        return d<best.d?{p,d}:best;
+      },{d:49});
+      if(crown?.p && savedFloor<crown.p.y-10 &&
+          z.some(c=>c.type==="wall" && colliderBlocksHorizontal(c,t,e,0))){
+        const safe={x:crown.p.x,z:crown.p.z,y:crown.p.y+1+pt};
+        if(!jt(safe,playerRadius)){
+          player.position.copy(safe);
+          return safe;
+        }
       }
     }
     const floor = samplePlayerSurface(t, e, savedFloor + pt);
@@ -3499,14 +3370,14 @@ function Jt(t, e, savedFloor) {
     if (Math.abs(savedFloor-floor)<0.001) {
       // A v2.4.0 wall save can now be inside a new watchtower tread.
       // Lift only a verified old crown, never a save underneath a gate.
-      if (jt(point,17) && z.some(c=>(c.type==="wall" || c.type==="lintel") &&
+      if (jt(point,playerRadius) && z.some(c=>(c.type==="wall" || c.type==="lintel") &&
           Math.abs(c.yMax-savedFloor)<0.001 && colliderBlocksHorizontal(c,t,e,0))) {
         for(const c of z) {
           if(c.type==="rampart" && c.yMax>point.y-pt && colliderBlocksHorizontal(c,t,e,0))
             point.y=c.yMax+pt;
         }
       }
-      if(!jt(point,17) && !forbiddenApproach(point)) {
+      if(!jt(point,playerRadius) && !forbiddenApproach(point)) {
         player.position.copy(point);
         return point;
       }
@@ -3664,6 +3535,10 @@ function te(e, o) {
     // Every other point inside the Temple court uses the exact marble height.
     // No natural terrain height is allowed to leak through this area.
     return courtSurfaceY;
+  }
+  if(e>=319 && e<=391 && o>=1360 && o<1560){
+    const tread=eastSteps[Math.floor((o-1360)/40)];
+    return Math.max(tread.y,geo.ground(e,o));
   }
   return geo.passage(e,o)?.y ?? geo.ground(e, o);
 }
@@ -3955,10 +3830,10 @@ function de(e, o, n, s, a, i, r, c = 34, l = 0) {
     u = Math.cos(i);
   for (let o = 0; o < h; o++) {
     const c = (o - (h - 1) / 2) * d,
-      m = new t.Mesh(new t.BoxGeometry(18, 24, 22), r);
+      m = new t.Mesh(new t.BoxGeometry(18, 42, 22), r);
     m.position.set(
       s + Math.cos(i) * c + p * l,
-      n + 12,
+      n + 21,
       a - Math.sin(i) * c + u * l,
     ),
       (m.rotation.y = i),
@@ -3968,7 +3843,7 @@ function de(e, o, n, s, a, i, r, c = 34, l = 0) {
 }
 function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
   const d = 138 * h,
-    p = 345 * h,
+    p = 410 * h,
     u = 132 * h,
     m = Math.cos(l),
     f = -Math.sin(l),
@@ -4043,355 +3918,12 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
   }
   de(e, i + 12, v + 58, s, a, l, r, 34, 36 * Math.sign(s * w + a * M || 1));
 }
-function ue(e, o, n, s, a, i, r, c, l, h = 0) {
-  // This older housing pass runs before landmark registration. Reject the
-  // whole rotated roof footprint here, after consuming the seeded lot draws.
-  const cos=Math.abs(Math.cos(h)),sin=Math.abs(Math.sin(h));
-  const halfX=((s+9)*cos+(a+9)*sin)/2, halfZ=((a+9)*cos+(s+9)*sin)/2;
-  if(Math.abs(o-40)<405+halfX && Math.abs(n+410)<255+halfZ)return;
-  // Keep the approach to the council hall clear of the three tall lots.
-  if(Math.abs(o)<290 && n> -155 && n<65)return;
-  const bearing = geo.footing({x:c+o,z:l+n,width:s+8,depth:a+8,rotation:h},te);
-  const p = bearing.low - 4,
-    u = bearing.high - 3,
-    m = Math.max(20, u - p + 18),
-    f = new t.Mesh(new t.BoxGeometry(s + 8, m, a + 8), ge(10257766));
-  f.position.set(o, p + m / 2 - 2, n),
-    (f.rotation.y = h),
-    (f.castShadow = !0),
-    (f.receiveShadow = !0),
-    e.add(f);
-  const w = new t.Mesh(new t.BoxGeometry(s, i, a), r);
-  w.position.set(o, u + i / 2, n),
-    (w.rotation.y = h),
-    (w.castShadow = !0),
-    (w.receiveShadow = !0),
-    e.add(w);
-  const M = new t.Mesh(new t.BoxGeometry(s + 5, 9, a + 5), r);
-  M.position.set(o, u + i + 4, n), (M.rotation.y = h), e.add(M);
-  const y = new t.Mesh(
-    new t.BoxGeometry(Math.max(14, 0.2 * s), Math.min(52, 0.42 * i), 4),
-    ge(5522227),
-  );
-  y.position.set(o, u + Math.min(52, 0.42 * i) / 2, n),
-    (y.rotation.y = h),
-    y.translateZ(0.5 * a + 2),
-    e.add(y);
-  const x = new t.Mesh(new t.BoxGeometry(s + 9, 7, a + 9), ge(14140316));
-  x.position.set(o, u + i + 10, n), (x.rotation.y = h), e.add(x);
-  for (const r of [-1, 1]) {
-    const c = new t.Mesh(
-      new t.BoxGeometry(Math.max(9, 0.08 * s), 14, 3),
-      ge(5062708),
-    );
-    c.position.set(o, u + 0.62 * i, n),
-      (c.rotation.y = h),
-      c.translateX(r * s * 0.25),
-      c.translateZ(0.5 * a + 2),
-      e.add(c);
-  }
-  Ot(c + o, l + n, s + 9, a + 9, h, "building", -Infinity, u + i + 13.5);
-}
 function createSouthernJerusalemUpgrade() {
   if (southernJerusalemUpgrade.created || !i || !mt.jerusalem) return;
   southernJerusalemUpgrade.created = true;
   const group = new t.Group();
   group.name = "JerusalemProceduralSurfaceResidentialLayer";
-  // Houses and roads use the exact same height function as David, the visible
-  // terrain and the original city. No imported-map coordinates are involved.
-  const visibleGroundCache = new Map();
-  function visibleGroundAt(x, z) {
-    const key = `${Math.round(x / 4)},${Math.round(z / 4)}`;
-    if (visibleGroundCache.has(key)) return visibleGroundCache.get(key);
-    const ground = te(x, z) + 2;
-    visibleGroundCache.set(key, ground);
-    return ground;
-  }
-  const stoneMaterials = [
-    new t.MeshToonMaterial({ color: 0xbca579 }),
-    new t.MeshToonMaterial({ color: 0xcab58a }),
-    new t.MeshToonMaterial({ color: 0xa98f65 }),
-  ];
-  southernJerusalemUpgrade.stoneMaterials = stoneMaterials;
-  const roofMaterials = [
-    new t.MeshToonMaterial({ color: 0xd5c39c }),
-    new t.MeshToonMaterial({ color: 0xc6b187 }),
-    new t.MeshToonMaterial({ color: 0xb9a078 }),
-  ];
-  const doorMaterial = new t.MeshToonMaterial({ color: 0x493421 });
-  const houseGeometry = new t.BoxGeometry(1, 1, 1);
-  const roofGeometry = new t.BoxGeometry(1, 1, 1);
-  const parapetGeometry = new t.BoxGeometry(1, 1, 1);
-  const doorGeometry = new t.BoxGeometry(1, 1, 1);
-  const random = ee(2026072619);
-  const houses = [];
-  // Rebuilt from fixed lots. Roads are cut from this grid, rather than houses
-  // being added by an unreliable random-attempt loop.
-  for (let zBase = 400; zBase <= 2320; zBase += 92) {
-    for (let xBase = -860; xBase <= 860; xBase += 92) {
-      const x = xBase + (random() - 0.5) * 13;
-      const z = zBase + (random() - 0.5) * 13;
-      if (!Kt(x, z, -72)) continue;
-      const road = closestPointOnCityRoad(x, z);
-      if (road && road.distance < road.width * 0.5 + 15) continue;
-      const ground = visibleGroundAt(x, z);
-      if (!Number.isFinite(ground)) continue;
-      // Do not place a new lot through an original house, wall or landmark.
-      // The existing city remains authoritative and the new layer only fills
-      // genuinely open blocks between its streets.
-      if (jt(new t.Vector3(x, ground + 8, z), 34)) continue;
-      const width = 72 + random() * 12;
-      const depth = 70 + random() * 13;
-      const tierWave = Math.floor((Math.abs(xBase) / 92 + (zBase - 400) / 92) % 4);
-      const tier = Math.min(3, Math.max(0, tierWave + (random() > 0.82 ? 1 : 0)));
-      const height = 72 + tier * 22 + random() * 8;
-      const rotation = Math.round(random() * 3) * Math.PI / 2;
-      houses.push({
-        x,
-        z,
-        ground,
-        width,
-        depth,
-        height,
-        rotation,
-        material: Math.floor(random() * 3),
-      });
-    }
-  }
-  southernJerusalemUpgrade.houseCount = houses.length;
-  // Fill the centres of the real blocks, not the shoulders of a road. The
-  // previous x=±142 candidates sat only 23 units from the x=±165 lanes, so the
-  // road-clearance test rejected every candidate and could add zero houses.
-  // These anchors lie between the shared road segments and never replace the
-  // grid houses above; they only add a compact house to a genuinely empty lot.
-  const infillBlockCentres = [];
-  for (const x of [-610, -425, -250, 250, 425, 610])
-    for (const z of [590, 895, 1175, 1460, 1740, 2020])
-      infillBlockCentres.push([x, z]);
-  let infillHouseCount = 0;
-  for (const [baseX, baseZ] of infillBlockCentres) {
-    const width = 54 + random() * 7;
-    const depth = 54 + random() * 7;
-    let chosen = null;
-    // Search a small area inside the same block. This handles an original
-    // imported house occupying the exact centre without crossing a road.
-    for (const [offsetX, offsetZ] of [
-      [0, 0], [-18, 0], [18, 0], [0, -18], [0, 18],
-    ]) {
-      const x = baseX + offsetX;
-      const z = baseZ + offsetZ;
-      if (!Kt(x, z, -72)) continue;
-      const road = closestPointOnCityRoad(x, z);
-      const lotRadius = Math.max(width, depth) * 0.5;
-      if (road && road.distance < road.width * 0.5 + lotRadius + 18) continue;
-      if (
-        houses.some(
-          (house) =>
-            Math.abs(house.x - x) < (house.width + width) * 0.54 &&
-            Math.abs(house.z - z) < (house.depth + depth) * 0.54,
-        )
-      )
-        continue;
-      const ground = visibleGroundAt(x, z);
-      if (
-        !Number.isFinite(ground) ||
-        jt(new t.Vector3(x, ground + 8, z), lotRadius + 5)
-      )
-        continue;
-      chosen = { x, z, ground };
-      break;
-    }
-    if (!chosen) continue;
-    houses.push({
-      ...chosen,
-      width,
-      depth,
-      height: 78 + random() * 34,
-      rotation: Math.round(random()) * Math.PI / 2,
-      material: Math.floor(random() * 3),
-    });
-    infillHouseCount++;
-  }
-  southernJerusalemUpgrade.houseCount = houses.length;
-  southernJerusalemUpgrade.houses = houses;
-  // The supplied image-to-3D house meshes are unsuitable for city-wide
-  // replication: even their reduced versions are too dense and contain
-  // reconstruction artifacts. Keep every lot on the stable instanced house
-  // renderer so geometry, collision and roof height remain consistent.
-  houses.forEach((house) => {
-    const footing = geo.footing(house, te);
-    house.ground = footing.high;
-    house.foundation = footing.high - footing.low + 6;
-    house.detailed = false;
-  });
-
-  // Keep road coordinates for lot spacing, minimap and sheep navigation only.
-  // No visible stone-road geometry is generated inside the city.
-  const roadTiles = [];
-  for (const [start, end, width] of Xt) {
-    const dx = end[0] - start[0], dz = end[1] - start[1];
-    const length = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.ceil(length / 54));
-    const angle = Math.atan2(dx, dz);
-    for (let step = 0; step < steps; step++) {
-      const amount = (step + 0.5) / steps;
-      const x = t.MathUtils.lerp(start[0], end[0], amount);
-      const z = t.MathUtils.lerp(start[1], end[1], amount);
-      if (!Kt(x, z, -58)) continue;
-      roadTiles.push({
-        x,
-        z,
-        y: visibleGroundAt(x, z) + 2.2,
-        width: Math.max(24, width),
-        length: length / steps + 7,
-        angle,
-      });
-    }
-  }
-  for (let materialIndex = 0; materialIndex < stoneMaterials.length; materialIndex++) {
-    const selected = houses.filter(
-      (house) => house.material === materialIndex && !house.detailed,
-    );
-    const mesh = new t.InstancedMesh(houseGeometry, stoneMaterials[materialIndex], selected.length);
-    const dummy = new t.Object3D();
-    selected.forEach((house, index) => {
-      dummy.position.set(house.x, house.ground + (house.height - house.foundation) / 2 + 2, house.z);
-      dummy.rotation.set(0, house.rotation, 0);
-      dummy.scale.set(house.width, house.height + house.foundation, house.depth);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.computeBoundingSphere();
-    mesh.frustumCulled = false;
-    group.add(mesh);
-
-    const roofs = new t.InstancedMesh(roofGeometry, roofMaterials[materialIndex], selected.length);
-    selected.forEach((house, index) => {
-      dummy.position.set(house.x, house.ground + house.height + 5, house.z);
-      dummy.rotation.set(0, house.rotation, 0);
-      dummy.scale.set(house.width + 7, 10, house.depth + 7);
-      dummy.updateMatrix();
-      roofs.setMatrixAt(index, dummy.matrix);
-    });
-    roofs.instanceMatrix.needsUpdate = true;
-    roofs.frustumCulled = false;
-    group.add(roofs);
-  }
-  // Four low parapet runs per roof. These make the residential quarter read as
-  // real flat-roofed houses from street level without adding hundreds of meshes.
-  for (let edge = 0; edge < 4; edge++) {
-    const parapets = new t.InstancedMesh(
-      parapetGeometry,
-      roofMaterials[edge % roofMaterials.length],
-      houses.filter((house) => !house.detailed).length,
-    );
-    const dummy = new t.Object3D();
-    houses.filter((house) => !house.detailed).forEach((house, index) => {
-      const horizontal = edge < 2;
-      const side = edge % 2 === 0 ? -1 : 1;
-      const localX = horizontal ? 0 : side * (house.width / 2 + 1);
-      const localZ = horizontal ? side * (house.depth / 2 + 1) : 0;
-      const cos = Math.cos(house.rotation), sin = Math.sin(house.rotation);
-      dummy.position.set(
-        house.x + localX * cos + localZ * sin,
-        house.ground + house.height + 14,
-        house.z - localX * sin + localZ * cos,
-      );
-      dummy.rotation.set(0, house.rotation, 0);
-      dummy.scale.set(horizontal ? house.width + 7 : 8, 12, horizontal ? 8 : house.depth + 7);
-      dummy.updateMatrix();
-      parapets.setMatrixAt(index, dummy.matrix);
-    });
-    parapets.instanceMatrix.needsUpdate = true;
-    parapets.frustumCulled = false;
-    group.add(parapets);
-  }
-  const simpleHouses = houses.filter((house) => !house.detailed);
-  const doors = new t.InstancedMesh(doorGeometry, doorMaterial, simpleHouses.length);
-  const doorDummy = new t.Object3D();
-  simpleHouses.forEach((house, index) => {
-    const side = index % 4;
-    const direction = house.rotation + side * Math.PI / 2;
-    const alongX = Math.sin(direction);
-    const alongZ = Math.cos(direction);
-    const outward = side % 2 === 0 ? house.depth / 2 + 1.2 : house.width / 2 + 1.2;
-    const ground = house.ground;
-    house.doorX = house.x + alongX * outward;
-    house.doorZ = house.z + alongZ * outward;
-    house.doorDirection = direction;
-    const threshold = te(house.doorX, house.doorZ);
-    doorDummy.position.set(house.doorX, threshold + 21, house.doorZ);
-    doorDummy.rotation.set(0, direction, 0);
-    doorDummy.scale.set(18, 42, 3);
-    doorDummy.updateMatrix();
-    doors.setMatrixAt(index, doorDummy.matrix);
-    // The roof box is centred five units above the wall and is ten units thick,
-    // so its true walkable upper face is wallTop + 10.
-    const roofSurface = ground + house.height + 10;
-    Ot(
-      house.x,
-      house.z,
-      house.width + 7,
-      house.depth + 7,
-      house.rotation,
-      "building",
-      -Infinity,
-      roofSurface,
-    );
-  });
-  doors.instanceMatrix.needsUpdate = true;
-  doors.castShadow = false;
-  doors.computeBoundingSphere();
-  doors.frustumCulled = false;
-    group.add(doors);
-
-  // Detailed lots use their measured model height for the walkable collision
-  // top. This avoids an invisible roof plane floating above a shorter model.
-  houses.filter((house) => house.detailed).forEach((house) => {
-    Ot(
-      house.x,
-      house.z,
-      house.width,
-      house.depth,
-      house.rotation,
-      "building",
-      -Infinity,
-      house.ground + house.modelHeight,
-    );
-  });
-
-  // Near LOD: every current lot receives one of the three supplied house
-  // models. Geometry and textures remain shared between clones; only transforms
-  // differ. Uniform scaling prevents the six-view models from being stretched.
-  const detailedGroup = new t.Group();
-  detailedGroup.name = "JerusalemDetailedHouseLOD";
-  detailedGroup.visible = false;
-  if (houseModelTemplates) {
-    houses.filter((house) => house.detailed).forEach((house, index) => {
-      const kind = house.modelKind;
-      const template = houseModelTemplates[kind];
-      const native = template.userData.nativeSize;
-      const quarterTurn = house.rotation + (native.z > native.x ? Math.PI / 2 : 0);
-      const building = template.clone(true);
-      building.name = `JerusalemHouse_${kind}_${index}`;
-      building.scale.set(
-        house.modelScale.x,
-        house.modelScale.y,
-        house.modelScale.z,
-      );
-      building.rotation.y = quarterTurn;
-      building.position.set(house.x, house.ground - 1.5, house.z);
-      building.traverse((part) => {
-        if (part.isMesh) part.frustumCulled = true;
-      });
-      detailedGroup.add(building);
-    });
-  }
-  i.add(detailedGroup);
-  southernJerusalemUpgrade.detailedGroup = detailedGroup;
+  town.buildQuarter(t,group,southernJerusalemUpgrade,geo.footing,te,Ot,eastSteps);
   southernJerusalemUpgrade.proceduralGroup = group;
 
   // City torches are created before this residential layer. Revalidate them
@@ -4449,44 +3981,8 @@ function createSouthernJerusalemUpgrade() {
     acceptedTorchPositions.push(placement);
   }
 
-  // The earlier earthen ramps, raised towers and extra wall walk are deliberately
-  // removed. The original imported southern wall remains untouched at its native
-  // height and silhouette.
   i.add(group);
   mt.southernJerusalemUpgrade = group;
-  console.info(
-    `[Jerusalem] visible-surface quarter rendered: ${houses.length} houses (${infillHouseCount} verified infill); visible stone roads removed`,
-  );
-}
-function me(e, o, n, s, a, i, r) {
-  const c = Math.max(12, Math.ceil(Math.hypot(n[0] - o[0], n[1] - o[1]) / 32)),
-    l = [],
-    h = [];
-  for (let e = 0; e <= c; e++) {
-    const r = e / c,
-      d = t.MathUtils.lerp(o[0], n[0], r),
-      p = t.MathUtils.lerp(o[1], n[1], r),
-      u = n[0] - o[0],
-      m = n[1] - o[1],
-      f = Math.hypot(u, m) || 1,
-      w = ((-m / f) * s) / 2,
-      M = ((u / f) * s) / 2;
-    for (const t of [-1, 1]) {
-      const e = d + w * t,
-        o = p + M * t;
-      l.push(e, te(a + e, i + o) + 0.06, o);
-    }
-    if (e < c) {
-      const t = 2 * e;
-      h.push(t, t + 2, t + 1, t + 2, t + 3, t + 1);
-    }
-  }
-  const d = new t.BufferGeometry();
-  d.setAttribute("position", new t.Float32BufferAttribute(l, 3)),
-    d.setIndex(h),
-    d.computeVertexNormals();
-  const p = new t.Mesh(d, r);
-  return (p.receiveShadow = !0), e.add(p), p;
 }
 function fe(e, o, n, s, a, i = 0) {
   const r = new t.Group(),
@@ -4885,6 +4381,7 @@ function De() {
     THREE: t,
     material: ge,
     groundOffset: pt,
+    height: town.human.david,
     scene: i,
     runtime: mt,
   });
@@ -5158,10 +4655,10 @@ function Se(e) {
       fear: 0,
       fearDirection: new t.Vector3(),
       fearJitter: (e * 1.61803398875 % 1 - 0.5) * 0.9,
-      // 86% is the absolute largest sheep. Most of the flock remains smaller,
-      // so no sheep visually rivals David's body size.
+      // Preserve the ten existing size variants in both representations.
       modelScale: 0.68 + ((e * 37) % 10) * 0.02,
     }),
+    o.scale.setScalar(town.sheepHeight(o.userData.modelScale)/60),
     i.add(o),
     mt.sheep.push(o),
     applySheepModel(o),
@@ -5253,8 +4750,7 @@ function applyLionModel(enemy, fallbackModel) {
       model.updateMatrixWorld(true);
       const initialBox = new t.Box3().setFromObject(model);
       const initialSize = initialBox.getSize(new t.Vector3());
-      const longest = Math.max(initialSize.x, initialSize.z, 0.001);
-      const scale = 92 / longest;
+      const scale = town.predatorHeight("lion") / (enemy.scale.y * Math.max(initialSize.y,.001));
       model.scale.setScalar(scale);
       model.updateMatrixWorld(true);
       const box = new t.Box3().setFromObject(model);
@@ -5500,8 +4996,8 @@ function applySheepModel(sheep) {
       model.updateMatrixWorld(true);
       let box = new t.Box3().setFromObject(model);
       const size = box.getSize(new t.Vector3());
-      const targetHeight = 72 * (sheep.userData.modelScale || 1);
-      model.scale.setScalar(targetHeight / Math.max(size.y, 0.001));
+      const targetHeight = town.sheepHeight(sheep.userData.modelScale ?? .77);
+      model.scale.setScalar(targetHeight / (sheep.scale.y * Math.max(size.y, 0.001)));
       model.updateMatrixWorld(true);
       box = new t.Box3().setFromObject(model);
       const center = box.getCenter(new t.Vector3());
@@ -5701,7 +5197,7 @@ function createSouthGateGuard() {
     chaseActivated: false,
     runPhase: 0,
     speed: 126,
-    hitRadius: 42,
+    hitRadius: 21,
     importedModel: null,
     importedModelBaseY: 0,
     isSouthGateGuard: true,
@@ -5710,8 +5206,8 @@ function createSouthGateGuard() {
     facingOffset: 0,
     chasePose: 0,
     // Larger than David, but small enough to negotiate the broad city lanes.
-    collisionRadius: 34,
-    bodyHeight: 168,
+    collisionRadius: 20,
+    bodyHeight: town.human.guard,
     maxStepUp: 13,
     maxDrop: 16,
     maxSlope: 0.72,
@@ -5745,9 +5241,9 @@ function createSouthGateGuard() {
       model.updateMatrixWorld(true);
       let box = new t.Box3().setFromObject(model);
       const size = box.getSize(new t.Vector3());
-      // Slightly smaller than the previous guard while remaining clearly
-      // taller than David.
-      model.scale.setScalar(176 / Math.max(size.y, 0.001));
+      // The spear tip projects above the helmet. Head-to-sole span in
+      // south_gate_guard.glb is 152.4 / 176 of the overall mesh bounds.
+      model.scale.setScalar(town.human.guard / (Math.max(size.y,.001)*152.4/176));
       model.updateMatrixWorld(true);
       box = new t.Box3().setFromObject(model);
       const center = box.getCenter(new t.Vector3());
@@ -6225,7 +5721,7 @@ function updateSouthGateGuard(delta) {
       }
       if (guard.userData.searchFor <= 0) beginGuardReturn(guard);
     }
-  } else if (guard.userData.alerted && distance > 70) {
+  } else if (guard.userData.alerted && distance > 46) {
     const step = Math.min(distance - 62, guard.userData.speed * delta);
     if (tryMoveGuard(guard, dx, dz, distance, step)) {
       moving = true;
@@ -6255,7 +5751,7 @@ function updateSouthGateGuard(delta) {
   } else if (
     guard.userData.alerted &&
     !gateWaypointActive &&
-    playerDistance <= 70 &&
+    playerDistance <= 46 &&
     performance.now() >= guard.userData.caughtCooldownUntil
   ) {
     showGuardCaught();
@@ -6724,8 +6220,7 @@ function applyBanditModel(enemy) {
       model.updateMatrixWorld(true);
       let box = new t.Box3().setFromObject(model);
       const size = box.getSize(new t.Vector3());
-      // Keep bandits larger than both David and the Kohen.
-      const scale = 190 / Math.max(size.y, 0.001);
+      const scale = town.human.bandit / (enemy.scale.y * Math.max(size.y, .001));
       model.scale.setScalar(scale);
       model.updateMatrixWorld(true);
       box = new t.Box3().setFromObject(model);
@@ -6768,13 +6263,11 @@ function applyImportedPredatorModel(enemy, type) {
   const config = {
     fox: {
       load: loadFoxModel,
-      targetLength: 138,
       rotationY: IMPORTED_ANIMAL_FACING_Y.fox,
       rotationX: 0,
     },
     wolf: {
       load: loadWolfModel,
-      targetLength: 122,
       rotationY: IMPORTED_ANIMAL_FACING_Y.wolf,
       rotationX: 0,
     },
@@ -6789,8 +6282,7 @@ function applyImportedPredatorModel(enemy, type) {
       model.updateMatrixWorld(true);
       const initialBox = new t.Box3().setFromObject(model);
       const initialSize = initialBox.getSize(new t.Vector3());
-      const horizontalLength = Math.max(initialSize.x, initialSize.z, 0.001);
-      const scale = config.targetLength / horizontalLength;
+      const scale = town.predatorHeight(type) / (enemy.scale.y * Math.max(initialSize.y,.001));
       model.scale.setScalar(scale);
       model.rotation.x = config.rotationX || 0;
       model.rotation.y = config.rotationY;
@@ -6808,6 +6300,21 @@ function applyImportedPredatorModel(enemy, type) {
       enemy.userData.animalRig = createRiggedAnimalAnimation(model, type);
     })
     .catch(() => fallbackChildren.forEach((child) => { child.visible = true; }));
+}
+function projectileTouchesActor(from,p,actor){
+  const kind=actor.userData.type,base=actor.position;
+  const h=kind==="bandit"?town.human.bandit:town.shoulders[kind];
+  const r=kind==="bandit"?15:h*.56;
+  // A stone can cross a small model in a single frame. Test the full
+  // flight segment against the vertical axis of the scaled body capsule.
+  const dx=p.x-from.x,dy=p.y-from.y,dz=p.z-from.z;
+  const x=base.x-from.x,z=base.z-from.z;
+  const low=base.y+r-from.y,high=base.y+h-r*.55-from.y;
+  const flat=dx*dx+dz*dz,dot=x*dx+z*dz;
+  const at=t.MathUtils.clamp(dot/(flat||1),0,1);
+  const y=t.MathUtils.clamp(at*dy,low,high);
+  const u=t.MathUtils.clamp((dot+dy*y)/(flat+dy*dy||1),0,1);
+  return Math.hypot(x-dx*u,z-dz*u,y-dy*u)<r+4;
 }
 function Pe(o = "lion") {
   const n = new t.Group(),
@@ -6951,9 +6458,9 @@ function isInsideTempleCourt(x, z, margin = 0) {
 function protectedQuarter(x,z){
   return z<=65 || isInsideTempleCourt(x,z,12);
 }
-function isBanditStreetPointClear(x, z, clearance = 34) {
+function isBanditStreetPointClear(x, z, clearance = 20) {
   if (!Yt(x, z, -74) || protectedQuarter(x,z)) return false;
-  if (jt({ x, z }, clearance)) return false;
+  if (jt({ x, z, y:te(x,z)+pt }, clearance)) return false;
   const ground = te(x, z);
   // Reject rooftops, walls and abrupt ledges even when their visual mesh does
   // not have a sufficiently broad collision box at the sampled point.
@@ -7172,8 +6679,8 @@ function createKohen(zone) {
   kohen.position.set(startX, te(startX, startZ), startZ);
   kohen.userData = {
     isKohen: true, zone,
-    bodyHeight: 106,
-    collisionRadius: 20,
+    bodyHeight: town.human.kohen,
+    collisionRadius: 15,
     maxStepUp: 10,
     maxDrop: 12,
     maxSlope: 0.62,
@@ -7210,7 +6717,7 @@ function createKohen(zone) {
     let box = new t.Box3().setFromObject(model);
     const size = box.getSize(new t.Vector3());
     // Match the intended human scale: only a little taller than David.
-    model.scale.setScalar(106 / Math.max(size.y, 0.001));
+    model.scale.setScalar(town.human.kohen / Math.max(size.y, 0.001));
     model.updateMatrixWorld(true);
     box = new t.Box3().setFromObject(model);
     const center = box.getCenter(new t.Vector3());
@@ -7404,7 +6911,7 @@ function loadCityGirl1Model() {
 // Residents walk on the connected ground inside the actual 132-sided wall.
 // Gate openings are traversable by David, but still bound the roaming area.
 const CITIZEN_CELL = 16;
-const CITIZEN_CLEARANCE = 38;
+const CITIZEN_CLEARANCE = 24;
 let citizenGrid = null;
 function insideCityPerimeter(x, z) {
   const ring = southernJerusalemUpgrade.perimeter;
@@ -7422,15 +6929,15 @@ function citizenGroundClear(x, z, margin = 0) {
   if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
   // Ground structures always block, even on a slope where the ground could
   // lie below a model's foundation. Leave clear headroom below suspended stone.
-  const r = CITIZEN_CLEARANCE + margin;
+  const r = CITIZEN_CLEARANCE + margin, head = te(x,z)+town.human.man+4;
   for (let cx = Math.floor((x-r)/COLLISION_CELL_SIZE); cx <= Math.floor((x+r)/COLLISION_CELL_SIZE); cx++)
     for (let cz = Math.floor((z-r)/COLLISION_CELL_SIZE); cz <= Math.floor((z+r)/COLLISION_CELL_SIZE); cz++) {
       const bucket = collisionGrid.get(collisionCellKey(cx, cz));
       if (!bucket) continue;
       for (const solid of bucket)
         if (solid.type !== "lintel" && solid.type !== "rampart" &&
-            colliderBlocksHorizontal(solid,x,z,r) &&
-            (solid.type !== "stairs" || solid.yMin < te(x,z)+120)) return false;
+            solid.yMin<head &&
+            colliderBlocksHorizontal(solid,x,z,r)) return false;
     }
   return true;
 }
@@ -7444,8 +6951,9 @@ function citizenSegmentClear(from, to) {
     const next = te(x, z);
     // Small seams at joins in the curved temple approach are walkable even
     // when a short animation tick straddles the seam.
+    const onStairs=x>=319 && x<=391 && z>=1355 && z<=1565;
     if (!citizenGroundClear(x, z) ||
-        Math.abs(y - next) > Math.max(3, 0.7 * distance / count)) return false;
+        Math.abs(y - next) > Math.max(onStairs?5.2:3, 0.7 * distance / count)) return false;
     y = next;
   }
   return true;
@@ -7752,12 +7260,11 @@ function animateCityCitizen(citizen, moving, fleeing, delta, visible) {
   }
 }
 const cityCitizenProfiles = {
-  boy1: { name: "JerusalemBiblicalBoy1", height: 106, radius: 20, walkSpeed: 32, fleeSpeed: 108 },
-  boy2: { name: "JerusalemBiblicalBoy2", height: 92, radius: 16, walkSpeed: 34, fleeSpeed: 112 },
-  // David's imported mesh is fitted to 164 local units, then the complete
-  // playable group is scaled to 0.54. Match the real world-space height.
-  girl1: { name: "JerusalemBiblicalGirl1", height: 88.56, radius: 16, walkSpeed: 31, fleeSpeed: 106 },
-  girl2: { name: "JerusalemBiblicalGirl2", height: 106, radius: 20, walkSpeed: 33, fleeSpeed: 110 },
+  boy1: { name: "JerusalemBiblicalBoy1", height: town.human.man, radius: 14, walkSpeed: 32, fleeSpeed: 108 },
+  boy2: { name: "JerusalemBiblicalBoy2", height: town.human.osher, radius: 12, walkSpeed: 34, fleeSpeed: 112 },
+  // Brown dress (Hila) and blue dress share the same adult height.
+  girl1: { name: "JerusalemBiblicalGirl1", height: town.human.woman, radius: 14, walkSpeed: 31, fleeSpeed: 106 },
+  girl2: { name: "JerusalemBiblicalGirl2", height: town.human.woman, radius: 14, walkSpeed: 33, fleeSpeed: 110 },
 };
 // Guard waypoints only. Residents use the connected ground grid.
 const CITY_CITIZEN_MAIN_LOOP = [
@@ -7810,7 +7317,7 @@ function addCityCitizen(kind, index, template) {
   citizen.userData = {
     isCityCitizen: true,
     citizenKind: kind,
-    hitRadius: Math.max(25, profile.radius + 9),
+    hitRadius: profile.radius + 5,
     bodyHeight: profile.height,
     collisionRadius: profile.radius,
     walkSpeed: profile.walkSpeed,
@@ -8823,7 +8330,7 @@ function createSheepShop() {
       sheepDisplay.updateMatrixWorld(true);
       let bounds = new t.Box3().setFromObject(sheepDisplay);
       const size = bounds.getSize(new t.Vector3());
-      const displayHeight = 48;
+      const displayHeight = town.sheepHeight(.74);
       const scale = displayHeight / Math.max(size.y, 0.001);
       sheepDisplay.scale.setScalar(scale);
       sheepDisplay.updateMatrixWorld(true);
@@ -9413,7 +8920,7 @@ function updateSpecialSlingAttack(delta, now) {
       chargingCamera,
       fadeIn,
     );
-    r.lookAt(player.position.clone().add(new t.Vector3(0, 73, 0)));
+    r.lookAt(player.position.clone().add(new t.Vector3(0, 23, 0)));
     const chargingFov = t.MathUtils.lerp(49, 36, chargeZoom);
     r.fov = t.MathUtils.lerp(
       specialSlingAttack.previousFov,
@@ -10982,7 +10489,7 @@ function _e(o, n) {
         const r = Math.atan2(c.x, c.z);
         if (IS_MOBILE_DEVICE) mobileInput.desiredWorldHeading = r;
         const moveSpeed =
-            (running ? 310 : 145) *
+            (running ? 240 : 98) *
             (G ? 0.55 : 1) *
             Math.max(0.18, movementMagnitude),
           moveStep = c.clone().multiplyScalar(moveSpeed * e);
@@ -11090,7 +10597,7 @@ function _e(o, n) {
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
-      h.position.y = t.MathUtils.lerp(h.position.y, o.userData.grounded ? 0 : 5,
+      h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (o.userData.grounded ? 0 : 5),
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
@@ -11127,14 +10634,14 @@ function _e(o, n) {
           : mobileFocusedAim
             ? 154
             : IS_MOBILE_DEVICE
-              ? 340
+              ? 245
               : d.distance,
         u = G && !IS_MOBILE_DEVICE
           ? 78
           : mobileFocusedAim
             ? 116
             : IS_MOBILE_DEVICE
-              ? 340
+              ? 245
               : d.height,
         m = G && !IS_MOBILE_DEVICE
           ? 43
@@ -11151,14 +10658,14 @@ function _e(o, n) {
       const w = Math.cos(I),
         M = Math.sin(I),
         y = new t.Vector3(Math.sin(B) * w, M, Math.cos(B) * w).normalize(),
-        x = new t.Vector3(o.position.x, o.position.y + 58, o.position.z),
+        x = new t.Vector3(o.position.x, o.position.y + 20, o.position.z),
         g = G && !IS_MOBILE_DEVICE ? i.clone().multiplyScalar(20) : new t.Vector3();
       x.add(g);
       const mobileFollowView = IS_MOBILE_DEVICE,
         v = !mobileFollowView && !G && F[A].firstPerson,
         z = new t.Vector3(
           o.position.x,
-          o.position.y + (v ? 74 : G ? 55 : 68),
+          o.position.y + (v ? 24 : G ? 19 : 21),
           o.position.z,
         ).add(g);
       // Smooth only small vertical footstep changes in third person.
@@ -11193,10 +10700,11 @@ function _e(o, n) {
         // Desktop orbit shares this frame's heading with WASD. Keep the
         // spring for zoom/FOV and mobile follow, never for pointer yaw.
         mobileFollowView ? r.position.lerp(D,f) : r.position.copy(D);
+      if (mobileFollowView && !specialSlingAttack.active) shortenCameraBoom(z,r.position);
       const b = mobileFollowView
         ? new t.Vector3(
             o.position.x + Math.sin(B) * (mobileFocusedAim ? 330 : 150),
-            o.position.y + (mobileFocusedAim ? 76 : 58),
+            o.position.y + (mobileFocusedAim ? 26 : 17),
             o.position.z + Math.cos(B) * (mobileFocusedAim ? 330 : 150),
           )
         : z.clone().addScaledVector(y, 520);
@@ -11708,7 +11216,7 @@ function _e(o, n) {
                     : 720 + 420 * Math.random() + 50 * o;
                 (s = t.x + Math.sin(n) * a), (i = t.z + Math.cos(n) * a);
                 const r = Yt(s, i, -90);
-                if (e && r && isBanditStreetPointClear(s, i, 38)) {
+                if (e && r && isBanditStreetPointClear(s, i, 24)) {
                   foundStreet = true;
                   break;
                 }
@@ -11949,7 +11457,7 @@ function _e(o, n) {
           !n && !o.userData.special)
         )
           for (const t of mt.enemies)
-            if (t.userData.hp > 0 && o.position.distanceTo(t.position) < 35) {
+            if (t.userData.hp > 0 && projectileTouchesActor(previousProjectilePosition,o.position,t)) {
               (t.userData.hp -= o.userData.damage),
                 (o.userData.life = 0),
                 (ut.skill = Math.min(50, ut.skill + 1)),
@@ -11965,7 +11473,7 @@ function _e(o, n) {
           if (
             guard &&
             o.position.distanceTo(
-              guard.position.clone().add(new t.Vector3(0, 92, 0)),
+              guard.position.clone().add(new t.Vector3(0, guard.userData.bodyHeight*.55, 0)),
             ) < guard.userData.hitRadius
           ) {
             o.userData.life = 0;
@@ -12402,7 +11910,14 @@ function _e(o, n) {
           for (const house of southernJerusalemUpgrade.houses) {
             const marker = i({ x: house.x, z: house.z });
             if (Math.hypot(marker.dx, marker.dz) > W) continue;
-            s.fillRect(marker.x - 1.4, marker.z - 1.4, 2.8, 2.8);
+            const co=Math.cos(house.rotation),si=Math.sin(house.rotation);
+            s.beginPath();
+            for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+              const dx=u*house.width*.5,dz=v*house.depth*.5;
+              const p=i({x:house.x+co*dx+si*dz,z:house.z-si*dx+co*dz});
+              if(u===-1 && v===-1)s.moveTo(p.x,p.z);else s.lineTo(p.x,p.z);
+            }
+            s.closePath();s.fill();
           }
         }
         const n = [
@@ -12489,7 +12004,7 @@ function Je(e, o, n) {
     const a = s / 10,
       i = e.x + t.MathUtils.lerp(o[0], n[0], a),
       r = e.z + t.MathUtils.lerp(o[1], n[1], a);
-    if (jt(new t.Vector3(i, te(i, r) + 4, r), 8) || he(i, r) > 0.72) return !1;
+    if (jt(new t.Vector3(i, te(i, r) + pt, r), playerRadius) || he(i, r) > 0.72) return !1;
   }
   return !0;
 }
