@@ -177,14 +177,14 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
     front(wood,0,doorH/2,0,wide,doorH,3,cedar);
     for(let k=-2;k<=2;k++)front(wood,k*wide/5,doorH/2,1.65,wide/5-.7,doorH,1,0x895536);
     for(const sign of [-1,1]){
-      front(lime,sign*(wide/2+3),doorH/2,1,6,doorH+1,6,0xdabf99);
+      front(lime,sign*(wide/2+3),doorH/2,3,6,doorH+1,10,0xdabf99);
       front(wood,0,doorH/2+sign*24,2.5,wide,4,2,0x53311d);
     }
     // Looking in from the lane, +local X is the right jamb. The upper
     // end leans into the opening and toward the interior (-local Z).
-    front(wood,wide/2+1,doorH*2/3+3,4,1.9,6.6,1.6,0x482714);
+    front(wood,wide/2+1,doorH*2/3+3,8.4,1.9,6.6,1.6,0x482714);
     wood.at(-1).mezuzah=true;
-    front(lime,0,doorH+4,1,wide+17,8,7,0xe3cfab);
+    front(lime,0,doorH+4,4,wide+17,8,13,0xe3cfab);
     if(H>175)blocks(lime,x,y+109,z,w+4,6,d+4,a,0xd4b994);
     // Gaps in the parapets are deliberate access points for roof traversals.
     for(const axis of [0,1])for(const sign of [-1,1]){

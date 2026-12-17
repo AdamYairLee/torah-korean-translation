@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <title>Protect the Flock · v3.0.1</title>
+    <title>Protect the Flock · v3.1.0</title>
     <meta
       name="description"
       content="A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness."
@@ -18,10 +18,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Protect the Flock" />
-    <link rel="manifest" href="manifest.webmanifest?v=3.0.1" />
+    <link rel="manifest" href="manifest.webmanifest?v=3.1.0" />
     <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-    <link rel="stylesheet" href="game.css?v=3.0.1" />
+    <link rel="stylesheet" href="game.css?v=3.1.0" />
   </head>
   <body>
     <div id="languageGate" class="overlay language-gate">
@@ -60,7 +60,7 @@
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양떼를 지켜라</h1>
-          <p class="alpha-badge">v3.0.1</p>
+          <p class="alpha-badge">v3.1.0</p>
           <p class="subtitle">고대 예루샬라임과 유대 광야의 3D 양치기 모험</p>
           <p class="alpha-note">
             <span>양 떼를 이끌고 물과 안전한 야영지를 찾으십시오.</span><br /><span>야생 동물과 성 안의 위험으로부터 양 떼를 지키십시오.</span>
@@ -118,7 +118,8 @@
               <span>체력</span>
               <div><i id="hpBar"></i></div>
             </div>
-            <div id="stoneCount">돌 15</div>
+            <div class="stoneStack"><div id="stoneCount">돌 15</div>
+            <div id="slingMeter"><span>필살기</span><div dir="ltr"><i></i><i></i><i></i><i></i><i></i></div></div></div>
             <div id="respect">존중 0</div>
             <div id="money">0 셰켈</div>
           </div>
@@ -130,7 +131,7 @@
               role="img"
               aria-label="회전식 돌팔매"
             ></div>
-            <small>Tab · Q</small>
+            <small>Q · E</small>
           </div>
         </div>
         <div id="minimapScroll" role="img" aria-label="두루마리 형태의 미니맵">
@@ -164,7 +165,7 @@
         <div id="notice"></div>
       </div>
       <div id="beltPreview" class="hidden" aria-hidden="true"><img src="assets/ui/weapon-sling.svg" alt=""><img src="assets/ui/weapon-staff.svg" alt=""><img src="assets/ui/market-water-v25.svg" alt=""><img src="assets/ui/market-care-v25.svg" alt=""><img src="assets/ui/market-food-v25.svg" alt=""></div>
-      <button id="sheepPrompt" class="hidden" type="button"><kbd dir="ltr">E</kbd><span>양 구매 · 100셰켈</span></button>
+      <button id="sheepPrompt" class="hidden" type="button"><kbd dir="ltr">F</kbd><span>양 구매 · 100셰켈</span></button>
       <button id="marketPrompt" class="hidden"><kbd>F · </kbd><span>남문 상점</span></button>
       <div id="marketPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="marketTitle">
         <div class="scrollFrame"><div class="marketScroll">
@@ -302,10 +303,10 @@
             <p><strong>Z</strong><span>양 호출</span></p>
             <p><strong>우클릭</strong><span>조준</span></p>
             <p><strong>좌클릭</strong><span>발사</span></p>
-            <p><strong>E</strong><span>돌 줍기 · 양 구매</span></p>
-            <p><strong>Tab</strong><span>장비와 물품 왼쪽 전환</span></p>
-            <p><strong>Q</strong><span>장비와 물품 오른쪽 전환</span></p>
-            <p><strong>F</strong><span>남문 상점 열기</span></p>
+            <p><strong>R</strong><span>돌 줍기</span></p>
+            <p><strong>Q</strong><span>장비와 물품 왼쪽 전환</span></p>
+            <p><strong>E</strong><span>장비와 물품 오른쪽 전환</span></p>
+            <p><strong>F</strong><span>상점 열기 · 양 구매 · 양 타기와 내리기</span></p>
             <p><strong>Ctrl / 좌클릭</strong><span>물품 사용</span></p>
             <p><strong>Enter</strong><span>치트 콘솔</span></p>
             <p><strong>Esc</strong><span>메뉴</span></p>
@@ -340,9 +341,9 @@
       <span id="loadingPercent">0%</span>
       <p id="loadingStatus" class="loading-status">게임을 준비하고 있습니다…</p>
     </div>
-    <script src="i18n.js?v=3.0.1"></script>
+    <script src="i18n.js?v=3.1.0"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
-    <script src="install-pwa.js?v=3.0.1" defer></script>
-    <script type="module" src="game.js?v=3.0.1"></script>
+    <script src="install-pwa.js?v=3.1.0" defer></script>
+    <script type="module" src="game.js?v=3.1.0"></script>
   </body>
 </html>

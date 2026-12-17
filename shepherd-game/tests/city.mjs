@@ -16,7 +16,7 @@ function part(start, end) {
 const setup = [
   "const {town,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
   "const datePalmModelTemplate={},getBakedInstancingSource=()=>({geometry:new t.CylinderGeometry(.2,.2,.9,8).translate(0,.45,0),material:new t.MeshLambertMaterial()});",
-  'let dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
+  'let mount=null,rest=null,dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
   'const addPurchasedFirstTemple=()=>true, cloneSkinnedModel=model=>model.clone();',
   part("const southernJerusalemUpgrade =", "function Dt("),
@@ -913,7 +913,35 @@ console.log(side,attempts,"early and late turns passed");
 
 run(`
 const actor=mt.player=new t.Group();
-for(const [x,w] of [[161,-60],[-153,-65],[-220,-15]]) {
+// The stations at z=-60 and -65 are now under the hall stair. The square
+// in front remains open, and each tread is both a floor and a solid side.
+for(const [x,w] of [[161,-60],[-153,-65]]){
+  assert(jt({x,z:w,y:te(x,w)+pt},17));
+  assert(protectedQuarter(x,w) && !isBanditStreetPointClear(x,w));
+}
+for(const [kind,x,edge,run] of [["government",40,-155,125],["palace",-45,-827.5,81]]){
+  const top=z.find(q=>q.type===kind).yMax;
+  for(const fps of [24,30,60,120]){
+    const p=actor.position;
+    actor.userData={grounded:true};
+    p.set(x,te(x,edge+run+8)+pt,edge+run+8);
+    for(const dir of [-1,1]){
+      const end=dir<0?edge-9:edge+run+8;
+      for(let j=0;j<fps*3 && Math.abs(end-p.z)>.01;j++){
+        movePlayerWithSweptCollision(actor,{x:0,z:dir*Math.min(155/fps,Math.abs(end-p.z))});
+        updatePlayerHeight(actor,1/fps,false);
+        assert(!jt(p,playerRadius),kind+" inside stair");
+      }
+      assert(Math.abs(p.z-end)<.01,kind+" blocked on tread");
+      assert(Math.abs(p.y-pt-(dir<0?top:te(x,end)))<.01,kind+" floor");
+    }
+  }
+}
+for(let x=-190;x<=100;x+=5){
+  assert(!jt({x,z:-705,y:te(x,-705)+pt},playerRadius));
+}
+console.log("Civic stairs walked in both directions, passage clear");
+for(const [x,w] of [[161,12],[-153,12],[-220,-15]]) {
   const h=te(x,w);
   assert(!jt({x,z:w,y:h+pt},17));
   assert(!npcPositionBlocked(x,w,h,38,[4,30,58]));
@@ -1141,4 +1169,66 @@ for(const hz of [60,90,120,144])for(const fps of [20,30]){
   assert.equal(frames,10*fps);
 }
 console.log("Mobile frame pacing passed at 60/90/120/144 Hz");
+`);
+
+run(`
+${part("function clearCampShapes()", "function updateCampStoneGrounding()")}
+const {createGuide}=systems;
+const updateRiggedAnimalAnimation=()=>{},eo=()=>{};
+mt.guide=createGuide(isSheepBlockedAt);
+mt.goalSite=new t.Group();
+mt.goalSite.userData.groundAnchors=[];
+mt.campStonePlacements=[];
+for(let j=0;j<18;j++){
+  const a=j*Math.PI/9;
+  if(j!==9)mt.campStonePlacements.push({x:326*Math.sin(a),z:240*Math.cos(a),rotation:a});
+}
+mt.goalSite.userData.campProps=[[205,35,260,224,130],[-236,78,122,63,62],[-204,-76,127,71,41]].map(([x,w,W,D,H],j)=>{
+  const obj=new t.Group();
+  obj.userData={campLocalX:x,campLocalZ:w,campYaw:j?Math.PI/2:Math.atan2(-x,-w),footprint:new t.Vector3(W,H,D)};
+  mt.goalSite.add(obj);
+  return obj;
+});
+const hero=mt.player=new t.Group();
+mt.sheep=Array.from({length:30},(_,j)=>{
+  const s=new t.Group();
+  s.userData={phase:j*.73,runPhase:0,legs:[],target:new t.Vector3(),lastPos:new t.Vector3()};
+  return s;
+});
+for(const [x,w,yaw] of [[-1700,-1300,1.31],[2100,1900,-1.34],[-2800,-2580,.46]]){
+  Z.x=x;Z.z=w;
+  const y=te(x,w);
+  hero.position.set(x,y+pt,w);
+  mt.goalSite.position.set(x,y,w);
+  mt.goalSite.rotation.y=yaw;
+  groundFurniture();mt.guide.build();
+  assert.equal(z.filter(q=>q.type==="camp").length,20);
+  for(const prop of mt.goalSite.userData.campProps){
+    const q=prop.getWorldPosition(new t.Vector3());q.y=te(q.x,q.z)+pt;
+    nightWatch.active=true;
+    assert(!canPlayerMoveTo(hero.position,q));
+    nightWatch.active=false;
+  }
+  mt.sheep.forEach((s,j)=>{
+    const angle=j*Math.PI/15,p=campPoint(417*Math.cos(angle),417*Math.sin(angle));
+    s.position.set(p.x,te(p.x,p.z)+1,p.z);
+  });
+  ut.thirst=18;
+  campTick(.05);
+  assert.equal(rest.elapsed,0);
+  for(let j=0;j<460&&rest.elapsed<10;j++){
+    mt.sheep.forEach((s,k)=>{
+      const before=s.position.clone();
+      campWalk(s,k,.05);
+      assert(Math.hypot(before.x-s.position.x,before.z-s.position.z)<6);
+    });
+    campTick(.05);
+  }
+  assert.equal(ut.thirst,100);
+  assert(rest.elapsed>=10 && rest.assigned.size===30);
+  for(const s of mt.sheep)assert(Math.hypot(s.position.x-x,s.position.z-w)<290);
+  const roles=new Set([...rest.assigned.values()].map(a=>a.site.kind));
+  assert(roles.has("hay")&&roles.has("water")&&roles.has("wander"));
+}
+console.log("Camp occupancy, night collisions, water, feeding and roaming passed");
 `);

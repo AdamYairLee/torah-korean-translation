@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.0.1";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.1.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -158,8 +158,8 @@ export function dressPen(shop) {
 export function dressPalace(parent,cx,cz,level,bottom,blocks){
   const {block,put,finish}=builder();
   const ivory=0xecd6aa,cedar=0x65412b,sand=0xcda573;
-  for(let j=-3;j<=3;j++){
-    const x=j*42;
+  for(let j=-2.5;j<=2.5;j++){
+    const x=j*56;
     block(x,20,166,26,10,26,sand);
     put(new T.CylinderGeometry(8.5,10,77,12),ivory,x,62,166);
     block(x,99,166,22,6,22,sand);
@@ -507,6 +507,11 @@ export function springEnclosure(group,collide){
       stone[k%6],Math.cos(a)*r,1,Math.sin(a)*r,a);
   }
   const masonry=finish("Gihon spring fortification");
+  const {position,color}=masonry.geometry.attributes;
+  for(let j=0;j<position.count;j++){
+    const wet=1-T.MathUtils.smoothstep(position.getY(j)+2*Math.sin(position.getX(j)*.13),3,22);
+    color.setXYZ(j,color.getX(j)*(1-.56*wet),color.getY(j)*(1-.44*wet),color.getZ(j)*(1-.27*wet));
+  }
   masonry.castShadow=true;group.add(masonry);
   const shape=new T.CircleGeometry(60,54);
   const pos=shape.attributes.position;

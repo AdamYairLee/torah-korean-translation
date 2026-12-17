@@ -15,7 +15,7 @@ for(const lang of ["he","en","ko"]) {
   const document={addEventListener(){},exitPointerLock(){}};
   vm.runInNewContext(strings,{window:win,document,location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const tr=win.ShepherdI18n.tr;
-  for(const word of ["양 구매 · 100셰켈","양 대기장에 빈자리가 없습니다.","돌 줍기 · 양 구매","양은 최대 30마리까지 살 수 있습니다.","↑ ↓ 선택 · Enter 구매 · Esc 닫기","Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
+  for(const word of ["양 구매 · 100셰켈","양 대기장에 빈자리가 없습니다.","돌 줍기","필살기","양 타기","양에서 내리기","필살기 준비 완료","상점 열기 · 양 구매 · 양 타기와 내리기","양은 최대 30마리까지 살 수 있습니다.","↑ ↓ 선택 · Enter 구매 · Esc 닫기","Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
@@ -38,14 +38,17 @@ for(const lang of ["he","en","ko"]) {
     const resetMobileMovement=()=>{},eo=()=>{},$e=()=>{};
     const setTimeout=()=>0;
     ${part("const wares =", "function triggerCombatFeedback")}
+    let mount=null;
+    const tryBuySheep=()=>false,nearbyMount=()=>null;
+    ${part("function interact()", "function updateInteractionPrompt()")}
     const press=(code,repeat=false)=>beltKey({code,repeat,ctrlKey:code.startsWith("Control"),preventDefault(){}});
     for (const id of ["food","care","water","staff","sling"]) {
-      press("Tab");assert.equal(L,id);press("Tab",true);assert.equal(L,id);
+      press("KeyQ");assert.equal(L,id);press("KeyQ",true);assert.equal(L,id);
     }
-    assert(press("KeyQ"));assert.equal(L,"staff");press("KeyQ",true);assert.equal(L,"staff");press("Tab");assert.equal(L,"sling");assert(!press("KeyR"));
-    press("KeyE");assert(ct && L==="sling");ct=false;
-    press("KeyE",true);assert(!ct);
-    for(let j=0;j<4;j++) press("KeyQ");
+    assert(press("KeyE"));assert.equal(L,"staff");press("KeyE",true);assert.equal(L,"staff");press("KeyQ");assert.equal(L,"sling");assert(!press("Tab"));
+    press("KeyR");assert(ct && L==="sling");ct=false;
+    press("KeyR",true);assert(!ct);
+    for(let j=0;j<4;j++) press("KeyE");
     assert.equal(L,"food");
     mt.player.position.x=490;press("KeyF");assert(!marketOpen);
     mt.player.position.x=90;press("KeyF");assert(marketOpen&&b);
@@ -92,11 +95,12 @@ for(const lang of ["he","en","ko"]) {
   `)(T,assert,tr);
   console.log(lang,"inventory, trade, usage, recovery caps, key cycling, touch actions passed");
 }
-const watch=part('      const phase = Ze(ut.worldTime).name;\n      if (nightWatch.active)', '    })(),\n    mt.updateAtmosphere');
+const watch=part('      const phase = Ze(ut.worldTime).name;\n      campTick(o);', '    })(),\n    mt.updateAtmosphere');
 new Function("t","assert",`
   ${part("const Xe = [","function updateRouteChoice")}
   const Z=new t.Vector3(),nightWatch={camp:Z.clone()},$=1,ut={},o=0.04;
   const sheep={position:Z.clone(),userData:{}},mt={sheep:[sheep],player:{position:Z.clone()}};
+  const campTick=()=>{},rest={assigned:new Map([[sheep,{arrived:true}]])};
   let rewards=[],O=1,et=0;
   const e=()=>null,eo=()=>{},ne=()=>{},Oe=()=>1,Ke=n=>rewards.push(n),releaseNightFlockAtCamp=()=>{};
   function tick(){${watch}}
