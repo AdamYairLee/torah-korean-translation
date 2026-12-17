@@ -1,14 +1,14 @@
-import {flockLevel,streets} from "./soundscape.js?v=2.8.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.8.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall} from "./landscape.js?v=2.8.0";
-import * as geo from "./geography.js?v=2.8.0";
-import { installAtmosphere } from "./atmosphere.js?v=2.8.0";
+import {flockLevel,streets,footstep} from "./soundscape.js?v=2.9.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.9.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=2.9.0";
+import * as geo from "./geography.js?v=2.9.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=2.9.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.8.0";
+import { createDavidModel } from "./davidModel.js?v=2.9.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1832,7 +1832,7 @@ async function runGameStartup(e) {
                       l.push(te(n + a + t, s + i + e));
                   const h = Math.min(...l),
                     d = Math.max(...l) + 10,
-                    p = d - h + 42,
+                    p = d - h + 24,
                     u = new t.Mesh(new t.BoxGeometry(810, p, 510), o[0]);
                   u.position.set(a, h + p / 2 - 6, i),
                     (u.castShadow = !0),
@@ -1841,10 +1841,10 @@ async function runGameStartup(e) {
                   const m = new t.Mesh(new t.BoxGeometry(r, 18, c), o[2]);
                   m.position.set(a, d + 9, i), (m.receiveShadow = !0), e.add(m);
                   const f = [
-                    [-205, -70, 225, 190, 180],
-                    [40, -80, 250, 205, 215],
-                    [220, 55, 170, 150, 175],
-                    [-95, 100, 230, 135, 165],
+                    [-205, -70, 225, 190, 191],
+                    [40, -80, 245, 205, 146],
+                    [257, 77, 170, 150, 167],
+                    [-95, 100, 230, 135, 124],
                   ];
                   for (const [dx, dz, width, depth, height] of f)
                     Ot(n + a + dx, s + i + dz, width + 10, depth + 10, 0, "building", -Infinity, d + 28 + height);
@@ -1862,14 +1862,16 @@ async function runGameStartup(e) {
                   }
                   for (let o = -5; o <= 5; o++) {
                     const n = new t.Mesh(
-                      new t.CylinderGeometry(8, 10, 88, 8),
+                      new t.BoxGeometry(17, 65, 17),
                       ge(14206628),
                     );
-                    n.position.set(a + 48 * o, d + 53, -216.5), e.add(n);
+                    n.position.set(a + 48 * o, d + 50.5, -216.5), e.add(n);
                   }
-                  Ot(n + a, s + i, 810, 510, 0, "government", -Infinity, d + 36);
+                  dressHall(e,a,d,i,f);
+                  Ot(n+a,s-216.5,516,27,0,"building",d+91,d+105);
+                  Ot(n + a, s + i, 810, 510, 0, "government", -Infinity, d + 18);
                   for (let col = -5; col <= 5; col++)
-                    Ot(n + a + 48 * col, s - 216.5, 20, 20, 0, "building", -Infinity, d + 97);
+                    Ot(n + a + 48 * col, s - 216.5, 24, 24, 0, "building", -Infinity, d + 91);
                 })(r, c, o, n),
                 (function (e, o, n, s) {
                   const a = new t.Group(),
@@ -2554,6 +2556,7 @@ async function runGameStartup(e) {
     console.error("예루샬라임 주택·골목 생성 실패:", error);
   }
   buildGateApproaches();
+  plantPalacePalms();
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
@@ -2586,7 +2589,7 @@ async function runGameStartup(e) {
   scheduleDeferredMobileAssetWarmup();
   requestLandscapeMode();
   if (!n) c.domElement.requestPointerLock?.();
-  eo(
+  if(!playerInCity(-70) || mt.player.position.z> -827.5)eo(
     `다비드의 도시 · 성전산 · 키드론 골짜기 · 올리브산
 성문과 골목을 따라 성전산까지 올라갈 수 있습니다.`,
   );
@@ -2604,7 +2607,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.8.0",
+  Wt = "2.9.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2743,7 +2746,7 @@ function courtWarning(){
   if(!panel || performance.now()<(courtWarning.until||0))return;
   courtWarning.until=performance.now()+3250;
   panel.classList.remove("hidden");
-  setTimeout(()=>panel.classList.add("hidden"),1550);
+  setTimeout(()=>panel.classList.add("hidden"),1900);
 }
 function jt(t, e = 18) {
   if (Math.abs(t.x) > 3720 || Math.abs(t.z) > 3720) return !0;
@@ -3466,6 +3469,26 @@ function Qt(t) {
 function $t(e, o) {
   return geo.ground(e, o);
 }
+function plantPalacePalms(){
+  const sites=[];
+  for(const side of [-1,1]){
+    for(const [offset,w] of [[370,-1130],[370,-950],[240,-754]]){
+      const x=-45+side*offset,y=te(x,w);
+      if(jt({x,y:y+pt,z:w},32))continue;
+      sites.push({x,y,z:w});
+      z.push({shape:"circle",x,z:w,r:11,type:"palace-palm",yMin:y-12,yMax:y+136});
+      collisionRevision++;
+    }
+  }
+  if(sites.length)mt.palacePalms=palaceAvenue(i,sites,IS_MOBILE_DEVICE);
+}
+function regionAt(p,inside){
+  if(isInsideTempleCourt(p.x,p.z))return "성전산";
+  if(!inside)return geo.district(p.x,p.z);
+  if(Math.hypot(Math.max(0,Math.abs(p.x+45)-300),Math.max(0,Math.abs(p.z+1010)-182))<115)
+    return "다비드 왕가의 궁전";
+  return p.z> -827.5?"다비드의 도시":"성전산";
+}
 function initializeCourt(n, s) {
   const a = 70,
     i = -2050;
@@ -3956,6 +3979,11 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
   de(e, i + 12, v + 58, s, a, l, r, 34, 36 * Math.sign(s * w + a * M || 1));
 }
 function ue(e, o, n, s, a, i, r, c, l, h = 0) {
+  // This older housing pass runs before landmark registration. Reject the
+  // whole rotated roof footprint here, after consuming the seeded lot draws.
+  const cos=Math.abs(Math.cos(h)),sin=Math.abs(Math.sin(h));
+  const halfX=((s+9)*cos+(a+9)*sin)/2, halfZ=((a+9)*cos+(s+9)*sin)/2;
+  if(Math.abs(o-40)<405+halfX && Math.abs(n+410)<255+halfZ)return;
   const bearing = geo.footing({x:c+o,z:l+n,width:s+8,depth:a+8,rotation:h},te);
   const p = bearing.low - 4,
     u = bearing.high - 3,
@@ -5727,6 +5755,37 @@ function beginGuardReturn(guard) {
   guard.userData.returningHome = true;
   guard.userData.returnStuckFor = 0;
 }
+function caveDepth(p){
+  const c=geo.passage(p.x,p.z);
+  if(!c || p.y-pt>=c.y+100)return 0;
+  return t.MathUtils.smoothstep(p.x-c.mouth,0,72);
+}
+function footSurface(p){
+  if(caveDepth(p)>0)return "cave";
+  if(isInsideTempleCourt(p.x,p.z) && !aboveCityWall(p))return "bare";
+  if(playerInCity() || p.y-pt>te(p.x,p.z)+12)return "stone";
+  const {x,z}=p;
+  const spring=Math.hypot(x-geo.spring.x,z-geo.spring.z);
+  const dx=Math.abs(x-geo.pool.x),dz=Math.abs(z-geo.pool.z);
+  if(spring<=56 || (dx<152 && dz<112))return "water";
+  if(spring<145 || (dx<175 && dz<135))return "stone";
+  if(geo.cropAt(x,z) || pasture(x,z,null,true).grass)return "grass";
+  return he(x,z,34)>.46?"rock":"sand";
+}
+function davidStride(player,x,z,moving,running,dt){
+  const d=player.userData,p=player.position;
+  const travel=Math.hypot(p.x-x,p.z-z);
+  if(!moving || !d.grounded || travel<.001 || travel>310*dt+2){
+    d.stride=0;return;
+  }
+  const quick=running && travel>185*dt;
+  d.stride=(d.stride||0)+travel/(quick?65:51);
+  if(d.stride<1)return;
+  d.stride%=1;
+  const surface=footSurface(p);
+  if(y && v>0)footstep(m,M,surface,quick);
+  if(quick && surface==="sand")mt.kickDust?.(p.x,p.y-pt,p.z);
+}
 function updateDavidEvents(player,delta){
   const d=player.userData,p=player.position;
   const inside=isInsideTempleCourt(p.x,p.z) && !aboveCityWall(p);
@@ -5736,7 +5795,10 @@ function updateDavidEvents(player,delta){
     const verse=e("#courtVerse");
     clearTimeout(updateDavidEvents.timer);
     verse.classList.toggle("hidden",!inside);
-    if(inside)updateDavidEvents.timer=setTimeout(()=>verse.classList.add("hidden"),7800);
+    if(inside){
+      const duration=window.ShepherdI18n?.getLanguage?.()==="he"?11500:9600;
+      updateDavidEvents.timer=setTimeout(()=>verse.classList.add("hidden"),duration);
+    }
   }
   const falling=!d.grounded && d.wallDeparture && d.verticalVelocity< -65 &&
     d.wallDeparture-samplePlayerSurface(p.x,p.z,p.y)-pt>75;
@@ -6318,16 +6380,14 @@ function loadFirstTempleModel() {
             }
             if (material.map) material.map.anisotropy = 1;
             material.needsUpdate = true;
-            // The purchased model's authored metal group contains the laver.
-            // Give it a matte copper finish without adding a glow or reflection pass.
+            // Metal fittings on the eight wheeled stands.
             if (material.name === "TempleGold") {
               material.color.setHex(0xb87333);
               // The optimized primitive still carries the source vertex colours.
               // Disable their multiplication here so the authored laver cannot
               // remain ivory even after the material colour is changed.
               material.vertexColors = false;
-              material.metalness = 0.12;
-              material.roughness = 0.82;
+              polishCopper(material);
               material.needsUpdate = true;
             }
           });
@@ -6382,6 +6442,7 @@ function addPurchasedFirstTemple(
     -sourceCenter.z * modelScale,
   );
   model.name = "PurchasedFirstTempleOptimized";
+  separateBasin(model,courtY);
   // Permanently remove the obsolete procedural temple, wall and basin meshes.
   // Removing them (instead of toggling visibility) prevents the old enclosure
   // from returning after entering/leaving the Temple Mount.
@@ -6541,92 +6602,13 @@ function createMountOfOlivesGrove() {
       mt.olivePositions=zones.flat();
       const grove = new t.Group();
       grove.name = "MountOfOlivesGrove";
-      const dummy = new t.Object3D();
-      const farTrunkGeometry = new t.CylinderGeometry(1, 1.2, 1, 6);
-      const farCanopyGeometry = new t.IcosahedronGeometry(1, 1);
-      const farTrunkMaterial = new t.MeshToonMaterial({
-        color: 0x6c5133,
-      });
-      const farCanopyMaterial = new t.MeshToonMaterial({
-        color: 0x73784d,
-      });
-      for (const zone of zones) {
-        if (!zone.length) continue;
-        const batch = new t.Group();
-        batch.name = "OliveGroveSpatialBatch";
-        const detailedInstances = new t.InstancedMesh(
-          source.geometry,
-          source.material,
-          zone.length,
-        );
-        detailedInstances.castShadow = false;
-        detailedInstances.receiveShadow = true;
-        detailedInstances.frustumCulled = true;
-        const farTrunks = new t.InstancedMesh(
-          farTrunkGeometry,
-          farTrunkMaterial,
-          zone.length,
-        );
-        const farCanopies = new t.InstancedMesh(
-          farCanopyGeometry,
-          farCanopyMaterial,
-          zone.length,
-        );
-        farTrunks.castShadow = false;
-        farTrunks.receiveShadow = true;
-        farCanopies.castShadow = false;
-        farCanopies.receiveShadow = true;
-        let centerX = 0;
-        let centerZ = 0;
-        zone.forEach((tree, index) => {
-          const groundY = te(tree.x, tree.z);
-          centerX += tree.x;
-          centerZ += tree.z;
-          dummy.position.set(tree.x, groundY, tree.z);
-          dummy.rotation.set(0, tree.rotation, 0);
-          dummy.scale.setScalar(tree.scale);
-          dummy.updateMatrix();
-          detailedInstances.setMatrixAt(index, dummy.matrix);
-
-          dummy.position.set(tree.x, groundY + tree.scale * 0.28, tree.z);
-          dummy.rotation.set(0, tree.rotation, 0);
-          dummy.scale.set(
-            tree.scale * 0.065,
-            tree.scale * 0.56,
-            tree.scale * 0.065,
-          );
-          dummy.updateMatrix();
-          farTrunks.setMatrixAt(index, dummy.matrix);
-
-          dummy.position.set(tree.x, groundY + tree.scale * 0.72, tree.z);
-          dummy.rotation.set(0, tree.rotation, 0);
-          dummy.scale.set(
-            tree.scale * 0.38,
-            tree.scale * 0.31,
-            tree.scale * 0.4,
-          );
-          dummy.updateMatrix();
-          farCanopies.setMatrixAt(index, dummy.matrix);
-        });
-        detailedInstances.instanceMatrix.needsUpdate = true;
-        farTrunks.instanceMatrix.needsUpdate = true;
-        farCanopies.instanceMatrix.needsUpdate = true;
-        detailedInstances.computeBoundingSphere();
-        farTrunks.computeBoundingSphere();
-        farCanopies.computeBoundingSphere();
-        const farGroup = new t.Group();
-        farGroup.name = "OliveGroveDistantSilhouette";
-        farGroup.add(farTrunks, farCanopies);
-        // Warm up with the inexpensive silhouette until the first LOD pass.
-        farGroup.visible = true;
-        detailedInstances.visible = false;
-        batch.userData.centerX = centerX / zone.length;
-        batch.userData.centerZ = centerZ / zone.length;
-        batch.userData.detailedInstances = detailedInstances;
-        batch.userData.farGroup = farGroup;
-        batch.add(detailedInstances, farGroup);
-        grove.add(batch);
-      }
+      breeze(source.material,"olive");
+      const distant=new t.MeshLambertMaterial({map:source.material.map,side:t.DoubleSide});
+      breeze(distant,"olive");
+      const levels=[[source.geometry,source.material],
+        [oliveLod(source.geometry,n?13:24),distant],
+        [oliveLod(source.geometry,n?6:8),distant]];
+      for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
       i.add(grove);
       mt.oliveGrove = grove;
       performanceState.nextAdaptiveQualityAt=0;
@@ -10284,15 +10266,25 @@ function updateRouteChoice(now) {
   // with a feature-description notice.
 }
 function updateAdaptiveRendering(now) {
-  if (!c || !mt.player || now < performanceState.nextAdaptiveQualityAt) return;
-  performanceState.nextAdaptiveQualityAt = now + 900;
+  if (!c || !mt.player) return;
   const player = mt.player.position;
+  // Refresh tree distances separately: a sprint can cover 279 units between
+  // the slower resolution and fog checks. Only upload changed instance lists.
+  const consistentlySlow=performanceState.slowFrameFor>1.4 || performanceState.mobileThermalTier>0;
+  if(mt.oliveGrove && now >= (performanceState.nextTreesAt||0)){
+    performanceState.nextTreesAt=now+(n?230:155);
+    const hot=n && performanceState.mobileThermalTier>=2;
+    const near=hot?290:consistentlySlow?340:n?400:425;
+    const mid=hot?740:consistentlySlow?930:n?1090:1310;
+    const far=hot?2750:n?(consistentlySlow?3150:3900):4600;
+    for(const batch of mt.oliveGrove.children)
+      batch.userData.updateTrees(player,near,mid,far);
+  }
+  if (now < performanceState.nextAdaptiveQualityAt) return;
+  performanceState.nextAdaptiveQualityAt = now + 900;
   const onOliveMount = player.x > 1050 && player.x < 3300;
   const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;
-  const consistentlySlow =
-    performanceState.slowFrameFor > 1.4 ||
-    performanceState.mobileThermalTier > 0;
   const targetRatio = targetPixelRatio(consistentlySlow, onOliveMount, insideCity);
   if (Math.abs(targetRatio - performanceState.currentPixelRatio) > 0.01) {
     performanceState.currentPixelRatio = targetRatio;
@@ -10370,42 +10362,8 @@ function updateAdaptiveRendering(now) {
     mt.campStoneNear.visible = performanceState.campStoneNear;
     mt.campStoneFar.visible = !performanceState.campStoneNear;
   }
-  // Nearby olive batches retain the optimized authored tree. Distant batches
-  // switch to a tiny two-draw silhouette and are softened by fog, so the grove
-  // remains visible from Jerusalem without submitting every detailed leaf.
-  if (mt.oliveGrove) {
-    mt.oliveGrove.children.forEach((batch) => {
-      const detailed = batch.userData?.detailedInstances;
-      const farGroup = batch.userData?.farGroup;
-      if (!detailed || !farGroup) {
-        batch.visible = true;
-        return;
-      }
-      const dx = player.x - (batch.userData.centerX || 0);
-      const dz = player.z - (batch.userData.centerZ || 0);
-      const distanceSq = dx * dx + dz * dz;
-      const nearRange = !n ? (consistentlySlow ? 485 : 640) :
-        performanceState.mobileThermalTier >= 2
-          ? 450
-          : consistentlySlow
-            ? 555
-            : onOliveMount
-              ? 790
-              : 680;
-      const farRange = !n ? 4600 :
-        performanceState.mobileThermalTier >= 2
-          ? 2750
-          : consistentlySlow
-            ? 3150
-            : 3900;
-      const enterDistance = nearRange + (detailed.visible ? 90 : 0);
-      const showDetailed = distanceSq < enterDistance * enterDistance;
-      const showFar = !showDetailed && distanceSq < farRange * farRange;
-      detailed.visible = showDetailed;
-      farGroup.visible = showFar;
-      batch.visible = showDetailed || showFar;
-    });
-  }
+  if(mt.palacePalms)
+    mt.palacePalms.visible=(player.x+45)**2+(player.z+1010)**2<(n?1900:3400)**2;
   if (mt.datePalmGrove) {
     mt.datePalmGrove.children.forEach((batch) => {
       batch.frustumCulled = true;
@@ -10481,6 +10439,7 @@ function Ye(e, o, n) {
   return new t.Color(e).lerp(new t.Color(o), n);
 }
 function _e(o, n) {
+  windTime.value=n;
   const frameNow = n * 1000;
   const frameMs = Math.min(
     80,
@@ -10654,7 +10613,9 @@ function _e(o, n) {
             0.88 +
             0.12 * Math.sin(15 * n + t.userData.phase) +
             0.06 * Math.sin(31 * n),
-          o = Math.max(0.78*evening, z);
+          shelter=caveDepth(mt.player.position),
+          o = Math.max(0.78*evening,z,shelter)*(1+1.18*shelter);
+        mt.handLight.distance=510-170*shelter;
         t.userData.glow.getWorldPosition(mt.handLight.position);
         mt.handLight.intensity=490*o*e;
         (t.userData.glow.intensity = 490 * o * e),
@@ -10787,9 +10748,7 @@ function _e(o, n) {
       const o = playerInCity(-70),
         n = e("#jerusalemLandmark");
       n && n.classList.toggle("show", o),
-        Qt(isInsideTempleCourt(t.x,t.z) ? "성전산" :
-          o && Math.hypot(Math.max(0,Math.abs(t.x+45)-300),Math.max(0,Math.abs(t.z+1010)-182))<115
-            ? "다비드 왕가의 궁전" : o ? "다비드의 도시" : geo.district(t.x,t.z));
+        Qt(regionAt(t,o));
     })(),
     (function () {
       const e = mt.player;
@@ -10912,7 +10871,8 @@ function _e(o, n) {
         movementYaw = IS_MOBILE_DEVICE && mobileInput.active ? mobileInput.movementYaw : B,
         a = new t.Vector3(Math.sin(movementYaw), 0, Math.cos(movementYaw)).normalize(),
         i = new t.Vector3(-Math.cos(movementYaw), 0, Math.sin(movementYaw)).normalize(),
-        c = (o.position.clone(), new t.Vector3());
+        startX=o.position.x,startZ=o.position.z,
+        c = new t.Vector3();
       const running = !!K.Space || mobileInput.running;
       const movementMagnitude = mobileInput.active
         ? t.MathUtils.clamp(Math.hypot(forwardInput, strafeInput), 0, 1)
@@ -11040,6 +11000,7 @@ function _e(o, n) {
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       updatePlayerHeight(o, e, !specialSlingAttack.active && N);
       updateDavidEvents(o,e);
+      davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.grounded ? 0 : 5,
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
