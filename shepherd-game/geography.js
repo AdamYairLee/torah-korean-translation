@@ -43,7 +43,20 @@ export function district(x,z) {
   return "예루샬라임 주변 광야";
 }
 // The Silwan slope is on the eastern bank, looking west over the valley.
-export const caves=[{x:1780,z:1300,y:70},{x:1570,z:1930,y:2},{x:1430,z:2520,y:-32}];
+// Snap each opening to the terrain grid so the tunnel shares its lip
+// vertices with the hill. West is the open side.
+const unit=2*HALF/CELLS;
+export const caves=[[56,41,70],[50,61,2],[45,80,-32]].map(([i,j,y])=>({
+  x:i*unit,z:j*unit,y,mouth:(i-3)*unit,lip:(i-2)*unit,r:3*unit,
+  col:i-3+CELLS/2,row:j+CELLS/2,depth:7*unit,
+}));
+export function passage(x,z) {
+  if(x<1250 || x>1950 || z<1170 || z>2650) return;
+  return caves.find(c=>x>=c.mouth && x<=c.mouth+c.depth && abs(z-c.z)<=c.r);
+}
+export function cutCell(i,j){
+  return caves.some(c=>i===c.col && j>=c.row-3 && j<c.row+3);
+}
 export function nearCave(x,z,pad=0) {
   return caves.some(c=>abs(x-c.x)<181+pad && abs(z-c.z)<163+pad);
 }
@@ -108,9 +121,13 @@ function elevation(x,z) {
   // Level the trading area, gate landing and pen without flattening the ravine.
   y=mix(29,y,s(Math.hypot(Math.max(0,abs(x-40)-290),Math.max(0,abs(z-2990)-242)),20,260));
   for(const cave of caves) {
-    const dx=x-cave.x;
-    const margin=Math.hypot(Math.max(0,abs(dx)-138),Math.max(0,abs(z-cave.z)-107));
-    y=mix(cave.y,y,s(margin,20,203));
+    const dx=x-cave.mouth, dz=abs(z-cave.z);
+    if(dx< -280 || dx>590 || dz>410)continue;
+    const ledge=s(dx,0,unit);
+    const crest=cave.y+146+17*s(dx,unit,260)+6*sin(z*.035+dx*.021);
+    const rock=mix(cave.y,crest,ledge);
+    const weight=(1-s(dz,cave.r+16,405))*s(dx,-270,-75)*(1-s(dx,260,585));
+    y=mix(y,rock,weight);
   }
   return y;
 }
@@ -378,15 +395,19 @@ export function tileGround(mesh) {
   const root=mesh.parent,source=mesh.geometry;
   const size=CELLS/4, p=source.attributes.position, v=new T.Vector3();
   for(let row=0;row<CELLS;row+=size) for(let col=0;col<CELLS;col+=size) {
-    const box=new T.Box3(),indices=new Uint16Array(size*size*6);
+    const box=new T.Box3(),indices=[];
     for(let j=0;j<=size;j++) {
       for(let k=0;k<=size;k++) box.expandByPoint(v.fromBufferAttribute(p,(row+j)*stride+col+k));
       const start=((row+j)*CELLS+col)*6;
-      if(j<size) indices.set(source.index.array.subarray(start,start+size*6),j*size*6);
+      if(j<size) for(let k=0;k<size;k++){
+        if(cutCell(col+k,row+j)) continue;
+        const first=start+6*k;
+        for(let h=0;h<6;h++) indices.push(source.index.array[first+h]);
+      }
     }
     const geometry=new T.BufferGeometry();
     for(const [key,value] of Object.entries(source.attributes)) geometry.setAttribute(key,value);
-    geometry.setIndex(new T.BufferAttribute(indices,1));
+    geometry.setIndex(indices);
     geometry.boundingBox=box;
     geometry.boundingSphere=box.getBoundingSphere(new T.Sphere());
     const cell=new T.Mesh(geometry,mesh.material);

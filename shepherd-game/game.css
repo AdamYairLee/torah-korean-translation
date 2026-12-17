@@ -930,3 +930,9 @@ body.mobile-device #marketPrompt kbd,body.mobile-device .marketKeys{display:none
   .marketScroll footer button{padding:6px}
   #marketMessage{min-height:24px;padding-top:2px}
 }
+
+#courtVerse{position:absolute;bottom:clamp(72px,16vh,145px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(79vw,770px);padding:.58em 1.4em;text-align:center;text-wrap:balance;word-break:keep-all;line-height:1.5;color:#fff3d4;text-shadow:0 1px 4px #180e05;font-size:clamp(17px,1.72vw,26px);font-weight:700;background:linear-gradient(90deg,transparent,#221507dc 11%,#211507dc 89%,transparent);pointer-events:none;z-index:14;animation:verseIn .42s ease-out}
+#courtVerse strong{display:block;font-size:.8em;color:#efca83}
+#courtVerse:not(.hidden)~#worldRegionLabel{visibility:hidden}
+#courtWarning div{font-size:clamp(28px,5vw,74px);max-width:86vw;line-height:1.3;text-wrap:balance;-webkit-text-stroke:.06em #fff}
+@keyframes verseIn{from{opacity:0}to{opacity:1}}

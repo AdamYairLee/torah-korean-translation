@@ -170,7 +170,12 @@ function dressBuildings(world,quarter,desktop) {
     world.wallStone.normalScale.setScalar(desktop ? .95 : .67);
     world.wallStone.needsUpdate=true;
   }
+  const stoneRelief=desktop ? relief(wall) : null;
   for(const material of quarter.stoneMaterials||[]) {
+    if(stoneRelief){
+      material.normalMap=stoneRelief;
+      material.normalScale.setScalar(.62);
+    }
     material.map=wall;
     material.needsUpdate=true;
   }
@@ -204,6 +209,27 @@ function dressBuildings(world,quarter,desktop) {
     quarter.proceduralGroup.add(mesh);
     return mesh;
   }
+  // Individual, deeper plinth stones bridge the measured slope beneath
+  // each house. A single instance batch supplies the whole lower quarter.
+  const plinths=[];
+  quarter.houses.forEach((house,j)=>{
+    const {x,z,width,depth,ground,rotation,foundation}=house;
+    const c=Math.cos(rotation),s=Math.sin(rotation);
+    for(const sign of [-1,1])for(const side of [0,1]){
+      const length=side?depth:width;
+      for(let k=0;k<3;k++){
+        const along=length*(k-1)/3;
+        const dx=side?sign*width/2:along,dz=side?along:sign*depth/2;
+        const height=foundation+10+(j+k)%3;
+        dummy.position.set(x+c*dx+s*dz,ground+height/2-foundation,z-s*dx+c*dz);
+        dummy.rotation.set(0,rotation,0);
+        dummy.scale.set(side?3.8:length/3-.65,height,side?length/3-.65:3.8);
+        dummy.updateMatrix();
+        plinths.push([dummy.matrix.clone(),[0x9a805e,0xb3946b,0xab8d67,0xbc9f7a][(j+k+side)%4]]);
+      }
+    }
+  });
+  const base=fixtures(plinths,new T.MeshLambertMaterial());
   const trims=fixtures(details,new T.MeshLambertMaterial());
   const windows=fixtures(panes,new T.MeshBasicMaterial());
   for(const part of quarter.proceduralGroup.children) {
@@ -214,6 +240,7 @@ function dressBuildings(world,quarter,desktop) {
   }
   return (night,p,tier)=>{
     const distance=Math.hypot(p.x,p.z-1300);
+    base.visible=distance<(tier>0?2200:3250);
     trims.visible=distance<(tier>0?1550:2250);
     windows.visible=trims.visible;
     windows.material.color.setRGB(0.052+night,0.062+night*0.77,0.088+night*0.48);
