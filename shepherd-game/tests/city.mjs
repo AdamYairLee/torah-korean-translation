@@ -49,36 +49,14 @@ import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
 const systems={town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
-import {footstep} from "../soundscape.js";
-const recorded=[];
-const ctx={
-  state:"running",sampleRate:44100,
-  createBuffer(_,length){
-    const data=new Float32Array(length);
-    return {getChannelData:()=>data};
-  },
-  createBufferSource(){
-    return {playbackRate:{},connect:node=>node,start(){recorded.push(this.buffer.getChannelData(0));}};
-  },
-  createGain:()=>({gain:{},connect:()=>{}})
-};
-for(const surface of ["stone","sand","bare","cave","water","rock","grass"])
-  footstep(ctx,{},surface,false);
-assert.equal(recorded.length,7);
-for(const samples of recorded){
-  assert(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
-  assert(samples.some(x=>Math.abs(x)>.02));
-}
-ctx.state="suspended";footstep(ctx,{},"stone",true);
-assert.equal(recorded.length,7);
-
+assert(!source.includes("footstep("));
+assert(!readFileSync(new URL("../soundscape.js",import.meta.url),"utf8").includes("footstep"));
 run(`
 ${part("function caveDepth(", "function updateDavidEvents(")}
 const {pasture}=systems;
 const hero=mt.player=new t.Group();
 let p=hero.position;
-const y=true,v=1,m={},M={},steps=[];
-const footstep=(_ctx,_master,kind)=>steps.push(kind);
+
 let dust=0;mt.kickDust=()=>dust++;
 for(const [x,w,kind] of [[3100,3100,"sand"],[0,400,"stone"],[560,-1900,"bare"],
   [geo.pool.x,geo.pool.z,"water"],[geo.spring.x,geo.spring.z,"water"],
@@ -94,23 +72,31 @@ for(const c of geo.caves){
 p.set(3100,te(3100,3100)+pt,3100);
 hero.userData.grounded=true;
 for(let j=0;j<20;j++)davidStride(hero,p.x,p.z,true,true,.04);
-assert.equal(steps.length,0);
+assert.equal(dust,0);
 for(let j=0;j<13;j++)davidStride(hero,p.x-5,p.z,true,false,.04);
-assert.equal(dust,0);assert.equal(steps.length,1);
+assert.equal(dust,0);
 hero.userData.grounded=false;
 for(let j=0;j<20;j++)davidStride(hero,p.x-10,p.z,true,true,.04);
-assert.equal(steps.length,1);
+assert.equal(dust,0);
 hero.userData.grounded=true;
 for(let j=0;j<13;j++)davidStride(hero,p.x-10,p.z,true,true,.04);
 assert.equal(dust,2);
 assert.equal(regionAt({x:620,z:-1300},true),"성전산");
 assert.equal(regionAt({x:-45,z:-800},true),"다비드 왕가의 궁전");
 assert.equal(regionAt({x:0,z:-690},true),"다비드의 도시");
-assert.equal(mt.palacePalms.children.reduce((n,m)=>n+m.count,0),6);
+assert.equal(mt.palacePalms.children.reduce((n,m)=>n+m.count,0),14);
 const trunks=z.filter(o=>o.type==="palace-palm");
-assert.equal(trunks.length,6);
+assert.equal(trunks.length,14);
 for(const tree of trunks){
-  const {x,z:w}=tree,h=te(x,w);
+  const {x,z:w}=tree;
+  const slab=z.find(o=>["palace","government"].includes(o.type)&&colliderBlocksHorizontal(o,x,w,0));
+  if(slab){
+    assert.equal(tree.yMin,slab.yMax-2);
+    assert(jt({x,y:slab.yMax+pt,z:w},playerRadius));
+    assert(!z.some(o=>o.type==="building"&&colliderBlocksHorizontal(o,x,w,11)));
+    continue;
+  }
+  const h=te(x,w);
   assert(jt({x,y:h+pt,z:w},18));
   assert(npcPositionBlocked(x,w,h,38,[4,30,58]));
   const q=x+Math.sign(x+45)*52;
@@ -121,7 +107,7 @@ const roof=o=>Math.max(...z.filter(c=>c.type==="building" &&
   colliderBlocksHorizontal(o,c.x,c.z,0)).map(c=>c.yMax));
 assert(roof(hall)-hall.yMax<roof(palace)-palace.yMax);
 assert(roof(hall)<roof(palace));
-console.log("Palms, palace, region, cave depth, footstep surfaces and actual displacement passed");
+console.log("Palms, palace, region, cave depth, silent running dust and actual displacement passed");
 `);
 run(`
 const {createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen}=systems;
@@ -129,7 +115,7 @@ const loadKohenModel=()=>Promise.resolve(new t.Group());
 ${part("function isKohenPatrolPointClear(","function prepareCityCitizenTemplate(")}
 mt.player=new t.Group();
 const pen=mt.sheepShop=new t.Group();
-pen.position.set(230,te(230,3190),3190);
+pen.position.copy(mt.penSite);
 dressPen(pen);
 buildCaves(i,Ot);
 const crops=buildGrain(i,false,ee(42));
@@ -225,9 +211,9 @@ assert(Math.max(...gaps)<300,"Stragglers on distant recall");
 run(`
 mt.player=new t.Group();
 mt.sheepShop=new t.Group();
-mt.sheepShop.position.set(230,te(230,3190)+1,3190);
+mt.sheepShop.position.copy(mt.penSite);
 mt.player.position.copy(mt.sheepShop.position);
-mt.player.position.y+=pt;mt.player.position.z-=100;
+mt.player.position.y+=pt;mt.player.position.z+=100;
 const at={},specialSlingAttack={};
 ut.money=3100;
 const eo=()=>{},$e=()=>{};
@@ -764,7 +750,7 @@ try {
 createSheepPen();
 function createSheepPen() {
   mt.sheepShop=new t.Group();
-  mt.sheepShop.position.set(230,te(230,3190)+1,3190);
+  mt.sheepShop.position.copy(mt.penSite);
 }
 const player=mt.player=new t.Group();
 function walk(x,z) {
@@ -1055,4 +1041,104 @@ for (const type of ["bandit","wolf","lion","fox"]){
  assert(!projectileTouchesActor({x:-36,y,z:45},{x:36,y,z:45},actor));
 }
 console.log("Bridge-to-roof jumps and scaled impact volumes passed");
+`);
+
+run(`
+const {createGuide}=systems;
+const hero=mt.player=new t.Group();
+const wood=southernJerusalemUpgrade.proceduralGroup.getObjectByName("Doors and courtyard furniture");
+const mat=new t.Matrix4(),marks=[];
+for(let k=0;k<wood.count;k++){
+  wood.getMatrixAt(k,mat);
+  const e=mat.elements;
+  if(Math.abs(Math.hypot(e[4],e[5],e[6])-6.6)<.01)marks.push([...e]);
+}
+const homes=southernJerusalemUpgrade.houses;
+assert.equal(marks.length,homes.length);
+for(const [j,h] of homes.entries()){
+  const m=marks[j],c=Math.cos(h.doorDirection),s=Math.sin(h.doorDirection);
+  const u=(m[12]-h.doorX)*c-(m[14]-h.doorZ)*s;
+  const height=["market","craft"].includes(h.district)?80:76;
+  assert(u>18 && m[13]-h.sill>=height*2/3);
+  assert(m[4]*s+m[6]*c<0 && m[5]>6);
+}
+const stall=mt.sheepShop=new t.Group();
+stall.position.copy(mt.penSite);
+stall.rotation.y=Math.PI;
+systems.dressPen(stall);
+stall.updateMatrixWorld(true);
+const ray=new t.Raycaster(new t.Vector3(stall.position.x,stall.position.y+30,stall.position.z+165),
+  new t.Vector3(0,0,-1),0,160);
+assert(!ray.intersectObject(stall,true).length);
+const tower=z.find(c=>c.type==="wall" && c.z===3000 && c.x>0 && c.d===148);
+assert.equal(tower.z+tower.d/2,stall.position.z-62);
+const {x,z:w}=stall.position;
+for(const side of [-60,0,60]){
+  hero.position.set(x+side,te(x+side,w+190)+pt,w+190);
+  assert(!nearSheepPen());
+  hero.userData={grounded:true};
+  for(let j=0;j<35;j++){
+    movePlayerWithSweptCollision(hero,{x:0,z:-4});
+    updatePlayerHeight(hero,1/60,false);
+    assert(Math.abs(hero.position.z-w-190+(j+1)*4)<.001);
+  }
+  assert(nearSheepPen());
+}
+for(const [dx,dz] of [[0,-100],[120,80],[-120,80],[0,180]]){
+  hero.position.set(x+dx,te(x+dx,w+dz)+pt,w+dz);
+  assert(!nearSheepPen());
+}
+// Solid, impassable rock between the hunter and its target.
+Ot(-2512,-2050,100,380,0,"rock",-Infinity,Infinity);
+mt.huntGuide=createGuide(predatorBlocked);
+mt.huntGuide.build();
+const target=hero.position,enemy=new t.Group();
+enemy.userData={speed:78};
+function put(p,x,w){p.set(x,te(x,w)+pt,w);}
+put(target,-2290,-2050);put(enemy.position,-2760,-2050);
+assert(!mt.huntGuide.clear(enemy.position,target,18));
+let action,detour=0;
+for(let j=0;j<720;j++){
+  action=pursueWildAnimal(enemy,hero,1/30,j*1000/30);
+  const p=enemy.position;
+  assert(!mt.huntGuide.closed(p.x,p.z,16));
+  detour=Math.max(detour,Math.abs(p.z+2050));
+  if(action==="attack")break;
+}
+assert.equal(action,"attack");
+assert(detour>190);
+let spawns=0;
+for(const [x,w] of [[3700,3700],[3700,-3700],[-3700,3700],[-3700,-3700],
+  [0,3300],[-1080,120],[2000,200],[-2300,-300]]){
+  put(target,x,w);
+  for(let j=0;j<12;j++){
+    const spawn=wildSpawn(target,j%3);
+    if(!spawn)continue;
+    spawns++;
+    const {p,path}=spawn;
+    assert(Math.abs(p.x)<=3688 && Math.abs(p.z)<=3688);
+    assert(!insideCityPerimeter(p.x,p.z) && !mt.huntGuide.closed(p.x,p.z,31));
+    let from=p;
+    for(const to of path){
+      assert(mt.huntGuide.clear(from,to,17));
+      from=to;
+    }
+    assert.equal(from.x,x);assert.equal(from.z,w);
+  }
+}
+assert(spawns>=72,spawns);
+put(target,0,0);assert.equal(wildSpawn(target,0),null);
+put(enemy.position,-2512,-2050);
+for(let j=0;j<65;j++)action=pursueWildAnimal(enemy,hero,1/30,30000+j*34);
+assert.equal(action,"retire");
+console.log("South gate open approaches, detour, retirement and verified wild spawns",spawns);
+`);
+run(`
+${part("function frameDue(", "function Qe(")}
+for(const hz of [60,90,120,144])for(const fps of [20,30]){
+  const clock={};let frames=0;
+  for(let j=0;j<hz*10;j++)if(frameDue(clock,j*1000/hz,1000/fps))frames++;
+  assert.equal(frames,10*fps);
+}
+console.log("Mobile frame pacing passed at 60/90/120/144 Hz");
 `);

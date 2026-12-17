@@ -238,6 +238,44 @@ export function createDavidModel({
       elbow.quaternion.slerp(posed[start+1][1],1-blend);
     }
   };
+  // Keep the takeoff foot planted in the animation cycle. Resolve a
+  // two-sided jump in player space, independent of imported bone axes.
+  const v0=new T.Vector3(),v1=new T.Vector3(),basis=new T.Quaternion();
+  const parentInverse=new T.Quaternion(),adjust=new T.Quaternion();
+  player.userData.poseJump=(velocity,airTime,landing=0)=>{
+    const lift=T.MathUtils.smoothstep(airTime,0,.12);
+    const tuck=1-T.MathUtils.smoothstep(-velocity,15,230);
+    const amount=landing || lift;
+    if(!amount)return;
+    player.getWorldQuaternion(basis);
+    function aim(joint,end,x,y,z){
+      if(!joint || !end)return;
+      const q=joint.quaternion;
+      posed.push([joint,q.clone()]);
+      joint.parent.getWorldQuaternion(parentInverse).invert();
+      joint.getWorldPosition(v0);
+      end.getWorldPosition(v1).sub(v0).normalize().applyQuaternion(parentInverse);
+      v0.set(x,y,z).normalize().applyQuaternion(basis).applyQuaternion(parentInverse);
+      q.premultiply(adjust.setFromUnitVectors(v1,v0)).slerp(posed.at(-1)[1],1-amount);
+    }
+    for(const [side,key,limb] of [[1,"L_","left"],[-1,"R_","right"]]){
+      if(!rig){
+        for(const [joint,angle] of [[limbs[limb+"Arm"],side*.8],[limbs[limb+"Leg"],-side*.72]]){
+          posed.push([joint,joint.quaternion.clone()]);
+          joint.rotation.x+=angle*amount*tuck;
+        }
+        continue;
+      }
+      const thigh=rig[key+"Thigh"],calf=rig[key+"Calf"];
+      const arm=rig[key+"Upperarm"],elbow=rig[key+"Forearm"];
+      const front=side>0;
+      aim(thigh,calf,side*.12,-1,landing ? .46 : front ? .22+1.5*tuck : -.12-.24*tuck);
+      aim(calf,rig[key+"Foot"],side*.06,-1,landing?-.46:front?-.21-.48*tuck:-.16-1.4*tuck);
+      aim(arm,elbow,side*(landing ? .62 : .92-.48*tuck),-.72,
+        landing ? .44 : front ? -.75*tuck : .95*tuck);
+      aim(elbow,rig[key+"Hand"],side*.16,landing?-.4:front?-.63:.62*tuck,.84);
+    }
+  };
   player.userData.poseFall=time=>{
     const mix=Math.min(1,time*9);
     const bend=(joint,axis,value)=>{
@@ -689,7 +727,11 @@ export function createDavidModel({
         if (!sourceClip) return null;
         const clip = sourceClip.clone();
         clip.name = `${sourceClip.name}_game`;
+        // Both exports start at 1/24 s. Without shifting every track
+        // the mixer freezes on the first pose once per stride cycle.
+        const offset=Math.min(...clip.tracks.map(track=>track.times[0]));
         for (const track of clip.tracks) {
+          track.shift(-offset);
           const valueSize = track.getValueSize();
           const keyCount = track.times.length;
           if (keyCount < 2) continue;
@@ -703,40 +745,31 @@ export function createDavidModel({
             /(^|\.)Hip\.position$/.test(track.name) &&
             valueSize === 3
           ) {
-            const forward = track.values[1];
+            // Walking and running have different initial root offsets.
+            // Anchor both to the same standing hip before cross-fading.
+            const forward = rig.Hip?.position.y ?? track.values[1];
             for (let key = 0; key < keyCount; key++) {
               track.values[key * 3 + 1] = forward;
             }
           }
 
-          // Force a continuous loop boundary. Blend the final two samples
-          // toward the first pose, then make the final sample identical.
-          // Quaternion tracks must use spherical interpolation.
-          const blendStart = Math.max(1, keyCount - 3);
-          if (valueSize === 4 && /\.quaternion$/.test(track.name)) {
-            const first = new T.Quaternion().fromArray(track.values, 0);
-            for (let key = blendStart; key < keyCount; key++) {
-              const amount = (key - blendStart + 1) / (keyCount - blendStart);
-              const current = new T.Quaternion().fromArray(
-                track.values,
-                key * 4,
-              );
-              current.slerp(first, amount).normalize().toArray(
-                track.values,
-                key * 4,
-              );
-            }
-          } else {
-            for (let key = blendStart; key < keyCount; key++) {
-              const amount = (key - blendStart + 1) / (keyCount - blendStart);
-              for (let component = 0; component < valueSize; component++) {
-                const index = key * valueSize + component;
-                track.values[index] = T.MathUtils.lerp(
-                  track.values[index],
-                  track.values[component],
-                  amount,
-                );
-              }
+          // Spread only the residual end-to-start offset across the
+          // last quarter. Interpolating every final key toward frame zero
+          // previously suppressed the last stride and held the last key.
+          const n=keyCount-1, last=n*valueSize;
+          const turn=valueSize===4 && /\.quaternion$/.test(track.name);
+          const first=new T.Quaternion(),correction=new T.Quaternion(),q=new T.Quaternion();
+          if(turn)correction.fromArray(track.values,last).invert()
+            .multiply(first.fromArray(track.values,0));
+          const start=Math.max(0,n-Math.ceil(n/4));
+          for(let k=start+1;k<=n;k++){
+            const blend=T.MathUtils.smoothstep(k,start,n);
+            if(turn){
+              q.fromArray(track.values,k*4).multiply(first.identity().slerp(correction,blend))
+                .normalize().toArray(track.values,k*4);
+            }else{
+              for(let j=0;j<valueSize;j++)
+                track.values[k*valueSize+j]+=(track.values[j]-track.values[last+j])*blend;
             }
           }
         }
@@ -826,6 +859,7 @@ export function createDavidModel({
           mixer.update(Math.min(delta, 0.05));
           return;
         }
+        if(!player.userData.grounded && !player.userData.climb)return;
         const nextState = moving ? (running ? "run" : "walk") : "idle";
         if (nextState !== player.userData.locomotionState) {
           player.userData.locomotionState = nextState;

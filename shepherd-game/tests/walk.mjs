@@ -52,3 +52,31 @@ for (const platform of ["", "mobile/"]) {
     assert(radius>15 && radius<=clearance);
   }
 }
+
+// Both versions of the avatar should loop immediately, at the same depth
+// through a walk/run transition. Check the actual asset, not just a sample.
+const david=readFileSync(new URL("../davidModel.js",import.meta.url),"utf8");
+const prepare=new Function("T","rig",david.slice(david.indexOf("const prepareLoopingClip ="),
+  david.indexOf("const clips = gltf.animations"))+"return prepareLoopingClip;");
+for(const platform of ["","mobile/"]){
+  const file=platform+"david_animated_optimized.glb";
+  const data=readFileSync(new URL("../assets/models/"+file,import.meta.url));
+  const model=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"");
+  const Hip=model.scene.getObjectByName("Hip");
+  for(const animation of model.animations){
+    const clip=prepare(t,{Hip})(animation,true);
+    for(const track of clip.tracks){
+      assert.equal(track.times[0],0);
+      assert(track.values.every(Number.isFinite));
+      if(track.name==="Hip.position"){
+        for(let j=1;j<track.values.length;j+=3)assert(Math.abs(track.values[j]-Hip.position.y)<.0001);
+      }
+      if(track.name.endsWith(".quaternion")){
+        const q=new t.Quaternion().fromArray(track.values).normalize();
+        const end=new t.Quaternion().fromArray(track.values,track.values.length-4).normalize();
+        assert(q.angleTo(end)<.001);
+      }
+    }
+    console.log("In-place cycle",file,animation.name,clip.duration);
+  }
+}
