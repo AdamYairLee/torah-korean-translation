@@ -242,7 +242,7 @@ export function createDavidModel({
   // two-sided jump in player space, independent of imported bone axes.
   const v0=new T.Vector3(),v1=new T.Vector3(),basis=new T.Quaternion();
   const parentInverse=new T.Quaternion(),adjust=new T.Quaternion();
-  player.userData.poseJump=(velocity,airTime,landing=0)=>{
+  player.userData.poseJump=(velocity,airTime,landing=0,riding=false)=>{
     const lift=T.MathUtils.smoothstep(airTime,0,.12);
     const tuck=1-T.MathUtils.smoothstep(-velocity,15,230);
     const amount=landing || lift;
@@ -262,12 +262,21 @@ export function createDavidModel({
       if(!rig){
         for(const [joint,angle] of [[limbs[limb+"Arm"],side*.8],[limbs[limb+"Leg"],-side*.72]]){
           posed.push([joint,joint.quaternion.clone()]);
-          joint.rotation.x+=angle*amount*tuck;
+          if(riding && joint===limbs[limb+"Leg"]){
+            joint.rotation.x=-.88;joint.rotation.z=-side*.68;
+          }else joint.rotation.x+=angle*amount*tuck;
         }
         continue;
       }
       const thigh=rig[key+"Thigh"],calf=rig[key+"Calf"];
       const arm=rig[key+"Upperarm"],elbow=rig[key+"Forearm"];
+      if(riding){
+        aim(thigh,calf,side*1.12,-.54,1);
+        aim(calf,rig[key+"Foot"],side*.15,-1,-.35);
+        aim(arm,elbow,side*.34,-.85,.52);
+        aim(elbow,rig[key+"Hand"],-side*.12,-.35,.85);
+        continue;
+      }
       const front=side>0;
       aim(thigh,calf,side*.12,-1,landing ? .46 : front ? .22+1.5*tuck : -.12-.24*tuck);
       aim(calf,rig[key+"Foot"],side*.06,-1,landing?-.46:front?-.21-.48*tuck:-.16-1.4*tuck);
