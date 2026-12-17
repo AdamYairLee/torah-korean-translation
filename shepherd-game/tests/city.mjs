@@ -866,7 +866,7 @@ for(const [lang,expected] of [["ko",["쇼므론","키네레트","베이트 렉�
   const labels=geo.markers.flatMap(m=>m.lines.map(window.ShepherdI18n.tr));
   assert.deepEqual(labels,expected);
   for(const c of geo.caves) assert.equal(geo.district(c.x,c.z),"실완 동굴");
-  for(const key of ["네 발에서 네 신을 벗어라. 네가 서 있는 곳은 거룩한 땅이기 때문이다.","셰모트(출애굽기) 3장 5절","어딜 감히 들어가려 하느냐!","다비드 왕가의 궁전","실완 동굴","기혼 샘","쉴로악흐","성전산","다비드의 도시",
+  for(const key of ["네 발에서 네 신을 벗어라. 네가 서 있는 곳은 거룩한 땅이기 때문이다.","슈모트(출애굽기) 3장 5절","어딜 감히 들어가려 하느냐!","다비드 왕가의 궁전","실완 동굴","기혼 샘","쉴로악흐","성전산","다비드의 도시",
     "티로포이온 골짜기","히놈 골짜기","키드론 골짜기","서쪽 언덕","올리브산",
     "예루샬라임 주변 광야","장비와 물품 왼쪽 전환","장비와 물품 오른쪽 전환"]){
     const label=window.ShepherdI18n.tr(key);
