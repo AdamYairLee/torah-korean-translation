@@ -13,6 +13,7 @@ function part(start, end) {
   return source.slice(a, b);
 }
 const setup = [
+  "const {dressPalace,coverStall}=systems;",
   'let dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
   'const addPurchasedFirstTemple=()=>true, cloneSkinnedModel=model=>model.clone();',
@@ -44,8 +45,8 @@ function run(test, seed=42) {
 }
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
-import {buildCaves,buildGrain,dressPen} from "../landscape.js";
-const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen};
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall} from "../landscape.js";
+const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall};
 run(`
 const {createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen}=systems;
 const loadKohenModel=()=>Promise.resolve(new t.Group());
@@ -167,6 +168,84 @@ mt.sheep.forEach(parkSheepAtJerusalemHold);
 checkPen();
 console.log("30 valid, separated sheep slots on purchase and re-entry passed");
 `);
+run(`
+const hero=mt.player=new t.Group();
+function reset(x,w){
+  const y=te(x+70,w-2050);
+  hero.position.set(x+70,y+pt,w-2050);
+  hero.userData={grounded:true,verticalVelocity:0};
+  assert(!jt(hero.position,17),"Start blocked "+x+","+w);
+}
+function approach(dx,dz,jumpFrame=-1){
+  for(let j=0;j<120;j++){
+    movePlayerWithSweptCollision(hero,{x:dx,z:dz});
+    updatePlayerHeight(hero,1/60,j===jumpFrame);
+    assert(!forbiddenApproach(hero.position));
+  }
+  return [hero.position.x-70,hero.position.z+2050,hero.position.y-pt-dt.courtY];
+}
+for(const jump of [-1,25,43]){
+  reset(205,-48);
+  const door=approach(-3,0,jump);
+  console.log("door",jump,door);
+  assert(door[0]>=25 && door[0]<31 && door[2]>57);
+  reset(268,-123);
+  const altar=approach(0,-2,jump);
+  console.log("altar",jump,altar);
+  assert(altar[1]>=-222 && altar[1]<-216 && altar[2]>24);
+  reset(268,-375);
+  assert(approach(0,3,jump)[1]<=-336);
+  reset(370,-273);
+  assert(approach(-3,0,jump)[0]>=331);
+}
+for(const [x,w] of [[-461,10],[38,445],[150,-451],[-450,52],[24,3],[24,-98],
+ [218,108],[-91,-251],[52,-251],[-101,173],[42,173],[-290,65],[-325,-160]]){
+  assert(jt({x:x+70,z:w-2050,y:dt.courtY+pt+5},17),"Fixture "+x+","+w);
+}
+Jt(dt.altarX,dt.altarZ,dt.altarTopY);
+assert(!forbiddenApproach(hero.position) && !jt(hero.position,17));
+Jt(77,-2098,dt.templeStageTopY);
+assert(!forbiddenApproach(hero.position) && !jt(hero.position,17));
+console.log("Temple approach, closed areas, jumps, fixtures and old saves passed");
+`);
+run(`
+${part("function updateDavidEvents(", "function wallCry()")}
+let cries=0,poses=0,verseShown=false,warnings=0;
+const wallCry=()=>cries++;
+const e=()=>({classList:{toggle:(_,hide)=>verseShown=!hide}});
+const setTimeout=()=>0,clearTimeout=()=>{};
+const document={querySelector:()=>({classList:{add(){},remove(){warnings++}}})};
+const actor=mt.player=new t.Group();
+const d=actor.userData;
+d.poseFall=()=>poses++;d.setBarefoot=value=>d.bare=value;
+for(const [x,w,inside] of [[700,-2000,true],[760,-2000,false],[440,-2100,true],[0,500,false]]){
+  actor.position.set(x,te(x,w)+pt,w);
+  updateDavidEvents(actor,.04);
+  assert.equal(d.bare,inside);assert.equal(verseShown,inside);
+}
+for(const [x,w,dx,dz] of [[28,-47,-4,0],[268,-221,0,-4]]){
+  actor.position.set(70+x,dt.courtY+pt+58,-2050+w);
+  courtWarning.until=0;
+  movePlayerWithSweptCollision(actor,{x:dx,z:dz});
+}
+assert.equal(warnings,2);
+const p=mt.rampartRoute.reduce((best,q)=>q.x>best.x?q:best);
+actor.position.set(p.x,p.y+pt+1,p.z);
+d.grounded=true;
+for(let j=0;j<240;j++){
+  if(j<82)movePlayerWithSweptCollision(actor,{x:4,z:0});
+  updatePlayerHeight(actor,1/60,j===0);
+  updateDavidEvents(actor,1/60);
+}
+console.log("Rampart fall",p.x,actor.position.x,cries,poses);
+assert(d.grounded && !d.fallTime && cries===1 && poses>5);
+for(let j=0;j<95;j++){
+  updatePlayerHeight(actor,1/60,j===0);
+  updateDavidEvents(actor,1/60);
+}
+assert.equal(cries,1);
+console.log("Court shoes, verse, both warnings, wall fall and normal jump passed");
+`);
 const simulate = `
 mt.player=new t.Group();
 i.add(mt.player);
@@ -198,6 +277,10 @@ for (let frame=0;frame<1800/delta;frame++) {
     for(const c of occupied) {
       if(c.type==="stairs" && c.yMin>=y+120) continue;
       const dx=x-c.x, dz=z-c.z;
+      if(c.shape==="circle"){
+        assert(dx*dx+dz*dz>=(c.r+37.99)**2);
+        continue;
+      }
       if(Math.abs(dx)>c.w/2+c.d/2+60||Math.abs(dz)>c.w/2+c.d/2+60)continue;
       const local=new t.Vector3(dx,0,dz).applyAxisAngle(new t.Vector3(0,1,0),-c.rotation);
       assert(Math.abs(local.x)>=c.w/2+37.99||Math.abs(local.z)>=c.d/2+37.99);
@@ -637,7 +720,22 @@ const land=new t.Mesh(surface,new t.MeshBasicMaterial());
 const root=new t.Group();
 root.add(land);geo.tileGround(land);
 assert.equal(root.children.length,16);
-assert.equal(root.children.reduce((n,c)=>n+c.geometry.index.count,0),surface.index.count);
+systems.buildCaves(i,Ot);
+for(const c of geo.caves){
+  const mouth=new t.Vector3(c.mouth-20,c.y+48,c.z);
+  const probe=new t.Raycaster(mouth,new t.Vector3(1,0,0),0,c.depth+50);
+  assert.equal(probe.intersectObjects(root.children).length,0);
+  const shell=i.children.find(o=>o.name==="Silwan cave "+(geo.caves.indexOf(c)+1));
+  const farWall=probe.intersectObject(shell);
+  assert(farWall.length && farWall[0].distance>=c.depth);
+  probe.set(new t.Vector3(c.x,c.y+35,c.z),new t.Vector3(0,1,0));
+  const ceiling=probe.intersectObject(shell)[0];
+  assert(ceiling && ceiling.point.y>c.y+100 && ceiling.point.y<geo.ground(c.x,c.z));
+  assert.equal(samplePlayerSurface(c.x,c.z,pt+c.y),c.y);
+  assert.equal(samplePlayerSurface(c.x,c.z,pt+geo.ground(c.x,c.z)),geo.ground(c.x,c.z));
+}
+console.log("Open mouths, interior vaults and continuous overlying terrain passed");
+assert.equal(root.children.reduce((n,c)=>n+c.geometry.index.count,0),surface.index.count-geo.caves.length*6*6);
 const ray=new t.Raycaster(),dir=new t.Vector3(),v=new t.Vector3();
 for(let j=0;j<500;j++){
   const x=3600*Math.cos(j*72.82),z=3600*Math.sin(j*78.32);
@@ -675,7 +773,7 @@ for(const [lang,expected] of [["ko",["쇼므론","키네레트","베이트 렉�
   const labels=geo.markers.flatMap(m=>m.lines.map(window.ShepherdI18n.tr));
   assert.deepEqual(labels,expected);
   for(const c of geo.caves) assert.equal(geo.district(c.x,c.z),"실완 동굴");
-  for(const key of ["실완 동굴","기혼 샘","쉴로악흐","성전산","다비드의 도시",
+  for(const key of ["네 발에서 네 신을 벗어라. 네가 서 있는 곳은 거룩한 땅이기 때문이다.","셰모트(출애굽기) 3장 5절","어딜 감히 들어가려 하느냐!","다비드 왕가의 궁전","실완 동굴","기혼 샘","쉴로악흐","성전산","다비드의 도시",
     "티로포이온 골짜기","히놈 골짜기","키드론 골짜기","서쪽 언덕","올리브산",
     "예루샬라임 주변 광야","장비와 물품 왼쪽 전환","장비와 물품 오른쪽 전환"]){
     const label=window.ShepherdI18n.tr(key);

@@ -66,6 +66,58 @@ export function createDavidModel({
 
   // 발과 샌들
   const limbs = {};
+  const footwear=[];
+  const bareParts=[];
+  const draws=[];
+  player.userData.setBarefoot=bare=>{
+    player.userData.barefoot=bare;
+    for(const item of footwear)item.visible=!bare;
+    for(const item of bareParts)item.visible=bare;
+    for(const [g,bodyCount,allCount] of draws)g.setDrawRange(0,bare?bodyCount:allCount);
+  };
+  // Put the shoe triangles last in the original skinned mesh. Draw just
+  // the body indoors. No per-frame clipping or texture swaps.
+  function separateSandals(model,root){
+    const left=model.getObjectByName("L_Foot"),right=model.getObjectByName("R_Foot");
+    if(!left || !right)return;
+    root.updateMatrixWorld(true);
+    const inverse=root.matrixWorld.clone().invert();
+    model.traverse(mesh=>{
+      if(!mesh.isSkinnedMesh)return;
+      const g=mesh.geometry,base=g.index?.array,v=new T.Vector3();
+      const body=[],shoes=[],low=new Uint8Array(g.attributes.position.count);
+      const transform=inverse.clone().multiply(mesh.matrixWorld);
+      for(let j=0;j<low.length;j++){
+        mesh.getVertexPosition(j,v).applyMatrix4(transform);
+        low[j]=v.y < -46.5;
+      }
+      for(let j=0;j<(base?.length??low.length);j+=3){
+        const a=base?.[j]??j,b=base?.[j+1]??j+1,c=base?.[j+2]??j+2;
+        (low[a]+low[b]+low[c]>=2?shoes:body).push(a,b,c);
+      }
+      if(!shoes.length)return;
+      g.setIndex(body.concat(shoes));
+      draws.push([g,body.length,g.index.count]);
+    });
+    if(!draws.length)return;
+    for(const [side,bone] of [[1,left],[-1,right]]){
+      const foot=new T.Group();
+      foot.name="BareFoot";
+      root.add(foot);
+      const joint=bone.getWorldPosition(new T.Vector3()).applyMatrix4(inverse);
+      foot.position.set(joint.x,-58,joint.z);
+      const pad=(x,y,z,w,h,d)=>{
+        const part=new T.Mesh(new T.SphereGeometry(1,10,7),skin);
+        part.position.set(x,y,z);part.scale.set(w,h,d);foot.add(part);
+      };
+      pad(-side,4,3,6.6,4.25,11.1);
+      pad(-side*1.8,9,-.3,5.8,7.8,6);
+      for(let k=0;k<5;k++)pad(side*(k*2.55-5.7),2.3,13.4-k*.58,1.68-.1*k,2.1,3.45);
+      bone.attach(foot);
+      bareParts.push(foot);
+    }
+    player.userData.setBarefoot(!!player.userData.barefoot);
+  }
   for (const side of [-1, 1]) {
     const leg = new T.Group();
     leg.name = side < 0 ? "LeftLegRig" : "RightLegRig";
@@ -98,6 +150,10 @@ export function createDavidModel({
       [Math.PI / 2, 0, 0],
     );
     strap.rotation.z = Math.PI;
+    footwear.push(...leg.children.filter(p=>p.material===sandal));
+    const foot=addMesh(leg,new T.SphereGeometry(1,8,6),skin,[0,-28,3],[5,3,8]);
+    foot.visible=false;
+    bareParts.push(foot);
     limbs[side < 0 ? "leftLeg" : "rightLeg"] = leg;
   }
 
@@ -141,6 +197,29 @@ export function createDavidModel({
   limbs.leftArm.rotation.z = -0.12;
   limbs.rightArm.rotation.z = 0.12;
   player.userData.limbs = limbs;
+  // Remove our additive pose before each mixer update, including landing.
+  let rig=null;
+  const posed=[];
+  player.userData.restoreFallPose=()=>{
+    for(const [joint,q] of posed)joint.quaternion.copy(q);
+    posed.length=0;
+  };
+  player.userData.poseFall=time=>{
+    const mix=Math.min(1,time*9);
+    const bend=(joint,axis,value)=>{
+      if(!joint)return;
+      posed.push([joint,joint.quaternion.clone()]);
+      const world=player.getWorldQuaternion(new T.Quaternion());
+      const local=joint.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(world);
+      joint.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis.applyQuaternion(local),value*mix));
+    };
+    for(const [side,key,limb] of [[1,"L_","left"],[-1,"R_","right"]]){
+      const swing=side*Math.sin(15*time);
+      bend(rig?rig[key+"Upperarm"]:limbs[limb+"Arm"],new T.Vector3(0,0,1),side*(1.25+.61*swing));
+      bend(rig?.[key+"Forearm"],new T.Vector3(1,0,0),-.65+.37*swing);
+      bend(rig?rig[key+"Thigh"]:limbs[limb+"Leg"],new T.Vector3(1,0,0),.46*swing);
+    }
+  };
 
   // 네 귀퉁이 겉옷: 앞/뒤 두 장이며 좌우 옆면은 만들지 않는다.
   // 판의 폭은 허리 아래에서만 넓어지고, 옆선은 y=3(허리띠)까지 완전히 열린다.
@@ -557,12 +636,15 @@ export function createDavidModel({
         }
       });
 
+      separateSandals(importedModel,importedRoot);
       // 공격 지팡이와 고정 몽둥이는 유지하고 절차형 몸체만 교체한다.
       fallbackChildren.forEach((child) => {
         child.visible =
           child === staffEquipment || child === clubEquipment;
       });
       bodyRoot.add(importedRoot);
+      rig={};
+      importedModel.traverse(node=>{if(node.isBone)rig[node.name]=node;});
       player.userData.importedAvatar = importedRoot;
       player.userData.importedAvatarBaseY = importedRoot.position.y;
 

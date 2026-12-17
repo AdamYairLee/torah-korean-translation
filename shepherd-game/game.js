@@ -1,14 +1,14 @@
-import {flockLevel,streets} from "./soundscape.js?v=2.7.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.7.0";
-import {buildCaves,buildGrain,dressPen} from "./landscape.js?v=2.7.0";
-import * as geo from "./geography.js?v=2.7.0";
-import { installAtmosphere } from "./atmosphere.js?v=2.7.0";
+import {flockLevel,streets} from "./soundscape.js?v=2.8.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=2.8.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall} from "./landscape.js?v=2.8.0";
+import * as geo from "./geography.js?v=2.8.0";
+import { installAtmosphere } from "./atmosphere.js?v=2.8.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=2.7.0";
+import { createDavidModel } from "./davidModel.js?v=2.8.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -643,6 +643,7 @@ const Lt = {
   mission: new Audio("./assets/audio/mission.wav"),
   danger: new Audio("./assets/audio/danger.wav"),
   staff: new Audio("./assets/audio/staff.wav"),
+  fall: new Audio("./assets/audio/wall-cry.mp3"),
   sheep: Array.from({length:6},(_,j)=>new Audio("./assets/audio/flock"+(j+1)+".mp3")),
 };
 Lt.sheep.forEach((audio) => {
@@ -692,6 +693,7 @@ function Ct() {
     (Lt.mission.volume = 0.85 * t),
     (Lt.danger.volume = 0.92 * t),
     (Lt.staff.volume = 0.7 * t),
+    (Lt.fall.volume = 0.55 * t),
     Lt.sheep.forEach(audio=>setBleatVolume(audio,.55*t*flockVolume));
 }
 function kt(t) {
@@ -788,6 +790,7 @@ function pauseAllGameAudio() {
     Lt.mission,
     Lt.danger,
     Lt.staff,
+    Lt.fall,
     ...Lt.sheep,
   ];
   audioTracks.forEach((audio) => {
@@ -1883,7 +1886,7 @@ async function runGameStartup(e) {
                     ].map(([t, e]) => te(n + i + t, s + r + e)),
                     d = Math.min(...h),
                     p = Math.max(...h) + 12,
-                    u = p - d + 35,
+                    u = p - d + 20,
                     m = new t.Mesh(new t.BoxGeometry(575, u, 365), o[0]);
                   m.position.set(i, d + u / 2 - 5, r),
                     (m.castShadow = !0),
@@ -1911,19 +1914,12 @@ async function runGameStartup(e) {
                     );
                     d.position.set(i + e, p + 21 + l, r + n), a.add(d);
                   }
-                  for (let e = -3; e <= 3; e++) {
-                    const o = new t.Mesh(
-                      new t.CylinderGeometry(9, 11, 105, 8),
-                      ge(14272680),
-                    );
-                    o.position.set(i + 42 * e, p + 68, -844.4),
-                      (o.castShadow = !0),
-                      a.add(o);
-                  }
+                  dressPalace(a,i,r,p,d,w);
+                  Ot(n+i,s+r+165.6,313,34,0,"building",p+120,p+135);
                   a.name = "DavidPalaceProceduralLOD";
                   mt.davidPalaceProcedural = a;
                   e.add(a);
-                  Ot(n + i, s + r, 575, 365, 0, "palace", -Infinity, p + 30);
+                  Ot(n + i, s + r, 575, 365, 0, "palace", -Infinity, p + 15);
                   Ot(n + i, s + r, c, l, 0, "palace", -Infinity, p + 15);
                   for (let col = -3; col <= 3; col++)
                     Ot(n + i + 42 * col, s - 844.4, 22, 22, 0, "building", -Infinity, p + 120.5);
@@ -1946,7 +1942,7 @@ async function runGameStartup(e) {
                       // The visible terrain is deliberately recessed below the marble slab.
                       // Player/animal movement still uses the exact marble surface height via te().
                       // This separation removes z-fighting, brown ridge bleed-through and pits.
-                      e.setY(t, underTempleCourt ? d - 3 : te(terrainX, terrainZ));
+                      e.setY(t, underTempleCourt ? d - 3 : geo.ground(terrainX, terrainZ));
                     }
                     e.needsUpdate = true;
                     mt.terrain.geometry.computeVertexNormals();
@@ -1979,115 +1975,23 @@ async function runGameStartup(e) {
                   u.receiveShadow = !0;
                   u.castShadow = !1;
                   r.add(u);
-                  // The court is intentionally open. Do not rebuild the obsolete
-                  // procedural perimeter, gate lintel, piers or entry lip around the
-                  // purchased columned court: from outside those meshes read as a
-                  // solid closed wall and no longer match the visible architecture.
-                  const y = -210,
-                    x = new t.Mesh(new t.BoxGeometry(420, 430, 320), o[2]);
-                  x.position.set(-315, d + 239, 0),
-                    (x.castShadow = !0),
-                    (x.receiveShadow = !0),
-                    r.add(x);
-                  const g = new t.Mesh(new t.BoxGeometry(295, 165, 270), o[1]);
-                  g.position.set(-375, d + 520, 0),
-                    (g.castShadow = !0),
-                    (g.visible = !1),
-                    r.add(g);
-                  const v = new t.Mesh(new t.BoxGeometry(124, 490, 410), o[0]);
-                  v.position.set(-35, d + 265, 0),
-                    (v.castShadow = !0),
-                    r.add(v);
-                  const z = ge(12819259),
-                    D = ge(7033909);
-                  for (const e of [-112, 112]) {
-                    const o = new t.Mesh(
-                      new t.CylinderGeometry(23, 29, 372, 12),
-                      z,
-                    );
-                    o.position.set(35, d + 212, e),
-                      (o.castShadow = !0),
-                      r.add(o);
-                    const n = new t.Mesh(
-                      new t.CylinderGeometry(36, 29, 36, 12),
-                      z,
-                    );
-                    n.position.set(35, d + 415, e), r.add(n);
+                  // Keep the marble slab. Low-detail backups follow the same
+                  // footprint as the mobile and desktop sanctuary.
+                  const backup = new t.Group();
+                  backup.name="TempleLoading";
+                  function solid(x,z,w,h,depth,base=4){
+                    const part=new t.Mesh(new t.BoxGeometry(w,h,depth),o[1]);
+                    part.position.set(x,d+base+h/2,z);
+                    backup.add(part);
                   }
-                  const S = new t.Mesh(new t.BoxGeometry(8, 245, 120), D);
-                  S.position.set(28, d + 212, 0),
-                    r.add(S),
-                    // Collision proxy for the purchased sanctuary's closed rear body.
-                    // The former 350 x 330 box covered the entrance landing and caused
-                    // an invisible block in the middle of the doors.  Keep the entire
-                    // eastern stair and landing open; only the masonry behind them blocks.
-                    Ot(
-                      n + a - 125,
-                      s + i - 30,
-                      190,
-                      310,
-                      0,
-                      "temple",
-                      d + 4,
-                      d + 620,
-                    );
-                  const b = 255,
-                    altarLocalZ = -265,
-                    G = 184,
-                    P = ge(9332808),
-                    T = d + 2 + 105,
-                    L = new t.Mesh(new t.BoxGeometry(170, 105, G), P);
-                  L.position.set(b, d + 2 + 52.5, altarLocalZ),
-                    (L.castShadow = !0),
-                    (L.receiveShadow = !0),
-                    r.add(L);
-                  const C = new t.BufferGeometry(),
-                    k = d + 3,
-                    B = T - 2;
-                  C.setAttribute(
-                    "position",
-                    new t.Float32BufferAttribute(
-                      [
-                        125,
-                        k,
-                        250,
-                        285,
-                        k,
-                        250,
-                        125,
-                        B,
-                        90,
-                        285,
-                        B,
-                        90,
-                        125,
-                        k,
-                        90,
-                        285,
-                        k,
-                        90,
-                      ],
-                      3,
-                    ),
-                  ),
-                    C.setIndex([
-                      0, 1, 2, 1, 3, 2, 0, 2, 4, 1, 5, 3, 2, 3, 4, 3, 5, 4,
-                    ]),
-                    C.computeVertexNormals();
-                  const I = new t.Mesh(C, P);
-                  (I.castShadow = !0), (I.receiveShadow = !0), r.add(I);
-                  // Keep the original lightweight altar until the cleaned GLB is ready,
-                  // then replace only its visible body and ramp. Fire and smoke below
-                  // remain separate effects and therefore survive the replacement.
-                  // The purchased full-scene temple includes its own altar and
-                  // approach. Keep these lightweight meshes only as a fallback
-                  // if the new GLB cannot be loaded.
-                  // Replace every hidden procedural visual with the purchased model
-                  // before creating live effects. Fire, smoke and the laver are added
-                  // afterwards so loading the temple can never hide them again.
-                  const templeFallbackChildren = [...r.children].filter(
-                    (child) => !child.isLight,
-                  );
+                  solid(-132,-48,435,54,315);
+                  solid(-182,-47,334,255,265,58);
+                  solid(-15,-46,44,192,186,58);
+                  solid(268,-273,92,38,92);
+                  for(let k=0;k<10;k++)solid(94+6.2*k,-52,6.3,54-5*k,103);
+                  for(let k=0;k<5;k++)solid(268,-229+9*k,44,35-k*7,9);
+                  r.add(backup);
+                  const templeFallbackChildren = [backup];
                   if (
                     !addPurchasedFirstTemple(
                       r,
@@ -2109,19 +2013,7 @@ async function runGameStartup(e) {
                       removableChildren: templeFallbackChildren,
                     };
                   }
-                  // addPurchasedFirstTemple removes the old visual construction, so
-                  // its old collision proxies must not survive invisibly. Rebuild the
-                  // collision set from the two actual solid bodies only.
-                  for (let colliderIndex = z.length - 1; colliderIndex >= 0; colliderIndex--)
-                    if (z[colliderIndex].type === "temple") z.splice(colliderIndex, 1);
-                  collisionRevision++;
-                  // Sanctuary masonry stops before the measured landing and stair.
-                  Ot(n + a - 125, s + i - 95, 190, 220, 0, "temple", d + 58, d + 620);
-                  // Altar: three thin faces stay exactly on the measured 60 x 80 body.
-                  // The entire stair side remains open, with no enlarged flank boxes.
-                  Ot(dt.altarX - dt.altarHalfX + 3, dt.altarZ, 6, dt.altarHalfZ * 2, 0, "temple", d + 2, dt.altarTopY);
-                  Ot(dt.altarX + dt.altarHalfX - 3, dt.altarZ, 6, dt.altarHalfZ * 2, 0, "temple", d + 2, dt.altarTopY);
-                  Ot(dt.altarX, dt.altarZ - dt.altarHalfZ + 3, dt.altarHalfX * 2, 6, 0, "temple", d + 2, dt.altarTopY);
+                  registerCourt(n+a,s+i,d);
                   mt.altarFire = new t.Vector3(dt.altarX,dt.altarTopY+1,dt.altarZ);
                   // One shadow-free light keeps the Temple readable at night.
                   // It is enabled only while David is near the Temple Mount.
@@ -2712,7 +2604,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "2.7.0",
+  Wt = "2.8.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2784,6 +2676,10 @@ function outsideColliderHeight(collider, y, padding) {
   return y - padding >= collider.yMax - tolerance || y + padding <= collider.yMin;
 }
 function colliderBlocksPoint(collider, point, clearance, verticalPadding = 0) {
+  // A jump from the adjoining 58-unit plinth can clear short vessels
+  // and land inside them. Keep their footprints closed to the player.
+  if(collider.type==="temple" && verticalPadding===pt && point.y < collider.yMin+168)
+    return colliderBlocksHorizontal(collider,point.x,point.z,clearance);
   return !outsideColliderHeight(collider, point.y, verticalPadding) &&
     colliderBlocksHorizontal(collider, point.x, point.z,
       (collider.type === "stairs" || collider.type === "rampart") && verticalPadding === pt ? 0 : clearance);
@@ -2803,6 +2699,51 @@ function colliderBlocksHorizontal(collider, x, zValue, clearance) {
   }
   return Math.hypot(x - collider.x, zValue - collider.z) <
     collider.r + clearance;
+}
+// Local X/Z extents from horizontal sections of first_temple_game.glb
+// after the east-facing rotation and the 930-unit court fit.
+function registerCourt(cx,cz,base){
+  const rect=(x,z,w,d,h)=>Ot(cx+x,cz+z,w,d,0,"temple",base,base+h);
+  const round=(x,w,r,h)=>{
+    z.push({shape:"circle",x:cx+x,z:cz+w,r,type:"temple",yMin:base,yMax:base+h});
+    collisionRevision++;
+  };
+  // The east is open. Three outside walls and three rows of pillars.
+  rect(-461,-3,3,897,165);
+  for(const edge of [-451,445])rect(12,edge,947,3,165);
+  for(const side of [-438,430]) {
+    round(-450,side,8,145);
+    for(let j=0;j<23;j++)round(-412+j*40.18,side,8,145);
+  }
+  for(let j=0;j<15;j++)round(-450,-398+j*40.3,8,145);
+  for(const w of [216,256,308,348,389])round(-450,w,8,145);
+  rect(-182,-47,334,265,355);
+  rect(-15,-47,44,187,350);
+  for(const w of [-128,34])rect(23,w,39,26,297);
+  for(const w of [-98,3])round(24,w,8,204);
+  // Eight wheeled stands, the large basin and the altar. Keep the stair
+  // accessible up to the top riser, with an unjumpable exclusion above it.
+  for(let j=0;j<4;j++){
+    rect(-91+47.5*j,-251,32,28,50);
+    rect(-101+47.5*j,173,32,28,50);
+  }
+  round(218,108,41,80);
+  rect(268,-280,94,80,350);
+  for(const side of [-1,1]) rect(268+side*35,-233,24,14,100);
+}
+function forbiddenApproach(p){
+  if(!dt || !isInsideTempleCourt(p.x,p.z))return false;
+  const x=p.x-dt.centerX, w=p.z-dt.centerZ;
+  return (x>=0 && x<=25 && w>=-80 && w<=-15) ||
+    (Math.abs(x-268)<66 && w>=-338 && w<=-222);
+}
+function courtWarning(){
+  if(typeof document==="undefined")return;
+  const panel=document.querySelector("#courtWarning");
+  if(!panel || performance.now()<(courtWarning.until||0))return;
+  courtWarning.until=performance.now()+3250;
+  panel.classList.remove("hidden");
+  setTimeout(()=>panel.classList.add("hidden"),1550);
 }
 function jt(t, e = 18) {
   if (Math.abs(t.x) > 3720 || Math.abs(t.z) > 3720) return !0;
@@ -2904,6 +2845,15 @@ function canPlayerMoveTo(current, candidate, clearance = 17) {
       520
   )
     return !0;
+  if(isInsideTempleCourt(candidate.x,candidate.z)){
+    if(forbiddenApproach(candidate) && !forbiddenApproach(current)){
+      courtWarning();
+      return false;
+    }
+    // Do not snap up onto the plinth through its vertical side.
+    if(te(candidate.x,candidate.z)>current.y-pt+10.1 &&
+        te(candidate.x,candidate.z)>te(current.x,current.z)+.01)return false;
+  }
   if (!jt(candidate, clearance)) return !0;
   const currentOverlap = collisionPenetrationScore(current, clearance);
   if (currentOverlap <= 0) return !1;
@@ -2934,6 +2884,11 @@ function playerInCity(margin=0) {
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
   const feet = currentPlayerY - pt;
+  const passage=geo.passage(worldX,worldZ);
+  // The open strip has no ground triangles above the mouth. Walk off its
+  // lip normally instead of following the deleted face down through rock.
+  if(passage && feet>passage.y+115 && worldX>=passage.lip)
+    surface=geo.ground(worldX,worldZ);
   // Use the previous foot height before integrating gravity. The top itself
   // is outside the solid, so a volume test at yMax cannot detect a landing.
   if (feet < surface - 0.001) return surface;
@@ -2961,6 +2916,7 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
 function updatePlayerHeight(player, delta, jump) {
   const data = player.userData, position = player.position;
   const floor = samplePlayerSurface(position.x, position.z, position.y) + pt;
+  if(data.grounded && aboveCityWall(position))data.wallDeparture=position.y;
   // Remember the last clear departure, not an airborne frame. A deeper pocket
   // may fit the player yet have no way out within the normal jump arc.
   if (data.grounded && (jump || position.y > floor+10) && data.clearFooting)
@@ -2981,7 +2937,7 @@ function updatePlayerHeight(player, delta, jump) {
       const cell=collisionGrid.get(collisionCellKey(Math.floor(position.x/COLLISION_CELL_SIZE),
         Math.floor(position.z/COLLISION_CELL_SIZE)));
       for(const c of cell || []) {
-        if(c.type!=="stairs" || c.yMin<position.y+pt-0.001 ||
+        if((c.type!=="stairs" && c.type!=="cave") || c.yMin<position.y+pt-0.001 ||
            c.yMin>position.y+pt+data.verticalVelocity*delta+1 ||
            !colliderBlocksHorizontal(c,position.x,position.z,0)) continue;
         data.verticalVelocity=0;
@@ -3012,6 +2968,7 @@ function updatePlayerHeight(player, delta, jump) {
       position.copy(data.departure);
   }
   data.departure = null;
+  data.wallDeparture=false;
   if ((!data.clearFooting || !data.clearFooting.equals(position)) && !jt(position,17))
     (data.clearFooting ??= position.clone()).copy(position);
 }
@@ -3025,6 +2982,7 @@ function movePlayerWithSweptCollision(player, delta) {
   // Walk over minor seams between adjacent wall sections. Airborne players
   // must clear the full height before moving across a side face.
   const canStep = player.userData.grounded;
+  if(canStep && aboveCityWall(player.position))player.userData.wallDeparture=player.position.y;
   if (canStep && !player.userData.clearFooting && !jt(player.position,17))
     player.userData.clearFooting=player.position.clone();
   const height = canStep ? 10 : 0;
@@ -3057,7 +3015,7 @@ function shortenCameraBoom(pivot,end) {
     point.lerpVectors(pivot,end,j/count);
     const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
     const bucket=collisionGrid.get(cell);
-    if (bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave") && colliderBlocksPoint(c,point,4,4))) {
+    if (bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="temple") && colliderBlocksPoint(c,point,4,4))) {
       end.lerp(pivot,1-(j-1)/count);
       break;
     }
@@ -3460,6 +3418,7 @@ function _t(e, o, forSheep = false) {
         Math.abs(o) > 3720 ||
         he(e, o) > 0.68 ||
         (forSheep && isSheepBlockedAt({x:e,z:o},30)) ||
+        (!forSheep && forbiddenApproach({x:e,z:o})) ||
         jt(new t.Vector3(e, te(e, o) + 4, o), 28)
       )
     )
@@ -3468,6 +3427,7 @@ function _t(e, o, forSheep = false) {
 }
 function Jt(t, e, savedFloor) {
   const player = mt.player;
+  player.userData.wallDeparture=false;
   player.userData.departure = player.userData.clearFooting = null;
   player.userData.grounded = true;
   player.userData.verticalVelocity = 0;
@@ -3484,7 +3444,7 @@ function Jt(t, e, savedFloor) {
             point.y=c.yMax+pt;
         }
       }
-      if(!jt(point,17)) {
+      if(!jt(point,17) && !forbiddenApproach(point)) {
         player.position.copy(point);
         return point;
       }
@@ -3531,23 +3491,24 @@ function initializeCourt(n, s) {
     courtXMax: n + a + c,
     courtZMin: s + i - l,
     courtZMax: s + i + l,
+    centerX:n+a, centerZ:s+i,
     courtSurfaceY: d + 4,
     // Bounds measured from first_temple_game.glb after applying
     // the exact runtime rotation and non-uniform scale.
-    altarX: n + a + 270,
-    altarZ: s + i - 275,
-    altarHalfX: 30,
-    altarHalfZ: 35,
+    altarX: n + a + 268,
+    altarZ: s + i - 273,
+    altarHalfX: 47,
+    altarHalfZ: 47,
     altarTopY: d + 41.65,
-    altarRampXMin: n + a + 250,
+    altarRampXMin: n + a + 246,
     altarRampXMax: n + a + 290,
     altarRampZMin: s + i - 240,
     altarRampZMax: s + i - 180,
     altarRampSteps: 5,
-    templeStageXMin: n + a - 345,
+    templeStageXMin: n + a - 349,
     templeStageXMax: n + a + 90,
     templeStageZMin: s + i - 205,
-    templeStageZMax: s + i + 15,
+    templeStageZMax: s + i + 110,
     templeStageTopY: d + 58.43,
     templeStageRampXMin: n + a + 90,
     templeStageRampXMax: n + a + 155,
@@ -3612,18 +3573,11 @@ function te(e, o) {
       return s.altarTopY;
     }
 
-    // The altar top itself is a stable walkable surface at one fixed height.
-    if (
-      Math.abs(e - s.altarX) <= s.altarHalfX &&
-      Math.abs(o - s.altarZ) <= s.altarHalfZ
-    )
-      return s.altarTopY;
-
     // Every other point inside the Temple court uses the exact marble height.
     // No natural terrain height is allowed to leak through this area.
     return courtSurfaceY;
   }
-  return geo.ground(e, o);
+  return geo.passage(e,o)?.y ?? geo.ground(e, o);
 }
 function ee(t) {
   let e = t >>> 0;
@@ -4612,10 +4566,9 @@ function buildGateApproaches() {
   stall(0,23,32,142,30,26,0x7c4727);
   for(const a of [-64,64]) for(const b of [-39,38]) stall(a,49,b,6,90,6,0x65402b);
   for(let j=-4;j<=4;j++) {
-    const color=j%2?0xa83220:0xffdd91;
-    stall(j*16,94,0,16,6,96,color);
-    stall(j*16,86,46,16,14,5,color);
+    stall(j*16,86,46,16,11+2*Math.sin(j*1.7),4,j%2?0x6c4930:0x735036);
   }
+  coverStall(i,x,y+97,w,yaw,false);
   Ot(x,w,148,96,yaw,"building",-Infinity,y+97);
   const mesh = new t.InstancedMesh(new t.BoxGeometry(),new t.MeshLambertMaterial(),blocks.length);
   const dummy = new t.Object3D();
@@ -5774,6 +5727,32 @@ function beginGuardReturn(guard) {
   guard.userData.returningHome = true;
   guard.userData.returnStuckFor = 0;
 }
+function updateDavidEvents(player,delta){
+  const d=player.userData,p=player.position;
+  const inside=isInsideTempleCourt(p.x,p.z) && !aboveCityWall(p);
+  if(inside!==d.inCourt){
+    d.inCourt=inside;
+    d.setBarefoot?.(inside);
+    const verse=e("#courtVerse");
+    clearTimeout(updateDavidEvents.timer);
+    verse.classList.toggle("hidden",!inside);
+    if(inside)updateDavidEvents.timer=setTimeout(()=>verse.classList.add("hidden"),7800);
+  }
+  const falling=!d.grounded && d.wallDeparture && d.verticalVelocity< -65 &&
+    d.wallDeparture-samplePlayerSurface(p.x,p.z,p.y)-pt>75;
+  if(falling){
+    if(!d.criedOnFall)wallCry();
+    d.criedOnFall=true;
+    d.fallTime=(d.fallTime||0)+delta;
+    d.poseFall?.(d.fallTime);
+  } else {
+    d.fallTime=0;
+    if(d.grounded)d.criedOnFall=false;
+  }
+}
+function wallCry(){
+  if(y && v>0)kt("fall");
+}
 function showGuardCaught() {
   const caught = e("#guardCaught");
   const guard = mt.southGateGuard;
@@ -6411,9 +6390,7 @@ function addPurchasedFirstTemple(
     if (child.parent === parent && !child.isLight) parent.remove(child);
   }
   parent.add(model);
-  // The imported court must not receive an old rectangular collision shell.
-  // Only the sanctuary, altar and real fixtures use the explicit colliders
-  // registered by the authored court code.
+  // registerCourt shares the footprint of both quality levels.
   mt.purchasedFirstTemple = model;
   mt.importedTemple = model;
   return true;
@@ -10811,7 +10788,8 @@ function _e(o, n) {
         n = e("#jerusalemLandmark");
       n && n.classList.toggle("show", o),
         Qt(isInsideTempleCourt(t.x,t.z) ? "성전산" :
-          o ? "다비드의 도시" : geo.district(t.x,t.z));
+          o && Math.hypot(Math.max(0,Math.abs(t.x+45)-300),Math.max(0,Math.abs(t.z+1010)-182))<115
+            ? "다비드 왕가의 궁전" : o ? "다비드의 도시" : geo.district(t.x,t.z));
     })(),
     (function () {
       const e = mt.player;
@@ -10945,6 +10923,7 @@ function _e(o, n) {
           .addScaledVector(a, forwardInput)
           .addScaledVector(i, strafeInput)
           .lengthSq() > 0;
+      o.userData.restoreFallPose?.();
       o.userData.updateLocomotionAnimation?.(
         e,
         hasMovementInput,
@@ -11042,11 +11021,7 @@ function _e(o, n) {
       // Entering the actual Temple courtyard restores David's energy once per
       // visit. Leaving the court rearms the blessing for a later damaged visit.
       if (dt) {
-        const insideTempleCourt =
-          o.position.x >= dt.courtXMin &&
-          o.position.x <= dt.courtXMax &&
-          o.position.z >= dt.courtZMin &&
-          o.position.z <= dt.courtZMax;
+        const insideTempleCourt=isInsideTempleCourt(o.position.x,o.position.z) && !aboveCityWall(o.position);
         if (
           insideTempleCourt &&
           templeRecoveryArmed &&
@@ -11061,28 +11036,10 @@ function _e(o, n) {
           templeRecoveryArmed = !0;
         }
       }
-      // Altar fail-safe: when crossing the scanned model's rim, never allow the
-      // player to drop into its hollow visual shell.  The stair remains the normal
-      // approach, while any position still inside the square footprint resolves
-      // to the real, reinforced top surface.
-      if (dt) {
-        const insideAltar =
-          Math.abs(o.position.x - dt.altarX) <= dt.altarHalfX - 2 &&
-          Math.abs(o.position.z - dt.altarZ) <= dt.altarHalfZ - 2;
-        const altarStandingY = dt.altarTopY + pt;
-        if (
-          insideAltar &&
-          o.position.y < altarStandingY - 8 &&
-          o.position.y > dt.courtSurfaceY + pt - 12
-        ) {
-          o.position.y = altarStandingY;
-          o.userData.verticalVelocity = 0;
-          o.userData.grounded = true;
-        }
-      }
       o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       updatePlayerHeight(o, e, !specialSlingAttack.active && N);
+      updateDavidEvents(o,e);
       N = false;
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.grounded ? 0 : 5,
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));

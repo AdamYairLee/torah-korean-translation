@@ -17,6 +17,11 @@
       : null;
 
   const he = {
+    "네 발에서 네 신을 벗어라. 네가 서 있는 곳은 거룩한 땅이기 때문이다.": "שַׁל נְעָלֶיךָ מֵעַל רַגְלֶיךָ כִּי הַמָּקוֹם אֲשֶׁר אַתָּה עוֹמֵד עָלָיו אַדְמַת קֹדֶשׁ הוּא׃",
+    "셰모트(출애굽기) 3장 5절": "שמות ג׳, ה׳",
+    "어딜 감히 들어가려 하느냐!": "איך אתה מעז להיכנס לכאן!",
+    "다비드 왕가의 궁전": "ארמון בית דוד",
+
     "실완 동굴":"מערות סילוואן",
     "장비와 물품 왼쪽 전환":"מעבר שמאלה בין ציוד וחפצים","장비와 물품 오른쪽 전환":"מעבר ימינה בין ציוד וחפצים",
     '쇼므론':'שומרון','키네레트':'כנרת','베이트 렉헴':'בית לחם',
@@ -109,6 +114,11 @@
   };
 
   const en = {
+    "네 발에서 네 신을 벗어라. 네가 서 있는 곳은 거룩한 땅이기 때문이다.": "Remove your sandals from your feet, for the place on which you are standing is holy ground.",
+    "셰모트(출애굽기) 3장 5절": "Exodus 3:5",
+    "어딜 감히 들어가려 하느냐!": "How dare you enter here!",
+    "다비드 왕가의 궁전": "Palace of the House of David",
+
     "실완 동굴":"Silwan Caves",
     "장비와 물품 왼쪽 전환":"Previous equipment or item (left)","장비와 물품 오른쪽 전환":"Next equipment or item (right)",
     '쇼므론':'Samaria','키네레트':'Kinneret','베이트 렉헴':'Bethlehem',
@@ -337,13 +347,13 @@
     if (document.body) document.body.classList.toggle('lang-he', lang === 'he');
     const description = document.querySelector('meta[name="description"]');
     if (lang === 'he') {
-      document.title = 'שמור על הצאן · v2.7.0';
+      document.title = 'שמור על הצאן · v2.8.0';
       if (description) description.content = 'הרפתקת רועים תלת־ממדית למחשבים ולמכשירים ניידים, בירושלים העתיקה ובמדבר יהודה.';
     } else if (lang === 'ko') {
-      document.title = '양떼를 지켜라 · v2.7.0';
+      document.title = '양떼를 지켜라 · v2.8.0';
       if (description) description.content = '고대 예루샬라임과 유대 광야를 배경으로 양 떼를 지키는 데스크톱·모바일 3D 양치기 모험입니다.';
     } else {
-      document.title = 'Protect the Flock · v2.7.0';
+      document.title = 'Protect the Flock · v2.8.0';
       if (description) description.content = 'A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness.';
     }
   }

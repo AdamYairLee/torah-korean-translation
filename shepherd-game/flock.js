@@ -1,8 +1,9 @@
-import {ground,road,kidron,central,cropAt} from "./geography.js?v=2.7.0";
+import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=2.8.0";
 
 const step=64, size=115, mid=57, count=size*size;
 const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;
 const points=Array.from({length:count},(_,i)=>({x:(i%size-mid)*step,z:(Math.floor(i/size)-mid)*step}));
+const terrainY=(x,z)=>passage(x,z)?.y??ground(x,z);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 // Shared reverse breadth-first search. Even a distant recall around the entire
@@ -10,7 +11,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createGuide(blocked){
   const probe={x:0,y:0,z:0};
   function closed(x,z,pad=22){
-    probe.x=x;probe.z=z;probe.y=ground(x,z)+5;
+    probe.x=x;probe.z=z;probe.y=terrainY(x,z)+5;
     return blocked(probe,pad);
   }
   function clear(a,b,pad=22){
@@ -102,6 +103,6 @@ export function pasture(x,z,trees,day){
     thirst:!day?1:shade ? .76:desert?1.23:grass ? .92:1};
 }
 export function slopePace(p,dx,dz,length) {
-  const rise=ground(p.x+dx*32/length,p.z+dz*32/length)-ground(p.x,p.z);
+  const rise=terrainY(p.x+dx*32/length,p.z+dz*32/length)-terrainY(p.x,p.z);
   return 1-Math.min(.36,Math.max(0,rise)*.021);
 }
