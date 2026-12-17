@@ -13,7 +13,7 @@ function part(start, end) {
   return source.slice(a, b);
 }
 const setup = [
-  "const {dressPalace,coverStall}=systems;",
+  "const {dressPalace,coverStall,dressHall,palaceAvenue}=systems;",
   'let dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
   'const addPurchasedFirstTemple=()=>true, cloneSkinnedModel=model=>model.clone();',
@@ -37,7 +37,7 @@ const setup = [
   part("const Xe = [", "function updateAdaptiveRendering"),
   'Math.random=ee(seed);',
   part("!(function (e) {\n              const { x: o, z: n } = e,", "})(Ft[0]),") + "})(Ft[0]);",
-  'createSouthernJerusalemUpgrade(); buildGateApproaches();',
+  'createSouthernJerusalemUpgrade(); buildGateApproaches(); plantPalacePalms();',
 ].join("\n");
 function run(test, seed=42) {
   return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo","systems", setup + "\n" + test)(
@@ -45,8 +45,82 @@ function run(test, seed=42) {
 }
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall} from "../landscape.js";
-const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall};
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue} from "../landscape.js";
+const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue};
+import {footstep} from "../soundscape.js";
+const recorded=[];
+const ctx={
+  state:"running",sampleRate:44100,
+  createBuffer(_,length){
+    const data=new Float32Array(length);
+    return {getChannelData:()=>data};
+  },
+  createBufferSource(){
+    return {playbackRate:{},connect:node=>node,start(){recorded.push(this.buffer.getChannelData(0));}};
+  },
+  createGain:()=>({gain:{},connect:()=>{}})
+};
+for(const surface of ["stone","sand","bare","cave","water","rock","grass"])
+  footstep(ctx,{},surface,false);
+assert.equal(recorded.length,7);
+for(const samples of recorded){
+  assert(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
+  assert(samples.some(x=>Math.abs(x)>.02));
+}
+ctx.state="suspended";footstep(ctx,{},"stone",true);
+assert.equal(recorded.length,7);
+
+run(`
+${part("function caveDepth(", "function updateDavidEvents(")}
+const {pasture}=systems;
+const hero=mt.player=new t.Group();
+let p=hero.position;
+const y=true,v=1,m={},M={},steps=[];
+const footstep=(_ctx,_master,kind)=>steps.push(kind);
+let dust=0;mt.kickDust=()=>dust++;
+for(const [x,w,kind] of [[3100,3100,"sand"],[0,400,"stone"],[560,-1900,"bare"],
+  [geo.pool.x,geo.pool.z,"water"],[geo.spring.x,geo.spring.z,"water"],
+  [geo.kidron(-820)-115,-820,"grass"]]){
+  p.set(x,te(x,w)+pt,w);
+  assert.equal(footSurface(p),kind);
+}
+for(const c of geo.caves){
+  p.set(c.mouth+80,c.y+pt,c.z);
+  assert.equal(footSurface(p),"cave");assert.equal(caveDepth(p),1);
+  p.y+=160;assert.equal(caveDepth(p),0);
+}
+p.set(3100,te(3100,3100)+pt,3100);
+hero.userData.grounded=true;
+for(let j=0;j<20;j++)davidStride(hero,p.x,p.z,true,true,.04);
+assert.equal(steps.length,0);
+for(let j=0;j<13;j++)davidStride(hero,p.x-5,p.z,true,false,.04);
+assert.equal(dust,0);assert.equal(steps.length,1);
+hero.userData.grounded=false;
+for(let j=0;j<20;j++)davidStride(hero,p.x-10,p.z,true,true,.04);
+assert.equal(steps.length,1);
+hero.userData.grounded=true;
+for(let j=0;j<13;j++)davidStride(hero,p.x-10,p.z,true,true,.04);
+assert.equal(dust,2);
+assert.equal(regionAt({x:620,z:-1300},true),"성전산");
+assert.equal(regionAt({x:-45,z:-800},true),"다비드 왕가의 궁전");
+assert.equal(regionAt({x:0,z:-690},true),"다비드의 도시");
+assert.equal(mt.palacePalms.count,6);
+const trunks=z.filter(o=>o.type==="palace-palm");
+assert.equal(trunks.length,6);
+for(const tree of trunks){
+  const {x,z:w}=tree,h=te(x,w);
+  assert(jt({x,y:h+pt,z:w},18));
+  assert(npcPositionBlocked(x,w,h,38,[4,30,58]));
+  const q=x+Math.sign(x+45)*52;
+  assert(!jt({x:q,y:te(q,w)+pt,z:w},18));
+}
+const palace=z.find(o=>o.type==="palace"),hall=z.find(o=>o.type==="government");
+const roof=o=>Math.max(...z.filter(c=>c.type==="building" &&
+  colliderBlocksHorizontal(o,c.x,c.z,0)).map(c=>c.yMax));
+assert(roof(hall)-hall.yMax<roof(palace)-palace.yMax);
+assert(roof(hall)<roof(palace));
+console.log("Palms, palace, region, cave depth, footstep surfaces and actual displacement passed");
+`);
 run(`
 const {createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen}=systems;
 const loadKohenModel=()=>Promise.resolve(new t.Group());
@@ -58,7 +132,13 @@ dressPen(pen);
 buildCaves(i,Ot);
 const crops=buildGrain(i,false,ee(42));
 assert.equal(crops.length,3);
-for(const field of crops) assert(field.geometry.attributes.position.array.every(Number.isFinite));
+for(const field of crops){
+  assert(field.geometry.attributes.position.array.every(Number.isFinite));
+  const flex=field.geometry.attributes.flex.array;
+  assert(flex.includes(0) && flex.includes(1) && flex.every(Number.isFinite));
+}
+const awning=pen.getObjectByName("Stitched hide awning");
+assert(awning.geometry.attributes.flex.array.some(v=>v>0));
 for(const c of geo.caves) {
   const p=mt.player;
   p.position.set(c.x-240,te(c.x-240,c.z)+pt,c.z);
@@ -213,7 +293,8 @@ ${part("function updateDavidEvents(", "function wallCry()")}
 let cries=0,poses=0,verseShown=false,warnings=0;
 const wallCry=()=>cries++;
 const e=()=>({classList:{toggle:(_,hide)=>verseShown=!hide}});
-const setTimeout=()=>0,clearTimeout=()=>{};
+let lastDuration=0;
+const setTimeout=(_,duration)=>lastDuration=duration,clearTimeout=()=>{};
 const document={querySelector:()=>({classList:{add(){},remove(){warnings++}}})};
 const actor=mt.player=new t.Group();
 const d=actor.userData;
@@ -223,12 +304,19 @@ for(const [x,w,inside] of [[700,-2000,true],[760,-2000,false],[440,-2100,true],[
   updateDavidEvents(actor,.04);
   assert.equal(d.bare,inside);assert.equal(verseShown,inside);
 }
+for(const lang of ["ko","en","he"]){
+  window.ShepherdI18n={getLanguage:()=>lang};
+  actor.position.set(510,dt.courtY+pt,-2020);
+  updateDavidEvents(actor,.04);
+  assert.equal(lastDuration,lang==="he"?11500:9600);
+  actor.position.set(0,0,0);updateDavidEvents(actor,.04);
+}
 for(const [x,w,dx,dz] of [[28,-47,-4,0],[268,-221,0,-4]]){
   actor.position.set(70+x,dt.courtY+pt+58,-2050+w);
   courtWarning.until=0;
   movePlayerWithSweptCollision(actor,{x:dx,z:dz});
 }
-assert.equal(warnings,2);
+assert.equal(warnings,2);assert.equal(lastDuration,1900);
 const p=mt.rampartRoute.reduce((best,q)=>q.x>best.x?q:best);
 actor.position.set(p.x,p.y+pt+1,p.z);
 d.grounded=true;
@@ -610,7 +698,12 @@ for(const tier of (IS_MOBILE_DEVICE?[0,2]:[0])) {
  assert(performanceState.cityStaticBatches.length<=(IS_MOBILE_DEVICE?90:180));
 }
 // The staff moves every display frame even with throttled city lighting.
+runFx(389,cam,1,2);
+mt.kickDust(3000,25,3300);
+runFx(389.02,cam,1,2);
+assert.equal(i.getObjectByName("Running dust").count,1);
 runFx(390,cam,1,2);
+assert.equal(i.getObjectByName("Running dust").count,0);
 const glow=i.getObjectByName("Torch glow");
 const previousX=glow.instanceMatrix.array[12],count=glow.count;
 hand.position.x+=18;

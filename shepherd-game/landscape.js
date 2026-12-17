@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=2.8.0";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=2.9.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -78,9 +78,11 @@ export function buildCaves(scene,collide){
 }
 export function buildGrain(scene,mobile,random){
   return cropRuns.map(([start,end],j)=>{
-    const barley=j===1, verts=[],colors=[];
+    const barley=j===1, verts=[],colors=[],weights=[];
+    let soil;
     const tri=(a,b,c,color)=>{
       verts.push(...a,...b,...c);
+      for(const v of [a,b,c])weights.push(Math.min(1,(v[1]-soil)/45)**2);
       for(let k=0;k<3;k++)colors.push(color.r,color.g,color.b);
     };
     // Irregular swaths with thinner edges, little gaps and full heads.
@@ -93,6 +95,7 @@ export function buildGrain(scene,mobile,random){
       const x=kidron(w)-113+offset;
       if(Math.abs(offset)>50 && random()<.23) continue;
       const y=ground(x,w)-2, h=(barley?27:37)+random()*13;
+      soil=y;
       const green=new T.Color(barley?0x9d9c46:0xb89944).multiplyScalar(.8+.4*random());
       const gold=new T.Color(barley?0xe7cb75:0xf2b84a).multiplyScalar(.81+.36*random());
       const tip=x+random()*6, ear=[tip,y+h,w];
@@ -110,6 +113,9 @@ export function buildGrain(scene,mobile,random){
     g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
     g.computeVertexNormals();g.computeBoundingSphere();
     const crop=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}));
+    g.setAttribute("flex",new T.Float32BufferAttribute(weights,1));
+    g.boundingSphere.radius+=6;
+    breeze(crop.material,"grain");
     crop.name=barley?"Kidron barley":"Kidron wheat";scene.add(crop);return crop;
   });
 }
@@ -173,9 +179,17 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks){
   for(const [x,z,w,d,h] of blocks){
     const front=z+d/2;
     for(let j=-1;j<=1;j++){
-      block(x+j*w*.27,16+h*.68,front+.4,17,34,2,cedar);
-      block(x+j*w*.27,16+h*.68,front+1.5,12,28,1,0x382920);
-      block(x+j*w*.27,h*.68,front+2,22,4,5,sand);
+      const u=x+j*w*.27,v=16+h*.68;
+      // Deep, nearly black back panel is recessed behind projecting jambs.
+      block(u,v,front+.3,17,32,1,0x160f0c);
+      block(u,v-9,front+.9,14,9,.4,0x302019);
+      for(const side of [-1,1]){
+        block(u+side*8,v,front+4,3,31,8,cedar);
+        block(u+side*10.5,v,front+2,2,32,5,sand);
+      }
+      block(u,v+16,front+4,24,4,10,ivory);
+      block(u,v-16,front+4,23,4,11,sand);
+      block(u,v,front+5,1.3,30,2,0x51321e);
     }
     for(let k=0;k<3;k++){
       const extra=2+k*2;
@@ -228,20 +242,203 @@ export function coverStall(parent,x,y,z,yaw,pen){
   const cols=pen?6:5,rows=pen?4:3,w=pen?194:150,d=pen?158:98;
   for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
     const g=new T.PlaneGeometry(w/cols,d/rows,5,5).rotateX(-Math.PI/2).toNonIndexed();
-    const pos=g.attributes.position,colors=[];
+    const pos=g.attributes.position,colors=[],weights=[];
     const tint=new T.Color([0x8c6749,0x946f52,0x775337,0x825b41,0x77583e][(k*7+j*3+j*k)%5]);
     for(let a=0;a<pos.count;a++){
       const u=pos.getX(a)+w*((k+.5)/cols-.5),v=pos.getZ(a)+d*((j+.5)/rows-.5);
+      const side=1-(2*u/w)**2;
+      weights.push(Math.max(0,side)*(pen?Math.min(1,Math.abs(u)/24):1)*(.65+.65*(2*v/d)**2));
       const sag=4*(1-(2*v/d)**2);
       pos.setXYZ(a,u,(pen?13-.265*Math.abs(u):v*.055)-sag+1.2*Math.sin(u*.23+v*.02),v);
       colors.push(tint.r,tint.g,tint.b);
     }
     g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+    g.setAttribute("flex",new T.Float32BufferAttribute(weights,1));
     g.computeVertexNormals();patches.push(g);
   }
   const mesh=new T.Mesh(mergeGeometries(patches),new T.MeshLambertMaterial({
     side:T.DoubleSide,map:hideMap,vertexColors:true
   }));
   mesh.position.set(x,y,z);mesh.rotation.y=yaw;
+  breeze(mesh.material,"hide");
   mesh.name="Stitched hide awning";parent.add(mesh);
+}
+
+// A single travelling wind field across the hillside and both market stalls.
+// Weights live in the static geometry. No per-frame vertex uploads.
+export const windTime={value:0};
+export function breeze(material,kind){
+  material.customProgramCacheKey=()=>"breeze-"+kind;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.windTime=windTime;
+    const tree=kind==="olive";
+    shader.vertexShader="uniform float windTime;\n"+(tree?"":"attribute float flex;\n")+
+      shader.vertexShader.replace("#include <project_vertex>",`
+        vec3 site = (modelMatrix * ${tree?"instanceMatrix *":""} vec4(transformed,1.)).xyz;
+        float gust = sin(dot(site.xz,vec2(.012,.005))-windTime*1.65)
+                   + .37*sin(dot(site.xz,vec2(.032,-.021))-windTime*2.77);
+        ${tree?`transformed.xz += vec2(.014,.006)*smoothstep(.24,.99,position.y)*
+                      (gust+.16*sin(4.2*windTime+position.y*23.));`
+          :kind==="hide"?"transformed.y+=flex*(gust+.24*sin(site.x*.16-windTime*4.));"
+          :"transformed.xz+=vec2(3.65,1.48)*gust*flex;"}
+        #include <project_vertex>`);
+  };
+}
+
+// Collapse nearby vertices in model space. Faces retain their own UV seams
+// and normal directions, including where separate islands share one cell.
+export function oliveLod(g,resolution){
+  const {position:p,normal:n,uv}=g.attributes;
+  const stride=Math.max(16,resolution)+2, ids=new Uint32Array(p.count);
+  const sums=new Float32Array(stride**3*4);
+  for(let j=0;j<p.count;j++){
+    const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+    // Coarse cells can collapse the narrow trunk to a line. Keep a finer
+    // horizontal grid at the base and pin the root to the planting point.
+    const xz=y<.28?Math.max(16,resolution):resolution;
+    const cell=4*(Math.round((x+.5)*xz)+stride*(
+      Math.round(y*resolution)+stride*Math.round((z+.5)*xz)));
+    ids[j]=cell;
+    sums[cell]+=x;sums[cell+1]+=y<.017?0:y;sums[cell+2]+=z;sums[cell+3]++;
+  }
+  const points=[],normals=[],coords=[],faces=[],used=new Int32Array(p.count);
+  function add(j){
+    if(!used[j]){
+      const k=ids[j],w=sums[k+3];
+      points.push(sums[k]/w,sums[k+1]/w,sums[k+2]/w);
+      normals.push(n.getX(j),n.getY(j),n.getZ(j));
+      coords.push(uv.getX(j),uv.getY(j));
+      used[j]=points.length/3;
+    }
+    faces.push(used[j]-1);
+  }
+  const idx=g.index.array;
+  for(let j=0;j<idx.length;j+=3){
+    const a=idx[j],b=idx[j+1],c=idx[j+2];
+    if(ids[a]===ids[b]||ids[a]===ids[c]||ids[b]===ids[c])continue;
+    add(a);add(b);add(c);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setIndex(faces);
+  geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geo.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(coords,2));
+  return geo;
+}
+
+// All distances use the exact same tree origins, yaw, scale and wind.
+export function oliveBatch(trees,levels,groundAt){
+  const batch=new T.Group(),dummy=new T.Object3D();
+  batch.name="OliveGroveSpatialBatch";
+  const meshes=levels.map(([geometry,material])=>{
+    const mesh=new T.InstancedMesh(geometry,material,trees.length);
+    mesh.receiveShadow=true;
+    batch.add(mesh);
+    return mesh;
+  });
+  const matrices=trees.map(tree=>{
+    dummy.position.set(tree.x,groundAt(tree.x,tree.z)-1.5,tree.z);
+    dummy.rotation.y=tree.rotation;dummy.scale.setScalar(tree.scale);
+    dummy.updateMatrix();
+    return dummy.matrix.clone();
+  });
+  const previous=new Int8Array(trees.length).fill(-1);
+  batch.userData.updateTrees=(p,near,mid,far)=>{
+    let changed=false;
+    for(let j=0;j<trees.length;j++){
+      const tree=trees[j],d=(p.x-tree.x)**2+(p.z-tree.z)**2,last=previous[j];
+      const level=d<(near+(last===0?70:0))**2?0:
+        d<(mid+(last===1?110:0))**2?1:d<far*far?2:3;
+      if(last!==level){previous[j]=level;changed=true;}
+    }
+    if(!changed)return;
+    for(const mesh of meshes)mesh.count=0;
+    matrices.forEach((mat,j)=>{
+      const mesh=meshes[previous[j]];
+      if(mesh)mesh.setMatrixAt(mesh.count++,mat);
+    });
+    for(const mesh of meshes){
+      mesh.visible=mesh.count>0;
+      if(!mesh.visible)continue;
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius+=5;
+    }
+    batch.visible=meshes.some(m=>m.visible);
+  };
+  batch.userData.updateTrees({x:0,z:0},0,0,4600);
+  return batch;
+}
+
+export function dressHall(parent,x,y,z,blocks){
+  const {block,finish}=builder();
+  const cedar=0x71482e,cream=0xe1c292;
+  for(const [dx,dz,w,d,h] of blocks){
+    const face=dz+d/2;
+    block(dx,h+10,dz,w+7,6,d+7,cedar);
+    block(dx,55,face+1,38,74,3,cedar);
+    for(const side of [-1,1]){
+      block(dx+side*24,56,face+2,8,76,5,cream);
+      for(let j=0;j<2;j++){
+        const slot=dx+side*(w*.25+18*j);
+        block(slot,h*.68,face+1,9,27,3,0x38261d);
+        block(slot,h*.68+15,face+2,14,4,5,cream);
+      }
+    }
+    block(dx,96,face+2,61,8,5,cream);
+  }
+  // Short, square piers under a cedar beam echo the palace colonnade.
+  block(0,96,193.5,508,10,24,cedar);
+  block(0,103,193.5,516,4,27,cream);
+  for(let j=-5;j<=5;j++)block(48*j,87,193.5,25,8,24,cream);
+  const hall=finish("Council hall trim");
+  hall.position.set(x,y,z);parent.add(hall);
+}
+
+// One shared palm. The rib and individual leaflets follow a bowed rachis.
+export function palaceAvenue(scene,sites,mobile){
+  const {put,finish}=builder();
+  put(new T.CylinderGeometry(7,10,134,10),0x815435,0,61,0);
+  for(let j=0;j<22;j++){
+    const r=10.7-j*.12;
+    put(new T.CylinderGeometry(r,r-1.8,5,9).rotateY(j*.3),j%2?0xae8053:0x996840,0,3+j*5.7,0);
+  }
+  for(let j=0;j<6;j++){
+    const a=j*2.4;
+    put(new T.IcosahedronGeometry(1,1).scale(4,9,4),j%2?0xb56824:0x91431d,
+      Math.cos(a)*11,114+j%3,Math.sin(a)*11);
+  }
+  const count=mobile?17:26,steps=mobile?9:17;
+  for(let j=0;j<count;j++){
+    const a=j*2.39996,rise=j/count,span=65-31*rise**3;
+    const vertices=[];
+    const point=(u,v=0,drop=0)=>[
+      span*u*Math.cos(a)-v*Math.sin(a),
+      125+(46+42*rise)*u-(83-51*rise)*u*u-drop,
+      span*u*Math.sin(a)+v*Math.cos(a)];
+    for(let k=0;k<steps;k++){
+      const u=k/steps,q=(k+1)/steps;
+      vertices.push(...point(u,-1),...point(u,1),...point(q,1),
+        ...point(q,1),...point(q,-1),...point(u,-1));
+      const width=3+9*Math.sin(Math.PI*u);
+      for(const s of [-1,1]){
+        const tip=point(q+.085,s*width,width*.69);
+        vertices.push(...point(u),...point(q),...tip,
+          ...point(u),...tip,...point(u+.04,s*width*.46,width*.23));
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+    g.computeVertexNormals();
+    put(g,[0x52642c,0x647937,0x78883a,0x869047][Math.floor(rise*4)],0,0,0);
+  }
+  const palm=finish("Date palm"),mesh=new T.InstancedMesh(palm.geometry,palm.material,sites.length);
+  const dummy=new T.Object3D();
+  sites.forEach(({x,y,z},j)=>{
+    dummy.position.set(x,y,z);dummy.rotation.y=j*2.4;dummy.updateMatrix();
+    mesh.setMatrixAt(j,dummy.matrix);
+  });
+  mesh.name="Palace date palms";mesh.receiveShadow=true;
+  mesh.computeBoundingSphere();scene.add(mesh);
+  return mesh;
 }

@@ -58,3 +58,44 @@ export function streets(ctx,master,world,inside,night,enabled) {
   source.start(start);source.stop(time+.05);
   source.onended=()=>{source.disconnect();envelope.disconnect();formants.forEach(f=>f.disconnect());mix.disconnect();muffle.disconnect();};
 }
+
+// Short heel/toe transients and a filtered scrape. Cache two takes of each
+// surface per audio context. The master gain handles mute, pause and volume.
+const profiles={
+  stone:[156,.16,.36,.23], bare:[116,.11,.13,.095],
+  sand:[79,.23,.12,.42], grass:[88,.19,.47,.24],
+  rock:[175,.19,.68,.34], cave:[132,.36,.33,.26],
+  water:[91,.27,.29,.36]
+};
+const stepBanks=new WeakMap();
+export function footstep(ctx,master,surface,fast){
+  if(!master || ctx?.state!=="running")return;
+  let bank=stepBanks.get(ctx);
+  if(!bank){bank=new Map();stepBanks.set(ctx,bank);}
+  const side=Math.random()<.5?0:1,key=surface+side;
+  if(!bank.has(key)){
+    const [pitch,length,filter,grit]=profiles[surface];
+    const hz=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.ceil(hz*length),hz);
+    const data=buffer.getChannelData(0);
+    const lag=Math.floor(.097*hz);
+    let grain=0;
+    for(let j=0;j<data.length;j++){
+      const t=j/hz,toe=t-(.055+.01*side);
+      grain+=((2*Math.random()-1)-grain)*filter;
+      const hit=Math.sin(6.283*t*pitch*(1-.23*t/length))*Math.exp(-45*t);
+      const scrape=Math.exp(-19*t)+.62*Math.exp(-42*Math.abs(toe));
+      let sample=.19*hit+grain*grit*scrape;
+      if(surface==="water")sample+=.097*Math.sin(t*(1780+3100*t))*scrape;
+      if(surface==="cave" && j>=lag)sample+=.32*data[j-lag];
+      data[j]=sample*Math.min(1,530*t,80*(length-t));
+    }
+    bank.set(key,buffer);
+  }
+  const source=ctx.createBufferSource(),volume=ctx.createGain();
+  source.buffer=bank.get(key);
+  source.playbackRate.value=.94+.12*Math.random()+(fast?.05:0);
+  volume.gain.value=fast?.76:.57;
+  source.connect(volume).connect(master);
+  source.onended=()=>{source.disconnect();volume.disconnect();};
+  source.start();
+}

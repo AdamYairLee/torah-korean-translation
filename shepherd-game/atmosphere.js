@@ -435,6 +435,30 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     scene.add(mesh);
     return mesh;
   }
+  const dust=batch("Running dust",mobile?4:8,soft);
+  dust.setColorAt(0,new T.Color());
+  dust.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",
+      "diffuseColor.a *= vColor.r; diffuseColor.rgb = vec3(.78,.54,.31);");
+  };
+  const trail=Array.from({length:dust.instanceMatrix.count},()=>({born:-Infinity}));
+  let cursor=0,clock=0;
+  world.kickDust=(x,y,z)=>{
+    const puff=trail[cursor++%trail.length];
+    puff.x=x;puff.y=y;puff.z=z;puff.born=clock;
+  };
+  function updateDust(sec,camera,night){
+    clock=sec;dust.count=0;
+    for(const puff of trail){
+      const age=(sec-puff.born)/.55;
+      if(age<0 || age>=1)continue;
+      dummy.quaternion.copy(camera.quaternion);
+      put(dust,puff.x+age*14,puff.y+4+11*age,puff.z+age*5,
+        22+age*36,11+age*20,0xffffff,(1-age)**2*(.39-.23*night));
+    }
+    dust.visible=dust.count>0;
+    if(dust.visible)dust.instanceMatrix.needsUpdate=dust.instanceColor.needsUpdate=true;
+  }
   const shadows=batch("Contact shade",mobile?14:32,soft);
   // The loading screen compiles invisible batches before their first update.
   shadows.setColorAt(0,new T.Color(0xffffff));
@@ -496,6 +520,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
   }
   let next=0,lastTier=-1,lit=false;
   return function update(sec,camera,night,tier) {
+    updateDust(sec,camera,night);
     plume(sec,camera,night,tier);
     const hand=world.staffNightLight;
     const active=!!(hand?.visible && hand.userData.glow.intensity>0);
@@ -563,4 +588,57 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       }
     }
   };
+}
+
+// Keep real direct-light specular from the standard material and approximate
+// a broad sky reflection without another scene render or environment texture.
+export function polishCopper(material){
+  material.metalness=.56;
+  material.roughness=.32;
+  material.customProgramCacheKey=()=>"court-copper";
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+      vec3 eye = normalize(vViewPosition);
+      vec3 skyRay = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+      float rim = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+      float sky = smoothstep(-.22,.55,skyRay.y);
+      vec3 reflectedSky = mix(vec3(.38,.17,.06),vec3(.91,.65,.42),sky);
+      outgoingLight += reflectedSky * (.09+.23*rim) * min(vec3(1.),irradiance);
+      #include <opaque_fragment>`);
+  };
+}
+
+// The large basin is part of TempleStone, unlike the small TempleGold fittings.
+// Split by its local court bounds after model fitting so quantized mobile
+// meshes work too. The two ranges share all original vertex buffers.
+export function separateBasin(model,level){
+  model.updateMatrixWorld(true);
+  model.traverse(mesh=>{
+    if(mesh.material?.name!=="TempleStone")return;
+    const g=mesh.geometry,p=g.attributes.position,idx=g.index;
+    if(!idx || g.userData.basinSplit)return;
+    const inside=new Uint8Array(p.count),v=new T.Vector3();
+    for(let j=0;j<p.count;j++){
+      v.fromBufferAttribute(p,j).applyMatrix4(mesh.matrixWorld);
+      if(Math.abs(v.x-218)<43 && Math.abs(v.z-108)<44 &&
+        v.y>level+4.3 && v.y<level+79)inside[j]=1;
+    }
+    const order=new idx.array.constructor(idx.count);
+    let start=0,end=idx.count;
+    for(let j=0;j<idx.count;j+=3){
+      const a=idx.array[j],b=idx.array[j+1],c=idx.array[j+2];
+      const metal=inside[a] && inside[b] && inside[c];
+      const k=metal?(end-=3):start;
+      order[k]=a;order[k+1]=b;order[k+2]=c;
+      if(!metal)start+=3;
+    }
+    if(end===idx.count)return;
+    const copper=new T.MeshStandardMaterial({color:0xb87333,name:"Bronze basin"});
+    polishCopper(copper);
+    g.setIndex(new T.BufferAttribute(order,1));
+    g.clearGroups();
+    g.addGroup(0,start,0);g.addGroup(start,idx.count-start,1);
+    mesh.material=[mesh.material,copper];
+    g.userData.basinSplit=true;
+  });
 }
