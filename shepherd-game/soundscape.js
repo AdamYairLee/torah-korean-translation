@@ -63,16 +63,39 @@ export function streets(ctx,master,world,inside,night,enabled) {
 // surface per audio context. The master gain handles mute, pause and volume.
 const profiles={
   stone:[156,.16,.36,.23], bare:[116,.11,.13,.095],
-  sand:[79,.23,.12,.42], grass:[88,.19,.47,.24],
-  rock:[175,.19,.68,.34], cave:[132,.36,.33,.26],
+  grass:[88,.19,.47,.24], cave:[132,.36,.33,.26],
   water:[91,.27,.29,.36]
 };
 const stepBanks=new WeakMap();
+// Granular scuff with a slow pressure envelope, no tonal attack. A narrow
+// low band carries the foot's weight while loose grains trail behind it.
+function dryScuff(ctx,rock){
+  const hz=ctx.sampleRate,duration=.27+Math.random()*.08;
+  const buffer=ctx.createBuffer(1,Math.ceil(hz*duration),hz),data=buffer.getChannelData(0);
+  const cutoff=f=>1-Math.exp(-2*Math.PI*f/hz);
+  const low=cutoff(168),high=cutoff(rock?1750:1120),dc=cutoff(63);
+  const push=.062+.039*Math.random();
+  let body=0,rumble=0,sift=0,grain=0;
+  for(let j=0;j<data.length;j++){
+    const time=j/hz,noise=Math.random()*2-1;
+    body+=low*(noise-body);rumble+=dc*(body-rumble);
+    sift+=high*(noise-sift);
+    grain*=.989;
+    if(Math.random()<150/hz)grain=.3+.7*Math.random();
+    const weight=time/.044,slide=Math.max(0,(time-push)/.057);
+    const press=weight*Math.exp(1-weight),drag=slide*Math.exp(1-slide);
+    const shape=MathUtils.smoothstep(time,0,.024)*(1-MathUtils.smoothstep(time,duration*.72,duration));
+    data[j]=shape*((body-rumble)*.51*press+(sift-body)*(.15+grain*.24)*(.28*press+.75*drag));
+  }
+  return buffer;
+}
 export function footstep(ctx,master,surface,fast){
   if(!master || ctx?.state!=="running")return;
   let bank=stepBanks.get(ctx);
   if(!bank){bank=new Map();stepBanks.set(ctx,bank);}
-  const side=Math.random()<.5?0:1,key=surface+side;
+  const dry=surface==="sand" || surface==="rock";
+  const side=Math.floor(Math.random()*(dry?6:2)),key=surface+side;
+  if(dry && !bank.has(key))bank.set(key,dryScuff(ctx,surface==="rock"));
   if(!bank.has(key)){
     const [pitch,length,filter,grit]=profiles[surface];
     const hz=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.ceil(hz*length),hz);
@@ -94,7 +117,7 @@ export function footstep(ctx,master,surface,fast){
   const source=ctx.createBufferSource(),volume=ctx.createGain();
   source.buffer=bank.get(key);
   source.playbackRate.value=.94+.12*Math.random()+(fast?.05:0);
-  volume.gain.value=fast?.76:.57;
+  volume.gain.value=dry ? (fast?.195:.145)*(.86+Math.random()*.22) : (fast?.48:.36);
   source.connect(volume).connect(master);
   source.onended=()=>{source.disconnect();volume.disconnect();};
   source.start();

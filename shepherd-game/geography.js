@@ -274,10 +274,27 @@ export function buildVista() {
   const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({
     vertexColors:true,side:T.DoubleSide,fog:false,toneMapped:false
   }));
+  const sky={value:new T.Vector2(1,0)};
+  mesh.userData.air=sky.value;
+  mesh.material.customProgramCacheKey=()=>"judean-vista";
+  mesh.material.onBeforeCompile=shader=>{
+    shader.uniforms.atmosphere=sky;
+    shader.vertexShader="uniform vec2 atmosphere;\n"+shader.vertexShader.replace("#include <project_vertex>",`
+      #include <project_vertex>
+      float depth=smoothstep(1350.,11200.,length(mvPosition.xyz));
+      float east=smoothstep(4550.,9200.,position.x);
+      float mist=depth*(.75+.2*(1.-smoothstep(-550.,650.,position.y)));
+      vec3 haze=mix(vec3(.53,.67,.79),vec3(.56,.54,.72),east);
+      haze=mix(haze,vec3(.97,.54,.32),.68*atmosphere.y);
+      haze=mix(vec3(.31,.40,.74),haze,atmosphere.x);
+      vColor.rgb=mix(vColor.rgb,haze,.55*mist);
+    `);
+  };
   mesh.name="Judean hills, Samaria, Bethlehem, Jordan valley and Dead Sea";
   return mesh;
 }
 export function updateVista(mesh,day,dusk) {
+  if(mesh)mesh.userData.air.set(day,dusk);
   if(mesh) mesh.material.color.setRGB(.085+.915*day+.15*dusk,.115+.885*day+.042*dusk,.19+.81*day);
 }
 

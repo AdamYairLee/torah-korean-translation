@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=2.9.0";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=2.10.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -126,19 +126,22 @@ export function dressPen(shop) {
   block(0,-4,0,176,17,138,earth);
   for(let j=-5;j<=5;j++) block(j*15,4,0,14,2,122,j%2?0x995d32:0xbb8759);
   for(const side of [-1,1]){
-    for(const z of [-62,0,62]){
+    for(const z of [2,62]){
       block(side*78,56,z,7,117,7,cedar);
       for(let j=0;j<3;j++) block(side*78,90+j*3,z,9,2,9,rope);
     }
     for(const y of [21,44]){
-      block(side*78,y,0,5,7,128,cedar);
-      block(0,y,62,160,7,5,cedar);
+      block(side*78,y,32,5,7,64,cedar);
+      if(side===1)block(0,y,62,160,7,5,cedar);
     }
     block(0,103,side*62,186,7,7,cedar);
+    block(side*78,104,0,6,6,145,cedar);
+    // Cantilevered eave supported by a diagonal brace from the recessed post.
+    put(new T.BoxGeometry(5,53,5).rotateX(-.88),cedar,side*78,87,-18);
     for(let j=-6;j<=6;j++)
       block(side*94,96,j*12,3,12+3*Math.cos(j),12,j%2?0x714c35:0x765138);
-    for(let j=-2;j<=2;j++)
-      put(new T.IcosahedronGeometry(1,0).scale(12,9,14),rope,side*63,9,10+j*20);
+    for(let j=0;j<3;j++)
+      put(new T.IcosahedronGeometry(1,0).scale(12,9,14),rope,side*63,9,9+j*20);
   }
   block(0,126,0,6,6,162,cedar);
   // Carved sheep silhouette over the open side.
@@ -395,50 +398,121 @@ export function dressHall(parent,x,y,z,blocks){
   hall.position.set(x,y,z);parent.add(hall);
 }
 
-// One shared palm. The rib and individual leaflets follow a bowed rachis.
-export function palaceAvenue(scene,sites,mobile){
-  const {put,finish}=builder();
-  put(new T.CylinderGeometry(7,10,134,10),0x815435,0,61,0);
-  for(let j=0;j<22;j++){
-    const r=10.7-j*.12;
-    put(new T.CylinderGeometry(r,r-1.8,5,9).rotateY(j*.3),j%2?0xae8053:0x996840,0,3+j*5.7,0);
-  }
-  for(let j=0;j<6;j++){
-    const a=j*2.4;
-    put(new T.IcosahedronGeometry(1,1).scale(4,9,4),j%2?0xb56824:0x91431d,
-      Math.cos(a)*11,114+j%3,Math.sin(a)*11);
-  }
-  const count=mobile?17:26,steps=mobile?9:17;
-  for(let j=0;j<count;j++){
-    const a=j*2.39996,rise=j/count,span=65-31*rise**3;
-    const vertices=[];
-    const point=(u,v=0,drop=0)=>[
-      span*u*Math.cos(a)-v*Math.sin(a),
-      125+(46+42*rise)*u-(83-51*rise)*u*u-drop,
-      span*u*Math.sin(a)+v*Math.cos(a)];
-    for(let k=0;k<steps;k++){
-      const u=k/steps,q=(k+1)/steps;
-      vertices.push(...point(u,-1),...point(u,1),...point(q,1),
-        ...point(q,1),...point(q,-1),...point(u,-1));
-      const width=3+9*Math.sin(Math.PI*u);
-      for(const s of [-1,1]){
-        const tip=point(q+.085,s*width,width*.69);
-        vertices.push(...point(u),...point(q),...tip,
-          ...point(u),...tip,...point(u+.04,s*width*.46,width*.23));
+// The avenue reuses the same baked GLB as the wilderness. Each instance
+// keeps its previous 177.42-unit crown height, even on quantized mobile GLBs.
+export function palaceAvenue(scene,sites,source,mobile){
+  const group=new T.Group(),dummy=new T.Object3D();
+  group.name="Palace date palms";
+  const near=source.geometry;
+  near.computeBoundingBox();
+  const box=near.boundingBox;
+  // Reuse the tree simplifier on a height-normalized copy for distant crowns.
+  const height=box.max.y-box.min.y;
+  const normalized=near.clone().translate(0,-box.min.y,0).scale(1,1/height,1);
+  const far=oliveLod(normalized,mobile?24:43);
+  normalized.dispose();
+  const batches=[near,far].map(g=>{
+    g.computeBoundingBox();
+    const mesh=new T.InstancedMesh(g,source.material,sites.length);
+    mesh.receiveShadow=true;
+    mesh.userData.sy=179.42/(g.boundingBox.max.y-g.boundingBox.min.y);
+    group.add(mesh);
+    return mesh;
+  });
+  const previous=sites.map(()=>-1);
+  group.userData.updateRange=(p,slow)=>{
+    let changed=false;
+    sites.forEach(({x,z},j)=>{
+      const dist=(x-p.x)**2+(z-p.z)**2;
+      const range=(slow?300:mobile?460:395)+(previous[j]===0?80:0);
+      const level=dist<range**2?0:dist<(mobile?1900:3400)**2?1:2;
+      if(previous[j]!==level){previous[j]=level;changed=true;}
+    });
+    if(!changed)return;
+    for(const mesh of batches)mesh.count=0;
+    sites.forEach(({x,y,z},j)=>{
+      const mesh=batches[previous[j]];
+      if(!mesh)return;
+      const sy=mesh.userData.sy;
+      dummy.position.set(x,y-2-mesh.geometry.boundingBox.min.y*sy,z);
+      dummy.rotation.y=j*2.4;
+      const scale=179.42/height;
+      dummy.scale.set(scale,sy,scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(mesh.count++,dummy.matrix);
+    });
+    for(const mesh of batches){
+      mesh.visible=mesh.count>0;
+      if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}
+    }
+  };
+  group.userData.updateRange({x:0,z:0},false);
+  scene.add(group);
+  return group;
+}
+
+// Interpretive cutaway of the Gihon Spring Tower. The opening on the
+// north is deliberately broad for the playable flock route. See Regev
+// et al., Radiocarbon (2017), and Uziel & Szanton, Tel Aviv (2015).
+export function springEnclosure(group,collide){
+  const {block,put,finish}=builder();
+  const stone=[0x997957,0xaf906b,0xb99b76,0xd2b68e,0xb59a77,0xa88c69];
+  let state=769;
+  const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  const {x,y,z}=group.position;
+  function wall(cx,cz,length,width,rows,alongZ){
+    for(let row=0;row<rows;row++){
+      for(let start=0;start<length;){
+        const n=Math.min(length-start,start===0 && row%2?26:41+rand()*21);
+        const u=start+n/2-length/2;
+        const w=alongZ?width:n,d=alongZ?n:width;
+        const rock=new T.BoxGeometry(w,29,d,2,2,2);
+        const pos=rock.attributes.position;
+        for(let k=0;k<pos.count;k++){
+          const a=pos.getX(k),b=pos.getY(k),c=pos.getZ(k);
+          const edge=(a!==0 && b!==0 && c!==0)?.86:1;
+          pos.setXYZ(k,a*edge+1.1*Math.sin(c+b),b*(.94+edge*.06)+Math.sin(a+c),
+            c*edge+1.6*Math.cos(a+b));
+        }
+        rock.computeVertexNormals();
+        put(rock,stone[Math.floor(rand()*stone.length)],cx+(alongZ?0:u),9+row*28,cz+(alongZ?u:0));
+        start+=n;
       }
     }
-    const g=new T.BufferGeometry();
-    g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
-    g.computeVertexNormals();
-    put(g,[0x52642c,0x647937,0x78883a,0x869047][Math.floor(rise*4)],0,0,0);
+    const w=alongZ?width:length,d=alongZ?length:width;
+    block(cx,rows*14-5,cz,w-5,rows*28-3,d-5,0x665442);
+    collide(x+cx,z+cz,w,d,0,"spring-rock",-Infinity,y+rows*28-3);
   }
-  const palm=finish("Date palm"),mesh=new T.InstancedMesh(palm.geometry,palm.material,sites.length);
-  const dummy=new T.Object3D();
-  sites.forEach(({x,y,z},j)=>{
-    dummy.position.set(x,y,z);dummy.rotation.y=j*2.4;dummy.updateMatrix();
-    mesh.setMatrixAt(j,dummy.matrix);
-  });
-  mesh.name="Palace date palms";mesh.receiveShadow=true;
-  mesh.computeBoundingSphere();scene.add(mesh);
-  return mesh;
+  wall(-107,0,190,58,5,true);
+  wall(-3,99,246,49,4,false);
+  wall(100,-1,155,46,3,true);
+  // Natural bedrock and fissure under a projecting limestone ledge.
+  for(const sign of [-1,1]){
+    for(let k=0;k<5;k++){
+      const r=23+rand()*9;
+      put(new T.DodecahedronGeometry(1,0).scale(r,26,r*.8),
+        stone[k],-74+rand()*6,7+k*10,sign*(30+rand()*18),sign*.23);
+    }
+    collide(x-67,z+sign*39,46,54,0,"spring-rock",-Infinity,y+75);
+  }
+  put(new T.DodecahedronGeometry(1,1).scale(30,17,58),0x8c7258,-70,54,0,.12);
+  put(new T.IcosahedronGeometry(1,1).scale(8,25,24),0x261f19,-71,19,0);
+  collide(x-65,z,45,30,0,"spring-rock",-Infinity,y+66);
+  for(let k=0;k<46;k++){
+    const a=rand()*Math.PI*2,r=55+rand()*13;
+    if(Math.sin(a)<-.78 || Math.cos(a)<-.72)continue;
+    put(new T.IcosahedronGeometry(1,0).scale(6+rand()*6,3+rand()*4,7+rand()*5),
+      stone[k%6],Math.cos(a)*r,1,Math.sin(a)*r,a);
+  }
+  const masonry=finish("Gihon spring fortification");
+  masonry.castShadow=true;group.add(masonry);
+  const shape=new T.CircleGeometry(60,54);
+  const pos=shape.attributes.position;
+  for(let j=1;j<pos.count;j++){
+    const a=(j-1)*Math.PI*2/54;
+    const r=58+4*Math.sin(3*a)+2*Math.cos(7*a);
+    pos.setXY(j,Math.cos(a)*r,Math.sin(a)*r);
+  }
+  const pool=new T.Mesh(shape,new T.MeshBasicMaterial({color:0x326868}));
+  pool.rotation.x=-Math.PI/2;pool.position.y=3;group.add(pool);
 }
