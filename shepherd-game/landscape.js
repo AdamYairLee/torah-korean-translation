@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=2.10.0";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.0.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {

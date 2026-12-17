@@ -1,3 +1,4 @@
+import * as town from "../town.js";
 import * as geo from "../geography.js";
 // Run with node shepherd-game/tests/city.mjs. Exercise the actual procedural
 // meshes and game update functions without a browser or downloaded GLB files.
@@ -13,7 +14,7 @@ function part(start, end) {
   return source.slice(a, b);
 }
 const setup = [
-  "const {dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
+  "const {town,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
   "const datePalmModelTemplate={},getBakedInstancingSource=()=>({geometry:new t.CylinderGeometry(.2,.2,.9,8).translate(0,.45,0),material:new t.MeshLambertMaterial()});",
   'let dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
@@ -47,7 +48,7 @@ function run(test, seed=42) {
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
-const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
+const systems={town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
 import {footstep} from "../soundscape.js";
 const recorded=[];
 const ctx={
@@ -366,15 +367,15 @@ for (let frame=0;frame<1800/delta;frame++) {
     track.goal=actor.userData.path.at(-1);
     track.seen.add(Math.floor((z+3200)/800)*3+(x < -290 ? 0 : x > 290 ? 2 : 1));
     for(const c of occupied) {
-      if(c.type==="stairs" && c.yMin>=y+120) continue;
+      if(c.yMin>=y+town.human.man+4) continue;
       const dx=x-c.x, dz=z-c.z;
       if(c.shape==="circle"){
-        assert(dx*dx+dz*dz>=(c.r+37.99)**2);
+        assert(dx*dx+dz*dz>=(c.r+(CITIZEN_CLEARANCE-.01))**2);
         continue;
       }
       if(Math.abs(dx)>c.w/2+c.d/2+60||Math.abs(dz)>c.w/2+c.d/2+60)continue;
       const local=new t.Vector3(dx,0,dz).applyAxisAngle(new t.Vector3(0,1,0),-c.rotation);
-      assert(Math.abs(local.x)>=c.w/2+37.99||Math.abs(local.z)>=c.d/2+37.99);
+      assert(Math.abs(local.x)>=c.w/2+(CITIZEN_CLEARANCE-.01)||Math.abs(local.z)>=c.d/2+(CITIZEN_CLEARANCE-.01));
     }
   }
 }
@@ -432,8 +433,8 @@ for(const fps of [24,30,60,120]){
   const landing=mt.gateFlights.find(f=>f.side==="east").course.at(-2);
   for(const [type,x,z0,angle,run] of [
     ["wall",landing.x,landing.z,Math.PI/2,70],
-    ["building",695,289,Math.PI/4,135],
-    ["building",668,292,Math.PI/4,160],
+    ["building",-537,1132,Math.PI,65],
+    ["building",-467,944,0,82],
   ]){
     const start=type==="wall"?samplePlayerSurface(x,z0,2000):te(x,z0);
     david.position.set(x,start+pt,z0);
@@ -460,7 +461,7 @@ for(const fps of [24,30,60,120]){
     assert(david.position.distanceTo(pos)>0.9 && david.userData.grounded);
   }
 }
-console.log('Wall and roof jumps, walking and saved floors passed at 24/30/60/120 Hz');
+console.log('Wall and courtyard furniture jumps, walking and saved floors passed at 24/30/60/120 Hz');
 // Walk off a free edge, fall, and try to jump through a too-high wall.
 const x=-2500, z0=200, high=te(x,z0)+140;
 Ot(x,z0,120,100,0,"wall",-Infinity,high);
@@ -476,7 +477,7 @@ assert(david.userData.grounded);
 for(let j=0;j<70;j++){
   movePlayerWithSweptCollision(david,{x:-5,z:0});
   updatePlayerHeight(david,1/30,j===0);
-  assert(david.position.x>=x+77);
+  assert(david.position.x>=x+60+playerRadius);
 }
 // All three gate openings must remain passable below the lintel.
 for(const c of z.filter(c=>c.type==="lintel")){
@@ -605,7 +606,7 @@ console.log("Full circuit, both directions, all three flights at 24/30/60/120 Hz
 run(`
 const david=mt.player=new t.Group();
 const x=-2240, w=330, floor=te(x,w)+170;
-// A 24-unit slot across a spatial hash boundary, narrower than David (34).
+// A 24-unit slot across a spatial hash boundary, narrower than David (26).
 Ot(x-72,w,120,150,0,"building",-Infinity,floor);
 Ot(x+72,w,120,150,0,"wall",-Infinity,floor+45);
 assert.equal(samplePlayerSurface(x,w,floor+pt+60),floor+45);
@@ -986,3 +987,72 @@ for(const c of z){
 assert(tested>0);
 console.log("Recovered three gate saves. Real roof approaches climbed:",tested);
 `)
+run(`
+const actor=mt.player=new t.Group();
+assert.equal(pt*2,town.human.david);
+assert.equal(cityCitizenProfiles.boy2.height,56);
+assert.equal(cityCitizenProfiles.girl1.height,cityCitizenProfiles.girl2.height);
+const {nodes}=buildCitySheepRoadGraph(),seen=new Set([0]);
+for(const j of seen)for(const edge of nodes[j].edges)seen.add(edge.to);
+assert.equal(seen.size,nodes.length);
+for(const [id,[a,b,width]] of Xt.entries()){
+  assert(width>=44 && width<=160);
+  for(const [start,end] of [[a,b],[b,a]]){
+    const [x,w]=start,dx=end[0]-x,dz=end[1]-w;
+    const count=Math.ceil(Math.hypot(dx,dz)/4);
+    actor.position.set(x,te(x,w)+pt,w);
+    actor.userData={grounded:true};
+    for(let j=1;j<=count;j++){
+      movePlayerWithSweptCollision(actor,{x:dx/count,z:dz/count});
+      updatePlayerHeight(actor,1/60,false);
+      const p=actor.position;
+      assert(Math.hypot(p.x-x-j*dx/count,p.z-w-j*dz/count)<.001 && !jt(p,playerRadius),
+        JSON.stringify({id,j,p}));
+      assert(town.streetWear(p.x,p.z)>.99);
+    }
+  }
+}
+const houses=southernJerusalemUpgrade.houses;
+assert.equal(houses.length,36);
+for(const h of houses){
+  const x=h.doorX+Math.sin(h.doorDirection)*23,w=h.doorZ+Math.cos(h.doorDirection)*23;
+  assert(!jt({x,z:w,y:te(x,w)+pt},playerRadius));
+  Jt(h.x,h.z,te(h.x,h.z));
+  assert(!jt(actor.position,playerRadius) && insideCityPerimeter(actor.position.x,actor.position.z));
+  const roof=h.ground+h.height+10;
+  Jt(h.x,h.z,roof);
+  assert(Math.abs(actor.position.y-pt-roof)<.001);
+}
+const bridge=z.find(c=>c.type==="bridge");
+assert(citizenGroundClear(355,1485));
+assert(citizenSegmentClear({x:355,z:1360},{x:355,z:1559}));
+Jt(355,1485,te(355,1485));
+assert(Math.abs(actor.position.y-pt-te(355,1485))<.001);
+Jt(355,1485,bridge.yMax);
+assert(Math.abs(actor.position.y-pt-bridge.yMax)<.001);
+console.log("Connected road sections walked both ways, house saves, entrances and overpass passed",Xt.length,houses.length);
+`);
+
+run(`
+const hero=mt.player=new t.Group(), bridge=z.find(c=>c.type==="bridge");
+const upper=southernJerusalemUpgrade.houses.find(h=>h.x===486);
+for(const fps of [24,30,60,120]){
+  Jt(350,1485,bridge.yMax);
+  for(let k=0;k<fps*2;k++){
+    if(k<fps*.5)movePlayerWithSweptCollision(hero,{x:240/fps,z:0});
+    updatePlayerHeight(hero,1/fps,k===0);
+  }
+  const p=hero.position;
+  assert(hero.userData.grounded && p.x>450 && Math.abs(p.y-pt-upper.ground-upper.height-10)<.001);
+  Jt(p.x,p.z,p.y-pt);
+  assert(!jt(p,playerRadius) && p.x>450);
+}
+${part("function projectileTouchesActor", "function Pe(")}
+for (const type of ["bandit","wolf","lion","fox"]){
+ const actor={position:new t.Vector3(),userData:{type}};
+ const y=type==="bandit"?35:town.shoulders[type]*.7;
+ assert(projectileTouchesActor({x:-36,y,z:0},{x:36,y,z:0},actor));
+ assert(!projectileTouchesActor({x:-36,y,z:45},{x:36,y,z:45},actor));
+}
+console.log("Bridge-to-roof jumps and scaled impact volumes passed");
+`);

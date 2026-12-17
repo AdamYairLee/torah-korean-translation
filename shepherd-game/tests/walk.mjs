@@ -3,6 +3,7 @@
 import {GLTFLoader} from "../GLTFLoader.js";
 import * as t from "../three.module.js";
 import {readFileSync} from "node:fs";
+import {human} from "../town.js";
 import assert from "node:assert/strict";
 
 globalThis.self = globalThis;
@@ -21,7 +22,7 @@ for (const platform of ["", "mobile/"]) {
     const {scene:model,animations} = await new GLTFLoader().parseAsync(
       bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
     model.updateMatrixWorld(true);
-    model.scale.setScalar(106 / new t.Box3().setFromObject(model).getSize(new t.Vector3()).y);
+    model.scale.setScalar((file.includes("boy")?human.man:human.woman) / new t.Box3().setFromObject(model).getSize(new t.Vector3()).y);
     model.updateMatrixWorld(true);
     const box = new t.Box3().setFromObject(model), center = box.getCenter(new t.Vector3());
     model.position.set(-center.x,-box.min.y,-center.z);

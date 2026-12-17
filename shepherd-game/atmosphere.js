@@ -118,13 +118,17 @@ function streetDetails(quarter,desktop,groundAt) {
       list.push({x,z,matrix:local.matrix.clone(),color:new T.Color(tint)});
     }
     // Stay within the existing facade clearance so lanes remain usable.
-    const side=j%2?1:-1;
-    add(pots,side*20,7,null,6,14+(j%4)*2,6,0,[0xaf5533,0xc78850,0x845039][j%3]);
-    if(j%4===0) add(pots,-side*20,7,null,5,13,5,0,0xaa643b);
-    const fabric=[0x903e28,0x356765,0x9d7133,0x6c444c][j%4];
+    const side=j%2?1:-1, offset=Math.min(h.frontage*.39,47);
+    const shop=h.district==="market" || h.district==="craft";
+    add(pots,side*offset,6,null,6,18+(j%4)*3,6,0,[0xaf5533,0xc78850,0x845039][j%3]);
+    if(j%4===0) add(pots,-side*offset,6,null,5,17,5,0,0xaa643b);
+    if(!shop && j%3===0)continue;
+    const fabric={market:0x8c6745,craft:0x9c5133,east:0x536667,court:0xb7a179,west:0xa47750}[h.district];
+    const strip=shop?14:11, high=h.sill+(shop?92:88);
     for(let k=-2;k<=2;k++) {
-      add(stripes,k*8,7,h.ground+h.height-12,8,1.6,17,.27,k%2?0xe9d09e:fabric);
-      add(stripes,k*8,15,h.ground+h.height-16.5,8,4+(k%2?1:0),1.2,0,k%2?0xe9d09e:fabric);
+      const tint=k%2?0xd4b787:fabric;
+      add(stripes,k*strip,8,high,strip,1.6,20,.25,tint);
+      add(stripes,k*strip,17,high-4.5,strip,4+(k%2?1:0),1.2,0,tint);
     }
   }
   function batch(geometry,name,parts) {
@@ -190,14 +194,19 @@ function dressBuildings(world,quarter,desktop) {
       dummy.updateMatrix();
       group.push([dummy.matrix.clone(),tint]);
     };
-    const count=1+(j%3===0?1:0);
-    for(let k=0;k<count;k++) {
-      const offset=k===0?22:-22, y=height*(j%2?0.61:0.7);
-      box(details,offset,y,0,16,21,3,0x574638);
-      box(panes,offset,y,1.8,11,16,1,j%4?0xffdc99:0x82583e);
-      box(details,offset,y-11,1,19,3,5,0xe4cb9d);
+    function windowAt(offset,y){
+      box(details,offset,y,0,22,28,3,0x574638);
+      box(panes,offset,y,1.8,17,23,1,j%4?0xffdc99:0x82583e);
+      box(details,offset,y-15,1,26,3,5,0xe4cb9d);
     }
-    if(j%3===1 || height>115) box(details,0,height-11,0,house.width*0.7,4,4,0xe0c591);
+    if(house.frontage>=132){
+      const x=house.frontage*.34,y=Math.max(24,house.sill-ground+55);
+      windowAt(x,y);
+      if(j%3===0)windowAt(-x,y);
+    }
+    if(height>175)for(const sign of [-1,1])windowAt(sign*house.frontage*.22,157);
+    if(house.district==="court" || height>175)
+      box(details,0,height-11,0,house.frontage*.84,4,4,0xe0c591);
   });
   function fixtures(parts,material) {
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,parts.length);
