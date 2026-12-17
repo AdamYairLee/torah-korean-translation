@@ -204,6 +204,39 @@ export function createDavidModel({
     for(const [joint,q] of posed)joint.quaternion.copy(q);
     posed.length=0;
   };
+  player.userData.poseClimb=(u,gap,rise)=>{
+    const blend=T.MathUtils.smoothstep(u,0,.13)*(1-T.MathUtils.smoothstep(u,.7,1));
+    if(!blend)return;
+    const remember=bone=>{if(bone)posed.push([bone,bone.quaternion.clone()]);};
+    const bend=(bone,angle)=>{
+      if(!bone)return;
+      remember(bone);
+      const axis=new T.Vector3(1,0,0).applyQuaternion(player.getWorldQuaternion(new T.Quaternion()))
+        .applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
+      bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*blend));
+    };
+    const knee=Math.sin(Math.PI*u);
+    bend(rig?.Spine01,.42*knee);
+    for(const [side,key,limb] of [[1,"L_","left"],[-1,"R_","right"]]){
+      bend(rig?rig[key+"Thigh"]:limbs[limb+"Leg"],-(side>0?1.36:.67)*knee);
+      bend(rig?.[key+"Calf"],(side>0?1.13:.82)*knee);
+      const arm=rig?.[key+"Upperarm"],elbow=rig?.[key+"Forearm"],hand=rig?.[key+"Hand"];
+      if(!hand || !elbow || !arm){bend(limbs[limb+"Arm"],-2.35);continue;}
+      // Aim both hands at the stationary stone lip until the hips clear it.
+      const target=player.localToWorld(new T.Vector3(side*11,rise-31,gap+1).divideScalar(player.scale.x));
+      remember(arm);remember(elbow);
+      const start=posed.length-2;
+      for(let k=0;k<4;k++)for(const bone of [elbow,arm]){
+        const pivot=bone.getWorldPosition(new T.Vector3());
+        const inv=bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
+        const a=hand.getWorldPosition(new T.Vector3()).sub(pivot).applyQuaternion(inv).normalize();
+        const b=target.clone().sub(pivot).applyQuaternion(inv).normalize();
+        bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(a,b));
+      }
+      arm.quaternion.slerp(posed[start][1],1-blend);
+      elbow.quaternion.slerp(posed[start+1][1],1-blend);
+    }
+  };
   player.userData.poseFall=time=>{
     const mix=Math.min(1,time*9);
     const bend=(joint,axis,value)=>{

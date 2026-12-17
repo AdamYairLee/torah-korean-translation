@@ -13,7 +13,8 @@ function part(start, end) {
   return source.slice(a, b);
 }
 const setup = [
-  "const {dressPalace,coverStall,dressHall,palaceAvenue}=systems;",
+  "const {dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
+  "const datePalmModelTemplate={},getBakedInstancingSource=()=>({geometry:new t.CylinderGeometry(.2,.2,.9,8).translate(0,.45,0),material:new t.MeshLambertMaterial()});",
   'let dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
   'const addPurchasedFirstTemple=()=>true, cloneSkinnedModel=model=>model.clone();',
@@ -23,7 +24,7 @@ const setup = [
   part("let ye = null;", "function ve("),
   part("function he(", "function Me("),
   part("function canNpcMoveBetween", "function tryMoveGuard"),
-  part("function isInsideTempleCourt", "function isBanditStreetPointClear"),
+  part("function isInsideTempleCourt", "function moveBanditAlongStreets"),
   part("const CITIZEN_CELL =", "function suspendGuardForCityBandits"),
   part("function captureCitizenWalkRig", "async function loadCityCitizenWithRetry"),
   'const suspendGuardForCityBandits=()=>{}, window={}, A=0,B=0,I=0,L="",Z={},$=1,citySheepWaitingForPickup=false,playerWasInsideJerusalem=false;',
@@ -45,8 +46,8 @@ function run(test, seed=42) {
 }
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue} from "../landscape.js";
-const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue};
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
+const systems={createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
 import {footstep} from "../soundscape.js";
 const recorded=[];
 const ctx={
@@ -104,7 +105,7 @@ assert.equal(dust,2);
 assert.equal(regionAt({x:620,z:-1300},true),"성전산");
 assert.equal(regionAt({x:-45,z:-800},true),"다비드 왕가의 궁전");
 assert.equal(regionAt({x:0,z:-690},true),"다비드의 도시");
-assert.equal(mt.palacePalms.count,6);
+assert.equal(mt.palacePalms.children.reduce((n,m)=>n+m.count,0),6);
 const trunks=z.filter(o=>o.type==="palace-palm");
 assert.equal(trunks.length,6);
 for(const tree of trunks){
@@ -225,6 +226,8 @@ mt.player=new t.Group();
 mt.sheepShop=new t.Group();
 mt.sheepShop.position.set(230,te(230,3190)+1,3190);
 mt.player.position.copy(mt.sheepShop.position);
+mt.player.position.y+=pt;mt.player.position.z-=100;
+const at={},specialSlingAttack={};
 ut.money=3100;
 const eo=()=>{},$e=()=>{};
 function Se(){
@@ -713,7 +716,14 @@ assert.equal(glow.count,count);
 hand.visible=false;
 mt.player.position.copy(mt.gihon.position);
 runFx(400,cam,0,0);
-assert(mt.gihon.children.some(mesh=>mesh.geometry?.type==="RingGeometry" && mesh.visible));
+for(const group of [mt.gihon,mt.siloam]){
+  const mesh=group.children.find(a=>a.material?.customProgramCacheKey()==="living-water");
+  assert(mesh && mesh.visible);
+  const shader={vertexShader:"",fragmentShader:"",uniforms:{}};
+  mesh.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.waterState.value.x,400);
+  assert.equal(shader.uniforms.waveSlopes.value.image.width,128);
+}
 assert(mt.wallStone.normalMap && mt.wallStone.normalMap.image.width===256);
 mt.player.position.copy(mt.market);
 runFx(402,cam,0,0);
@@ -874,3 +884,105 @@ for(const [lang,expected] of [["ko",["쇼므론","키네레트","베이트 렉�
   }
 }
 console.log("North and south sign translations passed in ko, he, en");
+
+run(`
+const actor=mt.player=new t.Group();
+for(const {side,course} of mt.gateFlights){
+const corner=course.at(-2),top=course.at(-1),ahead=corner.clone().sub(course.at(-3)).normalize();
+const inside=top.clone().setY(0).sub(corner).normalize();
+const cases=[];let attempts=0;
+for(const lateral of [-18,-12,0,12,18,25]){
+ for(const turn of [-60,-40,-20,0,20,35,45,55]){
+  const p=actor.position.copy(course.at(-7)).addScaledVector(inside,lateral);
+  p.y=samplePlayerSurface(p.x,p.z,top.y+pt+1)+pt;
+  if(jt(p,17)||p.y<top.y-50)continue;
+  actor.userData={grounded:true};
+  attempts++;let bad=false;
+  for(let j=0;j<35;j++){
+   const forward=p.clone().sub(corner).dot(ahead);
+   const v=forward<turn?ahead:inside;
+   if(p.clone().sub(corner).dot(inside)>=74)break;
+   movePlayerWithSweptCollision(actor,{x:v.x*7,z:v.z*7});
+   updatePlayerHeight(actor,.04,false);
+   if(!actor.userData.grounded||jt(p,17))bad=true;
+  }
+  for(let k=0;k<60;k++){
+   const v=top.clone().sub(p).setY(0);
+   if(v.length()<3)break;
+   v.normalize().multiplyScalar(5);
+   movePlayerWithSweptCollision(actor,v);
+   updatePlayerHeight(actor,.032,false);
+   if(!actor.userData.grounded||jt(p,17))bad=true;
+  }
+  if(Math.hypot(p.x-top.x,p.z-top.z)>10)bad=true;
+  if(bad)cases.push([lateral,turn,Math.round(p.y-top.y-pt)]);
+ }
+}
+assert(attempts>10);
+assert.deepEqual(cases,[],side+" gate turn");
+console.log(side,attempts,"early and late turns passed");
+}
+`)
+
+run(`
+const actor=mt.player=new t.Group();
+for(const [x,w] of [[161,-60],[-153,-65],[-220,-15]]) {
+  const h=te(x,w);
+  assert(!jt({x,z:w,y:h+pt},17));
+  assert(!npcPositionBlocked(x,w,h,38,[4,30,58]));
+  assert(protectedQuarter(x,w) && !isBanditStreetPointClear(x,w));
+}
+assert(!protectedQuarter(0,1000));
+for(const w of [-110,-900,-1820]){
+  assert(protectedQuarter(0,w) && !isBanditStreetPointClear(0,w));
+}
+for(const [x,w,rise,block] of [[0,60,120,false],[0,250,170,false],[0,500,110,true]]){
+  const y=te(x,w);
+  assert(insideCityPerimeter(x,w) && !jt({x,z:w,y:y+pt},17));
+  Ot(x,w+62,96,82,0,"building",-Infinity,y+rise);
+  if(block)Ot(x,w,56,38,0,"stairs",y+143,y+158);
+  for(const fps of [24,30,60,120]){
+    actor.position.set(x,y+pt,w);actor.userData={grounded:true};
+    let climbed=false;
+    for(let k=0;k<fps*2;k++){
+      if(k<fps*.5)movePlayerWithSweptCollision(actor,{x:0,z:145/fps});
+      updatePlayerHeight(actor,1/fps,k===0);
+      if(actor.userData.climb)climbed=true;
+    }
+    assert.equal(climbed,rise===120);
+    assert(actor.userData.grounded);
+    if(climbed)assert(Math.abs(actor.position.y-y-pt-rise)<.01);
+  }
+}
+`)
+
+// Check saves at the old lower ledges and actual roofs in the southern district.
+run(`
+const actor=mt.player=new t.Group();
+for(const {side,course} of mt.gateFlights){
+  const turn=course.at(-2),top=course.at(-1);
+  const c=z.find(c=>["wall","lintel","rampart"].includes(c.type)&&Math.hypot(c.x-turn.x,c.z-turn.z)<115 && c.yMax>te(c.x,c.z)+60 && c.yMax<top.y-25);
+  assert(c);
+  Jt(c.x,c.z,c.yMax);
+  assert(Math.abs(actor.position.y-pt-top.y-1)<.001 && !jt(actor.position,17),side);
+}
+let tested=0;
+for(const c of z){
+ if(c.type!=="building"||c.z<450||c.z>2100)continue;
+ for(const sign of [-1,1]){
+   const nx=Math.sin(c.rotation)*sign,nz=Math.cos(c.rotation)*sign;
+   const x=c.x-nx*(c.d/2+20),w=c.z-nz*(c.d/2+20),y=te(x,w);
+   if(!insideCityPerimeter(x,w)||jt({x,z:w,y:y+pt},17))continue;
+   actor.position.set(x,y+pt,w);actor.userData={grounded:true};
+   let climb=false;
+   for(let k=0;k<120;k++){
+     if(k<30)movePlayerWithSweptCollision(actor,{x:nx*145/60,z:nz*145/60});
+     updatePlayerHeight(actor,1/60,k===0);
+     if(actor.userData.climb)climb=true;
+   }
+   if(climb&&actor.userData.grounded&&Math.abs(actor.position.y-pt-c.yMax)<.01)tested++;
+ }
+}
+assert(tested>0);
+console.log("Recovered three gate saves. Real roof approaches climbed:",tested);
+`)

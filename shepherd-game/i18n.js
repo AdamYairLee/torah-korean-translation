@@ -47,6 +47,7 @@
     "장비와 물품 전환":"דפדוף בין ציוד ואספקה",
     "남문 상점 열기":"פתיחת שוק השער הדרומי",
     "양 대기장에 빈자리가 없습니다.":"אין מקום פנוי במכלאה.",
+    "양 구매 · 100셰켈":"קניית כבשה · 100 שקלים",
     "돌 줍기 · 양 구매":"איסוף אבן · קניית כבשה",
     "양은 최대 30마리까지 살 수 있습니다.":"אפשר לקנות כבשים עד שהעדר מונה 30 כבשים.",
     "Ctrl / 좌클릭":"Ctrl / לחצן שמאלי",
@@ -71,6 +72,7 @@
     '설정 메뉴':'תפריט הגדרות','일시정지 메뉴':'תפריט השהיה','돌팔매 연습 선택':'בחירת אימון בקלע',
     '© 2026 Adam / JewishKorean. All rights reserved.':'© 2026 Adam / JewishKorean. כל הזכויות שמורות.',
     'N':'צ',
+    '점프 · 벽 쪽으로 이동하면 턱 잡기':'קפיצה · תנועה לעבר קיר לאחיזה בקצה',
     '이동':'תנועה','마우스':'עכבר','360° 시점 조작':'שליטה במבט 360°','시점 변경':'החלפת מצלמה','뛰기':'ריצה','점프':'קפיצה','양 호출':'קריאה לצאן','우클릭':'לחצן ימני','좌클릭':'לחצן שמאלי','조준':'כוונת','발사':'ירי','돌 줍기':'איסוף אבן','무기 전환':'החלפת נשק','치트 콘솔':'מסוף קודים','메뉴':'תפריט',
     '(치트키는 제작자에게 물어보세요)':'(לקבלת קודי רמאות יש לפנות ליוצר המשחק)',
     '다비드로 게임 시작':'התחלת המשחק כדוד','청소년 다비드 캐릭터 선택 완성본':'דמות דוד הצעיר לבחירה',
@@ -144,6 +146,7 @@
     "장비와 물품 전환":"Cycle equipment and supplies",
     "남문 상점 열기":"Open South Gate Market",
     "양 대기장에 빈자리가 없습니다.":"There is no room in the sheep pen.",
+    "양 구매 · 100셰켈":"Buy sheep · 100 shekels",
     "돌 줍기 · 양 구매":"Collect stone · Buy sheep",
     "양은 최대 30마리까지 살 수 있습니다.":"You can only buy sheep until your flock reaches 30.",
     "Ctrl / 좌클릭":"Ctrl / Left Click",
@@ -219,6 +222,7 @@
     '설정 메뉴':'Settings menu','일시정지 메뉴':'Pause menu','돌팔매 연습 선택':'Sling practice choice',
     '© 2026 Adam / JewishKorean. All rights reserved.':'© 2026 Adam / JewishKorean. All rights reserved.',
     'N':'N','이동':'Move','마우스':'Mouse','360° 시점 조작':'360° camera control','시점 변경':'Change camera',
+    '점프 · 벽 쪽으로 이동하면 턱 잡기':'Jump · Move toward a wall to grab a ledge',
     '뛰기':'Run','점프':'Jump','양 호출':'Call the flock','우클릭':'Right Click','좌클릭':'Left Click',
     '조준':'Aim','발사':'Throw','돌 줍기':'Collect stone','무기 전환':'Switch weapon',
     '치트 콘솔':'Cheat console','메뉴':'Menu',
@@ -347,13 +351,13 @@
     if (document.body) document.body.classList.toggle('lang-he', lang === 'he');
     const description = document.querySelector('meta[name="description"]');
     if (lang === 'he') {
-      document.title = 'שמור על הצאן · v2.9.0';
+      document.title = 'שמור על הצאן · v2.10.0';
       if (description) description.content = 'הרפתקת רועים תלת־ממדית למחשבים ולמכשירים ניידים, בירושלים העתיקה ובמדבר יהודה.';
     } else if (lang === 'ko') {
-      document.title = '양떼를 지켜라 · v2.9.0';
+      document.title = '양떼를 지켜라 · v2.10.0';
       if (description) description.content = '고대 예루샬라임과 유대 광야를 배경으로 양 떼를 지키는 데스크톱·모바일 3D 양치기 모험입니다.';
     } else {
-      document.title = 'Protect the Flock · v2.9.0';
+      document.title = 'Protect the Flock · v2.10.0';
       if (description) description.content = 'A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness.';
     }
   }

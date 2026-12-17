@@ -232,18 +232,44 @@ function dressBuildings(world,quarter,desktop) {
   const base=fixtures(plinths,new T.MeshLambertMaterial());
   const trims=fixtures(details,new T.MeshLambertMaterial());
   const windows=fixtures(panes,new T.MeshBasicMaterial());
+  windows.name="Evening windows";
+  const lamps={value:new T.Vector3()};
+  windows.material.customProgramCacheKey=()=>"oil-lamps";
+  windows.material.onBeforeCompile=shader=>{
+    shader.uniforms.lamps=lamps;
+    const header="uniform vec3 lamps; varying vec3 pane;\n";
+    shader.vertexShader=header+shader.vertexShader.replace("#include <project_vertex>",`
+      pane=vec3(position.xy,fract(sin(dot(instanceMatrix[3].xz,vec2(.283,.721)))*513.7));
+      #include <project_vertex>`);
+    shader.fragmentShader=header+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      float seed=pane.z, time=lamps.x;
+      float light=smoothstep(.12+.57*seed,.34+.57*seed,lamps.y);
+      // Stagger bedtime. Retain a handful of late lamps until dawn.
+      light*=1.-smoothstep(.79+seed*.30,.836+seed*.30,lamps.z);
+      float flicker=.91+.042*sin(time*4.+seed*47.)+.025*sin(time*7.66+seed*73.);
+      float pass=fract(time*.032+seed*14.);
+      float x=pane.x-(pass-.5)*8.;
+      float head=1.-smoothstep(.11,.18,length(vec2(x,pane.y-.08)));
+      float body=1.-smoothstep(.19,.27,length(vec2(x,max(0.,pane.y+.22))));
+      float shade=1.-.82*max(head,body)*step(.36,seed);
+      float edge=1.-.7*dot(pane.xy,pane.xy);
+      diffuseColor.rgb=mix(vec3(.038,.029,.025),diffuseColor.rgb*vec3(1.,.72,.39)*edge*flicker*shade,light);
+    `);
+  };
   for(const part of quarter.proceduralGroup.children) {
     if (quarter.stoneMaterials.includes(part.material)) {
       part.castShadow=desktop;
       part.receiveShadow=desktop;
     }
   }
-  return (night,p,tier)=>{
+  return (night,p,tier,sec)=>{
     const distance=Math.hypot(p.x,p.z-1300);
     base.visible=distance<(tier>0?2200:3250);
     trims.visible=distance<(tier>0?1550:2250);
     windows.visible=trims.visible;
-    windows.material.color.setRGB(0.052+night,0.062+night*0.77,0.088+night*0.48);
+    const phase=world.dayFraction??.8;
+    lamps.value.set(sec,night,phase<.35?phase+1:phase);
   };
 }
 function dressWilderness(ground,mobile) {
@@ -263,44 +289,98 @@ function dressWilderness(ground,mobile) {
   // extra sampler on mobile.
   ground.material.normalMap.repeat.set(mobile?32:45,mobile?32:45);
   ground.material.normalScale.setScalar(mobile?0.54:0.69);
+  // A low-altitude layer for the middle distance. The regular exponential
+  // fog still takes care of the horizon and all performance-related culling.
+  const sky={value:new T.Vector3()};
+  ground.material.customProgramCacheKey=()=>"dry-haze";
+  ground.material.onBeforeCompile=shader=>{
+    shader.uniforms.drySky=sky;
+    shader.vertexShader="varying float airDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",`
+      #include <project_vertex>
+      airDepth=smoothstep(640.,3950.,length(mvPosition.xyz))*(1.-.38*smoothstep(0.,590.,position.y));
+    `);
+    shader.fragmentShader="uniform vec3 drySky; varying float airDepth;\n"+
+      shader.fragmentShader.replace("#include <opaque_fragment>",`
+        outgoingLight=mix(outgoingLight,drySky,.32*airDepth);
+        #include <opaque_fragment>`);
+  };
+  ground.userData.haze=sky.value;
   ground.material.flatShading=false;
   ground.material.needsUpdate=true;
 }
-function waterSurfaces(world) {
-  const pools=[];
-  const waves=texture(128,(x,y,random)=>{
-    const a=Math.sin(Math.PI*2*(y*13+0.28*Math.sin(x*18.85)+0.14*Math.cos(y*12.57+x*31.42)));
-    const f=0.64+0.13*a+0.13*random()+0.16*Math.max(0,8*a-7);
-    return [f*f,f,0.24+0.76*f];
+function waterSurfaces(world){
+  // Two drifting wave scales, a shallow bottom, Fresnel sky and a moving
+  // glint. One shared periodic slope texture, no camera reflection pass.
+  const slopes=texture(128,(u,v)=>{
+    let x=0,z=0;
+    for(const [a,b,w] of [[2,1,.32],[-3,4,.25],[5,7,.19],[7,-11,.15],[-13,19,.09]]){
+      const phase=2*Math.PI*(a*u+b*v)+1.3*Math.sin(2*Math.PI*(v-u));
+      x+=Math.cos(phase)*w;z+=Math.sin(phase+u*Math.PI*2)*w;
+    }
+    return [.5+.5*x,.5+.5*z,.5+.5*Math.cos(x*7+z*4)];
   },true);
-  for(const group of [world.gihon,world.siloam]) {
-    const surface=group.children.find(c=>c.geometry?.type==="CircleGeometry" || c.geometry?.type==="PlaneGeometry");
-    const material=new T.MeshPhongMaterial({map:waves,color:0x53b2b4,specular:0x93d8ef,
-      shininess:42,transparent:true,opacity:0.86,depthWrite:false,side:T.FrontSide});
-    surface.material.dispose();
-    surface.material=material;
-    const ring=new T.Mesh(new T.RingGeometry(0.93,1,32),
-      new T.MeshBasicMaterial({color:0xc1f6ed,transparent:true,depthWrite:false}));
-    ring.rotation.x=-Math.PI/2;
-    group.add(ring);
-    pools.push({group,surface,ring});
+  const pools=[];
+  function pool(surface,kind){
+    const env={value:new T.Vector4(0,1,0,kind)},contact={value:new T.Vector3()};
+    const mat=new T.MeshBasicMaterial({transparent:true,side:T.FrontSide,depthWrite:false});
+    surface.material.dispose();surface.material=mat;
+    mat.customProgramCacheKey=()=>"living-water";
+    mat.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{waterState:env,waveSlopes:{value:slopes},visitor:contact});
+      const vary="varying vec3 poolWorld; varying vec2 poolUv;\n";
+      shader.vertexShader=vary+shader.vertexShader.replace("#include <project_vertex>",`
+        poolWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+        poolUv=uv*2.-1.;
+        #include <project_vertex>`);
+      shader.fragmentShader=vary+"uniform sampler2D waveSlopes;uniform vec4 waterState;uniform vec3 visitor;\n"+
+        shader.fragmentShader.replace("#include <opaque_fragment>",`
+          float clock=waterState.x, day=waterState.y, kind=waterState.w;
+          vec2 uvFlow=poolWorld.xz*(kind>1.5?.037:.0085);
+          vec3 flowA=texture2D(waveSlopes,uvFlow+clock*vec2(.018,-.031)).xyz;
+          vec3 flowB=texture2D(waveSlopes,uvFlow.yx*1.92+clock*vec2(-.037,.015)).yxz;
+          vec2 slope=(flowA.xy-.5)*.43+(flowB.xy-.5)*.25;
+          vec2 delta=poolWorld.xz-visitor.xy;
+          float radius=length(delta);
+          float ripple=sin(radius*.49-clock*5.)*exp(-radius*.043)*visitor.z;
+          slope+=delta/max(1.,radius)*ripple*.18;
+          vec3 N=normalize(vec3(slope.x,1.,slope.y));
+          vec3 V=normalize(cameraPosition-poolWorld);
+          vec3 R=reflect(-V,N);
+          float edge=kind>.5 && kind<1.5?max(abs(poolUv.x),abs(poolUv.y)):length(poolUv);
+          float foam=smoothstep(.58,1.08,edge+.14*flowA.x);
+          vec3 bottom=mix(vec3(.015,.154,.161),vec3(.23,.44,.337),foam);
+          if(kind>1.5)bottom=mix(vec3(.018,.16,.21),vec3(.24,.29,.23),foam);
+          bottom+=.075*pow(max(0.,1.-abs(flowA.z-flowB.z)),8.);
+          float fresnel=.18+.7*pow(1.-max(dot(N,V),0.),4.);
+          vec3 sky=mix(vec3(.27,.42,.53),vec3(.68,.84,.97),max(0.,R.y));
+          vec3 sun=normalize(vec3(cos(waterState.z),.52,sin(waterState.z)));
+          float glint=pow(max(0.,dot(R,sun)),92.);
+          outgoingLight=mix(bottom,sky,fresnel)+glint*vec3(1.6,1.24,.84)+.09*ripple;
+          outgoingLight*=mix(vec3(.095,.16,.24),vec3(1.),day);
+          diffuseColor.a=kind>1.5?.97:.93-.17*foam;
+          #include <opaque_fragment>`);
+    };
+    const center=surface.getWorldPosition(new T.Vector3());
+    pools.push({surface,kind,center,env,contact});
   }
-  return (sec,p,tier)=>{
-    waves.offset.set((sec*0.021)%1,(sec*0.053)%1);
-    for(const {group,surface,ring} of pools) {
-      ring.visible=false;
-      if(tier>1 || p.distanceToSquared(group.position)>1100**2) continue;
-      const spring=group===world.gihon;
-      const range=spring?190:272;
-      const visitor=world.sheep.find(a=>a.position.distanceToSquared(group.position)<range*range);
-      const d=(visitor?.position||p);
-      if(d.distanceToSquared(group.position)>range*range) continue;
-      const f=(sec*0.76)%1;
-      ring.visible=true;
-      ring.position.set(T.MathUtils.clamp((d.x-group.position.x)*0.35,spring?-15:-85,spring?15:85),
-        surface.position.y+0.85,T.MathUtils.clamp((d.z-group.position.z)*0.35,spring?-15:-55,spring?15:55));
-      ring.scale.setScalar(5+(spring?28:50)*f);
-      ring.material.opacity=0.55*(1-f);
+  pool(world.gihon.children.find(c=>c.geometry?.type==="CircleGeometry"),0);
+  pool(world.siloam.children.find(c=>c.geometry?.type==="PlaneGeometry"),1);
+  if(world.basinWater)pool(world.basinWater,2);
+  return (sec,p,tier,night)=>{
+    for(const {surface,kind,center,env,contact} of pools){
+      if(kind===2){
+        surface.visible=!!world.purchasedFirstTemple;
+        if(!surface.visible)continue;
+      }
+      env.value.set(sec,1-night*(kind===2?.53:1),(world.dayFraction??.4)*Math.PI*2,kind);
+      const v=contact.value;v.z=0;
+      if(kind===2 || p.distanceToSquared(center)>1100**2 || tier>1)continue;
+      if(kind===0)v.set(center.x-43,center.z,.68);
+      const near=q=>Math.abs(q.y-center.y)<75 && (kind===0?
+        Math.hypot(q.x-center.x,q.z-center.z)<58:
+        Math.abs(q.x-center.x)<152 && Math.abs(q.z-center.z)<112);
+      const d=near(p)?p:world.sheep.find(a=>near(a.position))?.position;
+      if(d)v.set(d.x,d.z,1);
     }
   };
 }
@@ -520,6 +600,8 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
   }
   let next=0,lastTier=-1,lit=false;
   return function update(sec,camera,night,tier) {
+    const daylight=1-night,dusk=world.dusk??0;
+    world.terrain.userData.haze.set(.05+.48*daylight+.24*dusk,.062+.56*daylight+.042*dusk,.12+.59*daylight-.085*dusk);
     updateDust(sec,camera,night);
     plume(sec,camera,night,tier);
     const hand=world.staffNightLight;
@@ -543,10 +625,10 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     lastTier=tier;
     next=sec+(mobile?(tier?0.09:0.05):0);
     const player=world.player,p=player.position;
-    facades(night,p,tier);
+    facades(night,p,tier,sec);
     goods(p,tier);
     street(p,tier);
-    water(sec,p,tier);
+    water(sec,p,tier,night);
     for(const mesh of batches) mesh.count=0;
     const limit=tier>1?5:tier?9:shadows.instanceMatrix.count;
     cutoff=tier>1?420:tier?570:mobile?760:1050;
