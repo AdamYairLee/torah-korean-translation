@@ -452,13 +452,13 @@ function waterSurfaces(world){
     surface.material.dispose();surface.material=mat;
     mat.customProgramCacheKey=()=>"living-water";
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{waterState:env,waveSlopes:{value:slopes},visitor:contact});
+      Object.assign(shader.uniforms,{springCenter:{value:new T.Vector2(world.gihon.position.x,world.gihon.position.z)},waterState:env,waveSlopes:{value:slopes},visitor:contact});
       const vary="varying vec3 poolWorld; varying vec2 poolUv;\n";
       shader.vertexShader=vary+shader.vertexShader.replace("#include <project_vertex>",`
         poolWorld=(modelMatrix*vec4(transformed,1.)).xyz;
         poolUv=uv*2.-1.;
         #include <project_vertex>`);
-      shader.fragmentShader=vary+"uniform sampler2D waveSlopes;uniform vec4 waterState;uniform vec3 visitor;\n"+
+      shader.fragmentShader=vary+"uniform vec2 springCenter;uniform sampler2D waveSlopes;uniform vec4 waterState;uniform vec3 visitor;\n"+
         shader.fragmentShader.replace("#include <opaque_fragment>",`
           float clock=waterState.x, day=waterState.y, kind=waterState.w;
           vec2 uvFlow=poolWorld.xz*(kind>1.5?.037:.0085);
@@ -484,6 +484,23 @@ function waterSurfaces(world){
           outgoingLight=mix(bottom,sky,fresnel)+glint*vec3(1.6,1.24,.84)+.09*ripple;
           outgoingLight*=mix(vec3(.095,.16,.24),vec3(1.),day);
           diffuseColor.a=kind>1.5?.97:.93-.17*foam;
+          if(kind<.5){
+            // Parallax-corrected approximation of the local cliff reflection.
+            // No mirrored draw of the city. Portal occlusion follows the bank.
+            vec2 q=poolWorld.xz-springCenter;
+            float mouth=(1.-smoothstep(12.,40.,abs(q.y)))*(1.-smoothstep(-122.,-40.,q.x));
+            float shade=1.-.93*mouth;
+            vec2 rc=q+R.xz*(53./(.42+R.y));
+            float cliff=(1.-smoothstep(-95.,-55.,rc.x))+smoothstep(62.,96.,max(rc.x,rc.y));
+            vec3 bed=mix(vec3(.017,.099,.11),vec3(.21,.265,.18),smoothstep(26.,70.,length(q)+6.*flowA.z));
+            vec3 wall=mix(vec3(.047,.036,.022),vec3(.29,.239,.17),flowB.z);
+            vec3 env=mix(sky,wall,clamp(cliff,0.,1.));
+            float caustic=pow(max(0.,1.-abs(flowA.z-flowB.z)),13.);
+            outgoingLight=mix(bed+.036*caustic,env,fresnel)+glint*vec3(1.4,1.2,.8)+.055*ripple;
+            outgoingLight*=shade*mix(vec3(.053,.102,.18),vec3(.89,.95,.97),day);
+            outgoingLight+=vec3(1.,.51,.18)*pow(max(0.,dot(R,normalize(cameraPosition+vec3(0.,-13.,0.)-poolWorld))),23.)*(1.-day)*.68;
+            diffuseColor.a=.76+.19*fresnel;
+          }
           #include <opaque_fragment>`);
     };
     const center=surface.getWorldPosition(new T.Vector3());

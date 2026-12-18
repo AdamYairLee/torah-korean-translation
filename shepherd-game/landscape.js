@@ -482,75 +482,138 @@ export function palaceAvenue(scene,sites,source,mobile){
   return group;
 }
 
-// Interpretive cutaway of the Gihon Spring Tower. The opening on the
-// north is deliberately broad for the playable flock route. See Regev
-// et al., Radiocarbon (2017), and Uziel & Szanton, Tel Aviv (2015).
-export function springEnclosure(group,collide){
-  const {block,put,finish}=builder();
-  const stone=[0x997957,0xaf906b,0xb99b76,0xd2b68e,0xb59a77,0xa88c69];
-  let state=769;
-  const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
-  const {x,y,z}=group.position;
-  function wall(cx,cz,length,width,rows,alongZ){
-    for(let row=0;row<rows;row++){
-      for(let start=0;start<length;){
-        const n=Math.min(length-start,start===0 && row%2?26:41+rand()*21);
-        const u=start+n/2-length/2;
-        const w=alongZ?width:n,d=alongZ?n:width;
-        const rock=new T.BoxGeometry(w,29,d,2,2,2);
-        const pos=rock.attributes.position;
-        for(let k=0;k<pos.count;k++){
-          const a=pos.getX(k),b=pos.getY(k),c=pos.getZ(k);
-          const edge=(a!==0 && b!==0 && c!==0)?.86:1;
-          pos.setXYZ(k,a*edge+1.1*Math.sin(c+b),b*(.94+edge*.06)+Math.sin(a+c),
-            c*edge+1.6*Math.cos(a+b));
-        }
-        rock.computeVertexNormals();
-        put(rock,stone[Math.floor(rand()*stone.length)],cx+(alongZ?0:u),9+row*28,cz+(alongZ?u:0));
-        start+=n;
+// Playable cutaway. The spring, western interaction point and north approach
+// retain their existing locations. The irregular apron dies into the ground.
+import {limestone,outcrops,seed,stoneNoise as noise,surface,tint} from "./limestone.js?v=3.4.0";
+export function springEnclosure(group,collide,mobile=false){
+  // Use the single-scale material outdoors, where terrain and the city share the frame.
+  const {x,y,z}=group.position,random=seed(4817),mat=limestone(true);
+  const {rock,geometry}=outcrops(random),smooth=T.MathUtils.smoothstep;
+  const n=mobile?10:13,m=mobile?6:8;
+  const core=outcrops(seed(927));
+  const bed=(a,b,c,w,h,d)=>core.rock(a,b,c,w,h,d,.35,12,7,.22);
+  const solid=(a,b,w,d,top,base=-Infinity)=>
+    collide(x+a,z+b,w,d,0,"spring-rock",base+y,y+top);
+  // Ancient stone protection over exposed limestone. Keep the entrance free.
+  function ledge(cx,cz,run,depth,height,along){
+    const rows=Math.round(height/37);
+    bed(cx,height*.41,cz,along?depth*.414:run*.505,height*.52,along?run*.505:depth*.414);
+    for(let j=0;j<rows;j++){
+      const h=height/rows;
+      let a=-run/2;
+      while(a<run/2){
+        let len=Math.min(55+random()*45,run/2-a);
+        if(run/2-a-len<35)len=run/2-a;
+        const u=a+.5*len,r=depth*(.49+.08*random());
+        rock(cx+(along?0:u),h*(j+.39)-2,cz+(along?u:0),along?r:len*.55,
+          h*(.58+random()*.086),along?len*.55:r,.75+random()*.33,n,m,.37+random()*.23);
+        a+=len;
       }
     }
-    const w=alongZ?width:length,d=alongZ?length:width;
-    block(cx,rows*14-5,cz,w-5,rows*28-3,d-5,0x665442);
-    collide(x+cx,z+cz,w,d,0,"spring-rock",-Infinity,y+rows*28-3);
+    solid(cx,cz,along?depth:run,along?run:depth,height);
   }
-  for(const side of [-1,1])wall(-107,side*68,54,58,5,true);
-  wall(-3,99,246,49,4,false);
-  wall(100,-1,155,46,3,true);
-  // Open passage through the western rock face. The rear wall is recessed.
+  ledge(-4,99,244,49,102,false);
+  ledge(100,-1,155,46,79,true);
   for(const sign of [-1,1]){
-    for(let k=0;k<5;k++){
-      put(new T.DodecahedronGeometry(1,0).scale(26,24,14),
-        stone[k],-82+rand()*5,7+k*16,sign*52,sign*.23);
+    ledge(-106,sign*70,58,62,136,true);
+    bed(-104,48,sign*59,36,60,23);
+    solid(-84,sign*55,49,36,96);
+    solid(-59,sign*54,34,46,77);
+    for(let j=0;j<4;j++){
+      const w=28+random()*7;
+      rock(-91+j*3,j*23+7,sign*(59-j*1.6),w,20+random()*6,22+j*1.6,.84,n,m,.57);
     }
-    collide(x-85,z+sign*53,48,30,0,"spring-rock",-Infinity,y+90);
   }
-  block(-105,102,0,62,42,92,0x80654b);
-  block(-71,85,0,10,15,113,0xc8ae86);
-  for(let j=-1;j<=1;j++)block(-65,85,j*10,4,10,6,0x50c7b7);
-  block(-135,42,0,5,86,88,0x191611);
-  collide(x-105,z,62,42+50,0,"spring-rock",y+81,y+123);
-  collide(x-135,z,5,88,0,"spring-rock",-Infinity,y+86);
-  for(let k=0;k<46;k++){
-    const a=rand()*Math.PI*2,r=55+rand()*13;
-    if(Math.sin(a)<-.78 || Math.cos(a)<-.72)continue;
-    put(new T.IcosahedronGeometry(1,0).scale(6+rand()*6,3+rand()*4,7+rand()*5),
-      stone[k%6],Math.cos(a)*r,1,Math.sin(a)*r,a);
+  bed(-104,103,0,35,24,65);
+  for(const sign of [-1,1]){
+    core.rock(-97,78,sign*47,27,31,24,.44,14,9,.74);
+    core.rock(-83,61,sign*43,18,25,17,.55,12,8,.69);
   }
-  const masonry=finish("Gihon spring fortification");
-  const {position,color}=masonry.geometry.attributes;
-  for(let j=0;j<position.count;j++){
-    const wet=1-T.MathUtils.smoothstep(position.getY(j)+2*Math.sin(position.getX(j)*.13),3,22);
-    color.setXYZ(j,color.getX(j)*(1-.56*wet),color.getY(j)*(1-.44*wet),color.getZ(j)*(1-.27*wet));
+  rock(-110,110,0,37,31,69,.83,n+6,m+3,.44);
+  rock(-85,104,-9,29,28,59,.92,n+6,m,.52);
+  solid(-105,0,67,90,137,79);
+  solid(-146,2,33,103,93);
+  for(const sign of [-1,1])solid(-118,sign*38,38,22,91);
+  // Jagged, tapering throat. The dark bend is recessed behind the trigger.
+  const pos=[],idx=[],colors=[],wet=[];
+  const add=(a,b,c,light,water)=>{
+    const [r,g,blue,damp]=tint(a,b,c,light,.82,water);
+    colors.push(r,g,blue);wet.push(damp);pos.push(a,b,c);
+  };
+  const arcs=mobile?18:32;
+  for(let j=0;j<=16;j++){
+    const t=j/16;
+    for(let k=0;k<=arcs;k++){
+      const theta=-.44+(Math.PI+.88)*k/arcs;
+      const a=-81-t*67,displace=noise(.044*a,Math.sin(theta)*3,Math.cos(theta)*2);
+      const r=40-10*t+4*displace;
+      const b=12+(1.91-.34*t)*r*Math.sin(theta),c=r*Math.cos(theta)+t*t*11;
+      add(a+3*displace,b,c,.06+.94*(1-smooth(t,0,.81)),1-smooth(b,7,40));
+      const i=pos.length/3-1;
+      if(k&&j)idx.push(i-arcs-2,i-1,i,i-arcs-2,i,i-arcs-1);
+    }
   }
-  masonry.castShadow=true;group.add(masonry);
-  const shape=new T.CircleGeometry(60,54);
-  const pos=shape.attributes.position;
-  for(let j=1;j<pos.count;j++){
-    const a=(j-1)*Math.PI*2/54;
-    const r=58+4*Math.sin(3*a)+2*Math.cos(7*a);
-    pos.setXY(j,Math.cos(a)*r,Math.sin(a)*r);
+  rock(-148,34,6,13,55,46,.007,n,m,.6);
+  // Bank and rock floor overlap the original terrain below the water level.
+
+  for(let j=0;j<=11;j++)for(let k=0;k<=10;k++){
+    const a=-61-8*j,c=(k-5)*8,f=noise(a*.067,1,c*.067);
+    const b=1.6+f+5*smooth(Math.abs(c+4*f),9,30);
+    add(a,b,c,.64*(1-smooth(j,1,11)),1-smooth(b,3,9));
+    const i=pos.length/3-1;
+    if(j&&k)idx.push(i-12,i-1,i,i-12,i,i-11);
   }
-  const pool=new T.Mesh(shape,new T.MeshBasicMaterial({color:0x326868}));
-  pool.rotation.x=-Math.PI/2;pool.position.y=3;group.add(pool);
+  const start=pos.length/3,N=mobile?48:72;
+  for(let j=0;j<=16;j++)for(let k=0;k<N;k++){
+    const a=2*Math.PI*k/N,r=1+j*8;
+    const px=r*Math.cos(a),pz=r*Math.sin(a);
+    const f=noise(px*.037,2,pz*.037),d=noise(px*.088,1,pz*.088);
+    const apron=1-smooth(r+f*16,79,124);
+    const channel=smooth(-px,30,62)*(1-smooth(Math.abs(pz+5*f),7,25));
+    const edge=smooth(r+f*8,48,69)*(1-channel);
+    const b=-1+Math.max(apron,channel*smooth(-px,38,76))*(2.4+edge*(5+4*f+2.3*d))+.44*d;
+    const ao=.34+.66*smooth(Math.min(79-pz,79-px,px+104),0,27);
+    const dry=smooth(r+f*8,69,110);
+    const shore=(1-dry*.55)*ao*(.76+.16*d);
+    add(px,b,pz,shore,(1-dry)*(1-smooth(b,3,9)));
+    colors[colors.length-2]*=1-dry*.35;
+    colors[colors.length-1]*=1-dry*.59;
+    if(j){
+      const i=start+j*N+k,l=start+j*N+(k+1)%N;
+      idx.push(i-N,l-N,i,l-N,l,i);
+    }
+  }
+  for(let i=0;i<(mobile?65:100);i++){
+    const a=random()*Math.PI*2,r=54+random()*16;
+    const px=r*Math.cos(a),pz=r*Math.sin(a);
+    if(px< -42&&Math.abs(pz)<21)continue;
+    const size=2+random()**3*(pz< -34?5:11);
+    rock(px,2.3,pz,size,2+.57*size,size*.89,.62+.34*random(),7,4,.77,3);
+  }
+  // Scour lines, exposed bedding and fallen stone at the foot of the mouth.
+  for(const sign of [-1,1]){
+    for(let j=0;j<6;j++){
+      const a=-83+random()*20;
+      rock(a,3+j*12,sign*(51+random()*5),20+random()*10,8+random()*6,20+random()*4,.64+random()*.3,12,6,.6);
+    }
+    for(let j=0;j<18;j++){
+      const r=3+random()*7;
+      rock(-36-random()*50,3+random()*2,sign*(20+random()*16),r,r*.86,r,.64,7,4,.75,2);
+    }
+  }
+  const foundation=core.geometry(),apron=surface(pos,idx,colors,wet);
+  const g=mergeGeometries([apron,geometry(),foundation]);
+  const mesh=new T.Mesh(g,mat);mesh.name="Gihon spring fortification";
+  mesh.castShadow=mesh.receiveShadow=true;mesh.renderOrder=-5;
+  const distant=new T.Mesh(foundation,new T.MeshLambertMaterial({color:0xa59172}));
+  const lod=new T.LOD();
+  lod.addLevel(mesh,0);lod.addLevel(distant,mobile?740:1120,.13);
+  group.add(lod);
+  const poolGeometry=new T.CircleGeometry(60,84),p=poolGeometry.attributes.position;
+  for(let k=1;k<p.count;k++){
+    const a=(k-1)*Math.PI*2/84,c=Math.cos(a),r=63+Math.sin(3*a)*3+Math.cos(7*a)*3;
+    p.setXY(k,c*(r+78*Math.pow(Math.max(0,-c),7)),Math.sin(a)*r);
+  }
+  const pool=new T.Mesh(poolGeometry,new T.MeshBasicMaterial({color:0x326868}));
+  pool.rotation.x=-Math.PI/2;pool.position.y=3.2;group.add(pool);
 }

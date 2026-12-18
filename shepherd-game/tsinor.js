@@ -94,132 +94,304 @@ export function section(p){
   if(distance(p,exits[0])<150)return "기혼 샘 입구";
   return distance(p,[0,1])<200?"수직 갱도":"암석 통로";
 }
-function masonry(){
+import {limestone,outcrops,seed,stoneNoise as noise,surface,tint} from "./limestone.js?v=3.4.0";
+const smooth=T.MathUtils.smoothstep;
+
+// The original cells define the accessible volume, including the side chamber.
+// Only its boundary is tessellated. Weld BEFORE relaxing so the arch, floor,
+// bends, shaft and both landings share position, colour and normal at every seam.
+function carve(scene,mobile){
+  const resolution=mobile?8:12,unit=span/resolution;
+  const cells=new Set(),points=[],ids=new Map(),batches=new Map(),faces=[];
+  const code=(x,y,z)=>x+64*y+1024*z;
+  const occupied=(x,y,z)=>cells.has(code(x,y,z));
+  for(const {x,z,level} of grid.values())cells.add(code(x,level*5,z));
+  for(let j=0;j<=5;j++)cells.add(code(0,j,0));
+  const node=(x,y,z)=>{
+    const hash=x+y*512+z*131072;
+    let id=ids.get(hash);
+    if(id===undefined){
+      ids.set(hash,id=points.length);
+      const pos=V(x*unit-half,y*unit,z*unit-half);
+      points.push({pos,origin:pos.clone(),next:V(),edges:[],normal:V()});
+    }
+    return id;
+  };
+  function tile(x,y,z){
+    const group=x===0&&z===0?'throat':Math.floor(x/3)+':'+Math.floor(z/3);
+    if(!batches.has(group))batches.set(group,[]);
+    const batch=batches.get(group);
+    for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+      const base=[x,y,z],u=(axis+1)%3,v=(axis+2)%3;
+      base[axis]+=sign;
+      if(occupied(...base))continue;
+      if(sign<0)base[axis]++;
+      const end=axis===2&&((x===6&&z===16&&sign===1)||(x===-2&&z===-14&&sign===-1));
+      const vertex=(i,j)=>{
+        const a=base.map(b=>b*resolution);a[u]+=i;a[v]+=j;
+        return node(...a);
+      };
+      for(let j=0;j<resolution;j++)for(let i=0;i<resolution;i++){
+        if(end){
+          const dx=(i+.5)/resolution-.5,dy=(j+.5)/resolution;
+          if(Math.abs(dx)<.295 && dy<.78-2.25*dx*dx)continue;
+        }
+        const corners=[vertex(i,j),vertex(i+1,j),vertex(i+1,j+1),vertex(i,j+1)];
+        if(sign>0)corners.reverse();
+        for(let k=0;k<4;k++){
+          const p=points[corners[k]];
+          p.edges.push(points[corners[(k+1)%4]]);
+          p.normal.setComponent(axis,p.normal.getComponent(axis)-sign);
+        }
+        if((i+j)%2)corners.push(corners.shift());
+        const [a,b,c,d]=corners;
+        batch.push(a,b,c,a,c,d);faces.push(a,b,c,a,c,d);
+      }
+    }
+  }
+  for(const {x,z,level} of grid.values())tile(x,level*5,z);
+  for(let j=0;j<=5;j++)tile(0,j,0);
+  for(let pass=0;pass<(mobile?5:11);pass++){
+    for(const p of points){
+      p.next.setScalar(0);
+      for(const e of p.edges)p.next.add(e.pos);
+      p.next.multiplyScalar(1/p.edges.length);
+    }
+    for(const p of points)p.pos.lerp(p.next,.76);
+  }
+  const positions=[],colors=[],wet=[],tmp=V();
+  for(const {pos,normal,origin} of points){
+    normal.normalize();
+    const {x,y,z}=pos;
+    const upper=origin.y>=H-1;
+    const bottom=normal.y>.6,ceiling=normal.y<-.6;
+    const edge=tmp.subVectors(pos,origin).dot(normal);
+    const low=noise(.017*x,y*.014,z*.017),mid=noise(.042*x,y*.055,z*.042);
+    const strata=Math.cos(y*.21+.03*x+.011*z+1.95*low);
+    const joint=smooth(strata,.61,1);
+    const crown=smooth(y-(upper?H:0),57,102);
+    const shaft=Math.abs(z)<56&&Math.abs(x)<60;
+    const side=10.4*low+5.7*mid+2.8*strata-5.7*joint;
+    const relief=bottom?1.2*mid+1.45*low:ceiling?side-1:side-1+crown*6;
+    // Preserve clearance at the two-cell elbows and underneath the rope camera.
+    pos.addScaledVector(normal,Math.min((bottom?4:12)-Math.max(0,edge),relief));
+    // A changing arch, narrow flutes and angular shelves break up the cut.
+    const localY=y-(upper?H:0);
+    const lift=smooth(localY,29,107);
+    const reach=1-smooth(Math.abs(localY-94),0,40);
+    pos.x+=1.8*mid+lift*6*noise(x*.008,1,z*.011);
+    pos.z+=1.6*low+lift*5*noise(x*.01,2,z*.007);
+    if(shaft&&y>88&&y<H+10){
+      const blend=smooth(y,88,143)*(1-smooth(y,H-52,H+10));
+      const d=Math.hypot(pos.x,pos.z);
+      const k=1+blend*(.83*(49+4*low-d)/Math.max(1,d));
+      pos.x*=k;pos.z*=k;
+    }else{
+      const arch=reach*(9+7*noise(x*.019,6,z*.014));
+      if(!bottom){
+        pos.x+=normal.x*arch;pos.z+=normal.z*arch;
+        pos.y+=normal.y*4.6*mid;
+      }
+    }
+    if(upper && !shaft)pos.y+=grade(pos.z);
+    if(upper&&shaft)pos.y+=grade(pos.z)*smooth(-z,16,52);
+    const vault=smooth(-x,472,676);
+    pos.y+=vault*smooth(y,7,102)*(31+8*low);
+    let moisture=.03;
+    if(!upper){
+      const u=Math.round(x/span),v=Math.round(z/span);
+      const channel=(a,b)=>grid.has(key(a,b))&&a>=-3;
+      let bank=100;
+      if(channel(u,v)){
+        if(channel(u+Math.sign(x-span*u),v))bank=Math.abs(z-v*span);
+        if(channel(u,v+Math.sign(z-span*v))||(u===6&&v===16))bank=Math.min(bank,Math.abs(x-u*span));
+        bank=Math.min(bank,Math.hypot(x-u*span,z-v*span));
+      }
+      const bend=7*noise(x*.027,2,z*.027);
+      const bed=1-smooth(bank+5*mid+bend,3,21);
+      const pool=vault*(1-smooth(Math.hypot(x+681,z-832)+6*mid,38,74));
+      if(bottom)pos.y+=2.45-6*Math.max(bed,pool);
+      moisture=(1-smooth(y,1,31+18*low))*(.51+.72*Math.max(bed,pool)+.33*vault)
+        +.63*smooth(noise(x*.037,y*.006,z*.037),.14,.76);
+    }
+    const ao=(1-.72*smooth(edge,1,15))*(.89-.32*joint+.14*mid)
+      *(.45+.55*smooth(pos.y-(upper?H:0),-.5,14));
+    const [r,g,b,m]=tint(x,y,z,ao,bottom?.69:.73,moisture);
+    positions.push(pos.x,pos.y,pos.z);colors.push(r,g,b);wet.push(m);
+  }
+  const shell=surface(positions,faces,colors,wet),mat=limestone(mobile);
+  const chunks=[];
+  for(const [name,indices] of batches){
+    const g=new T.BufferGeometry(),box=new T.Box3();
+    for(const [k,a] of Object.entries(shell.attributes))g.setAttribute(k,a);
+    g.setIndex(indices);
+    for(const id of indices)box.expandByPoint(points[id].pos);
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere());
+    const mesh=new T.Mesh(g,mat);
+    mesh.name="Limestone "+name;scene.add(mesh);chunks.push(mesh);
+  }
+  return chunks;
+}
+
+function furnishings(scene){
   const parts=[];
-  let seed=781;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function put(geo,x,y,z,color){
     const g=geo.index?geo.toNonIndexed():geo;
     g.translate(x,y,z);g.deleteAttribute("uv");
     const c=new T.Color(color),p=g.attributes.position,a=[];
     for(let i=0;i<p.count;i++){
-      const k=.89+.1*Math.cos(p.getY(i)*.25+p.getX(i)*.016);
+      const k=.83+.15*Math.cos(p.getY(i)*.34+p.getX(i)*.32);
       a.push(k*c.r,k*c.g,k*c.b);
     }
     g.setAttribute("color",new T.Float32BufferAttribute(a,3));parts.push(g);
   }
-  function box(x,y,z,w,h,d,color){put(new T.BoxGeometry(w,h,d),x,y,z,color);}
-  const palette=[0x9b7858,0xa88869,0x89694b,0x987b60,0x746356,0xb1936f];
-  const tint=()=>palette[Math.floor(rand()*palette.length)];
-  function face(x,y,z,side,rows){
-    const axis=side%2,sgn=side<2?1:-1;
-    const brick=(a,b,c,r,h,d,color)=>box(x+(axis?a:sgn*c),y+b,z+(axis?sgn*c:a),
-      axis?r:d,h,axis?d:r,color);
-    brick(0,rows*12-10,half+5,span+12,rows*24+18,12,0x4a3b2c);
-    for(let j=0;j<rows;j++){
-      let n=-half;
-      while(n<half){
-        const w=Math.min(half-n,26+rand()*49);
-        const a=n+w/2;
-        brick(a,j*24,half-1,w-.65,23.3,5+rand()*6,tint());
-        if(w>32){
-          const r=rand()*6+6;
-          put(new T.IcosahedronGeometry(1,0).scale(axis?w*.45:r,10,axis?r:w*.45),
-            x+(axis?a:sgn*50),y+j*24,z+(axis?sgn*50:a),tint());
-        }
-        n+=w;
-      }
+  put(new T.CylinderGeometry(5.3,6,114,11).rotateZ(Math.PI/2),0,H+84,0,0x62452a);
+  for(let strand=0;strand<3;strand++){
+    const path=[];
+    for(let k=0;k<=240;k++){
+      const a=k*.85+strand*2*Math.PI/3;
+      path.push(V(1.05*Math.sin(a),k*(H+86)/240,1.05*Math.cos(a)));
     }
+    put(new T.TubeGeometry(new T.CatmullRomCurve3(path),240,1.16,5,false),0,0,0,0xcaa16c);
   }
-  const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
-  for(const {x:u,z:v,level} of grid.values()){
-    const x=u*span,z=v*span,y=floor(z);
-    const slab=new T.BoxGeometry(span+.08,10,span+.08,2,1,2);
-    if(level){
-      const points=slab.attributes.position;
-      for(let j=0;j<points.count;j++){
-        const dz=points.getZ(j);
-        points.setY(j,points.getY(j)-dz*.136);
-      }
-      slab.computeVertexNormals();
-    }
-    put(slab,x,y-5,z,level?0xb89a72:0x716251);
-    const tall=u<=-6;
-    box(x,y+(tall?142:113),z,span+1,19,span+1,0x574738);
-    dirs.forEach(([a,b],side)=>{
-      if(grid.has(key(u+a,v+b))||(u+a===0&&v+b===0))return;
-      face(x,y,z,side,tall?7:6);
-    });
-    // A thin channel carries water along the lower route.
-    if(!level&&u>=-3){
-      const ix=lower.findIndex(([a,b])=>a===u&&b===v);
-      for(const [a,b] of [lower[ix-1],lower[ix+1]].filter(Boolean)){
-        const dx=a-u,dz=b-v;
-        box(x+dx*26,.3,z+dz*26,dx?53:9,1,dz?53:9,0x407d78);
-      }
-    }
-    if((u+v)%3===0){
-      for(const s of [-1,1]){
-        const cross=grid.has(key(u+1,v))&&grid.has(key(u-1,v));
-        box(x+(cross?0:s*43),y+45,z+(cross?s*43:0),10,106,10,0x705038);
-        box(x+(cross?0:s*40),y+89,z+(cross?s*40:0),14,13,14,0xbfa27d);
-        if(s===1)box(x,y+98,z,cross?12:99,11,cross?99:12,0x6c4831);
-      }
-    }
-  }
-  // The lower gallery opens at +Z. The upper gallery is 13 metres higher.
-  box(0,-5,0,104,10,104,0x685b48);
-  face(0,0,0,0,28);face(0,0,0,2,28);
-  face(0,126,0,1,22);face(0,0,0,3,22);
-  // Uneven natural rock throat between the two cut openings.
-  for(let y=137;y<H-30;y+=32){
-    for(let j=0;j<9;j++){
-      const a=j*Math.PI*2/9+.36*rand(),radius=52+rand()*5;
-      const g=new T.IcosahedronGeometry(1,0).scale(24,26+rand()*10,13+rand()*7).rotateY(a);
-      put(g,Math.sin(a)*radius,y,Math.cos(a)*radius,tint());
-    }
-  }
-  box(0,H+135,0,114,24,114,0x312b26);
-  box(0,H+89,0,104,12,13,0x69472a);
-  put(new T.CylinderGeometry(2.1,2.1,H+90,9),0,(H+90)/2,0,0xd9ac5b);
-  for(let j=0;j<31;j++){
-    const y=j*18+9;
-    put(new T.CylinderGeometry(3,3,3,9),0,y,0,0xa37441);
-    if(j%3===1)box((j%2?1:-1)*37,y,-20,24,8,32,tint());
-  }
+  for(let j=0;j<31;j++)put(new T.TorusGeometry(2.22,1,5,10).rotateX(1.47),0,j*18+9,0,0x956334);
   for(const [x,z,r] of jars){
     const path=[[0,0],[.48,0],[.82,.72],[.9,1.3],[.4,1.67],[.38,1.98],[.46,2],[.45,2.14],[.26,2.14],[.26,1.6]];
-    put(new T.LatheGeometry(path.map(([x,y])=>new T.Vector2(x*r,y*r)),14),x,0,z,0xc27042);
-    put(new T.TorusGeometry(.88*r,1,6,14).rotateX(Math.PI/2),x,1.26*r,z,0xf4c68c);
+    put(new T.LatheGeometry(path.map(([x,y])=>new T.Vector2(x*r,y*r)),20),x,1,z,0xc27042);
+    put(new T.TorusGeometry(.88*r,1,6,20).rotateX(Math.PI/2),x,1+1.26*r,z,0xf4c68c);
   }
-  for(const [u,v] of exits){
-    const z=v*span,y=floor(z);
-    for(const side of [-1,1])box(u*span+side*32,y+35,z+Math.sign(v)*40,10,84,15,0xd4b98e);
-    box(u*span,y+78,z+Math.sign(v)*40,81,10,17,0xb59b73);
-  }
-  const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-  mesh.name="Rock galleries and water store";
-  return mesh;
+  const props=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
+  props.name="Rope and pottery";scene.add(props);
+  return props;
 }
-export function create(){
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(71,1,1,950);
-  scene.background=new T.Color(0x151518);
-  scene.fog=new T.FogExp2(0x151518,.004);
-  scene.add(masonry(),camera,new T.HemisphereLight(0xdbe0ff,0xc69978,.76));
-  const torch=new T.PointLight(0xffb254,10800,360,1.8);
-  camera.add(torch);torch.position.set(9,6,-17);
-  const dawn=new T.PointLight(0x8ddcff,15800,480,1.8);
-  dawn.position.set(5,H+52,10);scene.add(dawn);
-  const chamber=new T.PointLight(0x57bccd,8300,270,1.8);
-  chamber.position.set(-7*span,45,7*span);scene.add(chamber);
-  for(const [u,v] of exits){
-    const light=new T.Mesh(new T.PlaneGeometry(54,78),new T.MeshBasicMaterial({color:0xffedbc,side:T.DoubleSide}));
-    light.position.set(u*span,floor(v*span)+34,v*span+Math.sign(v)*42);scene.add(light);
+// Shallow cut channel: the actual sculpted bed clips the water at its banks.
+function stream(scene){
+  const p=[],idx=[];
+  for(const {x,z,level} of grid.values())if(!level){
+    const i=p.length/3;
+    for(const [u,v] of [[-1,-1],[-1,1],[1,1],[1,-1]])p.push(span*x+u*half,0,span*z+v*half);
+    idx.push(i,i+1,i+2,i,i+2,i+3);
   }
-  const stick=new T.Mesh(new T.CylinderGeometry(.85,.66,14,8),new T.MeshLambertMaterial({color:0x704025}));
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);
+  const water=new T.ShaderMaterial({
+    uniforms:{clock:{value:0},flame:{value:V()},sun:{value:0}},
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 world;
+      void main(){world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 world;
+      uniform float clock,sun;
+      uniform vec3 flame;
+      void main(){
+        vec2 p=world.xz;
+        float dist=length(cameraPosition-world);
+        float waves=sin(dot(p,vec2(.26,.31))+clock*2.1)+sin(dot(p,vec2(.51,-.18))-clock*2.);
+        float drips=cos(.61*length(p-vec2(-680.,829.))-clock*4.);
+        vec3 N=normalize(vec3(.046*waves,1.,.056*(sin(p.y*.58+clock+waves)+drips)));
+        vec3 V=normalize(cameraPosition-world);
+        vec3 R=reflect(-V,N),L=flame-world;
+        float f=pow(1.-max(0.,dot(N,V)),4.);
+        float spec=pow(max(dot(R,normalize(L)),0.),65.);
+        float light=clamp(5400./dot(L,L),0.,1.);
+        float sky=sun*smoothstep(1360.,1720.,world.z);
+        vec3 color=mix(vec3(.009,.058,.061),vec3(.12,.24,.24),f)*(.19+light+sky);
+        color+=vec3(1.,.52,.18)*light*(.035+3.4*spec);
+        color+=vec3(.69,.86,1.)*sky*pow(max(0.,R.z),12.)*.83;
+        gl_FragColor=vec4(color,(.57+.32*f)*(1.-smoothstep(180.,425.,dist)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(g,water);mesh.name="Spring rill";scene.add(mesh);return mesh;
+}
+function apertures(scene){
+  // Backlit relief behind the interaction boundary, without traversable extensions.
+  const daylight={value:1};
+  const sky=new T.ShaderMaterial({side:T.BackSide,uniforms:{daylight},
+    vertexShader:`varying vec3 local;
+    void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 local;uniform float daylight;
+    void main(){
+      float horizon=local.y+5.+5.*sin(local.x*.06);
+      vec3 sky=mix(vec3(2.3,2.15,1.75),vec3(.21,.62,1.18),smoothstep(0.,66.,horizon));
+      vec3 rock=mix(vec3(.36,.38,.32),vec3(.96,.75,.43),smoothstep(-16.,0.,horizon));
+      gl_FragColor=vec4(mix(rock,sky,smoothstep(0.,.7,horizon))*mix(vec3(.024,.058,.14),vec3(1.),daylight),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`});
+  const deposits=new Map(),stones=[];
+  const mat=limestone(true);
+  const random=seed(43);
+  for(const {x,z,level} of grid.values()){
+    const zone=level?Math.floor(-z/6):Math.floor(z/5);
+    const id=level*10+zone;
+    if(!deposits.has(id))deposits.set(id,outcrops(seed(811+id)));
+    const gravel=deposits.get(id);
+    for(let k=0;k<7;k++){
+      const a=random()*Math.PI*2,r=25+random()*18;
+      const px=x*span+Math.sin(a)*r,pz=z*span+Math.cos(a)*r;
+      const size=1+random()**3*5;
+      gravel.rock(px,floor(pz)+(level?-1:0),pz,size,.68*size+2.2,.83*size,.65,6,3,.68,level?-70:0);
+    }
+  }
+  for(const deposit of deposits.values()){
+    const mesh=new T.Mesh(deposit.geometry(),mat);
+    mesh.geometry.computeBoundingSphere();
+    mesh.name="Talus";scene.add(mesh);stones.push(mesh);
+  }
+  const ridge=outcrops(seed(143));
+  for(const [u,v] of exits){
+    const x=u*span,z=v*span,dir=Math.sign(v);
+    const hood=new T.Mesh(new T.SphereGeometry(96,18,12,dir>0?0:Math.PI,Math.PI),sky);
+    const y=floor(z);
+    for(let k=0;k<11;k++){
+      const side=k%2===0?-1:1;
+      ridge.rock(x+side*(34+random()*15),y+9*k,z+dir*(69+14*random()),21,18,18,.93,10,6);
+    }
+    for(let k=0;k<8;k++)
+      ridge.rock(x+(k-3)*13,y+5*random(),z+dir*(84+random()*14),14,8+random()*11,21,.77,9,6);
+    hood.position.set(x,floor(z)+37,z+dir*24);scene.add(hood);
+  }
+  const lip=new T.Mesh(ridge.geometry(),limestone(true));scene.add(lip);
+  return {daylight,stones,lip};
+}
+export function create(mobile=false){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(71,1,1,650);
+  scene.background=new T.Color(0x10151a);
+  scene.fog=new T.FogExp2(0x10151a,.0049);
+  const chunks=carve(scene,mobile),props=furnishings(scene),water=stream(scene),sky=apertures(scene);
+  scene.add(camera,new T.HemisphereLight(0xa3b9d9,0x937961,.315));
+  const torch=new T.PointLight(0xffc081,7000,318,1.84);
+  camera.add(torch);torch.position.set(9,-2,-15);
+  const bounce=new T.PointLight(0x8dc8ed,6000,361,1.8);
+  scene.add(bounce);
+  const outside=new T.PointLight(0xffedcb,0,395,1.72);
+  scene.add(outside);
+  const stick=new T.Mesh(new T.CylinderGeometry(.85,.66,14,8),new T.MeshBasicMaterial({color:0x653a20}));
   stick.rotation.z=.2;stick.position.set(13,-13,-21);camera.add(stick);
-  const fire=new T.Mesh(new T.OctahedronGeometry(1.5),new T.MeshBasicMaterial({color:0xffbf4e}));
-  fire.position.set(11.5,-4.6,-21);camera.add(fire);
+  // Camera-local flame, the same phase as the light, without a bloom pass.
+  const fire=new T.Mesh(new T.PlaneGeometry(10,13),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{phase:{value:0}},
+    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;uniform float phase;
+    void main(){
+      vec2 p=st-vec2(.5,.35);
+      float halo=.43*exp(-15.*dot(p,p));
+      float t=phase*11.;
+      float y=st.y+.017*sin(phase*21.+st.x*6.);
+      float lean=(.077*sin(t+y*9.)+.03*cos(t*1.6-13.*y))*y;
+      float v=clamp((y-.18)/.55,0.,1.);
+      float w=.157*pow(1.-v,.8)*smoothstep(.14,.32,y);
+      float d=abs(p.x-lean);
+      float hot=(1.-smoothstep(w*.24,w+.015,d))*smoothstep(.14,.21,y)*(1.-smoothstep(.64,.73,y));
+      vec3 c=mix(vec3(1.4,.29,.02),vec3(5.5,2.8,.76),hot*hot);
+      gl_FragColor=vec4(c,clamp(halo+hot*1.45,0.,1.));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  }));
+  fire.position.set(11.5,-3.15,-20.7);camera.add(fire);
   const hands=[-1,1].map(side=>{
     const hand=new T.Group();
     const arm=new T.Mesh(new T.CylinderGeometry(2,2.7,26,8),new T.MeshLambertMaterial({color:0xb87545}));
@@ -230,12 +402,12 @@ export function create(){
     }
     scene.add(hand);return hand;
   });
-  function pose(p,yaw,pitch,aspect,time){
+  function pose(p,yaw,pitch,aspect,time,day=1){
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
     const climb=p.rope!==null;
-    torch.intensity=10600+710*Math.sin(time*13)+610*Math.cos(time*21);
+    torch.intensity=(climb?3100:5900)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
     stick.visible=fire.visible=!climb;
-    fire.scale.y=1.55+.42*Math.cos(time*18);
+    fire.material.uniforms.phase.value=time;
     hands.forEach((hand,j)=>{
       hand.visible=climb;
       if(climb)hand.position.set((j?1:-1)*1.5,p.rope+48+(j?1:-1)*13*Math.sin(p.rope*.14),0);
@@ -247,6 +419,31 @@ export function create(){
       const w=Math.cos(pitch);
       camera.position.set(p.x,floor(p.z)+52+Math.sin(p.step*.072)*.92,p.z);
       camera.lookAt(camera.position.clone().add(V(Math.sin(yaw)*w,Math.sin(pitch),Math.cos(yaw)*w)));
+    }
+    const eye=camera.position,upper=eye.y>H,entry=exits[upper?1:0];
+    for(const mesh of chunks){
+      const {center,radius}=mesh.geometry.boundingSphere;
+      mesh.visible=eye.distanceToSquared(center)<(radius+442)**2;
+    }
+    props.visible=eye.z<305&&eye.z> -325||eye.x< -405;
+    water.visible=eye.y<252;
+    const u=water.material.uniforms;
+    u.clock.value=time;u.sun.value=day;
+    torch.getWorldPosition(u.flame.value);
+    const z=entry[1]*span;
+    outside.position.set(entry[0]*span-10,floor(z)+61,z+Math.sign(z)*65);
+    outside.intensity=1600+day*17100;
+    outside.color.setRGB(.29+day*.71,.47+day*.41,.82-day*.13);
+    sky.daylight.value=day;
+    for(const mesh of sky.stones){
+      const {center,radius}=mesh.geometry.boundingSphere;
+      mesh.visible=!climb&&eye.distanceToSquared(center)<(radius+344)**2;
+    }
+    sky.lip.visible=Math.abs(eye.z)>1070;
+    if(eye.x< -420&&eye.z>520){
+      bounce.position.set(-690,29,821);bounce.intensity=4900;
+    }else{
+      bounce.position.set(7,H+54,-37);bounce.intensity=1350+day*6900;
     }
   }
   return {scene,camera,pose};
