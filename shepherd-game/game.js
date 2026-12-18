@@ -1,11 +1,14 @@
-import * as passage from "./tsinor.js?v=3.5.0";
+import {fieldMap,splash} from "./field.js?v=3.8.0";
+import * as raider from "./bandit.js?v=3.8.0";
+import {animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.8.0";
+import * as passage from "./tsinor.js?v=3.8.0";
 import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
 import * as town from "./town.js?v=3.6.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.7.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.7.0";
-import * as geo from "./geography.js?v=3.7.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.7.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.8.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.8.0";
+import * as geo from "./geography.js?v=3.8.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.8.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -205,6 +208,7 @@ if (n) {
 }
 const s = e("#minimap").getContext("2d"),
   a = e("#rendererHost");
+s.scale(2,2);
 let i,
   r,
   c,
@@ -256,8 +260,6 @@ const performanceState = {
   nextRegionUiAt: 0,
   nextEnemyHealthUiAt: 0,
   nextCosmeticAt: 0,
-  minimapRoadCacheRevision: -1,
-  minimapVisibleRoads: [],
   sheepUpdatePhase: 0,
 };
 function targetPixelRatio(slow = false, onOliveMount = false, insideCity = false) {
@@ -844,9 +846,9 @@ function Ut(t = 440, e = 0.12, o = 0.05, n = "sine", s = 0) {
     a.stop(m.currentTime + e + 0.02);
 }
 
-function createWildernessTexture() {
+function createWildernessTexture(done) {
   const texture = new t.TextureLoader().load(
-    "assets/terrain/judean_wilderness_diffuse_2k.jpg",
+    "assets/terrain/judean_wilderness_diffuse_2k.jpg",done,undefined,done,
   );
   texture.wrapS = texture.wrapT = t.RepeatWrapping;
   texture.repeat.set(18, 18);
@@ -855,9 +857,9 @@ function createWildernessTexture() {
   return texture;
 }
 
-function createWildernessNormalTexture() {
+function createWildernessNormalTexture(done) {
   const texture = new t.TextureLoader().load(
-    "assets/terrain/judean_wilderness_normal_1k.jpg",
+    "assets/terrain/judean_wilderness_normal_1k.jpg",done,undefined,done,
   );
   texture.wrapS = texture.wrapT = t.RepeatWrapping;
   texture.repeat.set(18, 18);
@@ -1108,60 +1110,59 @@ function scheduleDeferredMobileAssetWarmup() {
   // loads safely when its actor is actually created or Jerusalem is approached.
 }
 
-async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
-  // Scene construction, shader compilation and the first real frame all happen
-  // behind the loading overlay. This prevents the player from entering while
-  // the GPU and browser are still settling the newly-created wilderness.
-  if (c && i && r) {
-    try {
-      if (typeof c.compileAsync === "function")
-        await settleWithin(c.compileAsync(i, r), IS_MOBILE_DEVICE ? 5500 : 14000, "GPU shader warmup");
-      else c.compile(i, r);
-    } catch (error) {
-      console.warn("Startup shader warmup skipped:", error);
+const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+function playView(){
+  return mt.tunnel?[mt.tunnelWorld.scene,mt.tunnelWorld.camera]:[i,r];
+}
+async function presentFrame(){
+  c.render(...playView());
+  // A pair of animation callbacks alone doesn't tell us whether the GPU
+  // finished the first frame, especially after a resize or a restored save.
+  const gl=c.getContext?.();
+  if(gl?.fenceSync){
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    if(fence){
+      try{
+        gl.flush();
+        while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+          if(gl.isContextLost())throw new Error("WebGL context lost during startup");
+          await paintFrame();
+        }
+      }finally{gl.deleteSync(fence);}
     }
-    try {
-      c.render(i, r);
-    } catch (error) {
-      console.warn("First frame render skipped:", error);
-    }
-    await settleWithin(
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      ),
-      1800,
-      "First animation frame",
-    );
   }
+  await paintFrame();
+}
+async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
+  // Put the camera at David's actual starting point before compiling.
+  _e(1/60,performance.now()/1000);
+  const [scene,camera]=playView();
+  try{
+    if(c.compileAsync)await settleWithin(c.compileAsync(scene,camera),n?5500:14000,"GPU shader warmup");
+    else c.compile(scene,camera);
+  }catch(error){console.warn("Shader warmup skipped",error);}
+  await presentFrame();
   if (loadingBar) loadingBar.style.width = "97%";
   if (loadingPercent) loadingPercent.textContent = "97%";
   if (loadingStatus) loadingStatus.textContent = loadingMessage("finalizing");
 }
 
 async function revealPlayableGame(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
-  // The simulation is allowed to render behind the opaque loading screen. Only
-  // after two complete frames have run do we expose the controls to the player.
-  // This includes the long first-frame work that previously looked like a hang.
-  S = true;
-  b = false;
-  performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
-  await settleWithin(
-    new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    ),
-    IS_MOBILE_DEVICE ? 4200 : 2600,
-    "Playable first frames",
-  );
-  try {
-    c?.render?.(i, r);
-  } catch (error) {
-    console.warn("Playable frame verification skipped:", error);
-  }
+  await presentFrame();
   if (loadingBar) loadingBar.style.width = "100%";
   if (loadingPercent) loadingPercent.textContent = "100%";
   if (loadingStatus) loadingStatus.textContent = loadingMessage("ready");
-  await new Promise((resolve) => setTimeout(resolve, 220));
-  loadingScreen?.classList.add("hidden");
+  await paintFrame();
+  performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
+  S=true;b=false;
+  Qe(performance.now());
+  await paintFrame();
+  if(loadingScreen){
+    loadingScreen.style.transition="opacity .34s ease";
+    loadingScreen.style.pointerEvents="none";
+    loadingScreen.style.opacity="0";
+    setTimeout(()=>loadingScreen.classList.add("hidden"),370);
+  }
 }
 
 function updateJerusalemBuildingLOD() {
@@ -1218,9 +1219,17 @@ async function runGameStartup(e) {
     if (loadingPercent) loadingPercent.textContent = `${Math.round(percent)}%`;
     if (loadingStatus) loadingStatus.textContent = loadingMessage(messageKey);
   };
-  loadingScreen?.classList.remove("hidden");
+  if(loadingScreen){
+    loadingScreen.style.opacity="1";loadingScreen.style.pointerEvents="auto";
+    loadingScreen.classList.remove("hidden");
+  }
   setLoadingStage(8, "starting");
-  await loadStartupAssets(setLoadingStage),
+  await paintFrame();
+  const texturesReady=Promise.all([
+    new Promise(done=>mt.dirtMap=createWildernessTexture(done)),
+    new Promise(done=>mt.dirtNormal=createWildernessNormalTexture(done))
+  ]);
+  await Promise.all([loadStartupAssets(setLoadingStage),settleWithin(texturesReady,12000,"Terrain maps")]),
     (async function () {
       if ((Ct(), y))
         try {
@@ -1446,8 +1455,8 @@ async function runGameStartup(e) {
             }
             e.setAttribute("color", new t.Float32BufferAttribute(n, 3)),
               e.computeVertexNormals();
-            const m = createWildernessTexture();
-            const normalMap = createWildernessNormalTexture();
+            const m = mt.dirtMap;
+            const normalMap = mt.dirtNormal;
             const f = new t.MeshStandardMaterial({
                 vertexColors: !0,
                 flatShading: false,
@@ -2151,6 +2160,7 @@ async function runGameStartup(e) {
   // All heavy synchronous world work stays behind the loading screen. This is
   // the stage that used to run after the overlay disappeared on mobile.
   setLoadingStage(90, "finalizing");
+  await paintFrame();
   placeSheepStall();
   Te();
   try {
@@ -2179,7 +2189,10 @@ async function runGameStartup(e) {
   if (e) no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
+  mt.riverSteps=splash(i,IS_MOBILE_DEVICE);
+  mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points);
   setLoadingStage(94, "graphics");
+  await paintFrame();
   await finishStartupWarmup(
     loadingScreen,
     loadingBar,
@@ -2193,7 +2206,6 @@ async function runGameStartup(e) {
     loadingStatus,
   );
   scheduleDeferredMobileAssetWarmup();
-  requestLandscapeMode();
   if (!n) c.domElement.requestPointerLock?.();
   if(!playerInCity(-70) || mt.player.position.z> -827.5)eo(
     `다비드의 도시 · 성전산 · 키드론 골짜기 · 올리브산
@@ -2213,7 +2225,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.7.0",
+  Wt = "3.8.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -5130,6 +5142,7 @@ function loadBanditModel() {
       (gltf) => {
         const scene = prepareImportedAnimalModel(gltf.scene);
         scene.animations = gltf.animations || [];
+        fitSword(scene);
         banditModelTemplate = scene;
         resolve(scene);
       },
@@ -5442,7 +5455,7 @@ function footSurface(p){
   const {x,z}=p;
   const spring=Math.hypot(x-geo.spring.x,z-geo.spring.z);
   const dx=Math.abs(x-geo.pool.x),dz=Math.abs(z-geo.pool.z);
-  if(spring<=58 || (dx<152 && dz<112))return "water";
+  if(geo.waterAt(x,z)||spring<=58 || (dx<152 && dz<112))return "water";
   if(spring<145 || (dx<175 && dz<135))return "stone";
   if(geo.cropAt(x,z) || pasture(x,z,null,true).grass)return "grass";
   return he(x,z,34)>.46?"rock":"sand";
@@ -6310,7 +6323,7 @@ function createDistantMountainHorizon() {
   if (!i || mt.distantMountains) return;
   mt.distantMountains = geo.buildVista(mt.terrain,IS_MOBILE_DEVICE);
   i.add(mt.distantMountains);
-  geo.addMarkers(i, Ot, window.ShepherdI18n);
+  geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
   performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
   mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
   mt.grainFields=buildGrain(i,IS_MOBILE_DEVICE,ee(7829));
@@ -6462,8 +6475,8 @@ function Pe(o = "lion") {
         label: "여우",
       },
       bandit: {
-        hp: 78,
-        speed: 62,
+        hp: raider.health,
+        speed: 126,
         body: 7031863,
         head: 10118985,
         scale: 0.78,
@@ -6480,7 +6493,9 @@ function Pe(o = "lion") {
       ve(banditFallback, [8, 48, 8], [18, 38, 0], a.body),
       ve(banditFallback, [7, 46, 7], [-8, 4, 0], 5060908),
       ve(banditFallback, [7, 46, 7], [8, 4, 0], 5060908),
-      (ve(banditFallback, [8, 54, 8], [27, 38, 0], 5978916).rotation.z = -0.35);
+      ve(banditFallback, [7, 8, 22], [-18, 18, 10], a.body);
+    const sword=curvedSword();
+    sword.position.set(-18,20,21);banditFallback.add(sword);
   }
   else if ("lion" === o) {
     n.add(lionFallback);
@@ -6588,57 +6603,89 @@ function isBanditStreetPointClear(x, z, clearance = 20) {
     Math.abs(te(x, z - sample) - ground),
   ) < 18;
 }
-function moveBanditAlongStreets(bandit, target, delta) {
-  const dx = target.position.x - bandit.position.x;
-  const dz = target.position.z - bandit.position.z;
-  const distance = Math.max(0.001, Math.hypot(dx, dz));
-  const desired = Math.atan2(dx, dz);
-  const travel = Math.min(bandit.userData.speed * delta, 8);
-  const probe = Math.max(54, travel * 8);
-  const offsets = [0, 0.34, -0.34, 0.7, -0.7, 1.08, -1.08, 1.5, -1.5, Math.PI];
-  let best = null;
-  for (const offset of offsets) {
-    const angle = desired + offset;
-    const ux = Math.sin(angle);
-    const uz = Math.cos(angle);
-    let clear = true;
-    // Three probes prevent a valid endpoint from cutting through a house corner.
-    for (const fraction of [0.34, 0.67, 1]) {
-      if (!isBanditStreetPointClear(
-        bandit.position.x + ux * probe * fraction,
-        bandit.position.z + uz * probe * fraction,
-      )) {
-        clear = false;
-        break;
-      }
-    }
-    if (!clear) continue;
-    const nextX = bandit.position.x + ux * travel;
-    const nextZ = bandit.position.z + uz * travel;
-    if (!isBanditStreetPointClear(nextX, nextZ)) continue;
-    const remaining = Math.hypot(target.position.x - nextX, target.position.z - nextZ);
-    const turn = Math.abs(Math.atan2(
-      Math.sin(angle - (bandit.userData.streetHeading ?? desired)),
-      Math.cos(angle - (bandit.userData.streetHeading ?? desired)),
-    ));
-    const score = remaining + Math.abs(offset) * 13 + turn * 7;
-    if (!best || score < best.score) best = { angle, nextX, nextZ, score };
+function moveBanditAlongStreets(f,goal){
+  if(citizenSegmentClear(f,goal))return [goal];
+  const grid=getCitizenGrid(),start=citizenGridStart(grid,f),end=citizenGridStart(grid,goal);
+  if(!start||!end)return [];
+  const path=citizenPath(grid,{position:f,userData:{}},start,end);
+  if(path.length&&(goal.step===0||citizenSegmentClear(end,goal)))path.push(goal);
+  return path;
+}
+function banditSight(a,b){
+  const count=Math.ceil(raider.distance(a,b)/8);
+  for(let j=1;j<count;j++){
+    const u=j/count;
+    if(jt({x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u,y:a.y+(b.y-a.y)*u+pt+21},3))return false;
   }
-  if (!best) {
-    bandit.userData.streetBlockedFor = (bandit.userData.streetBlockedFor || 0) + delta;
-    if (bandit.userData.streetBlockedFor > 0.65) {
-      bandit.userData.streetHeading = desired +
-        (bandit.userData.streetTurnSide || 1) * (Math.PI * 0.5);
-      bandit.userData.streetTurnSide = -(bandit.userData.streetTurnSide || 1);
-      bandit.userData.streetBlockedFor = 0;
-    }
-    return false;
-  }
-  bandit.userData.streetBlockedFor = 0;
-  bandit.userData.streetHeading = best.angle;
-  if (!moveNpcWithSweptCollision(bandit, best.angle, travel)) return false;
-  bandit.rotation.y = best.angle;
   return true;
+}
+function banditNav(){
+  return mt.banditNav??={net:raider.network(mt,te),path:moveBanditAlongStreets,
+    ground:te,clear:citizenSegmentClear,sight:banditSight};
+}
+function heroFeet(){
+  const {x,y,z}=mt.player.position;
+  return {x,y:y-pt,z};
+}
+function wallBandit(){
+  const {net}=banditNav(),foot=net.gate(net.nearest(heroFeet()))[0];
+  const grid=getCitizenGrid(),end=citizenGridStart(grid,foot);
+  if(!end)return;
+  const options=grid.points.filter(p=>p?.district!=null&&raider.distance(p,foot)>190&&raider.distance(p,foot)<425);
+  if(!options.length)return;
+  const p=options[Math.floor(Math.random()*options.length)];
+  Pe("bandit").position.set(p.x,te(p.x,p.z)+1,p.z);
+}
+function fighter(body){
+  const p=body.position;
+  return body.userData.fighter??=raider.start(p,te(p.x,p.z));
+}
+function settleBandit(f){
+  const message=raider.reward(f,ut,mt.sheep.length);
+  if(!message)return;
+  if(y&&f.mode==="fallen")raider.grunt(m,M);
+  eo(message);
+}
+function hurtBandit(body,damage,club=false){
+  const f=fighter(body);
+  raider.hurt(f,damage,club);
+  body.userData.hp=f.hp;
+  if(f.mode==="fallen")raider.fallDirection(f,(x,z)=>{
+    const y=samplePlayerSurface(x,z,f.y+pt+11);
+    return Math.abs(y-f.y)+(jt({x,z,y:y+pt+5},7)?120:0);
+  });
+  if(!f.hp)Ue(body);
+}
+function cityDuel(body,dt,safe,inside,onWall){
+  const f=fighter(body);
+  if(safe||!inside){
+    f.mode="escape";f.timer=1.15;body.userData.hp=f.hp=0;
+    (mt.departures??=[]).push(body);
+    return;
+  }
+  const hero=heroFeet(),swing=mt.player.userData.staffSwing;
+  const aimed=(f.x-hero.x)*Math.sin(B)+(f.z-hero.z)*Math.cos(B)>.72*raider.distance(hero,f);
+  const event=raider.pursue(f,hero,dt,banditNav(),onWall,
+    aimed&&(swing>.17?"club":G&&P&&T>.55?"stone":null));
+  if(event==="wind")Ut(84,.26,.034,"triangle",81);
+  if(event==="miss")Ut(136,.17,.043,"triangle",-85);
+  if(event==="damage"&&!ut.invincible){
+    ut.hp=Math.max(0,ut.hp-12);
+    triggerCombatFeedback("damage");Ut(95,.22,.18,"triangle",-50);
+  }
+  if(body.visible)poseBandit(body,f,f.y);
+  else body.position.set(f.x,f.y,f.z);
+}
+function finishBandits(dt){
+  if(!mt.departures?.length)return;
+  const hero=heroFeet();
+  mt.departures=mt.departures.filter(body=>{
+    const f=fighter(body);
+    if(raider.depart(f,hero,dt,banditNav())){
+      resetFade(body);i.remove(body);return false;
+    }
+    poseBandit(body,f,f.y);return true;
+  });
 }
 function isKohenPatrolPointClear(x, z) {
   if (!isInsideTempleCourt(x, z, -95)) return false;
@@ -7861,7 +7908,7 @@ function Te() {
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
-  mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -8285,6 +8332,14 @@ function Ve(t,reward) {
 }
 function Ue(t) {
   if (t && !(t.userData.hp > 0)) {
+    if(t.userData.type==="bandit"){
+      const f=fighter(t);
+      if(f.paid)return;
+      settleBandit(f);
+      (mt.departures??=[]).push(t);
+      j=300;O=Oe(false);H=false;je("");
+      return;
+    }
     t.visible = !1;
     const rewardAllowed = mt.sheep.length >= 5;
     if (rewardAllowed) ut.money = Math.min(1e7, ut.money + 15);
@@ -8511,6 +8566,30 @@ function tunnelControls(){
   performanceState.nextMinimapAt=0;
   mt.mapNext=0;
 }
+function resetPassage(){
+  mt.crossing=null;
+  resetFade(mt.tunnelWorld?.enemy);
+  e("#passageFade").style.opacity="0";
+  for(const body of mt.departures||[]){resetFade(body);i.remove(body);}
+  mt.departures=[];mt.banditNav=null;
+}
+function crossPassage(swap){
+  if(mt.crossing)return;
+  tunnelControls();
+  mt.player.userData.strike=null;mt.player.userData.staffSwing=0;
+  mt.crossing={elapsed:0,swap};
+}
+function passageFade(dt){
+  const state=mt.crossing;
+  state.elapsed+=dt;
+  const a=state.elapsed;
+  e("#passageFade").style.opacity=String(a<.22?t.MathUtils.smoothstep(a,0,.22):1-t.MathUtils.smoothstep(a,.36,.71));
+  if(a>=.28&&state.swap){
+    const swap=state.swap;state.swap=null;swap();
+  }
+  if(a>=.71)mt.crossing=null;
+  return a<.28;
+}
 function enterTunnel(source,saved=null){
   mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE);
   mt.tunnel=passage.begin(source,saved,Math.random,mt.lastJar);
@@ -8545,24 +8624,27 @@ function useTunnel(){
       Ut(178,.16,.042,"triangle",-60);
     }
   }else if(result===0||result===1){
-    mt.tunnel=null;tunnelControls();
-    const x=result?town.cityMouth.x-20:ft.x,z=result?town.cityMouth.z:ft.z-12;
-    const hero=mt.player;
-    hero.position.set(x,te(x,z)+pt,z);
-    hero.userData.lastSafePosition?.copy(hero.position);
-    Object.assign(hero.userData,{grounded:true,departure:null,climb:null,takeoff:null,verticalVelocity:0,
-      clearFooting:hero.position.clone(),cameraFloor:null});
-    hero.rotation.y=B=result? -Math.PI/2:Math.PI;I=-.16;
-    r.position.copy(hero.position);
-    r.position.y+=22;
-    updateJerusalemSheepHold();
-    if(!result&&citySheepWaitingForPickup)eo("양들은 남문 밖 양 상점 곁의 안전한 대기장에서 기다립니다.");
-    else if(result===p.source||!result)eo(result?"성 안쪽 출구":"기혼 샘 입구");
-    Bt();
+    crossPassage(()=>{
+      resetFade(mt.tunnelWorld.enemy);
+      mt.tunnel=null;tunnelControls();
+      const x=result?town.cityMouth.x-20:ft.x,z=result?town.cityMouth.z:ft.z-12;
+      const hero=mt.player;
+      hero.position.set(x,te(x,z)+pt,z);
+      hero.userData.lastSafePosition?.copy(hero.position);
+      Object.assign(hero.userData,{grounded:true,departure:null,climb:null,takeoff:null,verticalVelocity:0,
+        clearFooting:hero.position.clone(),cameraFloor:null});
+      hero.rotation.y=B=result? -Math.PI/2:Math.PI;I=-.16;
+      r.position.copy(hero.position);
+      r.position.y+=22;
+      updateJerusalemSheepHold();
+      if(!result&&citySheepWaitingForPickup)eo("양들은 남문 밖 양 상점 곁의 안전한 대기장에서 기다립니다.");
+      else if(result===p.source||!result)eo(result?"성 안쪽 출구":"기혼 샘 입구");
+      Bt();
+    });
   }
 }
 function tunnelStrike(){
-  if(S&&!b&&mt.tunnel&&passage.strike(mt.tunnel))Ut(152,.18,.045,"triangle",-90);
+  if(S&&!b&&!mt.crossing&&mt.tunnel&&passage.strike(mt.tunnel))Ut(152,.18,.045,"triangle",-90);
 }
 function shaftWarning(){
   eo("건너편에서 수상한 소리가 들립니다");
@@ -8602,6 +8684,7 @@ function shaftDuel(p,delta){
       setTimeout(()=>ke(e("#gameOver"),0),0);
     }
   }
+  if(event==="hit"&&p.foe?.hp===0)settleBandit(p.foe);
   const fighting=passage.active(p)&&ut.hp>0;
   if(mt.duelActive!==fighting){
     document.body.classList.toggle("shaftFight",fighting);
@@ -8609,7 +8692,7 @@ function shaftDuel(p,delta){
     if(fighting){clearTimeout(to);e("#notice").innerText="";}
   }
   if(fighting){
-    const hp=Math.ceil(ut.hp),foe=p.foe.hp;
+    const hp=Math.ceil(ut.hp),foe=Math.ceil(100*p.foe.hp/raider.health);
     const panel=e("#shaftVitals"),key=hp+"/"+foe;
     if(panel.dataset.hp!==key){
       panel.dataset.hp=key;
@@ -8702,12 +8785,13 @@ function leaveMount(tired){
   return true;
 }
 function interact(){
+  if(mt.crossing)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.tunnel){useTunnel();return;}
   if(mount){dismount();return;}
   if(mt.gihon){
     const door=tunnelDoor();
-    if(door>=0){enterTunnel(door);return;}
+    if(door>=0){crossPassage(()=>enterTunnel(door));return;}
   }
   if(tryBuySheep())return;
   if(nearMarket()){openMarket();return;}
@@ -9367,6 +9451,7 @@ document.addEventListener(
     { capture: !0 },
   ),
   document.addEventListener("keydown", (t) => {
+    if(mt.crossing)return;
     if (distributionAdPauseActive || e("#quitSaveBtn").disabled) {
       t.preventDefault();
       return;
@@ -9528,7 +9613,7 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.tunnel)return;
+    if(mt.tunnel||mt.crossing)return;
     if (o.target?.closest?.("button, #marketPanel")) return;
     if (o.button===0 && wares.some(w=>w.id===L)) {
       if (document.pointerLockElement===c?.domElement) useSelected();
@@ -9559,6 +9644,13 @@ document.addEventListener(
                 const e = t.position.clone().sub(o.position);
                 e.y = 0;
                 const n = e.length();
+                if(t.userData.type==="bandit"){
+                  const f=fighter(t),hero=heroFeet();
+                  if(n<99&&n>0&&e.normalize().dot(a)>.04&&Math.abs(f.y-hero.y)<42&&banditSight(f,hero)){
+                    hurtBandit(t,38,true);s=true;triggerCombatFeedback("hit");
+                  }
+                  continue;
+                }
                 n < 155 &&
                   n > 0 &&
                   e.normalize().dot(a) > -0.18 &&
@@ -10635,6 +10727,7 @@ function poseEquipment(hero,dt,moving,running){
 }
 
 function _e(o, n) {
+  if(mt.crossing&&passageFade(o))return;
   windTime.value=n;
   const frameNow = n * 1000;
   if(mt.tunnel){tunnelFrame(o,frameNow);return;}
@@ -11163,6 +11256,7 @@ function _e(o, n) {
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       const inAir=!o.userData.grounded;
       updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
+      mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
@@ -11690,17 +11784,19 @@ function _e(o, n) {
     updateCityCitizens(o),
     (function (t) {
       j > 0 && (j -= t);
-      const e = playerInCity(-80);
+      const inside=playerInCity(-80);
       for (const t of mt.enemies)
-        e &&
+        inside &&
           "bandit" !== t.userData.type &&
           ((t.userData.hp = 0), Ge(t), i.remove(t));
-      const safe=e && protectedQuarter(mt.player.position.x,mt.player.position.z);
+      finishBandits(t);
+      const onWall=inside&&aboveCityWall(mt.player.position);
+      const safe=inside && !onWall && protectedQuarter(mt.player.position.x,mt.player.position.z);
       if(safe && H){H=false;je("");}
       // Keep wilderness encounters unchanged. City time accrues 20% slower.
       if(!mt.enemies.length && !Number.isFinite(O))O=Oe(true);
       0 === mt.enemies.length && !safe &&
-        ((O -= e?t*.8:t),
+        ((O -= inside?t*.8:t),
         O <= 18 &&
           O > 0 &&
           !H &&
@@ -11709,7 +11805,7 @@ function _e(o, n) {
           kt("danger"),
           Ut(118, 0.42, 0.055, "sawtooth", -35),
           je(
-            e
+            inside
               ? "성 안에서 강도의 기척이 느껴집니다."
               : "멀리서 맹수의 기척이 느껴집니다.",
             5200,
@@ -11748,10 +11844,11 @@ function _e(o, n) {
                   huntPath:spawn.path,huntIndex:0,huntRefresh:0});
                 continue;
               }
+              if(onWall){wallBandit();continue;}
               for(let trial=0;trial<80;trial++){
                 const angle=Math.random()*Math.PI*2,radius=360+260*Math.random();
                 const x=t.x+Math.sin(angle)*radius,z=t.z+Math.cos(angle)*radius;
-                if(!Yt(x,z,-90)||!isBanditStreetPointClear(x,z,24))continue;
+                if(!Yt(x,z,-90)||!isBanditStreetPointClear(x,z,24)||!citizenGridStart(getCitizenGrid(),{x,z}))continue;
                 const robber=Pe(n);
                 robber.position.set(x,te(x,z)+1,z);
                 break;
@@ -11778,32 +11875,22 @@ function _e(o, n) {
       for (const e of mt.enemies) {
         e.userData.mixer?.update(t);
         if (e.userData.hp <= 0) continue;
-        if (
-          ("bandit" === e.userData.type) !==
-          Yt(e.position.x, e.position.z, -70)
-        ) {
-          (e.userData.hp = 0), Ge(e), i.remove(e);
+        if(e.userData.type==="bandit"){
+          cityDuel(e,t,safe,inside,onWall);
           continue;
         }
-        if (
-          e.userData.type === "bandit" &&
-          (safe || protectedQuarter(e.position.x,e.position.z))
-        ) {
-          e.userData.hp = 0;
-          Ge(e);
-          i.remove(e);
-          continue;
+        if(Yt(e.position.x,e.position.z,-70)){
+          e.userData.hp=0;Ge(e);i.remove(e);continue;
         }
         const now = frameNow;
         let o = e.userData.targetEntity;
-        const isAnimal = e.userData.type !== "bandit";
         const validSheep = availableSheep;
         const targetInvalid =
           !o ||
           (o !== mt.player && !mt.sheep.includes(o)) ||
           (o !== mt.player && o.userData.safeHold);
         if (targetInvalid || now >= (e.userData.nextTargetAt || 0)) {
-          if (isAnimal && validSheep.length && Math.random() < 0.58) {
+          if (validSheep.length && Math.random() < 0.58) {
             o = validSheep[Math.floor(Math.random() * validSheep.length)];
           } else {
             o = mt.player;
@@ -11817,19 +11904,17 @@ function _e(o, n) {
           r = Math.hypot(s, a);
         if (e.userData.walkAction)
           e.userData.walkAction.paused = r <= 42;
-        const action=isAnimal?pursueWildAnimal(e,o,t,now):(r>42?"move":"attack");
+        const action=pursueWildAnimal(e,o,t,now);
         if(action==="retire"){
           e.userData.hp=0;i.remove(e);continue;
         }
-        if(isAnimal){
+        {
           const moving=action==="move";
           updateRiggedAnimalAnimation(e,moving,moving?Math.min(1,e.userData.speed/88):0,action==="attack");
           if(moving)e.position.y=te(e.position.x,e.position.z)+1;
           if(action!=="attack")continue;
         }
-        if(action==="move"){
-          moveBanditAlongStreets(e,o,t);
-        } else if (o === mt.player) {
+        if (o === mt.player) {
           // Ground pursuers cannot reach David through an elevated roof.
           const onPlatform = samplePlayerSurface(o.position.x, o.position.z, o.position.y) >
             te(o.position.x, o.position.z) + 0.001;
@@ -11837,42 +11922,11 @@ function _e(o, n) {
             ut.hp -= 8.5 * t;
             triggerCombatFeedback("damage");
           }
-        } else if (isAnimal && now >= (e.userData.nextSheepAttackAt || 0)) {
+        } else if (now >= (e.userData.nextSheepAttackAt || 0)) {
           damageSheep(o, e);
           e.userData.nextSheepAttackAt = now + 2000;
         }
         e.position.y = te(e.position.x, e.position.z) + 1;
-        if (e.userData.type === "bandit" && e.userData.banditRig) {
-          const rig = e.userData.banditRig;
-          const moving = r > 42;
-          const phase = (e.userData.importedModelPhase +=
-            t * (moving ? 8.5 : 2.25));
-          Object.values(rig).forEach((entry) => {
-            entry.bone.rotation.copy(entry.base);
-          });
-          const apply = (name, axis, amount) => {
-            const entry = rig[name];
-            if (entry) entry.bone.rotation[axis] = entry.base[axis] + amount;
-          };
-          if (moving) {
-            const stride = Math.sin(phase) * 0.48;
-            apply("L_Thigh", "x", stride);
-            apply("R_Thigh", "x", -stride);
-            apply("L_Calf", "x", Math.max(0, -stride) * 0.45);
-            apply("R_Calf", "x", Math.max(0, stride) * 0.45);
-            apply("L_Upperarm", "x", -stride * 0.62);
-            apply("R_Upperarm", "x", stride * 0.62);
-            apply("Spine01", "z", Math.sin(phase * 0.5) * 0.035);
-          } else {
-            const threat = Math.sin(phase * 2.1);
-            apply("L_Upperarm", "z", -0.42 - threat * 0.16);
-            apply("R_Upperarm", "z", 0.42 + threat * 0.16);
-            apply("L_Forearm", "x", -0.35 + threat * 0.12);
-            apply("R_Forearm", "x", -0.35 - threat * 0.12);
-            apply("Spine02", "x", 0.08 + Math.abs(threat) * 0.05);
-            apply("Head", "y", threat * 0.08);
-          }
-        }
       }
     })(o),
     (function (e) {
@@ -11979,14 +12033,18 @@ function _e(o, n) {
         )
           for (const t of mt.enemies)
             if (t.userData.hp > 0 && projectileTouchesActor(previousProjectilePosition,o.position,t)) {
-              (t.userData.hp -= o.userData.damage),
-                (o.userData.life = 0),
-                (ut.skill = Math.min(50, ut.skill + 1)),
-                Ae(o.position, "enemy"),
-                triggerCombatFeedback("hit"),
-                eo(t.userData.label + " 명중!"),
-                (n = !0),
-                t.userData.hp <= 0 && Ue(t);
+              const bandit=t.userData.type==="bandit";
+              o.userData.life=0;
+              ut.skill=Math.min(50,ut.skill+1);
+              Ae(o.position,"enemy");
+              triggerCombatFeedback("hit");
+              eo(t.userData.label+" 명중!");
+              n=true;
+              if(bandit)hurtBandit(t,o.userData.damage);
+              else{
+                t.userData.hp-=o.userData.damage;
+                if(t.userData.hp<=0)Ue(t);
+              }
               break;
             }
         if (!n && !o.userData.special) {
@@ -12285,206 +12343,8 @@ function _e(o, n) {
     (function () {
       if (frameNow < performanceState.nextMinimapAt) return;
       performanceState.nextMinimapAt = frameNow + (window.document.body.classList.contains("mobile-device") ? 240 : 150);
-      const mapWidth = 180,
-        mapHeight = 232,
-        e = 90,
-        mapCenterY = 116,
-        mapHalfX = 76,
-        mapHalfY = 103;
-      s.clearRect(0, 0, mapWidth, mapHeight),
-        s.save(),
-        s.beginPath(),
-        typeof s.roundRect === "function"
-          ? s.roundRect(3, 2, mapWidth - 6, mapHeight - 4, 8)
-          : s.rect(3, 2, mapWidth - 6, mapHeight - 4),
-        s.clip();
-      const o = mt.player.position,
-        n = Math.cos(B),
-        a = Math.sin(B),
-        i = (t) => {
-          const s = t.x - o.x,
-            i = t.z - o.z,
-            r = s * -n + i * a,
-            c = -(s * a + i * n);
-          return {
-            x: e + (r / W) * mapHalfX,
-            z: mapCenterY + (c / W) * mapHalfY,
-            dx: s,
-            dz: i,
-            rx: r,
-            rz: c,
-          };
-        };
-      // Leave the parchment, roads and houses in a single small canvas.
-      // Refresh on a subpixel change of position, rotation or world revision.
-      const map=performanceState.mapLayer??=document.createElement("canvas");
-      if(map.width!==mapWidth||map.height!==mapHeight){
-        map.width=mapWidth;map.height=mapHeight;
-      }
-      const last=performanceState.mapPose;
-      if(!last||Math.hypot(o.x-last.x,o.z-last.z)>4||Math.abs(B-last.yaw)>.002||
-         last.revision!==collisionRevision||last.route!==dt?.points){
-        const s=map.getContext("2d");
-        performanceState.mapPose={x:o.x,z:o.z,yaw:B,revision:collisionRevision,route:dt?.points};
-        const sheet=performanceState.parchment??=town.parchment(mapWidth,mapHeight);
-        s.drawImage(sheet,0,0);
-        geo.drawMap(s, i);
-        s.font = "bold 9px sans-serif";
-        for (const t of Ft) {
-          const e = i(t),
-            o = Math.hypot(e.dx, e.dz);
-          // Jerusalem is a permanent landmark: draw its correctly georeferenced
-          // wall as soon as any part of the city can enter the minimap radius,
-          // even before David crosses a gate.
-          const cityReach = Math.max(t.wallRX || t.wallR, t.wallRZ || t.wallR) * 1.1;
-          if (o > W + cityReach) continue;
-          (s.strokeStyle = "#6a5137"), (s.lineWidth = 2.4), s.beginPath();
-          // Project the same perimeter that was used to build the wall and
-          // bound resident movement, including the bypass to the north gate.
-          southernJerusalemUpgrade.perimeter.forEach((point, index) => {
-            const marker = i(point);
-            if (index === 0) s.moveTo(marker.x, marker.z);
-            else s.lineTo(marker.x, marker.z);
-          });
-          s.closePath(),
-            s.stroke(),
-            (s.strokeStyle = "#f0dfb7"),
-            (s.lineWidth = 3),
-            (s.lineCap = "round"),
-            (s.lineJoin = "round");
-          for (const [e, o, roadWidth] of getCachedMinimapRoads(t)) {
-            const n = i({ x: t.x + e[0], z: t.z + e[1] }),
-              a = i({ x: t.x + o[0], z: t.z + o[1] });
-            s.lineWidth = Math.max(1.5, Math.min(4.8, (roadWidth / W) * 84));
-            s.beginPath(), s.moveTo(n.x, n.z), s.lineTo(a.x, a.z), s.stroke();
-          }
-          // The residential layer and minimap share these exact lot positions.
-          // Drawing compact footprints makes the new street blocks legible
-          // without turning the minimap into a dense texture.
-          if (t.name === "예루샬라임" && southernJerusalemUpgrade.houses.length) {
-            s.fillStyle = "#9c7a4f";
-            s.beginPath();
-            for (const house of [...southernJerusalemUpgrade.houses,...(southernJerusalemUpgrade.annexes||[])]) {
-              const marker = i({ x: house.x, z: house.z });
-              if (Math.hypot(marker.dx, marker.dz) > W) continue;
-              const co=Math.cos(house.rotation),si=Math.sin(house.rotation);
-              for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-                const dx=u*house.width*.5,dz=v*house.depth*.5;
-                const p=i({x:house.x+co*dx+si*dz,z:house.z-si*dx+co*dz});
-                if(u===-1 && v===-1)s.moveTo(p.x,p.z);else s.lineTo(p.x,p.z);
-              }
-              s.closePath();
-            }
-            s.fill();
-          }
-          const n = [
-            [0, t.wallRZ],
-            [0, -t.wallRZ],
-            [t.wallRX, -120],
-          ];
-          s.fillStyle = "#7a5a38";
-          for (const [e, o] of n) {
-            const n = i({ x: t.x + e, z: t.z + o });
-            s.fillRect(n.x - 3, n.z - 3, 6, 6);
-          }
-          o < 1482 &&
-            ((s.fillStyle = "#5d4530"), s.fillText(window.ShepherdI18n?.tr(t.name) || t.name, e.x + 5, e.z - 8));
-        }
-        const r = i({ x: 70, z: yt });
-        if (Math.hypot(r.dx, r.dz) <= 2420) {
-          (s.strokeStyle = "#8a6a3f"), (s.lineWidth = 3);
-          const t = [
-            [-650, -520],
-            [650, -520],
-            [650, 520],
-            [-650, 520],
-          ];
-          s.beginPath(),
-            t.forEach(([t, e], o) => {
-              const n = i({ x: 70 + t, z: yt + e });
-              0 === o ? s.moveTo(n.x, n.z) : s.lineTo(n.x, n.z);
-            }),
-            s.closePath(),
-            s.stroke(),
-            dt?.points &&
-              ((s.strokeStyle = "#f0dfb7"),
-              (s.lineWidth = 4),
-              s.beginPath(),
-              dt.points.forEach((t, e) => {
-                const o = i(t);
-                0 === e ? s.moveTo(o.x, o.z) : s.lineTo(o.x, o.z);
-              }),
-              s.stroke());
-        }
-      }
-      s.drawImage(map,0,0);
-      s.fillStyle = "#eee2bc";
-      for (const t of mt.sheep) {
-        const e = i(t.position);
-        Math.hypot(e.dx, e.dz) <= W && s.fillRect(e.x - 1.5, e.z - 1.5, 3, 3);
-      }
-      s.fillStyle = "#b6302b";
-      for (const t of mt.enemies) {
-        const e = i(t.position);
-        Math.hypot(e.dx, e.dz) <= W && s.fillRect(e.x - 2, e.z - 2, 4, 4);
-      }
-      const c = i(Z),
-        l = Math.max(1, Math.hypot(c.dx, c.dz)),
-        edgeScale = Math.max(1, Math.abs(c.rx) / W, Math.abs(c.rz) / W),
-        p = e + (c.rx / W / edgeScale) * mapHalfX,
-        u = mapCenterY + (c.rz / W / edgeScale) * mapHalfY,
-        d = Math.atan2(u - mapCenterY, p - e);
-      (s.strokeStyle = "#f2d35b"),
-        (s.lineWidth = 3),
-        s.beginPath(),
-        s.arc(p, u, 7, 0, 2 * Math.PI),
-        s.stroke(),
-        l > W &&
-          ((s.fillStyle = "#f2d35b"),
-          s.beginPath(),
-          s.moveTo(p + 8 * Math.cos(d), u + 8 * Math.sin(d)),
-          s.lineTo(p + 8 * Math.cos(d + 2.45), u + 8 * Math.sin(d + 2.45)),
-          s.lineTo(p + 8 * Math.cos(d - 2.45), u + 8 * Math.sin(d - 2.45)),
-          s.closePath(),
-          s.fill()),
-        (s.fillStyle = "#203b67"),
-        s.beginPath(),
-        s.moveTo(e, mapCenterY - 17),
-        s.lineTo(e - 7, mapCenterY + 8),
-        s.lineTo(e + 7, mapCenterY + 8),
-        s.closePath(),
-        s.fill();
-      const m = i({ x: o.x, z: o.z - 100 }),
-        f = Math.hypot(m.rx, m.rz) || 1,
-        w = m.rx / f,
-        M = m.rz / f;
-      (s.fillStyle = "#2d241b"),
-        (s.font = "bold 12px sans-serif"),
-        s.fillText(
-          window.ShepherdI18n?.tr("N") || "N",
-          e + (mapHalfX - 9) * w - 4,
-          mapCenterY + (mapHalfY - 11) * M + 4,
-        ),
-        s.restore();
+      mt.fieldMap?.(s,mt,B,Z);
     })();
-}
-function Je(e, o, n) {
-  for (let s = 2; s <= 8; s++) {
-    const a = s / 10,
-      i = e.x + t.MathUtils.lerp(o[0], n[0], a),
-      r = e.z + t.MathUtils.lerp(o[1], n[1], a);
-    if (jt(new t.Vector3(i, te(i, r) + pt, r), playerRadius) || he(i, r) > 0.72) return !1;
-  }
-  return !0;
-}
-function getCachedMinimapRoads(city) {
-  if (performanceState.minimapRoadCacheRevision !== collisionRevision) {
-    performanceState.minimapVisibleRoads = Xt.filter(([start, end]) =>
-      Je(city, start, end),
-    );
-    performanceState.minimapRoadCacheRevision = collisionRevision;
-  }
-  return performanceState.minimapVisibleRoads;
 }
 function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
   if (!IS_MOBILE_DEVICE || !c) return;
@@ -12561,8 +12421,7 @@ function Qe(stamp) {
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   _e(Math.min(.05,rawDelta),now/1e3);
-  if(mt.tunnel)c.render(mt.tunnelWorld.scene,mt.tunnelWorld.camera);
-  else c.render(i, r);
+  c.render(...playView());
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
   updateMobileThermalBudget(
@@ -12915,7 +12774,7 @@ function savedNumber(value, fallback) {
 function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
-  mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   mount=rest=null;
   try {
     const state = saved.state || {};

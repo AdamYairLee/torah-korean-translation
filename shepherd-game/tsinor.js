@@ -1,4 +1,5 @@
-import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.5.0";
+import {health,hurt,fallDirection} from "./bandit.js?v=3.8.0";
+import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.8.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -74,14 +75,14 @@ export function begin(end,saved,random=Math.random,lastJar=-1){
     }
     const f=saved.foe;
     if(f&&[f.x,f.z,f.hp,f.timer,f.cool,f.phase,f.yaw,f.lost].every(Number.isFinite)&&
-       clear(f.x,f.z,p)&&f.hp>0&&f.hp<=100&&['waiting','warning','chase','wind','recover','search','retreat'].includes(f.mode)){
+       clear(f.x,f.z,p)&&f.hp>0&&f.hp<=health&&['waiting','warning','chase','wind','recover','search','retreat'].includes(f.mode)){
       p.foe={...f};
       p.swing=T.MathUtils.clamp(Number(saved.swing)||0,0,.61);
     }
   }else if(random()<.02){
     const route=random()<.5?lower:upper;
     const [i,j]=route[6+Math.floor(random()*(route.length-12))];
-    p.foe={x:i*span,z:j*span,hp:100,mode:"waiting",timer:0,cool:0,phase:0,
+    p.foe={x:i*span,z:j*span,hp:health,mode:"waiting",timer:0,cool:0,phase:0,
       yaw:0,lost:0,stun:0,lit:false,seen:false};
   }
   return p;
@@ -134,14 +135,29 @@ export function strike(p){
   if(!active(p)||p.swing>0)return false;
   p.swing=.61;return true;
 }
-export function combat(p,dt,yaw){
+export function combat(p,dt,yaw,random=Math.random){
   const f=p.foe;
   p.hurt=Math.max(0,p.hurt-dt);
   const impact=p.swing>.38&&p.swing-dt<=.38;
   p.swing=Math.max(0,p.swing-dt);
   if(!f||p.rope!==null)return;
   f.moving=false;
-  if(f.mode==="fallen"){
+  if(f.mode==="escape"||f.mode==="fallen"){
+    f.lit=sight(f,p)&&range(f,p)<245;
+    if(f.mode==="escape"){
+      const here=cell(f.x,f.z),target=cell(p.x,p.z);
+      if(here&&target){
+        let goal=center(here),best=path(here,target).length;
+        for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+          const next=grid.get(key(here.x+dx,here.z+dz));
+          if(next&&path(next,target).length>best){goal=center(next);break;}
+        }
+        f.yaw=Math.atan2(goal.x-f.x,goal.z-f.z);
+        const step=Math.min(dt*103,range(f,goal));
+        const x=f.x+Math.sin(f.yaw)*step,z=f.z+Math.cos(f.yaw)*step;
+        if(clear(x,z,p)){f.x=x;f.z=z;f.moving=step>0;f.phase+=step*.106;}
+      }
+    }
     if((f.timer-=dt)<=0)p.foe=null;
     return;
   }
@@ -176,9 +192,20 @@ export function combat(p,dt,yaw){
     if(f.mode==="retreat"&&f.timer===0){p.foe=null;return;}
   }
   const aim=((f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw))/Math.max(.01,d);
-  if(impact&&visible&&d<=76&&aim>.38){
-    f.hp=Math.max(0,f.hp-36);f.stun=.28;f.cool=.58;
-    f.mode=f.hp?"chase":"fallen";f.timer=f.hp?0:.85;
+  f.rest=Math.max(0,(f.rest||0)-dt);
+  if(p.swing>0&&p.swing+dt>=.6099&&visible&&aim>.38&&d>1&&d<98&&
+     f.mode==="chase"&&!f.stun&&!f.rest&&random()<.27){
+    f.dodge=.27;f.rest=1.85;
+  }
+  if(f.dodge>0&&d>1){
+    const step=dt*184,x=f.x+(f.x-p.x)*step/d,z=f.z+(f.z-p.z)*step/d;
+    if(clear(x,z,p)){f.x=x;f.z=z;f.phase+=step*.108;f.moving=true;}
+    f.dodge-=dt;
+    if(!impact)return;
+  }
+  if(impact&&visible&&range(f,p)<=76&&aim>.38){
+    hurt(f,38,true,random);
+    if(f.mode==="fallen")fallDirection(f,(x,z)=>clear(x,z,p)?0:100);
     return "hit";
   }
   if(f.stun>0)return;

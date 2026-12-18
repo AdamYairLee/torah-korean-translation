@@ -1,3 +1,4 @@
+import {waystone} from "./waystone.js?v=3.8.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:
 // IAA Hadashot Arkheologiyot 125 (id 4343) and 134 (id 26253), Silwan.
@@ -450,53 +451,34 @@ export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
   if(mesh)mesh.userData.air.set(day,dusk,(phase-.25)*Math.PI*2,seconds);
 }
 
-export function addMarkers(scene,collide,i18n) {
-  const stone=new T.MeshLambertMaterial({color:0xbe9465});
-  for(const m of markers) {
-    const monument=new T.Group();
+export function addMarkers(scene,collide,i18n,terrain){
+  for(const m of markers){
+    const mesh=waystone(m,m.lines.map(key=>i18n?.tr(key)??key),terrain);
     const y=ground(m.x,m.z);
-    monument.position.set(m.x,y,m.z);
-    monument.name=m.lines.map(key=>i18n?.tr(key)??key).join(" · ");
-    // Uneven, chipped standing limestone with a shallow dressed front.
-    const rock=new T.DodecahedronGeometry(1,1);
-    const p=rock.attributes.position;
-    for(let j=0;j<p.count;j++){
-      const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
-      const wear=1+.081*sin(x*7+y*8+z*6)+.04*sin(y*19);
-      p.setXYZ(j,Math.sign(x)*Math.pow(abs(x),.58)*84*wear+y*10,
-        Math.sign(y)*Math.pow(abs(y),.72)*103+61+x*10,
-        clamp(z*53*wear,-35,35));
-    }
-    rock.computeVertexNormals();
-    monument.add(new T.Mesh(rock,stone));
-    const canvas=document.createElement("canvas");
-    canvas.width=canvas.height=512;
-    const g=canvas.getContext("2d");
-    g.direction=i18n?.getLanguage?.()==="he"?"rtl":"ltr";
-    g.clearRect(0,0,512,512);
-    for(let j=0;j<2200;j++) {
-      const u=(j*193)%512,v=(j*j*11+j*53)%511;
-      if((u-256)**2+(v-256)**2>230**2) continue;
-      g.fillStyle=j%2?"#9f795327":"#fff0c333";
-      g.fillRect(u,v,3+j%6,3);
-    }
-    g.strokeStyle="#734d33";g.lineWidth=6;
-    g.shadowColor="#ffecb3";g.shadowOffsetY=4;g.shadowBlur=2;
-    g.fillStyle="#51351f";g.textAlign="center";
-    g.beginPath();g.moveTo(256,53);g.lineTo(341,142);g.lineTo(256,109);
-    g.lineTo(171,142);g.closePath();g.fill();
-    g.font='bold 94px "Noto Sans KR", Arial, sans-serif';
-    m.lines.forEach((key,j)=>g.fillText(i18n?.tr(key)??key,256,m.lines.length===1?322:265+129*j,423));
-    const texture=new T.CanvasTexture(canvas);
-    texture.colorSpace=T.SRGBColorSpace;
-    const face=new T.Mesh(new T.PlaneGeometry(128,112),
-      new T.MeshBasicMaterial({map:texture,toneMapped:false,transparent:true,depthWrite:false}));
-    face.position.set(0,65,-m.side*35.6);
-    if(m.side>0) face.rotation.y=Math.PI;
-    monument.add(face);
-    scene.add(monument);
+    mesh.position.set(m.x,y,m.z);
+    scene.add(mesh);
     collide(m.x,m.z,166,74,0,"waystone",-Infinity,y+157);
   }
+}
+
+// Same two terrain rows and interpolation used by the fragment shader.
+// Narrowing and widening follow the three farm reaches, never the dry wadi.
+export const drainX=z=>kidron(z)-13-7*sin(z*.033)-6*sin(z*.071);
+export function drainFlow(z){
+  let wet=0;
+  for(const [a,b] of cropRuns)wet=Math.max(wet,s(z,a-94,a+16)*(1-s(z,b-16,b+94)));
+  return wet;
+}
+export function creek(z){
+  const a=Math.floor((z+HALF)/spacing)*spacing-HALF,u=(z-a)/spacing;
+  const flow=mix(drainFlow(a),drainFlow(a+spacing),u);
+  return {x:mix(drainX(a),drainX(a+spacing),u)-3*sin(z*.094),
+    width:flow*(12.8+2*sin(z*.121))};
+}
+export function waterAt(x,z){
+  if(abs(x-kidron(z))>47)return false;
+  const c=creek(z);
+  return c.width>1.5&&abs(x-c.x)<c.width+2;
 }
 
 const lines=[];
@@ -513,20 +495,15 @@ trace(12,u=>({x:mix(-820,800,u),z:3450+75*sin(mix(-820,800,u)*.002)}),wadi,1.6);
 for(const side of [-1,1]) trace(14,u=>{
   const z=side*mix(3000,HALF,u);return {x:road(z),z};
 },"#fff0c9",4);
-export function drawMap(ctx,project) {
+export function drawMap(ctx,project,unit=1) {
   ctx.save();
   for(const {color,width,path} of lines) {
-    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+    ctx.strokeStyle=color;ctx.lineWidth=width*unit;ctx.beginPath();
     for(const [j,p] of path.entries()) {
       const v=project(p);
       if(!j) ctx.moveTo(v.x,v.z);else ctx.lineTo(v.x,v.z);
     }
     ctx.stroke();
-  }
-  for(const m of [spring,pool,...markers]) {
-    const v=project(m);
-    ctx.fillStyle=m.lines?"#743f25":"#167c8b";
-    ctx.beginPath();ctx.arc(v.x,v.z,m.lines?2.8:4,0,Math.PI*2);ctx.fill();
   }
   ctx.restore();
 }

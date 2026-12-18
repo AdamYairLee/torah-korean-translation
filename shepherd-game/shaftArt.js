@@ -1,3 +1,4 @@
+import {fallTime} from "./bandit.js?v=3.8.0";
 // Close-range first person props. Static details share one indexed draw per part.
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -199,6 +200,50 @@ export function pottery(){
   const jar=finish();jar.name="Cistern jar";return jar;
 }
 
+// Both bandit LODs have a thin bridge from the grip to the right sandal.
+// Remove only that bridge, then lock the blade to the wrist in bind pose.
+// Do this once on the loaded template, never on each frame or each clone.
+export function fitSword(model){
+  model.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(model),center=box.getCenter(v());
+  const scale=70/(box.max.y-box.min.y),point=v();
+  model.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return;
+    const hand=mesh.skeleton.bones.findIndex(b=>b.name==="R_Hand");
+    const g=mesh.geometry,{position,skinIndex,skinWeight}=g.attributes;
+    if(hand<0||!g.index||![54564,8264].includes(position.count))return;
+    const bridge=new Uint8Array(position.count);
+    for(let i=0;i<position.count;i++){
+      mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);
+      const x=(point.x-center.x)*scale,y=(point.y-box.min.y)*scale,z=(point.z-center.z)*scale;
+      if(x> -8||z<2.7)continue;
+      if(y>5.8&&y<25.5)bridge[i]=1;
+      if(y>=25.5){
+        skinIndex.setXYZW(i,hand,0,0,0);
+        skinWeight.setXYZW(i,1,0,0,0);
+      }
+    }
+    const kept=[],a=g.index.array;
+    for(let j=0;j<a.length;j+=3){
+      if(!bridge[a[j]]&&!bridge[a[j+1]]&&!bridge[a[j+2]])kept.push(a[j],a[j+1],a[j+2]);
+    }
+    g.setIndex(kept);
+    skinIndex.needsUpdate=skinWeight.needsUpdate=true;
+    mesh.material.metalness=.12;
+  });
+}
+export function curvedSword(){
+  const {add,finish}=sculpt();
+  add(new T.CylinderGeometry(1.35,1.6,10,8).toNonIndexed(),0x573423);
+  add(new T.BoxGeometry(3,1.7,10).toNonIndexed().translate(0,5,0),0xa37435);
+  const edge=new T.Shape();
+  edge.moveTo(-2,5);edge.lineTo(2,5);edge.quadraticCurveTo(5,31,-8,40);
+  edge.quadraticCurveTo(-.7,27,-2,5);
+  add(new T.ExtrudeGeometry(edge,{depth:.65,bevelSize:.16,bevelThickness:.1,bevelSegments:1,curveSegments:9})
+    .rotateY(Math.PI*.5),0xb2bcc1);
+  return finish();
+}
+
 // The surface bandit's skinned asset is cloned by the game, never registered
 // in the outdoor enemy list. Keep a jointed silhouette for offline asset errors.
 export function adversary(scene){
@@ -209,29 +254,64 @@ export function adversary(scene){
   oval(0,52,0,8.5,6,8,0x181316);
   oval(0,45,4,7,5,5,0x21191c);
   for(const side of [-1,1])oval(side*6,12,0,4.6,13,5,0x453024);
-  const blade=stave(true);blade.position.set(-10,37,5);
+  const blade=curvedSword();blade.position.set(-10,37,5);
   standIn.add(finish(),blade);body.add(standIn);
   body.visible=false;body.userData={type:"bandit",banditFallback:standIn};
   scene.add(body);
   return body;
 }
 const q=new T.Quaternion(),parentInv=new T.Quaternion(),delta=new T.Quaternion(),axis=v();
+// Fade only private materials. The imported rig and other clones share maps.
+const fades=new WeakMap();
+export function resetFade(body){
+  const entries=fades.get(body);
+  if(!entries)return;
+  for(const [part,original,copies] of entries){
+    part.material=original;
+    for(const m of copies)m.dispose();
+  }
+  fades.delete(body);
+}
+function fade(body,alpha){
+  if(alpha>=1){resetFade(body);return;}
+  let entries=fades.get(body);
+  if(entries&&entries.some(([part])=>!part.parent)){resetFade(body);entries=null;}
+  if(!entries){
+    entries=[];
+    body.traverse(part=>{
+      if(!part.isMesh)return;
+      const original=part.material,copies=[original].flat().map(m=>m.clone());
+      for(const m of copies){m.transparent=true;m.depthWrite=false;}
+      part.material=Array.isArray(original)?copies:copies[0];
+      entries.push([part,original,copies]);
+    });
+    fades.set(body,entries);
+  }
+  for(const [part,original,copies] of entries)for(const m of copies)m.opacity=alpha;
+}
 export function animate(body,f,height){
   body.visible=!!f?.lit;
-  if(!body.visible)return;
-  const death=f.mode==="fallen"?smooth(.85-f.timer,0,.73):0;
-  const wind=f.mode==="wind"?smooth(.56-f.timer,0,.52):0;
-  const attack=f.mode==="recover"?1-smooth(.57-f.timer,.11,.56):0;
-  const arc=f.mode==="recover"?smooth(.57-f.timer,0,.14):0;
-  const raised=wind+attack*(1-arc),cut=arc*attack;
+  if(!body.visible){resetFade(body);return;}
+  const down=f.mode==="fallen",age=fallTime-f.timer;
+  fade(body,down||f.mode==="escape"?smooth(f.timer,0,.96):1);
+  const death=down?smooth(age,.12,.85):0;
+  const buckle=down?Math.sin(Math.PI*smooth(age,0,.75)):0;
+  const t=f.mode==="wind" ? .56-f.timer : f.mode==="recover" ? 1.13-f.timer : 0;
+  const swing=smooth(t,.403,.607),follow=1-smooth(t,.695,1.13);
+  const raised=smooth(t,0,.385)*(1-swing),cut=swing*follow;
   const stagger=(f.stun||0)/.28;
   const stride=f.moving?Math.sin(f.phase):0;
-  body.position.set(f.x,height+1.7+.88*Math.abs(stride)-4.2*(1-raised),f.z);
-  body.rotation.set(-death*1.36,f.yaw,death*.38,"YXZ");
+  const crouch=(f.city ? .14 : .96)*(1-.6*raised)*(1-death)+buckle*.72;
+  body.position.set(f.x,height+1+.88*Math.abs(stride)-4.2*crouch+15*death,f.z);
+  body.rotation.set(-death*1.51,f.yaw+(f.turn||0)*death,death*.13-.12*Math.sin(Math.PI*(f.dodge||0)/.29),"YXZ");
   const rig=body.userData.banditRig;
   if(!rig){
-    body.userData.banditFallback.rotation.x=.24+cut*.29;
-    body.userData.banditFallback.children[1].rotation.x=.56*raised-1.58*cut;
+    const stand=body.userData.banditFallback;
+    if(stand){
+      stand.rotation.x=.19*crouch+cut*.22;
+      const blade=stand.children.at(-1);
+      if(blade)blade.rotation.x=.28-.89*raised+1.35*cut;
+    }
     return;
   }
   if(!rig.R_Hand){
@@ -249,20 +329,20 @@ export function animate(body,f,height){
     axis.set(x,y,z).applyQuaternion(q).applyQuaternion(parentInv);
     bone.quaternion.premultiply(delta.setFromAxisAngle(axis,amount));
   }
-  const crouch=1-.56*raised;
-  bend("Spine01",.36*crouch+.18*cut-.43*stagger);
+
+  bend("Spine01",.36*crouch+.27*cut-.43*stagger-.12*raised);
   bend("Spine02",.21*crouch+.19*cut);
-  bend("Spine02",.33*raised-.44*cut,0,1,0);
+  bend("Spine02",.44*raised-.58*cut,0,1,0);
   bend("Head",-.45*crouch-.11*cut);
   for(const side of [-1,1]){
     const leg=side<0?"R_":"L_";
     bend(leg+"Thigh",-.54*crouch+side*stride*.45);
     bend(leg+"Calf",1.03*crouch+Math.max(0,-side*stride)*.4);
   }
-  bend("L_Upperarm",-.78-.24*stride-.27*raised);
-  bend("L_Forearm",-.54);
-  bend("R_Upperarm",-.71+.16*stride-.74*raised-.83*cut);
-  bend("R_Upperarm",-.46*raised+.54*cut,0,0,1);
+  bend("L_Upperarm",-.78-.24*stride-.27*raised+.86*death);
+  bend("L_Forearm",-.54+.43*death);
+  bend("R_Upperarm",-.71+.26*stride-1.19*raised-.97*cut+.78*death);
+  bend("R_Upperarm",-.50*raised+.61*cut-.59*death,0,0,1);
   bend("R_Forearm",-.24-.12*raised+.39*cut);
-  bend("R_Hand",.28+1.32*raised+1.76*cut);
+  bend("R_Hand",.28+.62*raised+2.19*cut-.26*death);
 }

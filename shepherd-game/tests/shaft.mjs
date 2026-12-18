@@ -46,12 +46,12 @@ for(const fps of [24,30,60,120]){
       const yaw=Math.atan2(p.foe.x-p.x,p.foe.z-p.z);
       assert(strike(p));assert(!strike(p));
       for(let t=0;t<fps*.7;t++)combat(p,dt,yaw+Math.PI);
-      assert.equal(p.foe.hp,100,"facing");
+      assert.equal(p.foe.hp,164,"facing");
       let hits=0;
-      for(let t=0;t<fps*4&&p.foe;t++){
-        strike(p);if(combat(p,dt,yaw)==="hit")hits++;
+      for(let t=0;t<fps*8&&p.foe;t++){
+        strike(p);if(combat(p,dt,yaw,()=>1)==="hit")hits++;
       }
-      assert.equal(hits,3);assert.equal(p.foe,null);
+      assert.equal(hits,5);assert.equal(p.foe,null);
     }
   }
   const p=entry(0,7);place(p,[6,15]);
