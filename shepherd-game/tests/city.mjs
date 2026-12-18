@@ -1,3 +1,4 @@
+import * as raider from "../bandit.js";
 import * as town from "../town.js";
 import * as geo from "../geography.js";
 // Run with node shepherd-game/tests/city.mjs. Exercise the actual procedural
@@ -48,7 +49,7 @@ function run(test, seed=42) {
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
-const systems={town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
+const systems={raider,town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
 assert(!source.includes("footstep("));
 assert(!readFileSync(new URL("../soundscape.js",import.meta.url),"utf8").includes("footstep"));
 run(`
@@ -481,11 +482,15 @@ console.log("Ledge, unreachable wall, gates and routes passed");
 `);
 // The minimap must project the actual outline. A hand-drawn ellipse used to
 // put the northern lane outside the city on the HUD.
-const projectOutline=part("southernJerusalemUpgrade.perimeter.forEach(", "s.closePath()");
+const fieldSource=readFileSync(new URL("../field.js",import.meta.url),"utf8");
+const projectOutline=fieldSource.slice(fieldSource.indexOf("function stroke(points"),fieldSource.indexOf("  c.strokeStyle=\"#705332"));
+const drawOutline=fieldSource.match(/stroke\(quarter\.perimeter,.*?;/)[0];
 run(`
-const drawn=[];
-const s={moveTo:(x,z)=>drawn.push({x,z}),lineTo:(x,z)=>drawn.push({x,z})};
-((i)=>{ ${projectOutline} })(point=>point);
+const drawn=[],quarter=southernJerusalemUpgrade;
+const c={moveTo:(x,z)=>drawn.push({x,z}),lineTo:(x,z)=>drawn.push({x,z}),
+  beginPath(){},stroke(){},closePath(){},fill(){}};
+${projectOutline}
+${drawOutline}
 assert.deepEqual(drawn,southernJerusalemUpgrade.perimeter);
 assert.equal(drawn.length,132);
 `);
@@ -785,7 +790,7 @@ const ctx=new Proxy({},{get:()=>()=>{}});
 const original=globalThis.document;
 try {
  globalThis.document={createElement:()=>({getContext:()=>ctx})};
- geo.addMarkers(i,Ot);
+ geo.addMarkers(i,Ot,null,{map:new t.Texture(),normalMap:new t.Texture()});
 } finally {globalThis.document=original;}
 createSheepPen();
 function createSheepPen() {
@@ -1324,4 +1329,35 @@ for(const site of civic){
   }
 }
 console.log("Clear approaches to civic doors. Directional running jumps",routes.length);
+`);
+
+
+// Spawn at street height. Check every gate, then make David leave by the
+// same flight and ensure pursuit can return to the street without snapping.
+run(`
+const {raider}=systems;
+${part("function moveBanditAlongStreets", "function wallBandit()")}
+const nav=banditNav(),grid=getCitizenGrid(),ring=mt.rampartRoute;
+for(const {side,course} of mt.gateFlights){
+  const foot=course[0],start=citizenGridStart(grid,foot);
+  const origin=grid.points.find(p=>p?.district===start.district&&
+    raider.distance(p,foot)>230&&raider.distance(p,foot)<400);
+  const p=ring[(ring.indexOf(course.at(-1))+24)%ring.length];
+  const target={x:p.x,y:p.y+1,z:p.z};
+  const f=raider.start(origin,te(origin.x,origin.z));
+  let climbed=false,attack=false;
+  for(let k=0;k<1200;k++){
+    const last={...f};
+    const event=raider.pursue(f,target,1/30,nav,true,null);
+    assert(raider.distance(last,f)<4.3&&Math.abs(last.y-f.y)<9,side);
+    if(f.node?.step>3)climbed=true;
+    if(event==="damage"){attack=true;break;}
+  }
+  assert(climbed&&attack,side+" wall pursuit");
+  const street={x:origin.x,z:origin.z,y:te(origin.x,origin.z)};
+  for(let k=0;k<1250&&raider.distance(street,f)>65;k++)
+    raider.pursue(f,street,1/30,nav,false,null);
+  assert(!f.node&&raider.distance(street,f)<66,side+" return to street");
+}
+console.log("Bandits climbed, attacked and descended on all three flights");
 `);

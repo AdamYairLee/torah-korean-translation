@@ -1,7 +1,7 @@
 import {localLights,softSun} from "./masonry.js?v=3.6.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.7.0";
+import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.8.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {

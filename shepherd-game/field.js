@@ -1,0 +1,165 @@
+import * as T from "./three.module.js";
+import * as geo from "./geography.js?v=3.8.0";
+import {parchment,roads,cityMouth} from "./town.js?v=3.6.0";
+import {seed} from "./limestone.js?v=3.4.0";
+
+// Keep the page still and rotate one baked relief map. The two axes and all
+// actor overlays use one world scale, including the map's rectangular edges.
+function atlas(quarter,stairs,route){
+  const size=1024,ratio=size/(geo.HALF*2),mid=size/2;
+  const map=document.createElement("canvas");map.width=map.height=size;
+  const c=map.getContext("2d"),s=256;
+  const relief=document.createElement("canvas");relief.width=relief.height=s;
+  const g=relief.getContext("2d"),im=g.createImageData(s,s);
+  for(let j=0,k=0;j<s;j++)for(let i=0;i<s;i++,k+=4){
+    const x=(i+.5-s/2)*2*geo.HALF/s,z=(j+.5-s/2)*2*geo.HALF/s;
+    const h=geo.ground(x,z),d=geo.ground(x+34,z+34)-geo.ground(x-34,z-34);
+    const contour=1-T.MathUtils.smoothstep(Math.abs(h-115*Math.round(h/115)),0,14);
+    const light=d>0;
+    im.data[k]=light?255:94;im.data[k+1]=light?247:55;im.data[k+2]=light?192:28;
+    im.data[k+3]=Math.min(64,Math.abs(d)*1.7+contour*26);
+  }
+  g.putImageData(im,0,0);c.drawImage(relief,0,0,size,size);
+  c.translate(mid,mid);c.scale(ratio,ratio);c.lineCap=c.lineJoin="round";
+  function stroke(points,color,width,fill){
+    c.beginPath();points.forEach(({x,z},n)=>n?c.lineTo(x,z):c.moveTo(x,z));
+    if(fill){c.closePath();c.fillStyle=fill;c.fill();}
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  c.strokeStyle="#705332a8";c.lineWidth=17;
+  c.strokeRect(-geo.HALF,-geo.HALF,geo.HALF*2,geo.HALF*2);
+  geo.drawMap(c,p=>p,1/ratio);
+  for(const [a,b] of geo.cropRuns){
+    for(const side of [68,114,160]){
+      c.fillStyle="#7e812985";
+      for(let z=a;z<b-46;z+=66)c.fillRect(geo.kidron(z)-side-18,z,36,54);
+    }
+    const bank=[];
+    for(let z=a-60;z<=b+60;z+=25)bank.push({x:geo.creek(z).x,z});
+    stroke(bank,"#216770",30);stroke(bank,"#82c4b4",12);
+  }
+  stroke(quarter.perimeter,"#563620",36,"#e9ce91c9");
+  stroke(quarter.perimeter,"#956838",12);
+  for(const [[x,z],[u,v],width] of roads)
+    stroke([{x,z},{x:u,z:v}],"#fff1bd",Math.max(21,width*.55));
+  c.fillStyle="#946c43";
+  for(const house of [...quarter.houses,...(quarter.annexes||[])]){
+    c.save();c.translate(house.x,house.z);c.rotate(-house.rotation||0);
+    c.fillRect(-house.width*.5,-house.depth*.5,house.width,house.depth);c.restore();
+  }
+  c.fillStyle="#cfaa74";c.strokeStyle="#674221";c.lineWidth=26;
+  c.fillRect(-580,-2570,1300,1040);c.strokeRect(-580,-2570,1300,1040);
+  if(route?.length)stroke(route,"#fff1c9",49);
+  for(const {course} of stairs){
+    stroke(course,"#604731",54);stroke(course,"#ffeab3",27);
+  }
+  for(const [x,z] of [[0,3000],[0,-3000],[980,-120]]){
+    c.fillStyle="#fff2c8";c.fillRect(x-65,z-64,130,128);
+    c.strokeStyle="#65391c";c.lineWidth=19;c.strokeRect(x-59,z-57,118,114);
+  }
+  return map;
+}
+
+const scale=.061;
+function project(p,hero,yaw){
+  const x=(p.x-hero.x)*scale,z=(p.z-hero.z)*scale;
+  return [z*Math.sin(yaw)-x*Math.cos(yaw),-x*Math.sin(yaw)-z*Math.cos(yaw)];
+}
+export function fieldMap(quarter,stairs,route){
+  const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
+  const side=scale*2*geo.HALF;
+  return (c,mt,yaw,goal)=>{
+    const hero=mt.player.position;
+    c.save();c.drawImage(sheet,0,0,180,232);c.translate(90,116);
+    c.save();c.rotate(yaw+Math.PI);
+    c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
+    c.restore();
+    function mark(p,r,color,edge="#452713"){
+      const [x,y]=project(p,hero,yaw);
+      if(Math.abs(x)>86||Math.abs(y)>106)return;
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+      c.lineWidth=1;c.strokeStyle=edge;c.stroke();
+    }
+    for(const p of [geo.pool,geo.spring,cityMouth])mark(p,3.8,"#2e959f","#0d4850");
+    for(const cave of geo.caves){
+      const [x,y]=project({x:cave.mouth,z:cave.z},hero,yaw);
+      c.fillStyle="#53351f";c.beginPath();c.arc(x,y,4,Math.PI,2*Math.PI);c.fill();
+    }
+    for(const p of geo.markers)mark(p,3.6,"#c17537");
+    for(const sheep of mt.sheep)mark(sheep.position,2.2,"#fffae2","#694b30");
+    for(const enemy of mt.enemies)if(enemy.userData.hp>0)mark(enemy.position,3.5,"#d5321f","#61160d");
+    const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/73,Math.abs(dy)/94);
+    const x=dx/k,y=dy/k;
+    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
+    c.beginPath();c.arc(0,0,6,0,2*Math.PI);
+    if(k>1){c.moveTo(5,-4);c.lineTo(11,0);c.lineTo(5,4);}
+    c.lineWidth=5;c.strokeStyle="#774917";c.stroke();c.lineWidth=2.7;c.strokeStyle="#ffe761";c.stroke();c.restore();
+    c.beginPath();c.moveTo(0,-12);c.lineTo(-6,7);c.lineTo(0,4);c.lineTo(6,7);
+    c.closePath();c.lineWidth=2;c.strokeStyle="#fff4d3";c.stroke();c.fillStyle="#183754";c.fill();
+    c.translate(x>42&&y< -62?-64:64,-86);
+    c.fillStyle="#f7e5b8e0";c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();
+    c.strokeStyle="#78542c";c.lineWidth=.9;c.stroke();
+    c.rotate(yaw+Math.PI);c.fillStyle="#9d311b";c.beginPath();c.moveTo(0,-10);c.lineTo(3,2);c.lineTo(-3,2);c.fill();
+    c.fillStyle="#493626";c.beginPath();c.moveTo(0,9);c.lineTo(3,2);c.lineTo(-3,2);c.fill();
+    c.rotate(-yaw-Math.PI);
+    c.fillStyle="#3d2316";c.textAlign="center";c.font="bold 10px serif";
+    c.fillText("N",-15*Math.sin(yaw),15*Math.cos(yaw)+3);
+    c.restore();
+  };
+}
+
+// A distance-based footfall emitter, with one reusable instance buffer.
+// The stream is painted into sloping terrain, so droplets land on that slope.
+export function splash(scene,mobile){
+  const limit=mobile?32:60,random=seed(78715);
+  const spray=new T.InstancedMesh(new T.SphereGeometry(1,6,4),
+    new T.MeshStandardMaterial({color:0xa3dfe7,roughness:.17,transparent:true,opacity:.82,depthWrite:false}),limit);
+  spray.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+      float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.);
+      float shine=smoothstep(.63,.98,dot(normal,normalize(vec3(-.35,.72,.65))));
+      diffuseColor.a=.18+.52*rim+.28*shine;
+      outgoingLight+=vec3(.43,.65,.8)*rim+vec3(.84,.94,1.)*shine;
+      #include <opaque_fragment>
+    `);
+  };
+  spray.material.customProgramCacheKey=()=>"kidron-droplets";
+  spray.name="Kidron spray";spray.visible=false;spray.frustumCulled=false;
+  spray.instanceMatrix.setUsage(T.DynamicDrawUsage);spray.count=0;scene.add(spray);
+  const temp=new T.Object3D(),drops=Array.from({length:limit},()=>({time:-1}));
+  let cursor=0,travel=0,foot=1,wet=false;
+  return (hero,dx,dz,landed,dt)=>{
+    const {x,z}=hero.position,step=Math.hypot(dx,dz);
+    const touching=hero.userData.grounded&&geo.waterAt(x,z);
+    if(touching&&step<26){
+      travel+=step;
+      if(landed||(!wet&&step>.01)||travel>=19){
+        const angle=Math.atan2(dx,dz),speed=Math.min(1,step/(dt*195||1));
+        const cx=x+foot*4*Math.cos(angle),cz=z-foot*4*Math.sin(angle);
+        foot*=-1;travel=0;
+        const count=(mobile?8:13)*(landed?2:1);
+        for(let i=0;i<count;i++){
+          const d=drops[cursor++%limit],a=random()*Math.PI*2;
+          const v=(18+random()*51)*(landed?1.45:.8+.36*speed);
+          Object.assign(d,{x:cx,z:cz,y:geo.ground(cx,cz)+1.4,time:0,
+            vx:Math.sin(a)*v, vz:Math.cos(a)*v,vy:(45+random()*88)*(landed?1.32:.8+.25*speed),
+            radius:.25+random()*.56});
+        }
+      }
+    }else travel=0;
+    wet=touching;
+    if(!spray.visible&&!touching)return;
+    let n=0;
+    for(const d of drops){
+      if(d.time<0)continue;
+      const t=d.time+=dt,px=d.x+t*d.vx,pz=d.z+t*d.vz,py=d.y+t*(d.vy-268*t);
+      if(py<geo.ground(px,pz)||t>.64){d.time=-1;continue;}
+      const r=d.radius*(1-.94*t);
+      temp.position.set(px,py,pz);temp.scale.set(r,r*(1+Math.abs(d.vy-536*t)/61),r);
+      temp.rotation.set(d.vz*.008,0,-d.vx*.008);temp.updateMatrix();
+      spray.setMatrixAt(n++,temp.matrix);
+    }
+    spray.count=n;spray.visible=n>0;
+    if(n)spray.instanceMatrix.needsUpdate=true;
+  };
+}

@@ -1,4 +1,4 @@
-import {cropRuns,kidron,rimShade,slopeLight} from "./geography.js?v=3.7.0";
+import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.8.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.6.0";
 import {streetWear} from "./town.js?v=3.6.0";
 import * as T from "./three.module.js";
@@ -406,10 +406,8 @@ function dressWilderness(ground,mobile,quarter,colliders) {
   for(let j=0;j<normal.count;j++) {
     const slope=T.MathUtils.smoothstep(1-normal.getY(j),0.035,0.38);
     const x=position.getX(j),z=position.getZ(j);
-    drain[j*2]=x-kidron(z)+13+7*Math.sin(z*.033)+6*Math.sin(z*.071);
-    const fade=T.MathUtils.smoothstep;
-    for(const [a,b] of cropRuns)drain[j*2+1]=Math.max(drain[j*2+1],
-      fade(z,a-94,a+16)*(1-fade(z,b-16,b+94)));
+    drain[j*2]=x-drainX(z);
+    drain[j*2+1]=drainFlow(z);
     const band=Math.sin(x*0.009+Math.sin(z*0.013)*2+z*0.004);
     tint.fromBufferAttribute(color,j).lerp(rock,0.58*slope).multiplyScalar(1+0.073*band);
     color.setXYZ(j,tint.r,tint.g,tint.b);
