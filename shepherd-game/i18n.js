@@ -17,6 +17,17 @@
       : null;
 
   const he = {
+    "한 손으로 이동하면서 다른 손으로 점프하거나 돌을 주우세요.":"אפשר לנוע ביד אחת ולקפוץ או לאסוף אבנים ביד השנייה.",
+    "달리기는 길게 누르세요. 돌팔매는 누른 채 밀어 조준하고 놓으면 발사됩니다.":"החזיקו כדי לרוץ. לכיוון גררו את כפתור הקלע ושחררו כדי לירות.",
+    "화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.":"גררו כדי להביט מסביב. הקשה בזמן הנגינה תפסיק אותה.",
+    "양이나 상점에 다가가면 탑승, 내리기 또는 구매 버튼이 나타납니다.":"ליד הצאן או החנות יופיע כפתור לרכיבה, לירידה או לקנייה.",
+    "물품을 탭하면 바로 사용합니다.":"הקישו על פריט כדי להשתמש בו מיד.",
+    "왼쪽 조이스틱을 밀어 방향과 속도를 조절하세요.":"הזיזו את הבקר השמאלי כדי לשלוט בכיוון ובמהירות.",
+    "조이스틱 감도":"רגישות בקר התנועה",
+    "낮추면 조금만 밀었을 때 더 천천히 걷습니다.":"ברגישות נמוכה דחיפה קלה תוביל להליכה איטית יותר.",
+    "연주 중 마우스를 움직이면 다비드를 둘러봅니다. 클릭하면 연주가 끝납니다.":"בזמן הנגינה הזיזו את העכבר כדי להביט בדוד מכל כיוון. לחיצה תפסיק את הנגינה.",
+
+
     '지팡이':'מִשְׁעֶנֶת',
     '몽둥이':'שֵׁבֶט',
     '몽둥이 사용':'שימוש בשבט',
@@ -133,6 +144,17 @@
   };
 
   const en = {
+    "한 손으로 이동하면서 다른 손으로 점프하거나 돌을 주우세요.":"Keep moving with one thumb and jump or pick up stones with the other.",
+    "달리기는 길게 누르세요. 돌팔매는 누른 채 밀어 조준하고 놓으면 발사됩니다.":"Hold Run to sprint. Drag the sling button to aim and release to shoot.",
+    "화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.":"Drag the scene to look around. During a song, tap to stop playing.",
+    "양이나 상점에 다가가면 탑승, 내리기 또는 구매 버튼이 나타납니다.":"Approach a sheep or shop to see the ride, dismount or purchase button.",
+    "물품을 탭하면 바로 사용합니다.":"Tap a supply to use it immediately.",
+    "왼쪽 조이스틱을 밀어 방향과 속도를 조절하세요.":"Push the left stick to control direction and speed.",
+    "조이스틱 감도":"Joystick sensitivity",
+    "낮추면 조금만 밀었을 때 더 천천히 걷습니다.":"Lower it for a slower walk when you gently push the stick.",
+    "연주 중 마우스를 움직이면 다비드를 둘러봅니다. 클릭하면 연주가 끝납니다.":"Move the mouse to look around David while he plays. Click to stop.",
+
+
     '지팡이':'Staff',
     '몽둥이':'Rod',
     '몽둥이 사용':'Use rod',
@@ -385,13 +407,13 @@
     if (document.body) document.body.classList.toggle('lang-he', lang === 'he');
     const description = document.querySelector('meta[name="description"]');
     if (lang === 'he') {
-      document.title = 'שמור על הצאן · v3.2.0';
+      document.title = 'שמור על הצאן · v3.2.1';
       if (description) description.content = 'הרפתקת רועים תלת־ממדית למחשבים ולמכשירים ניידים, בירושלים העתיקה ובמדבר יהודה.';
     } else if (lang === 'ko') {
-      document.title = '양떼를 지켜라 · v3.2.0';
+      document.title = '양떼를 지켜라 · v3.2.1';
       if (description) description.content = '고대 예루샬라임과 유대 광야를 배경으로 양 떼를 지키는 데스크톱·모바일 3D 양치기 모험입니다.';
     } else {
-      document.title = 'Protect the Flock · v3.2.0';
+      document.title = 'Protect the Flock · v3.2.1';
       if (description) description.content = 'A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness.';
     }
   }

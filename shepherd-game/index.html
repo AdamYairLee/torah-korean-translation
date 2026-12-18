@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <title>Protect the Flock · v3.2.0</title>
+    <title>Protect the Flock · v3.2.1</title>
     <meta
       name="description"
       content="A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness."
@@ -18,10 +18,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Protect the Flock" />
-    <link rel="manifest" href="manifest.webmanifest?v=3.2.0" />
+    <link rel="manifest" href="manifest.webmanifest?v=3.2.1" />
     <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-    <link rel="stylesheet" href="game.css?v=3.2.0" />
+    <link rel="stylesheet" href="game.css?v=3.2.1" />
   </head>
   <body>
     <div id="languageGate" class="overlay language-gate">
@@ -60,7 +60,7 @@
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양떼를 지켜라</h1>
-          <p class="alpha-badge">v3.2.0</p>
+          <p class="alpha-badge">v3.2.1</p>
           <p class="subtitle">고대 예루샬라임과 유대 광야의 3D 양치기 모험</p>
           <p class="alpha-note">
             <span>양 떼를 이끌고 물과 안전한 야영지를 찾으십시오.</span><br /><span>야생 동물과 성 안의 위험으로부터 양 떼를 지키십시오.</span>
@@ -184,6 +184,9 @@
         <button id="mobilePauseBtn" class="mobile-stone-button mobile-pause-button" type="button" aria-label="일시정지">
           <span aria-hidden="true">Ⅱ</span>
         </button>
+        <button id="mobileView" class="mobile-stone-button" type="button" aria-label="시점 변경">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14h9l4-6h12l4 6h9v26H5Z"/><circle cx="24" cy="26" r="8"/></svg>
+        </button>
         <div id="mobileJoystick" class="mobile-joystick" role="application" aria-label="이동 조이스틱">
           <div id="mobileJoystickKnob" class="mobile-joystick-knob"></div>
         </div>
@@ -288,6 +291,11 @@
           <p class="settings-help sensitivity-control">
             낮을수록 천천히, 높을수록 빠르게 시야가 움직입니다.
           </p>
+          <div class="touchSettings">
+            <label for="stickRange">조이스틱 감도 <strong id="stickValue">45</strong></label>
+            <input type="range" id="stickRange" min="10" max="100" value="45" step="1">
+            <p>낮추면 조금만 밀었을 때 더 천천히 걷습니다.</p>
+          </div>
           <button id="keyGuideBtn">키 소개</button>
           <button id="settingsCloseBtn" class="primary">확인</button>
         </div>
@@ -295,6 +303,23 @@
       <div id="keyGuidePanel" class="overlay hidden" aria-label="키 소개">
         <div class="stone-panel key-guide-panel">
           <h2>키 소개</h2>
+          <div class="touchGuide">
+            <div class="padMap" dir="ltr">
+              <div class="padLeft"><div><i aria-hidden="true" data-pad="mobilePauseBtn"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileView"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileJoystick"></i><span dir="auto"></span></div></div>
+              <div class="padTips" dir="auto">
+                <p>한 손으로 이동하면서 다른 손으로 점프하거나 돌을 주우세요.</p>
+                <p>달리기는 길게 누르세요. 돌팔매는 누른 채 밀어 조준하고 놓으면 발사됩니다.</p>
+              </div>
+              <div class="padRight"><div><i aria-hidden="true" data-pad="mobileRunBtn"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileCollectBtn"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileWeaponBtn"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileCallBtn"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileJump"></i><span dir="auto"></span></div><div><i aria-hidden="true" data-pad="mobileAttackBtn"></i><span dir="auto"></span></div></div>
+            </div>
+            <div class="touchMore">
+              <p>왼쪽 조이스틱을 밀어 방향과 속도를 조절하세요.</p>
+              <p>화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.</p>
+              <p>양이나 상점에 다가가면 탑승, 내리기 또는 구매 버튼이 나타납니다.</p>
+              <p><img src="assets/ui/weapon-fork.svg" alt="">남문 상점에서 30셰켈로 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.</p>
+            </div>
+            <strong>물품을 탭하면 바로 사용합니다.</strong>
+          </div>
           <div class="key-guide-list">
             <p><strong>WASD</strong><span>이동</span></p>
             <p><strong>마우스</strong><span>360° 시점 조작</span></p>
@@ -313,6 +338,7 @@
             <p><strong>Esc</strong><span>메뉴</span></p>
           </div>
           <div class="gearNotes">
+            <p>연주 중 마우스를 움직이면 다비드를 둘러봅니다. 클릭하면 연주가 끝납니다.</p>
             <p>지팡이는 평소 오른손에 듭니다. Q 또는 E로 몽둥이를 고른 후 좌클릭으로 휘두르세요.</p>
             <p>남문 상점에서 30셰켈로 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.</p>
           </div>
@@ -346,9 +372,9 @@
       <span id="loadingPercent">0%</span>
       <p id="loadingStatus" class="loading-status">게임을 준비하고 있습니다…</p>
     </div>
-    <script src="i18n.js?v=3.2.0"></script>
+    <script src="i18n.js?v=3.2.1"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
-    <script src="install-pwa.js?v=3.2.0" defer></script>
-    <script type="module" src="game.js?v=3.2.0"></script>
+    <script src="install-pwa.js?v=3.2.1" defer></script>
+    <script type="module" src="game.js?v=3.2.1"></script>
   </body>
 </html>

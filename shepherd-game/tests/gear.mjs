@@ -2,7 +2,7 @@
 // clock without WebGL, a browser or a sound device.
 import assert from "node:assert/strict";
 import * as T from "../three.module.js";
-import {viewHands,makeGuide,equipDavid} from "../gear.js";
+import {viewHands,makeGuide,equipDavid,forkMuzzle} from "../gear.js";
 const group=()=>new T.Group();
 const root=group(),grip=group(),spin=group(),stone=group();
 root.name="View";grip.add(spin);spin.add(stone);stone.position.y=-42;
@@ -28,14 +28,33 @@ pose(.016,cam,true,true,.01,true,false,0);
 const pouch=root.getObjectByName("Sling pouch");
 const start=point(pouch);
 pose(.016,cam,true,true,1,true,false,0);
-assert(point(pouch).z>start.z+9);
+assert(point(pouch).z>start.z+5);
 for(const band of root.getObjectByName("Fork").children.filter(o=>o.name==="Band")){
   assert(band.localToWorld(new T.Vector3(0,.5,0)).distanceTo(point(pouch))<1e-5);
 }
 pose(.13,cam,true,false,0,true,false,0);
 assert(point(pouch).z<start.z);
 const scene=group(),guide=makeGuide(scene);
-const origin=new T.Vector3(-3.5,-2.9,-30);
+const origin=forkMuzzle(cam);
+for(const aspect of [4/3,16/9,2.2])for(const fov of [43,44,59,68]){
+  cam.aspect=aspect;cam.fov=fov;cam.updateProjectionMatrix();
+  for(const charge of [0,.5,1]){
+    pose(1/30,cam,true,true,charge,true,false,0);
+    cam.updateMatrixWorld(true);
+    const muzzle=forkMuzzle(cam).project(cam);
+    assert(Math.abs(muzzle.x)<1e-6&&Math.abs(muzzle.y+.54)<1e-6);
+    assert(Math.abs(point(pouch).project(cam).x)<1e-6);
+    const p=new T.Vector3();
+    root.getObjectByName("Fork").traverseVisible(o=>{
+      if(!o.isMesh)return;
+      const vertices=o.geometry.attributes.position;
+      for(let i=0;i<vertices.count;i++){
+        p.fromBufferAttribute(vertices,i).applyMatrix4(o.matrixWorld).project(cam);
+        assert(p.y<-.38,"Hand or fork occludes the sight");
+      }
+    });
+  }
+}
 for(const speed of [390,512,745]){
   const velocity=new T.Vector3(1,.12,-2).normalize().multiplyScalar(speed);
   guide(cam,{origin,velocity},(a,p)=>p.y<0&&p.z< -100);

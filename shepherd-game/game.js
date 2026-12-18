@@ -1,16 +1,16 @@
-import {viewHands,makeGuide} from "./gear.js?v=3.2.0";
-import * as town from "./town.js?v=3.2.0";
-import {flockLevel,streets} from "./soundscape.js?v=3.2.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.2.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.2.0";
-import * as geo from "./geography.js?v=3.2.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.2.0";
+import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.2.1";
+import * as town from "./town.js?v=3.2.1";
+import {flockLevel,streets} from "./soundscape.js?v=3.2.1";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.2.1";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.2.1";
+import * as geo from "./geography.js?v=3.2.1";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.2.1";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.2.0";
+import { createDavidModel } from "./davidModel.js?v=3.2.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -125,11 +125,15 @@ const mobileInput = {
   running: false,
   joystickPointerId: null,
   lookPointerId: null,
+  response: 1.55,
+  height: 245,
+  eyePitch: -.06,
   lookX: 0,
   lookY: 0,
   movementYaw: Math.PI,
   desiredWorldHeading: Math.PI,
 };
+let pausedForPortrait=false;
 let distributionAdPauseActive = false;
 let distributionWasPausedBeforeAd = false;
 function updateOrientationGate() {
@@ -141,14 +145,17 @@ function updateOrientationGate() {
   document.body.classList.toggle("portrait-device", n && portrait);
   gate.classList.toggle("hidden", !n || !portrait);
   if (n && portrait && S) {
+    if(!b)pausedForPortrait=true;
+    mobileInput.cancelAll?.();
     b = true;
     Object.keys(K).forEach((key) => (K[key] = false));
     mobileInput.active = false;
     mobileInput.running = false;
     pauseAllGameAudio();
-  } else if (n && S && !distributionAdPauseActive &&
+  } else if (pausedForPortrait && n && S && !distributionAdPauseActive &&
              e("#pause")?.classList.contains("hidden") &&
              e("#quitConfirm")?.classList.contains("hidden")) {
+    pausedForPortrait=false;
     b = false;
     Bt();
   }
@@ -558,7 +565,20 @@ function Tt() {
       : ((b = !1), n || c?.domElement.requestPointerLock?.()));
 }
 let guideOrigin="settings";
+// The guide borrows the live icons and labels, including the purchased
+// replacement. Keep the physical controls in the same order in RTL.
+function refreshTouchGuide(){
+  for(const sample of document.querySelectorAll("[data-pad]")){
+    const control=document.getElementById(sample.dataset.pad);
+    const icon=control.querySelector("svg")?.cloneNode(true);
+    if(icon)sample.replaceChildren(icon);
+    sample.classList.toggle("fork",control.classList.contains("fork"));
+    sample.nextElementSibling.textContent=control.getAttribute("aria-label");
+  }
+  e("#keyGuidePanel .key-guide-panel").scrollTop=0;
+}
 function openKeyGuide(source) {
+  if(n)refreshTouchGuide();
   guideOrigin=typeof source==="string"?source:"settings";
   if(guideOrigin==="title") document.body.classList.add("title-settings-open");
   if(guideOrigin==="pause") e("#pause").classList.add("hidden");
@@ -2444,7 +2464,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.2.0",
+  Wt = "3.2.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2490,6 +2510,8 @@ function rebuildCollisionIndex() {
       halfX+=25;
       halfZ+=25;
     }
+    // Account for the radius of a stone including diagonal rect corners.
+    halfX+=5;halfZ+=5;
     const minX = Math.floor((collider.x - halfX) / COLLISION_CELL_SIZE),
       maxX = Math.floor((collider.x + halfX) / COLLISION_CELL_SIZE),
       minZ = Math.floor((collider.z - halfZ) / COLLISION_CELL_SIZE),
@@ -8240,6 +8262,7 @@ function Be(t) {
     (Be.timer = setTimeout(() => o.classList.remove("show"), 1500)));
 }
 function Ie() {
+  mobileInput.cancelAll?.();
   resetMobileMovement();
   mobileInput.running = false;
   const pauseSound = e("#pauseSoundEnabled");
@@ -8341,6 +8364,7 @@ function showMarket(index,message="") {
 }
 function openMarket() {
   if (!S||b||!nearMarket()||specialSlingAttack.active||at.active) return;
+  mobileInput.cancelAll?.();
   marketOpen=b=true;
   resetMobileMovement();
   mobileInput.running=ct=N=false;
@@ -8743,7 +8767,7 @@ function interact(){
   mt.player.userData.lastSafePosition?.copy(p);
 }
 function updateInteractionPrompt(){
-  const active=!at.active&&!specialSlingAttack.active&&!b;
+  const active=!at.active&&!specialSlingAttack.active&&!b&&!G;
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const label=active&&!market && (mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
@@ -9502,6 +9526,7 @@ document.addEventListener(
   }),
   document.addEventListener("keyup", (t) => (K[t.code] = !1)),
   document.addEventListener("mousemove", (e) => {
+    if (musicView) return;
     document.pointerLockElement !== c?.domElement ||
       b ||
       specialSlingAttack.active ||
@@ -9661,6 +9686,14 @@ document.addEventListener(
         S && !b && P &&
         ((function () {
           if(ut.stones<=0)return;
+          if(IS_MOBILE_DEVICE&&mobileInput.waitingForSight){
+            const forward=new t.Vector3(Math.sin(B)*Math.cos(I),Math.sin(I),Math.cos(B)*Math.cos(I));
+            r.position.copy(mt.player.position);
+            r.position.y+=19;
+            r.position.addScaledVector(forward,1.5);
+            r.lookAt(r.position.clone().add(forward));
+            r.updateMatrixWorld();
+          }
           ut.stones--,
             at.active && (at.shotsLeft = Math.max(0, at.shotsLeft - 1));
           const e = new t.Vector3();
@@ -9790,8 +9823,8 @@ document.addEventListener(
       const n = o.position.x - mt.player.position.x,
         s = o.position.z - mt.player.position.z;
       (B = Math.atan2(n, s)),
-        (I = -0.04),
-        (A = 1),
+        (I=IS_MOBILE_DEVICE?Math.atan2(o.position.y+108-mt.player.position.y-19,210):-.04),
+        (IS_MOBILE_DEVICE || (A = 1)),
         (e("#crosshair").style.display = "block"),
         (IS_MOBILE_DEVICE || c.domElement.requestPointerLock?.()),
         eo("과녁을 향해 돌팔매를 5번 연습하십시오.");
@@ -9869,17 +9902,6 @@ function updateMobileCharge(value = 0) {
   button.style.setProperty("--charge", String(charge));
   button.classList.toggle("charging", charge > 0 || P);
 }
-function dispatchMobileKey(code, type = "keydown") {
-  const keyByCode = { Tab: "Tab", KeyR: "r", Space: " ", KeyZ: "z" };
-  document.dispatchEvent(
-    new KeyboardEvent(type, {
-      code,
-      key: keyByCode[code] || code,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
-}
 function resetMobileMovement() {
   mobileInput.active = false;
   mobileInput.forward = 0;
@@ -9898,6 +9920,10 @@ function resetMobileMovement() {
 }
 function setupMobileControls() {
   if (!n) return;
+  const guideLabel=marketText("모바일 게임 조작");
+  for(const id of ["#titleGuideBtn","#pauseGuideBtn","#keyGuideBtn","#keyGuidePanel h2"])
+    e(id).textContent=guideLabel;
+  e("#keyGuidePanel").setAttribute("aria-label",guideLabel);
   const joystick = e("#mobileJoystick"),
     knob = e("#mobileJoystickKnob"),
     pauseButton = e("#mobilePauseBtn"),
@@ -9908,13 +9934,42 @@ function setupMobileControls() {
     attackButton = e("#mobileAttackBtn");
   if (!joystick || !knob || !attackButton) return;
 
+  // Secondary touch contacts do not synthesize clicks. Run each action
+  // once on contact and preserve keyboard/assistive activation.
+  function press(button,action=button?.onclick){
+    if(!button||!action)return;
+    button.onclick=ev=>{if(ev.detail===0)action(ev);};
+    button.addEventListener("pointerdown",ev=>{
+      if(ev.button!==0||button.disabled||!S||b)return;
+      ev.preventDefault();ev.stopPropagation();
+      action(ev);
+    });
+  }
+  for(const id of ["mobileJump","marketPrompt","sheepPrompt",...wares.map(w=>"pack-"+w.id)])
+    press(e("#"+id));
+  const slider=e("#stickRange");
+  function setResponse(raw){
+    const value=t.MathUtils.clamp(Number(raw)||45,10,100);
+    slider.value=String(value);
+    e("#stickValue").textContent=String(value);
+    mobileInput.response=2-value*.01;
+  }
+  setResponse(45);
+  try{setResponse(localStorage.getItem("shepherd-stick"));}catch{}
+  slider.addEventListener("input",()=>{
+    setResponse(slider.value);
+    try{localStorage.setItem("shepherd-stick",slider.value);}catch{}
+  });
+  press(e("#mobileView"),()=>{
+    if(!S||b||G||specialSlingAttack.active||at.active)return;
+    A=(A+1)%F.length;
+    mobileInput.height=A===3?245:F[A].height;
+    Be(F[A].name);
+  });
+  let rect;
   const updateJoystick = (event) => {
     if (mobileInput.joystickPointerId !== event.pointerId) return;
-    const rect = joystick.getBoundingClientRect();
-    // The visual knob and the movement vector use the same physical radius.
-    // A modest dead zone filters resting-thumb noise without delaying a real
-    // direction change.
-    const radius = Math.max(38, rect.width * 0.42);
+    const radius = Math.max(38,rect.width*.46);
     let dx = event.clientX - (rect.left + rect.width / 2);
     let dy = event.clientY - (rect.top + rect.height / 2);
     const rawLength = Math.hypot(dx, dy);
@@ -9925,10 +9980,10 @@ function setupMobileControls() {
     const normalizedX = dx / radius;
     const normalizedY = dy / radius;
     const magnitude = Math.min(1, Math.hypot(normalizedX, normalizedY));
-    const deadZone = 0.13;
+    const deadZone = .22;
     mobileInput.active = magnitude > deadZone;
     mobileInput.targetMagnitude = mobileInput.active
-      ? Math.pow((magnitude - deadZone) / (1 - deadZone), 1.08)
+      ? Math.pow((magnitude - deadZone) / (1 - deadZone), mobileInput.response)
       : 0;
     mobileInput.targetForward = mobileInput.active
       ? -normalizedY / Math.max(magnitude, 0.001)
@@ -9944,18 +9999,14 @@ function setupMobileControls() {
       if (!mobileInput.steeringInitialized) {
         mobileInput.movementYaw = B;
         mobileInput.steeringInitialized = true;
+        mobileInput.steeringAngle = nextSteeringAngle;
       }
       // Keep the touch-start camera yaw as the basis for this whole gesture.
       // Re-anchoring to B while B itself is following David makes tiny thumb
       // motion move the target again and can create a runaway/overshoot turn.
       mobileInput.targetSteeringAngle = nextSteeringAngle;
-      mobileInput.steeringAngle = nextSteeringAngle;
-      mobileInput.desiredWorldHeading =
-        t.MathUtils.euclideanModulo(
-          mobileInput.movementYaw - nextSteeringAngle + Math.PI,
-          Math.PI * 2,
-        ) - Math.PI;
     } else {
+      mobileInput.steeringInitialized=false;
       mobileInput.magnitude = 0;
       mobileInput.forward = 0;
       mobileInput.strafe = 0;
@@ -9965,6 +10016,8 @@ function setupMobileControls() {
   joystick.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
+    if(!S||b||mobileInput.joystickPointerId!==null)return;
+    rect=joystick.getBoundingClientRect();
     mobileInput.joystickPointerId = event.pointerId;
     mobileInput.movementYaw = B;
     mobileInput.desiredWorldHeading = B;
@@ -9982,7 +10035,7 @@ function setupMobileControls() {
   joystick.addEventListener("pointercancel", finishJoystick);
   joystick.addEventListener("lostpointercapture", finishJoystick);
 
-  pauseButton?.addEventListener("click", (event) => {
+  press(pauseButton, (event) => {
     event.preventDefault();
     if (S && !b) Ie();
   });
@@ -9997,15 +10050,11 @@ function setupMobileControls() {
       new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }),
     );
   });
-  collectButton?.addEventListener("click", (event) => {
-    event.preventDefault();
-    if (!S || b || specialSlingAttack.active) return;
-    dispatchMobileKey("KeyR");
-    dispatchMobileKey("KeyR", "keyup");
+  press(collectButton,()=>{
+    if(S&&!b&&!specialSlingAttack.active)ct=true;
   });
-  callButton?.addEventListener("click", (event) => {
-    event.preventDefault();
-    if (!S || b || specialSlingAttack.active) return;
+  press(callButton,()=>{
+    if(!S||b||specialSlingAttack.active)return;
     const player = mt.player;
     if (!player) return;
     const now = performance.now();
@@ -10028,7 +10077,10 @@ function setupMobileControls() {
     kt("sheep");
     eo("양 떼 전체를 불러 모았습니다.");
   });
+  let runId=null;
   const finishRun = (event) => {
+    if(event&&event.pointerId!==runId)return;
+    runId=null;
     if (event) event.preventDefault();
     mobileInput.running = false;
     runButton?.classList.remove("pressed");
@@ -10037,6 +10089,8 @@ function setupMobileControls() {
     event.preventDefault();
     event.stopPropagation();
     if (!S || b || specialSlingAttack.active) return;
+    if(runId!==null)return;
+    runId=event.pointerId;
     runButton.setPointerCapture?.(event.pointerId);
     mobileInput.running = true;
     runButton.classList.add("pressed");
@@ -10051,7 +10105,12 @@ function setupMobileControls() {
     if (attackPointerId === null) return;
     if (event && event.pointerId !== attackPointerId) return;
     event?.preventDefault?.();
-    if (attackMode === "sling") {
+    e("#mobileControls").classList.remove("aiming");
+    attackButton.onpointermove=null;
+    if(event?.type!=="pointerup"||!S||b){
+      P=G=false;T=0;
+      e("#charge").style.display=e("#crosshair").style.display="none";
+    }else if (attackMode === "sling") {
       document.dispatchEvent(
         new MouseEvent("mouseup", { button: 0, bubbles: true, cancelable: true }),
       );
@@ -10061,6 +10120,7 @@ function setupMobileControls() {
     }
     attackPointerId = null;
     attackMode = null;
+    mobileInput.waitingForSight=false;
     attackButton.classList.remove("pressed");
     updateMobileCharge(0);
   };
@@ -10070,11 +10130,13 @@ function setupMobileControls() {
     if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
-    I=-.055;
+    mobileInput.waitingForSight=true;
+    if(!G)I=F[A].firstPerson?mobileInput.eyePitch:(mobileInput.lastPitch??-.055);
     let prevX=event.clientX,prevY=event.clientY;
     attackButton.onpointermove=ev=>{
       if(ev.pointerId!==attackPointerId)return;
       B-=(ev.clientX-prevX)*E;I=t.MathUtils.clamp(I-(ev.clientY-prevY)*E*.68,-1.3,1.1);
+      mobileInput.lastPitch=I;
       prevX=ev.clientX;prevY=ev.clientY;
     };
     attackButton.setPointerCapture?.(event.pointerId);
@@ -10087,16 +10149,46 @@ function setupMobileControls() {
     document.dispatchEvent(
       new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }),
     );
-    updateMobileCharge(0.001);
+    e("#mobileControls").classList.toggle("aiming",G);
+    updateMobileCharge(G ? .001:0);
   });
   attackButton.addEventListener("pointerup", finishAttack);
   attackButton.addEventListener("pointercancel", finishAttack);
   attackButton.addEventListener("lostpointercapture", finishAttack);
-  addEventListener("blur", () => {
-    resetMobileMovement();
-    finishRun();
-    finishAttack();
+  let travel=0;
+  a.addEventListener("pointerdown",ev=>{
+    if(!S||b||G||specialSlingAttack.active||mobileInput.lookPointerId!==null)return;
+    ev.preventDefault();
+    mobileInput.lookPointerId=ev.pointerId;
+    mobileInput.lookX=ev.clientX;mobileInput.lookY=ev.clientY;
+    travel=0;
+    a.setPointerCapture?.(ev.pointerId);
   });
+  a.addEventListener("pointermove",ev=>{
+    if(ev.pointerId!==mobileInput.lookPointerId||b||G||specialSlingAttack.active)return;
+    const dx=ev.clientX-mobileInput.lookX,dy=ev.clientY-mobileInput.lookY;
+    mobileInput.lookX=ev.clientX;mobileInput.lookY=ev.clientY;
+    travel+=Math.hypot(dx,dy);
+    if(musicView){orbitMusic(dx,dy,E);return;}
+    idleFor=0;
+    B-=dx*E;
+    if(F[A].firstPerson)mobileInput.eyePitch=t.MathUtils.clamp(mobileInput.eyePitch-dy*E*.68,-1.3,1.1);
+    else mobileInput.height=t.MathUtils.clamp(mobileInput.height+dy*.94,55,330);
+  });
+  for(const key of ["pointerup","pointercancel","lostpointercapture"])
+    a.addEventListener(key,ev=>{
+      if(ev.pointerId!==mobileInput.lookPointerId)return;
+      mobileInput.lookPointerId=null;
+      if(key==="pointerup"&&travel<6)stopIdle();
+    });
+  mobileInput.cancelAll=()=>{
+    resetMobileMovement();
+    finishRun();finishAttack();
+    mobileInput.lookPointerId=null;
+    N=ct=false;
+  };
+  addEventListener("blur",mobileInput.cancelAll);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)mobileInput.cancelAll();});
 }
 setupMobileControls();
 let Fe = null,
@@ -10477,7 +10569,7 @@ function landingSpray(hero,landed,dt){
   }
 }
 function forkShot(charge){
-  const origin=r.localToWorld(new t.Vector3(-3.5,-2.9,-30));
+  const origin=r.localToWorld(forkMuzzle(r));
   const speed=390+355*charge;
   const aim=r.getWorldDirection(new t.Vector3()).multiplyScalar(245).add(r.position).sub(origin);
   // Zero the sights along the camera ray. Use measured draw speed and
@@ -10490,22 +10582,64 @@ function forkShot(charge){
   velocity.normalize().multiplyScalar(speed);
   return {origin,velocity};
 }
-function arcBlocked(from,p){
-  if(p.y<=te(p.x,p.z))return true;
+function stoneHitsWall(p){
   if(collisionRevision!==indexedCollisionRevision)rebuildCollisionIndex();
   const cell=collisionGrid.get(collisionCellKey(Math.floor(p.x/COLLISION_CELL_SIZE),Math.floor(p.z/COLLISION_CELL_SIZE)));
-  for(const objects of [cell,globalCollisionObjects])for(const c of objects||[])
-    if(southernJerusalemUpgrade.projectileColliders.has(c.type)&&colliderBlocksPoint(c,p,3))return true;
-  if(at.active&&mt.practiceTarget&&p.distanceTo(mt.practiceTarget.position.clone().add(new t.Vector3(0,108,0)))<mt.practiceTarget.userData.hitRadius)return true;
-  for(const actor of mt.enemies)if(actor.userData.hp>0&&projectileTouchesActor(from,p,actor))return true;
-  const touches=(a,h)=>a&&Math.hypot(p.x-a.position.x,p.z-a.position.z,p.y-a.position.y-a.userData.bodyHeight*h)<a.userData.hitRadius;
-  return touches(mt.southGateGuard,.55)||mt.cityCitizens.some(a=>a.userData.entryActive&&a.visible&&touches(a,.52));
+  for(let j=0;j<2;j++){
+    const objects=j===0?cell:globalCollisionObjects;
+    if(objects)for(const c of objects)
+      if(southernJerusalemUpgrade.projectileColliders.has(c.type)&&colliderBlocksPoint(c,p,3))return true;
+  }
+  return false;
 }
-let idleFor=0;
-for(const key of ["keydown","pointerdown","wheel","pointermove","blur","touchstart","mousemove"])
+// Cull targets outside the vertical plane of the shot once per guide,
+// then use the same narrow collision checks as the projectile.
+const arcPeople=[],arcAnimals=[];
+function drawForkGuide(power){
+  const shot=forkShot(power),origin=shot.origin,v=shot.velocity;
+  const flat=Math.hypot(v.x,v.z);
+  const nearPlane=(a,width)=>Math.abs((a.position.x-origin.x)*v.z-(a.position.z-origin.z)*v.x)<=flat*width;
+  arcPeople.length=arcAnimals.length=0;
+  for(const a of mt.cityCitizens)
+    if(a.userData.entryActive&&a.visible&&nearPlane(a,a.userData.hitRadius))arcPeople.push(a);
+  for(const a of mt.enemies)
+    if(a.userData.hp>0&&nearPlane(a,Math.max(32,(town.shoulders[a.userData.type]||50)*.56+5)))arcAnimals.push(a);
+  mt.arc(r,shot,arcBlocked);
+}
+function hitsArcPoint(p,actor,height){
+  const center=actor.position;
+  return (p.x-center.x)**2+(p.z-center.z)**2+(p.y-center.y-height)**2<actor.userData.hitRadius**2;
+}
+function arcBlocked(from,p){
+  if(p.y<=te(p.x,p.z)||stoneHitsWall(p))return true;
+  if(at.active&&mt.practiceTarget&&hitsArcPoint(p,mt.practiceTarget,108))return true;
+  for(const actor of arcAnimals)if(projectileTouchesActor(from,p,actor))return true;
+  const guard=mt.southGateGuard;
+  if(guard&&hitsArcPoint(p,guard,guard.userData.bodyHeight*.55))return true;
+  for(const a of arcPeople)if(hitsArcPoint(p,a,a.userData.bodyHeight*.52))return true;
+  return false;
+}
+let idleFor=0, musicView=null;
+function orbitMusic(dx,dy,sensitivity){
+  musicView.yaw-=dx*sensitivity;
+  musicView.pitch=t.MathUtils.clamp(musicView.pitch+dy*sensitivity*.68,-.16,1.22);
+}
+function stopIdle(){
+  idleFor=0;
+  musicView=null;
+}
+for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   window.addEventListener(key,ev=>{
-    if(key==="mousemove"&&!ev.movementX&&!ev.movementY)return;
-    idleFor=0;
+    if(key==="mousemove"){
+      if(!ev.movementX&&!ev.movementY)return;
+      if(musicView){
+        if(S&&!b)orbitMusic(ev.movementX,ev.movementY,E);
+        return;
+      }
+    }
+    // On touch screens a tap ends the song, a drag orbits the performer.
+    if(key==="pointerdown"&&IS_MOBILE_DEVICE&&musicView&&a.contains(ev.target))return;
+    stopIdle();
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
@@ -10514,6 +10648,8 @@ function poseEquipment(hero,dt,moving,running){
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=safe?idleFor+dt:0;
   d.musicTime=idleFor>12?idleFor-12:0;
+  if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
+  else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
     idle:idleFor,ctx:m,out:M,disabled});
 }
@@ -10825,7 +10961,7 @@ function _e(o, n) {
       if (!t) return;
       if (frameNow < performanceState.nextRegionUiAt) return;
       performanceState.nextRegionUiAt =
-        frameNow + (IS_MOBILE_DEVICE ? 260 : 120);
+        frameNow + (IS_MOBILE_DEVICE ? 295 : 120);
       const o = playerInCity(-70),
         n = e("#jerusalemLandmark");
       n && n.classList.toggle("show", o),
@@ -10837,7 +10973,7 @@ function _e(o, n) {
         !e ||
         !mt.jerusalem ||
         !mt.jerusalem.visible ||
-        A === 2 ||
+        (A===2 && !performanceState.hiddenCameraMeshes.length) ||
         frameNow < performanceState.nextOcclusionAt
       )
         return;
@@ -10859,6 +10995,7 @@ function _e(o, n) {
         mesh.userData.cameraHidden = !1;
       }
       performanceState.hiddenCameraMeshes.length = 0;
+      if(A===2||G||!Yt(e.position.x,e.position.z,600))return;
       const o = e.position.clone().sub(r.position),
         n = o.length(),
         raycaster = performanceState.occlusionRaycaster;
@@ -10892,17 +11029,12 @@ function _e(o, n) {
         o.userData.strike=null;
       }
       if (IS_MOBILE_DEVICE) {
-        // Direction is applied immediately; only speed receives a short ramp.
-        // The old angular cap made the vector lag behind the visible knob and
-        // was the main source of delayed or opposite-feeling steering.
-        const magnitudeResponse = 1 - Math.exp(-12.5 * e);
-        mobileInput.magnitude = t.MathUtils.lerp(
-          mobileInput.magnitude,
-          mobileInput.targetMagnitude,
-          magnitudeResponse,
-        );
-        if (mobileInput.active && mobileInput.steeringInitialized)
-          mobileInput.steeringAngle = mobileInput.targetSteeringAngle;
+        mobileInput.magnitude=t.MathUtils.lerp(mobileInput.magnitude,
+          mobileInput.targetMagnitude,1-Math.exp(-10*e));
+        if(mobileInput.active&&mobileInput.steeringInitialized){
+          const turn=mobileInput.targetSteeringAngle-mobileInput.steeringAngle;
+          mobileInput.steeringAngle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-14*e));
+        }
         mobileInput.forward =
           Math.cos(mobileInput.steeringAngle) * mobileInput.magnitude;
         mobileInput.strafe =
@@ -10946,7 +11078,7 @@ function _e(o, n) {
         const moveSpeed =
             (mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
             (G ? 0.55 : 1) *
-            Math.max(0.18, movementMagnitude),
+            Math.max(0.055, movementMagnitude),
           moveStep = c.clone().multiplyScalar(moveSpeed * e);
         movePlayerWithSweptCollision(o, moveStep);
         let l =
@@ -11062,10 +11194,8 @@ function _e(o, n) {
       poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
-        A = 3;
-        const mobileAimPitch = G ? I : -Math.PI / 4;
-        I = t.MathUtils.lerp(I, mobileAimPitch, Math.min(1, 5.2 * e));
-        if (hasMovementInput) {
+        if(!G)I=F[A].firstPerson?mobileInput.eyePitch:-Math.PI/4;
+        if (hasMovementInput&&!G&&mobileInput.lookPointerId===null&&!specialSlingAttack.active) {
           const cameraTurn =
             t.MathUtils.euclideanModulo(
               mobileInput.desiredWorldHeading - B + Math.PI,
@@ -11073,11 +11203,8 @@ function _e(o, n) {
             ) -
             Math.PI;
           const insideCitySteering = playerInCity(-55);
-          // Camera inertia is intentionally heavier than David's movement.
-          // Movement direction is immediate, but the view follows with a
-          // capped, predictable pan and is even calmer inside Jerusalem.
-          const maximumCameraTurn = (insideCitySteering ? 1.85 : 2.35) * e;
-          const weightedCameraTurn = cameraTurn * (1 - Math.exp(-5.7 * e));
+          const maximumCameraTurn=(insideCitySteering ? .85 : 1.12)*e*mobileInput.magnitude;
+          const weightedCameraTurn=cameraTurn*(1-Math.exp(-3*e));
           B += t.MathUtils.clamp(
             weightedCameraTurn,
             -maximumCameraTurn,
@@ -11093,14 +11220,14 @@ function _e(o, n) {
           : mobileFocusedAim
             ? 154
             : IS_MOBILE_DEVICE
-              ? 245
+              ? (A===3?245:d.distance)
               : d.distance,
         u = G && !IS_MOBILE_DEVICE
           ? 78
           : mobileFocusedAim
             ? 116
             : IS_MOBILE_DEVICE
-              ? 245
+              ? mobileInput.height
               : d.height,
         m = G && !IS_MOBILE_DEVICE
           ? 43
@@ -11120,7 +11247,7 @@ function _e(o, n) {
         x = new t.Vector3(o.position.x, o.position.y + 20, o.position.z),
         g = new t.Vector3();
       x.add(g);
-      const mobileFollowView = IS_MOBILE_DEVICE && !G,
+      const mobileFollowView = IS_MOBILE_DEVICE && !G && !F[A].firstPerson,
         v = !mobileFollowView && !G && F[A].firstPerson,
         z = new t.Vector3(
           o.position.x,
@@ -11178,10 +11305,11 @@ function _e(o, n) {
         : z.clone().addScaledVector(y, 520);
       // Only change the presentation camera. Mouse yaw, pitch and the
       // selected camera mode are preserved and return on the first input.
-      if(o.userData.musicTime&&!o.userData.inTent){
-        const yaw=o.rotation.y+.45+.2*Math.sin(o.userData.musicTime*.26);
+      if(o.userData.musicTime&&musicView&&!o.userData.inTent){
+        const {yaw,pitch}=musicView, reach=80*Math.cos(pitch);
         const focus=o.position.clone().add(new t.Vector3(0,3,0));
-        const eye=focus.clone().add(new t.Vector3(78*Math.sin(yaw),17,78*Math.cos(yaw)));
+        const eye=focus.clone().add(new t.Vector3(reach*Math.sin(yaw),80*Math.sin(pitch),reach*Math.cos(yaw)));
+        eye.y=Math.max(eye.y,te(eye.x,eye.z)+12);
         shortenCameraBoom(focus,eye);
         if(eye.distanceTo(focus)>45){
           r.position.copy(eye);b.copy(focus);
@@ -11205,8 +11333,10 @@ function _e(o, n) {
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
         mt.aimRig.visible=G||eyeRod;
-        mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing);
-        mt.arc(r,G&&forkOwned&&ut.stones>0?forkShot(P?T:0):null,arcBlocked);
+        if(G)mobileInput.waitingForSight=false;
+        if(mt.aimRig.visible)mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing);
+        if(G&&forkOwned&&ut.stones>0)drawForkGuide(P?T:0);
+        else mt.arc(r,null);
       }
       updateSpecialSlingAttack(e, performance.now());
     })(o),
@@ -11914,17 +12044,11 @@ function _e(o, n) {
           const samples = Math.max(1, Math.ceil(segmentDistance / 16));
           for (let sample = 1; sample <= samples && !n; sample++) {
             const point = previousProjectilePosition.clone().lerp(o.position, sample / samples);
-            for (const collider of z) {
-              if (
-                southernJerusalemUpgrade.projectileColliders.has(collider.type) &&
-                colliderBlocksPoint(collider, point, 3)
-              ) {
-                o.position.copy(point);
-                o.userData.life = 0;
-                Ae(o.position, "ground");
-                n = true;
-                break;
-              }
+            if(stoneHitsWall(point)){
+              o.position.copy(point);
+              o.userData.life=0;
+              Ae(o.position,"ground");
+              n=true;
             }
           }
         }
@@ -12190,33 +12314,7 @@ function _e(o, n) {
         typeof s.roundRect === "function"
           ? s.roundRect(3, 2, mapWidth - 6, mapHeight - 4, 8)
           : s.rect(3, 2, mapWidth - 6, mapHeight - 4),
-        s.clip(),
-        (s.fillStyle = (() => {
-          const parchment = s.createLinearGradient(0, 0, mapWidth, mapHeight);
-          parchment.addColorStop(0, "#ead7a5");
-          parchment.addColorStop(0.48, "#c6a46b");
-          parchment.addColorStop(1, "#e0c58d");
-          return parchment;
-        })()),
-        s.fillRect(0, 0, mapWidth, mapHeight);
-      s.save();
-      s.globalAlpha = 0.13;
-      s.strokeStyle = "#6e4c26";
-      s.lineWidth = 0.7;
-      for (let fiber = 12; fiber < mapHeight; fiber += 17) {
-        s.beginPath();
-        s.moveTo(8, fiber + 1.4 * Math.sin(fiber));
-        s.bezierCurveTo(
-          48,
-          fiber - 2,
-          124,
-          fiber + 2,
-          mapWidth - 8,
-          fiber - 1,
-        );
-        s.stroke();
-      }
-      s.restore();
+        s.clip();
       const o = mt.player.position,
         n = Math.cos(B),
         a = Math.sin(B),
@@ -12234,7 +12332,133 @@ function _e(o, n) {
             rz: c,
           };
         };
-      geo.drawMap(s, i);
+      // Leave the parchment, roads and houses in a single small canvas.
+      // Refresh on a subpixel change of position, rotation or world revision.
+      const map=performanceState.mapLayer??=document.createElement("canvas");
+      if(map.width!==mapWidth||map.height!==mapHeight){
+        map.width=mapWidth;map.height=mapHeight;
+      }
+      const last=performanceState.mapPose;
+      if(!last||Math.hypot(o.x-last.x,o.z-last.z)>4||Math.abs(B-last.yaw)>.002||
+         last.revision!==collisionRevision||last.route!==dt?.points){
+        const s=map.getContext("2d");
+        performanceState.mapPose={x:o.x,z:o.z,yaw:B,revision:collisionRevision,route:dt?.points};
+        (s.fillStyle = (() => {
+            const parchment = s.createLinearGradient(0, 0, mapWidth, mapHeight);
+            parchment.addColorStop(0, "#ead7a5");
+            parchment.addColorStop(0.48, "#c6a46b");
+            parchment.addColorStop(1, "#e0c58d");
+            return parchment;
+          })()),
+        s.fillRect(0, 0, mapWidth, mapHeight);
+        s.save();
+        s.globalAlpha = 0.13;
+        s.strokeStyle = "#6e4c26";
+        s.lineWidth = 0.7;
+        for (let fiber = 12; fiber < mapHeight; fiber += 17) {
+          s.beginPath();
+          s.moveTo(8, fiber + 1.4 * Math.sin(fiber));
+          s.bezierCurveTo(
+            48,
+            fiber - 2,
+            124,
+            fiber + 2,
+            mapWidth - 8,
+            fiber - 1,
+          );
+          s.stroke();
+        }
+        s.restore();
+        geo.drawMap(s, i);
+        s.font = "bold 9px sans-serif";
+        for (const t of Ft) {
+          const e = i(t),
+            o = Math.hypot(e.dx, e.dz);
+          // Jerusalem is a permanent landmark: draw its correctly georeferenced
+          // wall as soon as any part of the city can enter the minimap radius,
+          // even before David crosses a gate.
+          const cityReach = Math.max(t.wallRX || t.wallR, t.wallRZ || t.wallR) * 1.1;
+          if (o > W + cityReach) continue;
+          (s.strokeStyle = "#6a5137"), (s.lineWidth = 2.4), s.beginPath();
+          // Project the same perimeter that was used to build the wall and
+          // bound resident movement, including the bypass to the north gate.
+          southernJerusalemUpgrade.perimeter.forEach((point, index) => {
+            const marker = i(point);
+            if (index === 0) s.moveTo(marker.x, marker.z);
+            else s.lineTo(marker.x, marker.z);
+          });
+          s.closePath(),
+            s.stroke(),
+            (s.strokeStyle = "#f0dfb7"),
+            (s.lineWidth = 3),
+            (s.lineCap = "round"),
+            (s.lineJoin = "round");
+          for (const [e, o, roadWidth] of getCachedMinimapRoads(t)) {
+            const n = i({ x: t.x + e[0], z: t.z + e[1] }),
+              a = i({ x: t.x + o[0], z: t.z + o[1] });
+            s.lineWidth = Math.max(1.5, Math.min(4.8, (roadWidth / W) * 84));
+            s.beginPath(), s.moveTo(n.x, n.z), s.lineTo(a.x, a.z), s.stroke();
+          }
+          // The residential layer and minimap share these exact lot positions.
+          // Drawing compact footprints makes the new street blocks legible
+          // without turning the minimap into a dense texture.
+          if (t.name === "예루샬라임" && southernJerusalemUpgrade.houses.length) {
+            s.fillStyle = "#9c7a4f";
+            s.beginPath();
+            for (const house of southernJerusalemUpgrade.houses) {
+              const marker = i({ x: house.x, z: house.z });
+              if (Math.hypot(marker.dx, marker.dz) > W) continue;
+              const co=Math.cos(house.rotation),si=Math.sin(house.rotation);
+              for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+                const dx=u*house.width*.5,dz=v*house.depth*.5;
+                const p=i({x:house.x+co*dx+si*dz,z:house.z-si*dx+co*dz});
+                if(u===-1 && v===-1)s.moveTo(p.x,p.z);else s.lineTo(p.x,p.z);
+              }
+              s.closePath();
+            }
+            s.fill();
+          }
+          const n = [
+            [0, t.wallRZ],
+            [0, -t.wallRZ],
+            [t.wallRX, -120],
+          ];
+          s.fillStyle = "#7a5a38";
+          for (const [e, o] of n) {
+            const n = i({ x: t.x + e, z: t.z + o });
+            s.fillRect(n.x - 3, n.z - 3, 6, 6);
+          }
+          o < 1482 &&
+            ((s.fillStyle = "#5d4530"), s.fillText(window.ShepherdI18n?.tr(t.name) || t.name, e.x + 5, e.z - 8));
+        }
+        const r = i({ x: 70, z: yt });
+        if (Math.hypot(r.dx, r.dz) <= 2420) {
+          (s.strokeStyle = "#8a6a3f"), (s.lineWidth = 3);
+          const t = [
+            [-650, -520],
+            [650, -520],
+            [650, 520],
+            [-650, 520],
+          ];
+          s.beginPath(),
+            t.forEach(([t, e], o) => {
+              const n = i({ x: 70 + t, z: yt + e });
+              0 === o ? s.moveTo(n.x, n.z) : s.lineTo(n.x, n.z);
+            }),
+            s.closePath(),
+            s.stroke(),
+            dt?.points &&
+              ((s.strokeStyle = "#f0dfb7"),
+              (s.lineWidth = 4),
+              s.beginPath(),
+              dt.points.forEach((t, e) => {
+                const o = i(t);
+                0 === e ? s.moveTo(o.x, o.z) : s.lineTo(o.x, o.z);
+              }),
+              s.stroke());
+        }
+      }
+      s.drawImage(map,0,0);
       s.fillStyle = "#eee2bc";
       for (const t of mt.sheep) {
         const e = i(t.position);
@@ -12244,92 +12468,6 @@ function _e(o, n) {
       for (const t of mt.enemies) {
         const e = i(t.position);
         Math.hypot(e.dx, e.dz) <= W && s.fillRect(e.x - 2, e.z - 2, 4, 4);
-      }
-      s.font = "bold 9px sans-serif";
-      for (const t of Ft) {
-        const e = i(t),
-          o = Math.hypot(e.dx, e.dz);
-        // Jerusalem is a permanent landmark: draw its correctly georeferenced
-        // wall as soon as any part of the city can enter the minimap radius,
-        // even before David crosses a gate.
-        const cityReach = Math.max(t.wallRX || t.wallR, t.wallRZ || t.wallR) * 1.1;
-        if (o > W + cityReach) continue;
-        (s.strokeStyle = "#6a5137"), (s.lineWidth = 2.4), s.beginPath();
-        // Project the same perimeter that was used to build the wall and
-        // bound resident movement, including the bypass to the north gate.
-        southernJerusalemUpgrade.perimeter.forEach((point, index) => {
-          const marker = i(point);
-          if (index === 0) s.moveTo(marker.x, marker.z);
-          else s.lineTo(marker.x, marker.z);
-        });
-        s.closePath(),
-          s.stroke(),
-          (s.strokeStyle = "#f0dfb7"),
-          (s.lineWidth = 3),
-          (s.lineCap = "round"),
-          (s.lineJoin = "round");
-        for (const [e, o, roadWidth] of getCachedMinimapRoads(t)) {
-          const n = i({ x: t.x + e[0], z: t.z + e[1] }),
-            a = i({ x: t.x + o[0], z: t.z + o[1] });
-          s.lineWidth = Math.max(1.5, Math.min(4.8, (roadWidth / W) * 84));
-          s.beginPath(), s.moveTo(n.x, n.z), s.lineTo(a.x, a.z), s.stroke();
-        }
-        // The residential layer and minimap share these exact lot positions.
-        // Drawing compact footprints makes the new street blocks legible
-        // without turning the minimap into a dense texture.
-        if (t.name === "예루샬라임" && southernJerusalemUpgrade.houses.length) {
-          s.fillStyle = "#9c7a4f";
-          for (const house of southernJerusalemUpgrade.houses) {
-            const marker = i({ x: house.x, z: house.z });
-            if (Math.hypot(marker.dx, marker.dz) > W) continue;
-            const co=Math.cos(house.rotation),si=Math.sin(house.rotation);
-            s.beginPath();
-            for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-              const dx=u*house.width*.5,dz=v*house.depth*.5;
-              const p=i({x:house.x+co*dx+si*dz,z:house.z-si*dx+co*dz});
-              if(u===-1 && v===-1)s.moveTo(p.x,p.z);else s.lineTo(p.x,p.z);
-            }
-            s.closePath();s.fill();
-          }
-        }
-        const n = [
-          [0, t.wallRZ],
-          [0, -t.wallRZ],
-          [t.wallRX, -120],
-        ];
-        s.fillStyle = "#7a5a38";
-        for (const [e, o] of n) {
-          const n = i({ x: t.x + e, z: t.z + o });
-          s.fillRect(n.x - 3, n.z - 3, 6, 6);
-        }
-        o < 1482 &&
-          ((s.fillStyle = "#5d4530"), s.fillText(window.ShepherdI18n?.tr(t.name) || t.name, e.x + 5, e.z - 8));
-      }
-      const r = i({ x: 70, z: yt });
-      if (Math.hypot(r.dx, r.dz) <= 2420) {
-        (s.strokeStyle = "#8a6a3f"), (s.lineWidth = 3);
-        const t = [
-          [-650, -520],
-          [650, -520],
-          [650, 520],
-          [-650, 520],
-        ];
-        s.beginPath(),
-          t.forEach(([t, e], o) => {
-            const n = i({ x: 70 + t, z: yt + e });
-            0 === o ? s.moveTo(n.x, n.z) : s.lineTo(n.x, n.z);
-          }),
-          s.closePath(),
-          s.stroke(),
-          dt?.points &&
-            ((s.strokeStyle = "#f0dfb7"),
-            (s.lineWidth = 4),
-            s.beginPath(),
-            dt.points.forEach((t, e) => {
-              const o = i(t);
-              0 === e ? s.moveTo(o.x, o.z) : s.lineTo(o.x, o.z);
-            }),
-            s.stroke());
       }
       const c = i(Z),
         l = Math.max(1, Math.hypot(c.dx, c.dz)),
@@ -12402,23 +12540,19 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
     0.08,
   );
 
-  // Native Android titles can query ADPF thermal headroom; a browser game
-  // cannot. Draw calls, submitted triangles, CPU render cost and missed frame
-  // deadlines form a conservative local proxy for sustained power demand.
-  const interval = performanceState.mobileFrameInterval;
-  const pressureRatio = Math.max(
-    performanceState.mobileRenderCostMs / Math.max(6.5, interval * 0.36),
-    calls / 190,
-    triangles / 520000,
-    frameDeltaMs / Math.max(1, interval * 1.18),
-  );
-  const elapsedSeconds = Math.min(0.08, Math.max(0.012, frameDeltaMs / 1000));
-  if (pressureRatio > 1) {
-    performanceState.mobileThermalPressure +=
-      elapsedSeconds * Math.min(2.4, pressureRatio);
-  } else {
-    performanceState.mobileThermalPressure -= elapsedSeconds * 0.28;
-  }
+  // Complexity alone is not a missed deadline. Average several frames so
+  // 90/144 Hz refresh cadence and single GC pauses cannot force 20 Hz.
+  const interval=performanceState.mobileFrameInterval;
+  const timing=Math.min(2,frameDeltaMs/interval);
+  const average=performanceState.deadlineRatio=t.MathUtils.lerp(
+    performanceState.deadlineRatio??1,timing,.07);
+  const late=average>1.19;
+  const costly=performanceState.mobileRenderCostMs>interval*.77;
+  const elapsed=Math.min(.08,frameDeltaMs/1000);
+  if(late)performanceState.mobileThermalPressure+=elapsed*Math.min(1.6,average);
+  else if(costly&&performanceState.mobileThermalPressure<6)
+    performanceState.mobileThermalPressure+=elapsed*.75;
+  else if(!costly)performanceState.mobileThermalPressure-=elapsed*.65;
   performanceState.mobileThermalPressure = t.MathUtils.clamp(
     performanceState.mobileThermalPressure,
     0,
@@ -12429,12 +12563,11 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
 
   const pressure = performanceState.mobileThermalPressure;
   const previousTier = performanceState.mobileThermalTier;
-  if (pressure >= 12) performanceState.mobileThermalTier = 2;
-  else if (pressure >= 4) performanceState.mobileThermalTier = 1;
-  else if (previousTier === 2 && pressure < 7)
-    performanceState.mobileThermalTier = 1;
-  else if (previousTier === 1 && pressure < 1.5)
-    performanceState.mobileThermalTier = 0;
+  if (pressure >= 12 || (previousTier===2 && pressure>=7))
+    performanceState.mobileThermalTier=2;
+  else if(pressure>=4 || (previousTier>0 && pressure>=1.5))
+    performanceState.mobileThermalTier=1;
+  else performanceState.mobileThermalTier=0;
 
   // 30 and 20 FPS divide evenly into common 60/120 Hz displays. This avoids
   // the uneven 24/27 FPS cadence that feels slower while still consuming GPU.
@@ -12442,8 +12575,10 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
     performanceState.mobileThermalTier >= 2 ? 20 : 30;
   performanceState.mobileFrameInterval =
     1000 / performanceState.mobileTargetFps;
-  if (previousTier !== performanceState.mobileThermalTier)
-    performanceState.nextAdaptiveQualityAt = 0;
+  if (previousTier !== performanceState.mobileThermalTier){
+    performanceState.deadlineRatio=1;
+    performanceState.nextAdaptiveQualityAt=0;
+  }
 }
 // WebGLRenderer supplies the display timestamp. A late callback must
 // not shift every subsequent 30/20 Hz deadline by another screen refresh.
@@ -12476,6 +12611,12 @@ function Qe(stamp) {
     frameCompletedAt,
   );
 }
+function hudValue(selector,value){
+  const node=e(selector);
+  if(node.dataset.rawValue===value)return;
+  node.dataset.rawValue=value;
+  node.textContent=marketText(value);
+}
 function $e() {
   const meter=e("#slingMeter"),level=ut.slingCharge||0;
   if(meter.dataset.level!==String(level)){
@@ -12488,9 +12629,9 @@ function $e() {
     (ut.respect = t.MathUtils.clamp(ut.respect, 0, 100)),
     (ut.money = t.MathUtils.clamp(ut.money, 0, 1e7)),
     (e("#hpBar").style.width = t.MathUtils.clamp(ut.hp, 0, 100) + "%"),
-    (e("#stoneCount").textContent = "돌 " + ut.stones + "/25"),
-    (e("#respect").textContent = "존중 " + ut.respect + "/100"),
-    (e("#money").textContent =
+    hudValue("#stoneCount","돌 " + ut.stones + "/25"),
+    hudValue("#respect","존중 " + ut.respect + "/100"),
+    hudValue("#money",
       ut.money.toLocaleString(
         window.ShepherdI18n?.getLanguage?.() === "he"
           ? "he-IL"
@@ -12833,11 +12974,8 @@ function no() {
     bag = readBag(saved.supplies);
     forkOwned=saved.slingType==="fork";
     L = belt.includes(saved.weapon) ? saved.weapon : "sling";
-    A = IS_MOBILE_DEVICE
-      ? 3
-      : Number.isInteger(saved.cameraMode)
-        ? t.MathUtils.clamp(saved.cameraMode, 0, 3)
-        : 0;
+    A=Number.isInteger(saved.cameraMode)?t.MathUtils.clamp(saved.cameraMode,0,3):(IS_MOBILE_DEVICE?3:0);
+    if(IS_MOBILE_DEVICE)mobileInput.height=A===3?245:F[A].height;
     $ = t.MathUtils.clamp(Math.floor(savedNumber(saved.missionCycle, 1)), 1, 1e6);
     if (saved.goal && Number.isFinite(Number(saved.goal.x)) && Number.isFinite(Number(saved.goal.z))) {
       Z.set(Number(saved.goal.x), 0, Number(saved.goal.z));
@@ -12911,6 +13049,7 @@ function no() {
 refreshContinueAvailability();
 window.addEventListener("gamedistribution:pause", () => {
   if (distributionAdPauseActive) return;
+  mobileInput.cancelAll?.();
   distributionAdPauseActive = true;
   distributionWasPausedBeforeAd = b;
   b = true;

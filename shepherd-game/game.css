@@ -492,20 +492,34 @@ body.mobile-device .mobile-stone-button{
   background:radial-gradient(circle at 35% 28%,rgba(230,230,224,.76),rgba(104,104,100,.86) 64%,rgba(56,56,54,.88));
   border:1px solid rgba(235,235,228,.35);box-shadow:inset 0 2px 3px rgba(255,255,255,.28),0 4px 7px rgba(0,0,0,.38);will-change:transform
 }
-.mobile-action-cluster{position:absolute;right:0;bottom:0;width:270px;height:244px;pointer-events:none;isolation:isolate}
-.mobile-action-cluster .mobile-stone-button{pointer-events:auto}
-.mobile-attack-button{right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:2;width:clamp(84px,16vh,98px);height:clamp(84px,16vh,98px);opacity:.78;overflow:hidden;contain:layout paint}
+.mobile-action-cluster{
+  --key:clamp(46px, min(14vh,9.3vw),72px);
+  position:absolute;display:grid;gap:clamp(5px,1.65vh,12px);
+  grid-template-areas:"run stone rod" "call jump sling";
+  grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(2,var(--key));
+  right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  pointer-events:none;isolation:isolate
+}
+.mobile-action-cluster .mobile-stone-button{position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0}
+#mobileRunBtn{grid-area:run}
+#mobileCollectBtn{grid-area:stone}
+#mobileWeaponBtn{grid-area:rod}
+#mobileCallBtn{grid-area:call}
+#mobileJump{grid-area:jump}
+#mobileAttackBtn{grid-area:sling}
+#mobileView{left:calc(env(safe-area-inset-left,0px) + 156px);top:calc(env(safe-area-inset-top,0px) + 6px);width:44px;height:44px}
+#mobileWeaponIcon{position:static;width:78%;height:78%;background-color:transparent}
+
+
+.mobile-attack-button{opacity:.82;overflow:hidden;contain:layout paint}
 .mobile-attack-button .mobile-attack-icon{position:absolute;inset:15%;background-position:center;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 3px 2px #0009);pointer-events:none}
 .mobile-attack-button.sling .mobile-attack-icon{background-image:url("assets/ui/weapon-sling.svg")}
 .mobile-attack-button.staff .mobile-attack-icon{background-image:url("assets/ui/weapon-rod.svg")}
 #mobileChargeRing{position:absolute;inset:3px;border-radius:50%;background:conic-gradient(#efd074 calc(var(--charge,0)*1turn),rgba(29,28,26,.42) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 0);opacity:0;pointer-events:none}
 .mobile-attack-button.charging #mobileChargeRing{opacity:1}.mobile-attack-button.staff #mobileChargeRing{opacity:0!important}
-.mobile-weapon-button{right:calc(env(safe-area-inset-right,0px) + 18px);bottom:calc(env(safe-area-inset-bottom,0px) + 140px);z-index:4;width:68px;height:68px;contain:layout paint}
+.mobile-weapon-button{contain:layout paint}
 .mobile-weapon-icon{width:48px;height:48px;background-position:center;background-repeat:no-repeat;background-size:contain;filter:drop-shadow(0 2px 2px #0009);pointer-events:none}
 .mobile-weapon-icon.sling{background-image:url("assets/ui/weapon-sling.svg")}.mobile-weapon-icon.staff{background-image:url("assets/ui/weapon-rod.svg")}
-.mobile-collect-button{right:calc(env(safe-area-inset-right,0px) + 106px);bottom:calc(env(safe-area-inset-bottom,0px) + 132px);z-index:3;width:66px;height:66px}
-.mobile-run-button{right:calc(env(safe-area-inset-right,0px) + 168px);bottom:calc(env(safe-area-inset-bottom,0px) + 82px);width:66px;height:66px}
-.mobile-call-button{right:calc(env(safe-area-inset-right,0px) + 172px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:66px;height:66px}
 
 body.mobile-device #timePhase{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 12px);opacity:.74}
 body.mobile-device #timePhase strong{font-size:16px}
@@ -534,7 +548,7 @@ body.mobile-device #charge{bottom:34px;width:180px}
 body.mobile-device #skillToast{right:18px;bottom:242px;transform:scale(.78);transform-origin:bottom right}
 body.mobile-device #specialAttackAnnouncement{bottom:12px;font-size:20px;max-width:60vw;white-space:normal}
 body.mobile-device .keyboard-help{display:none}
-body.mobile-device .sensitivity-control,body.mobile-device #pauseSettingsBtn,body.mobile-device #keyGuideBtn{display:none!important}
+body.mobile-device .sensitivity-control,body.mobile-device .key-guide-list,body.mobile-device .gearNotes{display:none!important}
 body.mobile-device .overlay{background:rgba(0,0,0,.58);backdrop-filter:blur(1.5px)}
 body.mobile-device .overlay .stone-panel{min-width:0;max-height:94vh;overflow:auto}
 body.mobile-device #pause .stone-panel{width:min(620px,76vw);padding:14px 22px;border-width:5px;background:linear-gradient(138deg,rgba(216,199,164,.92),rgba(179,158,119,.92));clip-path:polygon(2% 3%,16% 1%,31% 3%,47% 1%,64% 3%,82% 1%,97% 4%,99% 18%,97% 36%,100% 55%,97% 76%,99% 92%,86% 98%,67% 97%,49% 100%,28% 97%,9% 99%,1% 88%,3% 65%,1% 43%,3% 22%)}
@@ -564,7 +578,7 @@ body.mobile-device .title-wrap button{display:inline-block;min-width:150px;margi
 body.mobile-device .rights{margin-top:7px;font-size:9px}
 
 @media (max-height:420px){
-  .mobile-action-cluster{transform:scale(.86);transform-origin:bottom right}
+
   .mobile-joystick{--joy-size:112px}
   body.mobile-device #minimapScroll{transform:scale(.42)}
   body.mobile-device .hud-top-right{right:100px;transform:scale(.58)}
@@ -921,7 +935,7 @@ body.mobile-device #quitConfirm button{padding:8px 12px;margin:6px auto}
 #pocket button:disabled{opacity:.45}
 #pocket img{width:100%;height:100%}
 #pocket small{position:absolute;bottom:0;right:2px;color:white;font-weight:bold;text-shadow:0 1px 3px #000}
-#mobileJump{width:58px;height:58px;right:107px;bottom:56px}
+
 body.mobile-device #sheepPrompt kbd,body.mobile-device #marketPrompt kbd,body.mobile-device .marketKeys{display:none}
 @media(max-height:510px),(max-width:480px){
   .marketScroll{padding:17px 13px;outline-offset:-6px}
@@ -956,3 +970,66 @@ body.mobile-device #slingMeter i{width:6px;height:4px}
 #marketPanel .scrollFrame{max-height:92dvh}
 #marketPanel .marketScroll{max-height:92dvh;overflow-y:auto}
 @media(max-width:700px){.key-guide-list{grid-template-columns:1fr}.gearNotes{font-size:12px}}
+
+/* Center the reticle geometrically, independent of the locale's plus glyph. */
+#crosshair{font-size:0;width:clamp(16px,3vh,28px);aspect-ratio:1;filter:drop-shadow(0 1px 2px #201409)}
+#crosshair::before,#crosshair::after{content:"";position:absolute;inset:44% 0;background:currentColor}
+#crosshair::after{inset:0 44%}
+.touchGuide,.touchSettings{display:none}
+body.mobile-device .touchSettings,body.mobile-device .touchGuide{display:block}
+.touchGuide{text-align:start;font-size:clamp(12px,3.4vh,16px);line-height:1.38}
+.touchGuide p,.touchSettings p{margin:.45em 0}
+.touchSettings p{font-size:12px}
+#stickRange{width:100%;height:28px;touch-action:pan-y;accent-color:#763f21}
+body.mobile-device #keyGuidePanel .stone-panel,body.mobile-device .settings-panel{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+body.mobile-device #sheepPrompt,body.mobile-device #marketPrompt{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 59px);max-width:36vw;min-width:0;
+  min-height:42px;font-size:clamp(12px,3vh,16px);padding:5px 9px;touch-action:none
+}
+body.mobile-device #pocket,body.mobile-device #marketPrompt,body.mobile-device #sheepPrompt{left:47%}
+body.mobile-device #mission{bottom:auto;top:27%;font-size:clamp(11px,3.3vh,15px)}
+body.mobile-device #charge{display:none!important}
+body.mobile-device #notice{top:35%;font-size:clamp(12px,3.4vh,18px)}
+body.mobile-device #dangerNotice{bottom:auto;top:18%;font-size:clamp(12px,3.4vh,18px)}
+body.mobile-device #mobileJoystick{--joy-size:clamp(102px,min(30vh,21vw),160px)}
+body.mobile-device #mobileControls button{touch-action:none;-webkit-touch-callout:none}
+body.mobile-device #mobileControls.aiming #pocket{visibility:hidden}
+body.mobile-device #mobileControls.aiming .mobile-action-cluster button:not(#mobileAttackBtn){opacity:.38}
+body.mobile-device #keyGuidePanel .key-guide-panel{
+  width:min(960px,94vw);max-height:95dvh;min-width:0;position:relative;
+  padding:9px clamp(10px,2vw,22px);border-width:5px;scroll-padding:8px
+}
+body.mobile-device #keyGuidePanel .guideWares{font-size:clamp(11px,3.1vh,15px)}
+body.mobile-device #keyGuideCloseBtn{position:sticky;bottom:0;z-index:1}
+.padMap{
+  display:grid;grid-template-columns:21fr 36fr 35fr;gap:2%;align-items:center;
+  padding:clamp(6px,2vh,12px) 1.5%;border-radius:12px;color:#fff5d9;
+  background:linear-gradient(150deg,#58412a,#32271e);box-shadow:inset 0 0 0 2px #8b673c
+}
+.padLeft,.padRight{display:grid;align-items:start;text-align:center;row-gap:6px;line-height:1.16}
+.padLeft{grid-template-columns:repeat(2,minmax(0,1fr))}
+.padLeft>div:last-child{grid-column:1/-1}
+.padRight{grid-template-columns:repeat(3,minmax(0,1fr))}
+.padMap span{display:block;font-size:clamp(10px,min(1.55vw,3vh),14px);overflow-wrap:anywhere}
+.padTips{font-size:clamp(11px,min(1.8vw,3.35vh),15px);line-height:1.34;text-align:start}
+.padTips p+p{border-top:1px solid #d9ba8059;padding-top:.45em}
+[data-pad]{
+  display:grid;place-items:center;width:clamp(30px,min(5.8vw,10vh),55px);aspect-ratio:1;
+  margin:0 auto 3px;border:1px solid #ccbda4;border-radius:50%;color:#fff6df;
+  background:radial-gradient(circle at 35% 20%,#99968e,#4b4945);box-shadow:0 2px 4px #140e0680
+}
+[data-pad] svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+[data-pad]::before{background:center/contain no-repeat;width:76%;height:76%}
+[data-pad="mobilePauseBtn"]::before{content:"Ⅱ";font:bold 19px/1.25 sans-serif}
+[data-pad="mobileJoystick"]::before{content:"";border:1px dashed #fff8;border-radius:50%;background:radial-gradient(circle,#eee 0 32%,#b6aca0 43%,transparent 45%)}
+[data-pad="mobileAttackBtn"]::before{content:"";background-image:url("assets/ui/weapon-sling.svg")}
+[data-pad="mobileAttackBtn"].fork::before{background-image:url("assets/ui/weapon-fork.svg")}
+[data-pad="mobileWeaponBtn"]::before{content:"";background-image:url("assets/ui/weapon-rod.svg")}
+.touchMore{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5em;margin:6px 0;border-bottom:1px solid #947a54}
+.touchMore img{float:inline-start;width:30px;height:30px;margin-inline-end:6px}
+@media(max-width:600px){
+  .padMap{grid-template-columns:33fr 63fr}
+  .padTips{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .padTips p+p{padding:0;border:0}
+}
+
