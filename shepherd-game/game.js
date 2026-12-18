@@ -10454,6 +10454,7 @@ function updateAdaptiveRendering(now) {
   }
   if (now < performanceState.nextAdaptiveQualityAt) return;
   performanceState.nextAdaptiveQualityAt = now + 900;
+  mt.gihon?.userData.detail?.(consistentlySlow,now);
   const onOliveMount = player.x > 1050 && player.x < 3300;
   const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;

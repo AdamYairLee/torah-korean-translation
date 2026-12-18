@@ -484,7 +484,7 @@ export function palaceAvenue(scene,sites,source,mobile){
 
 // Playable cutaway. The spring, western interaction point and north approach
 // retain their existing locations. The irregular apron dies into the ground.
-import {limestone,outcrops,seed,stoneNoise as noise,surface,tint} from "./limestone.js?v=3.4.0";
+import {limestone,budgetStone,outcrops,seed,stoneNoise as noise,surface,tint} from "./limestone.js?v=3.4.0";
 export function springEnclosure(group,collide,mobile=false){
   // Use the single-scale material outdoors, where terrain and the city share the frame.
   const {x,y,z}=group.position,random=seed(4817),mat=limestone(true);
@@ -607,6 +607,12 @@ export function springEnclosure(group,collide,mobile=false){
   mesh.castShadow=mesh.receiveShadow=true;mesh.renderOrder=-5;
   const distant=new T.Mesh(foundation,new T.MeshLambertMaterial({color:0xa59172}));
   const lod=new T.LOD();
+  const reduced=budgetStone();
+  let recoverAt=0;
+  group.userData.detail=(slow,now)=>{
+    if(slow)recoverAt=now+8000;
+    mesh.material=now<recoverAt?reduced:mat;
+  };
   lod.addLevel(mesh,0);lod.addLevel(distant,mobile?740:1120,.13);
   group.add(lod);
   const poolGeometry=new T.CircleGeometry(60,84),p=poolGeometry.attributes.position;

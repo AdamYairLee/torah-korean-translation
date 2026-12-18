@@ -144,3 +144,22 @@ export function outcrops(random){
   }
   return {rock,geometry:()=>surface(p,idx,colors,wet)};
 }
+
+// Fallback for sustained load outdoors. One oblique texture projection,
+// vertex dampness and diffuse torch lighting, with identical collision geometry.
+export function budgetStone(){
+  const mat=new T.MeshLambertMaterial({vertexColors:true});
+  mat.customProgramCacheKey=()=>"gihon-diffuse";
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.karst={value:minerals()};
+    const varying="varying vec3 stoneUV;\n";
+    shader.vertexShader=varying+"attribute float moisture;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+      #include <begin_vertex>
+      stoneUV=vec3((position.xy+position.z*vec2(.81,-.57))/79.,moisture);`);
+    shader.fragmentShader=varying+"uniform sampler2D karst;\n"+shader.fragmentShader.replace("#include <color_fragment>",`
+      #include <color_fragment>
+      vec3 bed=texture2D(karst,stoneUV.xy).rgb;
+      diffuseColor.rgb*=clamp(bed.z+.41*(bed.y-bed.x),.1,1.)*mix(vec3(1.),vec3(.37,.48,.53),stoneUV.z);`);
+  };
+  return mat;
+}
