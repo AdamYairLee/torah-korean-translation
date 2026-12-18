@@ -1,11 +1,11 @@
-import * as passage from "./tsinor.js?v=3.3.0";
+import * as passage from "./tsinor.js?v=3.4.0";
 import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
 import * as town from "./town.js?v=3.3.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.3.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.3.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.4.0";
 import * as geo from "./geography.js?v=3.3.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.3.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.4.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2026,7 +2026,7 @@ async function runGameStartup(e) {
               (function () {
                 const { x: e, z: o, r: n } = ft, spring=new t.Group();
                 spring.position.set(e,te(e,o),o);
-                springEnclosure(spring,Ot);
+                springEnclosure(spring,Ot,IS_MOBILE_DEVICE);
                 i.add(spring);mt.gihon=spring;
                 q.push({ x: e, z: o, r: n });
               })(),
@@ -2398,7 +2398,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.3.0",
+  Wt = "3.4.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8679,8 +8679,11 @@ function tunnelControls(){
   mt.mapNext=0;
 }
 function enterTunnel(source,saved=null){
-  mt.tunnelWorld??=passage.create();
+  mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE);
   mt.tunnel=passage.begin(source,saved);
+  // The surface clock pauses here, including when restoring a night save.
+  const sun=Math.sin(Math.PI*t.MathUtils.clamp(((ut.worldTime??.29)-.03)/.76,0,1));
+  mt.tunnelWorld.daylight=Math.min(1,sun/.34);
   mt.tunnel.found||=!!mt.jarsFound;
   tunnelControls();
   if(!saved){B=source?0:Math.PI;I=-.08;}
@@ -8723,7 +8726,7 @@ function tunnelFrame(delta,now){
   const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
   const end=passage.advance(state,delta,forward,right,B,K.Space||mobileInput.running);
   if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
-  mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000);
+  mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000,mt.tunnelWorld.daylight);
   if(now>=mt.mapNext){
     mt.mapNext=now+95;
     passage.drawMap(s,state,B);
@@ -10451,6 +10454,7 @@ function updateAdaptiveRendering(now) {
   }
   if (now < performanceState.nextAdaptiveQualityAt) return;
   performanceState.nextAdaptiveQualityAt = now + 900;
+  mt.gihon?.userData.detail?.(consistentlySlow,now);
   const onOliveMount = player.x > 1050 && player.x < 3300;
   const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;
