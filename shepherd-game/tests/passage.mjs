@@ -7,7 +7,7 @@ const {lower,upper}=water.trails;
 const world=water.create();
 const resume=p=>water.begin(p.source,JSON.parse(JSON.stringify(p)));
 for(const fps of [24,30,60,120]){
-  let p=water.begin(0);
+  let p=water.begin(0,null,()=>.41);
   const step=(angle,forward=1)=>water.advance(p,1/fps,forward,0,angle,false);
   const walk=path=>{
     for(const [x,z] of path){
@@ -22,7 +22,7 @@ for(const fps of [24,30,60,120]){
   };
   for(let i=0;i<fps*4;i++)step(Math.PI/2);
   assert(p.x<6*104+40,"wall stop");
-  p=water.begin(0);
+  p=water.begin(0,null,()=>.41);
   walk(lower.slice(0,18));
   walk([[-4,8],[-5,8],[-6,8],[-7,8]]);
   assert.equal(water.use(p),"found");
@@ -38,7 +38,7 @@ for(const fps of [24,30,60,120]){
   assert.equal(p.z,-104);
   walk(upper);
   assert.equal(water.use(p),1);
-  p=water.begin(1);
+  p=water.begin(1,null,()=>.5);
   walk(upper.toReversed());
   assert.equal(water.use(p),"rope");
   for(let j=0;j<fps*18&&p.rope!==null;j++)step(0,-1);
