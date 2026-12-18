@@ -1,3 +1,4 @@
+import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.5.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -32,21 +33,56 @@ const cell=(x,z)=>grid.get(key(Math.round(x/span),Math.round(z/span)));
 const grade=z=>Math.max(0,-z-half)*.136;
 const floor=z=>z<0?H+grade(z):0;
 const distance=(p,[x,z])=>Math.hypot(p.x-x*span,p.z-z*span);
-const jars=[[-7*span-21,7*span-19,15],[-7*span+11,7*span-29,10],[-6*span+24,9*span+22,13]];
-function clear(x,z){
+// The rim, not the submerged middle of the cistern. A visit fixes the cache
+// and the hidden encounter so pausing and reloading cannot reroll either.
+const ledges=[[-752,702],[-709,699],[-656,701],[-599,719],[-753,784],
+  [-753,864],[-751,957],[-679,973],[-606,962],[-594,895]];
+export function loot(roll){
+  return roll<.50?0:roll<.80?1:roll<.94?2:roll<.99?5:10;
+}
+const cache=p=>ledges[p.jar]??ledges[0];
+function clear(x,z,p){
   for(const u of [-17,17])for(const v of [-17,17])if(!cell(x+u,z+v))return false;
-  for(const [u,v,r] of jars)if((x-u)**2+(z-v)**2<(r+12)**2)return false;
+  const [i,j]=cache(p);
+  return (x-i)**2+(z-j)**2>=24**2;
+}
+const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function sight(a,b,margin=10){
+  const count=Math.ceil(range(a,b)/7);
+  for(let k=1;k<count;k++){
+    const x=a.x+(b.x-a.x)*k/count,z=a.z+(b.z-a.z)*k/count;
+    for(const i of [-margin,margin])for(const j of [-margin,margin])
+      if(!cell(x+i,z+j))return false;
+  }
   return true;
 }
-export function begin(end,saved){
+export function begin(end,saved,random=Math.random,lastJar=-1){
   const [x,z]=exits[end];
-  const p={x:x*span,z:z*span,source:end,rope:null,found:false,step:0};
+  if(!Number.isInteger(lastJar)||!ledges[lastJar])lastJar=-1;
+  const keep=Number.isInteger(saved?.jar)&&ledges[saved.jar];
+  let jar=keep?saved.jar:Math.floor(random()*(ledges.length-(lastJar>=0?1:0)));
+  if(!keep&&lastJar>=0&&jar>=lastJar)jar++;
+  const p={x:x*span,z:z*span,source:end,rope:null,found:!!saved?.found,step:0,jar,
+    amount:keep&&[0,1,2,5,10].includes(saved.amount)?saved.amount:loot(random()),
+    foe:null,swing:0,hurt:0};
   if(saved){
-    if(saved.rope!==null&&Number.isFinite(saved.rope))
-      Object.assign(p,{rope:T.MathUtils.clamp(saved.rope,0,H),x:0,z:0});
-    else if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&clear(saved.x,saved.z))
-      Object.assign(p,{x:saved.x,z:saved.z});
-    p.found=!!saved.found;
+    if(Number.isFinite(saved.rope))
+      Object.assign(p,{rope:T.MathUtils.clamp(saved.rope,0,H),descending:!!saved.descending,x:0,z:0});
+    else if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)){
+      if(!keep&&!clear(saved.x,saved.z,p))p.jar=(jar+5)%ledges.length;
+      if(clear(saved.x,saved.z,p))Object.assign(p,{x:saved.x,z:saved.z});
+    }
+    const f=saved.foe;
+    if(f&&[f.x,f.z,f.hp,f.timer,f.cool,f.phase,f.yaw,f.lost].every(Number.isFinite)&&
+       clear(f.x,f.z,p)&&f.hp>0&&f.hp<=100&&['waiting','warning','chase','wind','recover','search','retreat'].includes(f.mode)){
+      p.foe={...f};
+      p.swing=T.MathUtils.clamp(Number(saved.swing)||0,0,.61);
+    }
+  }else if(random()<.02){
+    const route=random()<.5?lower:upper;
+    const [i,j]=route[6+Math.floor(random()*(route.length-12))];
+    p.foe={x:i*span,z:j*span,hp:100,mode:"waiting",timer:0,cool:0,phase:0,
+      yaw:0,lost:0,stun:0,lit:false,seen:false};
   }
   return p;
 }
@@ -56,23 +92,137 @@ export function action(p){
   if(distance(p,exits[1])<68)return "성 안으로 나가기";
   if(distance(p,[0,1])<65)return "밧줄 잡기 · 오르기";
   if(distance(p,[0,-1])<65)return "밧줄 잡기 · 내려가기";
-  if(distance(p,[-7,7])<135&&!p.found)return "토기 살펴보기";
+  const [x,z]=cache(p);
+  if(!p.found&&Math.hypot(x-p.x,z-p.z)<65&&sight(p,{x,z},4))return "조사하기";
   return "";
 }
 export function use(p){
   switch(action(p)){
     case "샘으로 나가기":return 0;
     case "성 안으로 나가기":return 1;
-    case "토기 살펴보기":p.found=true;return "found";
+    case "조사하기":p.found=true;return "found";
     case "밧줄 잡기 · 오르기":
     case "밧줄 잡기 · 내려가기":
-      p.rope=p.z>0?0:H;p.x=p.z=0;return "rope";
+      p.descending=p.z<0;
+      p.rope=p.z>0?0:H;p.x=p.z=p.swing=0;
+      if(p.foe?.mode!=="waiting")p.foe=null;
+      return "rope";
   }
+}
+
+// The two galleries only connect via the rope. Shortest routes are cached
+// per pair of cells. Never steer straight through the limestone on a bend.
+const routes=new Map();
+function path(a,b){
+  if(!a||!b||a.level!==b.level)return [];
+  const id=key(a.x,a.z)+"/"+key(b.x,b.z);
+  if(routes.has(id))return routes.get(id);
+  const queue=[[a]],visited=new Set([a]);
+  for(const list of queue){
+    const u=list.at(-1);
+    if(u===b){routes.set(id,list);return list;}
+    for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const c=grid.get(key(u.x+dx,u.z+dz));
+      if(c&&!visited.has(c)){visited.add(c);queue.push([...list,c]);}
+    }
+  }
+  return [];
+}
+const center=c=>({x:c.x*span,z:c.z*span});
+export const active=p=>!!(p.rope===null&&p.foe?.lit&&p.foe.hp>0);
+export function strike(p){
+  if(!active(p)||p.swing>0)return false;
+  p.swing=.61;return true;
+}
+export function combat(p,dt,yaw){
+  const f=p.foe;
+  p.hurt=Math.max(0,p.hurt-dt);
+  const impact=p.swing>.38&&p.swing-dt<=.38;
+  p.swing=Math.max(0,p.swing-dt);
+  if(!f||p.rope!==null)return;
+  f.moving=false;
+  if(f.mode==="fallen"){
+    if((f.timer-=dt)<=0)p.foe=null;
+    return;
+  }
+  const here=cell(f.x,f.z),target=cell(p.x,p.z);
+  if(!here||!target||here.level!==target.level){f.lit=false;return;}
+  const route=path(here,target);
+  const d=range(f,p);
+  if(f.mode==="waiting"){
+    if(route.length>5||!route.length||d>475)return;
+    f.mode="warning";f.timer=2.85;
+    return "warning";
+  }
+  f.timer=Math.max(0,f.timer-dt);
+  f.cool=Math.max(0,f.cool-dt);
+  f.stun=Math.max(0,f.stun-dt);
+  if(f.mode==="warning"){
+    if(f.timer>0)return;
+    f.mode="chase";
+  }
+  const visible=d<=(f.lit?199:180)&&sight(f,p);
+  f.lit=visible;
+  if(visible){
+    if(!f.seen){f.seen=true;f.cool=.9;}
+    f.lost=0;
+    if(f.mode==="search"||f.mode==="retreat")f.mode="chase";
+  }else{
+    f.lost+=dt;
+    if(f.mode==="wind"){f.mode="chase";f.cool=.7;}
+    if(f.lost>14||route.length>8){p.foe=null;return;}
+    if(f.seen&&f.lost>3.3&&f.mode==="chase"){f.mode="search";f.timer=2;}
+    if(f.mode==="search"&&f.timer===0){f.mode="retreat";f.timer=2.8;}
+    if(f.mode==="retreat"&&f.timer===0){p.foe=null;return;}
+  }
+  const aim=((f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw))/Math.max(.01,d);
+  if(impact&&visible&&d<=76&&aim>.38){
+    f.hp=Math.max(0,f.hp-36);f.stun=.28;f.cool=.58;
+    f.mode=f.hp?"chase":"fallen";f.timer=f.hp?0:.85;
+    return "hit";
+  }
+  if(f.stun>0)return;
+  if(f.mode==="wind"){
+    if(f.timer===0){
+      f.mode="recover";f.timer=.57;f.cool=1.16;
+      const dot=Math.sin(f.yaw)*(p.x-f.x)+Math.cos(f.yaw)*(p.z-f.z);
+      if(visible&&d<61&&dot>.31*d){p.hurt=.24;return "damage";}
+      return "miss";
+    }
+    return;
+  }
+  if(f.mode==="recover"){
+    if(f.timer===0)f.mode="chase";
+    return;
+  }
+  if(f.mode==="search"){f.yaw+=dt*1.6;return;}
+  let goal=p;
+  if(f.mode==="retreat"){
+    goal=center(here);
+    for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const next=grid.get(key(here.x+dx,here.z+dz));
+      if(next&&path(next,target).length>route.length){goal=center(next);break;}
+    }
+  }else if(!sight(f,p,17)&&route.length>1){
+    goal=center(route[1]);
+    if(!sight(f,goal,17))goal=center(here);
+  }
+  f.yaw=Math.atan2(goal.x-f.x,goal.z-f.z);
+  if(visible&&d<49){
+    if(!f.cool){f.mode="wind";f.timer=.56;return "wind";}
+    return;
+  }
+  const step=Math.min(range(f,goal),dt*(visible?63:54));
+  const x=f.x+Math.sin(f.yaw)*step,z=f.z+Math.cos(f.yaw)*step;
+  if(clear(x,f.z,p))f.x=x;
+  if(clear(f.x,z,p))f.z=z;
+  f.moving=true;f.phase+=step*.106;
 }
 export function advance(p,dt,forward,right,yaw,sprint){
   if(p.rope!==null){
     const dy=forward*dt*(sprint?49:31);
     if(!dy)return;
+    p.descending=dy<0;
     p.rope+=dy;
     if(p.rope>=H||p.rope<=0){
       const top=p.rope>=H;
@@ -84,8 +234,9 @@ export function advance(p,dt,forward,right,yaw,sprint){
   const d=dt*(sprint?93:58)/Math.max(1,Math.hypot(forward,right));
   const dx=(Math.sin(yaw)*forward-Math.cos(yaw)*right)*d;
   const dz=(Math.cos(yaw)*forward+Math.sin(yaw)*right)*d;
-  if(clear(p.x+dx,p.z)){p.x+=dx;p.step+=Math.abs(dx);}
-  if(clear(p.x,p.z+dz)){p.z+=dz;p.step+=Math.abs(dz);}
+  const free=(x,z)=>clear(x,z,p)&&(!active(p)||Math.hypot(x-p.foe.x,z-p.foe.z)>=Math.min(29,range(p,p.foe)));
+  if(free(p.x+dx,p.z)){p.x+=dx;p.step+=Math.abs(dx);}
+  if(free(p.x,p.z+dz)){p.z+=dz;p.step+=Math.abs(dz);}
 }
 export function section(p){
   if(p.rope!==null)return "수직 갱도";
@@ -240,7 +391,7 @@ function furnishings(scene){
     g.translate(x,y,z);g.deleteAttribute("uv");
     const c=new T.Color(color),p=g.attributes.position,a=[];
     for(let i=0;i<p.count;i++){
-      const k=.83+.15*Math.cos(p.getY(i)*.34+p.getX(i)*.32);
+      const k=.79+.21*Math.cos(p.getY(i)*2.9+p.getX(i)*1.8);
       a.push(k*c.r,k*c.g,k*c.b);
     }
     g.setAttribute("color",new T.Float32BufferAttribute(a,3));parts.push(g);
@@ -252,16 +403,11 @@ function furnishings(scene){
       const a=k*.85+strand*2*Math.PI/3;
       path.push(V(1.05*Math.sin(a),k*(H+86)/240,1.05*Math.cos(a)));
     }
-    put(new T.TubeGeometry(new T.CatmullRomCurve3(path),240,1.16,5,false),0,0,0,0xcaa16c);
+    put(new T.TubeGeometry(new T.CatmullRomCurve3(path),240,1.16,5,false),0,0,0,0x997147);
   }
-  for(let j=0;j<31;j++)put(new T.TorusGeometry(2.22,1,5,10).rotateX(1.47),0,j*18+9,0,0x956334);
-  for(const [x,z,r] of jars){
-    const path=[[0,0],[.48,0],[.82,.72],[.9,1.3],[.4,1.67],[.38,1.98],[.46,2],[.45,2.14],[.26,2.14],[.26,1.6]];
-    put(new T.LatheGeometry(path.map(([x,y])=>new T.Vector2(x*r,y*r)),20),x,1,z,0xc27042);
-    put(new T.TorusGeometry(.88*r,1,6,20).rotateX(Math.PI/2),x,1+1.26*r,z,0xf4c68c);
-  }
+  for(let j=0;j<31;j++)put(new T.TorusGeometry(2.22,1,5,10).rotateX(1.47),0,j*18+9,0,0x6c4325);
   const props=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
-  props.name="Rope and pottery";scene.add(props);
+  props.name="Braided shaft rope";scene.add(props);
   return props;
 }
 // Shallow cut channel: the actual sculpted bed clips the water at its banks.
@@ -367,55 +513,29 @@ export function create(mobile=false){
   scene.add(bounce);
   const outside=new T.PointLight(0xffedcb,0,395,1.72);
   scene.add(outside);
-  const stick=new T.Mesh(new T.CylinderGeometry(.85,.66,14,8),new T.MeshBasicMaterial({color:0x653a20}));
-  stick.rotation.z=.2;stick.position.set(13,-13,-21);camera.add(stick);
-  // Camera-local flame, the same phase as the light, without a bloom pass.
-  const fire=new T.Mesh(new T.PlaneGeometry(10,13),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    uniforms:{phase:{value:0}},
-    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 st;uniform float phase;
-    void main(){
-      vec2 p=st-vec2(.5,.35);
-      float halo=.43*exp(-15.*dot(p,p));
-      float t=phase*11.;
-      float y=st.y+.017*sin(phase*21.+st.x*6.);
-      float lean=(.077*sin(t+y*9.)+.03*cos(t*1.6-13.*y))*y;
-      float v=clamp((y-.18)/.55,0.,1.);
-      float w=.157*pow(1.-v,.8)*smoothstep(.14,.32,y);
-      float d=abs(p.x-lean);
-      float hot=(1.-smoothstep(w*.24,w+.015,d))*smoothstep(.14,.21,y)*(1.-smoothstep(.64,.73,y));
-      vec3 c=mix(vec3(1.4,.29,.02),vec3(5.5,2.8,.76),hot*hot);
-      gl_FragColor=vec4(c,clamp(halo+hot*1.45,0.,1.));
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`
-  }));
-  fire.position.set(11.5,-3.15,-20.7);camera.add(fire);
-  const hands=[-1,1].map(side=>{
-    const hand=new T.Group();
-    const arm=new T.Mesh(new T.CylinderGeometry(2,2.7,26,8),new T.MeshLambertMaterial({color:0xb87545}));
-    arm.position.set(side*7,-8,6);arm.rotation.set(-.56,0,side*.69);hand.add(arm);
-    for(let k=0;k<4;k++){
-      const finger=new T.Mesh(new T.CapsuleGeometry(.82,4.8,2,7),arm.material);
-      finger.rotation.z=Math.PI/2;finger.position.set(side*.45,1.7*k-2.55,2.2);hand.add(finger);
-    }
-    scene.add(hand);return hand;
+  const gear=equipment(scene,camera),jar=pottery(),enemy=adversary(scene);
+  scene.add(jar);
+  const groundRay=new T.Raycaster(V(),V(0,-1,0),0,25);
+  const heights=ledges.map(([x,z])=>{
+    groundRay.ray.origin.set(x,14,z);
+    return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)-.55;
   });
   function pose(p,yaw,pitch,aspect,time,day=1){
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
     const climb=p.rope!==null;
     torch.intensity=(climb?3100:5900)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
-    stick.visible=fire.visible=!climb;
-    fire.material.uniforms.phase.value=time;
-    hands.forEach((hand,j)=>{
-      hand.visible=climb;
-      if(climb)hand.position.set((j?1:-1)*1.5,p.rope+48+(j?1:-1)*13*Math.sin(p.rope*.14),0);
-    });
+    const fighting=active(p)||p.swing>0;
+    gear(p,time,pitch,fighting);
+    torch.position.set(climb?0:fighting?-7:7,climb?6:-2,-15);
+    const [jx,jz]=cache(p);
+    jar.position.set(jx,heights[p.jar]??1.5,jz);
+    jar.visible=!climb&&p.x< -240&&p.z>540;
+    animate(enemy,p.foe,floor(p.foe?.z??0));
     if(climb){
       camera.position.set(0,p.rope+49,27);
       camera.rotation.set(T.MathUtils.clamp(pitch,-1.28,1.28),0,0,"YXZ");
     }else{
+      if(p.hurt>0)pitch+=Math.sin(p.hurt*36)*p.hurt*.23;
       const w=Math.cos(pitch);
       camera.position.set(p.x,floor(p.z)+52+Math.sin(p.step*.072)*.92,p.z);
       camera.lookAt(camera.position.clone().add(V(Math.sin(yaw)*w,Math.sin(pitch),Math.cos(yaw)*w)));
@@ -425,7 +545,7 @@ export function create(mobile=false){
       const {center,radius}=mesh.geometry.boundingSphere;
       mesh.visible=eye.distanceToSquared(center)<(radius+442)**2;
     }
-    props.visible=eye.z<305&&eye.z> -325||eye.x< -405;
+    props.visible=eye.z<305&&eye.z> -325;
     water.visible=eye.y<252;
     const u=water.material.uniforms;
     u.clock.value=time;u.sun.value=day;
@@ -441,28 +561,118 @@ export function create(mobile=false){
     }
     sky.lip.visible=Math.abs(eye.z)>1070;
     if(eye.x< -420&&eye.z>520){
-      bounce.position.set(-690,29,821);bounce.intensity=4900;
+      bounce.position.set(-690,45,821);bounce.intensity=5400;
     }else{
       bounce.position.set(7,H+54,-37);bounce.intensity=1350+day*6900;
     }
   }
-  return {scene,camera,pose};
+  return {scene,camera,pose,enemy};
 }
-export function drawMap(ctx,p,yaw){
-  ctx.clearRect(0,0,180,232);ctx.fillStyle="#38291e";ctx.fillRect(0,0,180,232);
-  if(p.rope!==null){
-    ctx.fillStyle="#91724d";ctx.fillRect(60,18,60,196);
-    ctx.fillStyle="#edbd63";ctx.fillRect(88,18,4,196);
-    ctx.fillStyle="#fff8dc";ctx.fillRect(65,210-192*p.rope/H,50,8);
-    return;
+// Cartography follows the same centre lines as walking and pursuit.
+// Cache static relief. Only the player, sound source and rope marker change.
+const charts=new Map();
+function drawBase(ctx,level,u,v){
+  const bg=ctx.createRadialGradient(93,106,8,90,116,142);
+  bg.addColorStop(0,"#344548");bg.addColorStop(1,"#142025");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,180,232);
+  const random=seed(868);
+  ctx.lineJoin=ctx.lineCap="round";
+  function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+  function stroke(w,c){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();}
+  for(let i=0;i<28;i++){
+    ctx.beginPath();
+    for(let x=-5;x<190;x+=3){
+      ctx.lineTo(x,i*10-12+13*noise(x*.024,i*.14,2)+8*Math.cos(x*.051+i*.51));
+    }
+    stroke(.76,"#a3bfa321");
   }
-  const level=p.z<0?1:0;
-  const u=x=>90+(x+(level?1:.5))*11,v=z=>116+(z+(level?7:-8))*11;
-  for(const c of grid.values())if(c.level===level){
-    ctx.fillStyle=c.x< -4?"#79ada0":"#dfc89e";
-    ctx.fillRect(u(c.x)-5.6,v(c.z)-5.6,11.3,11.3);
+  for(let i=0;i<1050;i++)dot(random()*180,random()*232,random()*.83,"#dbc69418");
+  if(level===2){
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(90+side*76,3);
+      for(let k=0;k<=30;k++)ctx.lineTo(90+side*(22+random()*14),8+k*7.2);
+      ctx.lineTo(90+side*76,228);ctx.closePath();
+      ctx.fillStyle="#171f24";ctx.fill();stroke(2,"#8d7653");
+    }
+    for(let k=0;k<=13;k++){
+      const y=202-k*13.2;
+      ctx.beginPath();ctx.moveTo(75,y);ctx.lineTo(104,y);stroke(1,"#6f5d42");
+      if(!(k%3)||k===13){
+        ctx.font="bold 11px sans-serif";ctx.fillStyle="#f5dca5";ctx.textAlign="right";ctx.fillText(k+" m",51,y+4);
+      }
+    }
+    ctx.beginPath();ctx.moveTo(90,23);ctx.lineTo(90,206);stroke(5,"#704628");stroke(2,"#eeb666");
+    for(let k=0;k<=29;k++){ctx.beginPath();ctx.moveTo(88,27+6*k);ctx.lineTo(92,25+6*k);stroke(1,"#f8db98");}
+  }else{
+    const route=level?upper:lower;
+    function trace(way){
+      ctx.moveTo(u(way[0][0]),v(way[0][1]));
+      for(let i=1;i<way.length-1;i++){
+        const [a,b]=way[i],[c,d]=way[i+1];
+        ctx.quadraticCurveTo(u(a),v(b),u((a+c)*.5),v((b+d)*.5));
+      }
+      ctx.lineTo(u(way.at(-1)[0]),v(way.at(-1)[1]));
+    }
+    for(const [w,c] of [[17,"#111a1e"],[13,"#917550"],[10,"#ddbb81"],[7,"#f4d69e"]]){
+      ctx.beginPath();
+      for(const way of level?[route]:[route,room]){
+        trace(way);
+      }
+      stroke(w,c);
+    }
+    if(!level){
+      ctx.beginPath();
+      trace(route);
+      stroke(2.45,"#39868d");
+      ctx.beginPath();ctx.ellipse(u(-6.5),v(8),8.4,12.5,-.09,0,Math.PI*2);
+      ctx.fillStyle="#2d7f81";ctx.fill();stroke(1,"#85ddd1");
+      for(let i=-1;i<=1;i++){
+        ctx.beginPath();ctx.moveTo(u(-7),v(8)+i*4);ctx.lineTo(u(-6),v(8)+i*4);stroke(1,"#c9f5dc");
+      }
+    }
+    const [a,b]=exits[level],x=u(a),y=v(b);
+    dot(x,y,8,"#11383d");dot(x,y,6,"#79e9da");
+    ctx.beginPath();ctx.arc(x,y,3,Math.PI,2*Math.PI);ctx.lineTo(x+3,y+4);ctx.lineTo(x-3,y+4);
+    ctx.fillStyle="#133034";ctx.fill();
+    const h=v(level?-1:1);
+    dot(u(0),h,8.3,"#3c2918");dot(u(0),h,6.4,"#ffb348");
+    ctx.strokeStyle="#533017";ctx.lineWidth=1.6;ctx.strokeRect(u(0)-2.5,h-4,5,8);
+    ctx.beginPath();ctx.moveTo(u(0)-2,h);ctx.lineTo(u(0)+2,h);ctx.stroke();
+    ctx.fillStyle="#e9cc93";ctx.font="bold 10px serif";ctx.textAlign="center";ctx.fillText("N",157,22);
+    ctx.beginPath();ctx.moveTo(157,24);ctx.lineTo(153,35);ctx.lineTo(157,32);ctx.lineTo(161,35);ctx.fill();
   }
-  ctx.fillStyle="#e4a433";ctx.fillRect(u(0)-6,v(0)-6,12,12);
-  ctx.save();ctx.translate(u(p.x/span),v(p.z/span));ctx.rotate(-yaw);
-  ctx.fillStyle="#9c2017";ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-6,-6);ctx.lineTo(6,-6);ctx.fill();ctx.restore();
+  ctx.lineWidth=.9;ctx.strokeStyle="#e1b77870";ctx.strokeRect(8,6,164,220);
+}
+export function drawMap(ctx,p,yaw,time=0){
+  const level=p.rope!=null?2:p.z<0?1:0;
+  const scale=level?13.6:10.8,u=x=>90+(x+(level?1.5:.5))*scale,v=z=>116+(z+(level?7.5:-8.5))*scale;
+  ctx.save();ctx.clearRect(0,0,180,232);
+  if(typeof document!=="undefined"){
+    if(!charts.has(level)){
+      const canvas=document.createElement("canvas");canvas.width=360;canvas.height=464;
+      const g=canvas.getContext("2d");g.scale(2,2);drawBase(g,level,u,v);charts.set(level,canvas);
+    }
+    ctx.drawImage(charts.get(level),0,0,180,232);
+  }else drawBase(ctx,level,u,v);
+  const x=level===2?90:u(p.x/span),y=level===2?202-p.rope/40*13.2:v(p.z/span);
+  if(level===2){
+    ctx.fillStyle="#ffd785";ctx.fillRect(88,y,4,202-y);
+  }
+  ctx.save();ctx.translate(x,y);
+  ctx.rotate(level===2?(p.descending?0:Math.PI):-yaw);
+  ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(-6,-6);ctx.lineTo(0,-3.8);ctx.lineTo(6,-6);ctx.closePath();
+  ctx.lineWidth=3.8;ctx.strokeStyle="#10253c";ctx.stroke();
+  ctx.fillStyle="#8df6ff";ctx.fill();ctx.restore();
+  const f=p.foe;
+  if(level!==2&&f?.hp>0&&f.mode!=="waiting"&&(f.z<0)===(p.z<0)){
+    const a=u(f.x/span),b=v(f.z/span);
+    // The arrow stays readable at melee distance. The ring is always
+    // centred on the actual enemy, even when their markers would overlap.
+    ctx.beginPath();ctx.arc(a,b,7+2*Math.sin(time*6),0,Math.PI*2);
+    ctx.strokeStyle="#ff705c";ctx.lineWidth=1.6;ctx.stroke();
+    if(Math.hypot(a-x,b-y)<10){ctx.restore();return;}
+    ctx.translate(a,b);ctx.rotate(Math.PI/4);ctx.fillStyle="#530b0b";ctx.fillRect(-5,-5,10,10);
+    ctx.fillStyle="#ff4b35";ctx.fillRect(-3.5,-3.5,7,7);
+  }
+  ctx.restore();
 }

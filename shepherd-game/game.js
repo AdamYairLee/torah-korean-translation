@@ -1,4 +1,4 @@
-import * as passage from "./tsinor.js?v=3.4.0";
+import * as passage from "./tsinor.js?v=3.5.0";
 import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
 import * as town from "./town.js?v=3.3.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
@@ -2398,7 +2398,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.4.0",
+  Wt = "3.5.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8035,7 +8035,7 @@ function Te() {
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
-  mt.tunnel=null;mt.jarsFound=false;document.body.classList.remove("underground");
+  mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -8657,6 +8657,10 @@ function createSheepShop() {
   shop.userData = { sheepShop:true, price:100 };
   i.add(shop); mt.sheepShop=shop; return shop;
 }
+function clearShaftKeys(){
+  if(mt.tunnel)for(const key of ["KeyW","KeyS","KeyA","KeyD","ShiftLeft","ShiftRight","Space"])K[key]=false;
+}
+window.addEventListener("blur",clearShaftKeys);
 function tunnelDoor(){
   const hero=mt.player;
   if(!hero?.userData.grounded||hero.userData.climb||mount||G||at.active||specialSlingAttack.active)return -1;
@@ -8674,17 +8678,21 @@ function tunnelControls(){
   e("#beltPreview").classList.add("hidden");
   e("#sheepPrompt").classList.add("hidden");
   e("#marketPrompt").classList.add("hidden");
+  document.body.classList.remove("shaftFight");
   document.body.classList.toggle("underground",!!mt.tunnel);
+  mt.duelActive=false;
+  clearTimeout(to);e("#notice").innerText="";
   performanceState.nextMinimapAt=0;
   mt.mapNext=0;
 }
 function enterTunnel(source,saved=null){
   mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE);
-  mt.tunnel=passage.begin(source,saved);
+  mt.tunnel=passage.begin(source,saved,Math.random,mt.lastJar);
+  mt.lastJar=mt.tunnel.jar;
+  if(mt.tunnel.foe)applyBanditModel(mt.tunnelWorld.enemy);
   // The surface clock pauses here, including when restoring a night save.
   const sun=Math.sin(Math.PI*t.MathUtils.clamp(((ut.worldTime??.29)-.03)/.76,0,1));
   mt.tunnelWorld.daylight=Math.min(1,sun/.34);
-  mt.tunnel.found||=!!mt.jarsFound;
   tunnelControls();
   if(!saved){B=source?0:Math.PI;I=-.08;}
   mt.player.userData.gearPose?.({dt:0,disabled:true,ctx:m,idle:0,swing:0,phase:0});
@@ -8700,9 +8708,16 @@ function useTunnel(){
     tunnelControls();I=p.rope===0 ? .87:-.87;
     B=Math.PI;
   }else if(result==="found"){
-    mt.jarsFound=true;
-    eo("물길 옆 토기에서 물을 길어 나른 흔적을 발견했습니다.");
-    Ut(661,.5,.09,"sine",883);
+    mt.mapNext=0;
+    const gain=Math.min(p.amount,1e7-ut.money);
+    ut.money+=gain;
+    if(gain){
+      eo("+"+gain+" 셰켈");
+      Ut(784,.26,.07,"sine",400);
+    }else{
+      eo(p.amount?"셰켈을 더 소지할 수 없습니다.":"토기가 비어 있습니다.");
+      Ut(178,.16,.042,"triangle",-60);
+    }
   }else if(result===0||result===1){
     mt.tunnel=null;tunnelControls();
     const x=result?town.cityMouth.x-20:ft.x,z=result?town.cityMouth.z:ft.z-12;
@@ -8720,16 +8735,75 @@ function useTunnel(){
     Bt();
   }
 }
+function tunnelStrike(){
+  if(S&&!b&&mt.tunnel&&passage.strike(mt.tunnel))Ut(152,.18,.045,"triangle",-90);
+}
+function shaftWarning(){
+  eo("건너편에서 수상한 소리가 들립니다");
+  if(!y||!m||!M||m.state!=="running"||!m.createBuffer)return;
+  // Two gravel scuffs, then a softer echo. Generated only on an encounter.
+  const sound=m.createBuffer(1,Math.floor(m.sampleRate*.38),m.sampleRate);
+  const a=sound.getChannelData(0);
+  let last=0;
+  for(let i=0;i<a.length;i++){
+    const u=i/a.length;
+    last=.88*last+.12*(Math.random()*2-1);
+    a[i]=last*Math.min(1,u*36)*Math.exp(-u*5)*(.87+.21*Math.cos(i*.008));
+  }
+  for(const delay of [0,.48,.76]){
+    const source=m.createBufferSource(),gain=m.createGain();
+    source.buffer=sound;source.playbackRate.value=.79+delay*.43;
+    gain.gain.value=delay>.6?.18:.57;
+    source.connect(gain).connect(M);source.start(m.currentTime+delay);
+  }
+}
+function shaftDuel(p,delta){
+  const event=passage.combat(p,delta,B);
+  if(event==="warning"){shaftWarning();mt.mapNext=0;}
+  if(event==="wind")Ut(84,.26,.034,"triangle",81);
+  if(event==="miss")Ut(136,.17,.043,"triangle",-85);
+  if(event==="hit"){Ut(134,.16,.14,"triangle",-96);triggerCombatFeedback("hit");}
+  if(event==="damage"&&!ut.invincible){
+    ut.hp=Math.max(0,ut.hp-14);
+    triggerCombatFeedback("damage");Ut(95,.22,.18,"triangle",-50);
+    if(!ut.hp){
+      b=true;mobileInput.cancelAll?.();
+      e("#gameOver").classList.remove("mission-fail");
+      hudValue("#gameOverTitle","쓰러졌습니다");
+      hudValue("#gameOverText","마지막 저장 지점에서 다시 시작하시겠습니까?");
+      e("#gameOver").classList.remove("hidden");
+      document.exitPointerLock?.();
+      setTimeout(()=>ke(e("#gameOver"),0),0);
+    }
+  }
+  const fighting=passage.active(p)&&ut.hp>0;
+  if(mt.duelActive!==fighting){
+    document.body.classList.toggle("shaftFight",fighting);
+    mt.duelActive=fighting;mt.mapNext=0;
+    if(fighting){clearTimeout(to);e("#notice").innerText="";}
+  }
+  if(fighting){
+    const hp=Math.ceil(ut.hp),foe=p.foe.hp;
+    const panel=e("#shaftVitals"),key=hp+"/"+foe;
+    if(panel.dataset.hp!==key){
+      panel.dataset.hp=key;
+      e("#shaftLife").style.width=hp+"%";
+      e("#shaftEnemy").style.width=foe+"%";
+    }
+  }
+}
 function tunnelFrame(delta,now){
   const state=mt.tunnel;
   const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.targetForward*mobileInput.targetMagnitude;
   const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
-  const end=passage.advance(state,delta,forward,right,B,K.Space||mobileInput.running);
+  const end=passage.advance(state,delta,forward,right,B,K.ShiftLeft||K.ShiftRight||K.Space||mobileInput.running);
   if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
+  shaftDuel(state,delta);
+  if(b)return;
   mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000,mt.tunnelWorld.daylight);
   if(now>=mt.mapNext){
     mt.mapNext=now+95;
-    passage.drawMap(s,state,B);
+    passage.drawMap(s,state,B,now/1000);
     const label=passage.action(state);
     const prompt=e("#sheepPrompt");
     prompt.classList.toggle("hidden",!label);
@@ -8737,7 +8811,7 @@ function tunnelFrame(delta,now){
     const climb=state.rope!==null;
     hudValue("#shaftTitle",marketText(passage.section(state))+(climb?" · "+(state.rope/40).toFixed(1)+" / 13 m":""));
     hudValue("#shaftHelp",climb?(IS_MOBILE_DEVICE?"조이스틱 위로 오르기 · 아래로 내려가기":"W 오르기 · S 내려가기"):
-      (state.found?"토기 조사 완료":IS_MOBILE_DEVICE?"밀어서 둘러보기 · 청록색 방에 토기":"마우스로 둘러보기 · 청록색 방에 토기"));
+      (IS_MOBILE_DEVICE?"밀어서 둘러보기 · 달리기 버튼 길게 누르기":"마우스로 둘러보기 · Shift 달리기"));
   }
   if(now>mt.drip){
     mt.drip=now+1800+Math.random()*2700;
@@ -9476,8 +9550,17 @@ document.addEventListener(
       if(!t.repeat) closeKeyGuide();
       return;
     }
-    if(mt.tunnel&&!b&&["KeyQ","KeyE","KeyR","KeyZ","KeyV","ShiftLeft","ShiftRight","ControlLeft","ControlRight"].includes(t.code)){
-      t.preventDefault();return;
+    if(mt.tunnel&&S&&!b){
+      if(t.code==="ShiftLeft"||t.code==="ShiftRight"){
+        K[t.code]=true;t.preventDefault();return;
+      }
+      if(t.code==="ControlLeft"||t.code==="ControlRight"){
+        t.preventDefault();if(!t.repeat)tunnelStrike();return;
+      }
+      if(["KeyQ","KeyE","KeyR","KeyZ","KeyV"].includes(t.code)){
+        t.preventDefault();return;
+      }
+      if(t.ctrlKey&&["KeyW","KeyA","KeyS","KeyD"].includes(t.code))t.preventDefault();
     }
     if (beltKey(t)) return;
     if (
@@ -10105,6 +10188,7 @@ function setupMobileControls() {
     event.preventDefault();
     event.stopPropagation();
     if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
+    if(mt.tunnel){tunnelStrike();return;}
     // The legacy save id "staff" now selects the rod worn on the left.
     L = "staff";
     Re();
@@ -12874,7 +12958,7 @@ function buildSaveRecord() {
     state,
     weapon: L,
     underground:mt.tunnel?{...mt.tunnel,yaw:B,pitch:I}:null,
-    jarsFound:!!mt.jarsFound,
+    lastJar:mt.lastJar??-1,
     supplies: {...bag},
     slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
@@ -13023,7 +13107,7 @@ function savedNumber(value, fallback) {
 function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
-  mt.tunnel=null;mt.jarsFound=false;document.body.classList.remove("underground");
+  mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   mount=rest=null;
   try {
     const state = saved.state || {};
@@ -13114,7 +13198,7 @@ function no() {
       routeChoice.spawnMultiplier = t.MathUtils.clamp(savedNumber(saved.route.spawnMultiplier, 1), 0.5, 3);
       routeChoice.rewardRespect = t.MathUtils.clamp(savedNumber(saved.route.rewardRespect, 0), 0, 10);
     }
-    mt.jarsFound=saved.jarsFound===true;
+    mt.lastJar=Number.isInteger(saved.lastJar)?saved.lastJar:-1;
     if(saved.underground&&[0,1].includes(saved.underground.source)){
       B=savedNumber(saved.underground.yaw,Math.PI);
       I=t.MathUtils.clamp(savedNumber(saved.underground.pitch,0),-1.3,1.1);
