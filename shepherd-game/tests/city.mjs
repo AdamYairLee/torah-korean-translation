@@ -665,7 +665,7 @@ const hand=mt.staffNightLight=new t.Group();
 hand.userData.glow=new t.PointLight(0xffb667,490,510,1.15);
 hand.add(hand.userData.glow);
 mt.player.add(hand);
-const runFx=installAtmosphere(i,mt,southernJerusalemUpgrade,IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
+const runFx=installAtmosphere(i,mt,southernJerusalemUpgrade,IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
 for(const tier of (IS_MOBILE_DEVICE?[0,2]:[0])) {
  const start=performance.now();
  for(let step=0;step<600;step++) runFx(10+tier*100+step/(IS_MOBILE_DEVICE?30:60),cam,1,tier);
@@ -712,6 +712,46 @@ for(const group of [mt.gihon,mt.siloam]){
   assert.equal(shader.uniforms.waveSlopes.value.image.width,128);
 }
 assert(mt.wallStone.normalMap && mt.wallStone.normalMap.image.width===256);
+// Compare actual rendered geometry against the movement planes, including
+// the distant silhouettes. A visual-only change must not move a landing.
+const carved=mt.jerusalem.children.filter(o=>o.material?.customProgramCacheKey?.()==="course-relief");
+const homes=southernJerusalemUpgrade.proceduralGroup.children.filter(o=>o.userData.lod);
+assert(carved.length&&homes.length&&carved.every(o=>o.material.isMeshStandardMaterial));
+const packed=carved[0].material.normalMap;
+assert(packed.generateMipmaps&&packed.image.width===(IS_MOBILE_DEVICE?512:1024));
+assert.equal(packed,homes[0].material.normalMap);
+for(const mesh of [...carved,...homes]){
+  for(const a of Object.values(mesh.geometry.attributes))assert(a.array.every(Number.isFinite));
+}
+i.updateMatrixWorld(true);
+const down=new t.Raycaster(new t.Vector3(),new t.Vector3(0,-1,0),0,13);
+for(const mode of ["fine","coarse"]){
+  for(const mesh of homes)mesh.geometry=mesh.userData.lod[mode];
+  for(const h of southernJerusalemUpgrade.houses){
+    const top=h.ground+h.height+10;
+    for(const side of [-1,0,1]){
+      down.ray.origin.set(h.x+side*h.width*.29*Math.cos(h.rotation),top+5,h.z-side*h.width*.29*Math.sin(h.rotation));
+      assert(down.intersectObjects(homes,false).some(hit=>Math.abs(hit.point.y-top)<.004),"roof "+h.x+" "+mode);
+    }
+  }
+}
+for(const step of z.filter(c=>c.type==="civic-step")){
+  for(const k of [-.37,0,.37]){
+    down.ray.origin.set(step.x+k*step.w,step.yMax+5,step.z);
+    assert(down.intersectObjects(carved,false).some(hit=>Math.abs(hit.point.y-step.yMax)<.01),"step "+step.z);
+  }
+}
+for(const wall of z.filter(c=>c.type==="wall"&&c.d===96)){
+  const base=te(wall.x,wall.z);
+  const dir=new t.Vector3(Math.sin(wall.rotation),0,Math.cos(wall.rotation));
+  for(const sign of [-1,1]){
+    const origin=new t.Vector3(wall.x,base+110,wall.z).addScaledVector(dir,sign*90);
+    const probe=new t.Raycaster(origin,dir.clone().multiplyScalar(-sign),0,58);
+    const face=probe.intersectObjects(carved,false);
+    assert(face.length && face.some(h=>Math.abs(90-h.distance-48)<4),"stone wall "+wall.x);
+  }
+}
+console.log("Masonry, wall faces, roof LOD and civic tread heights passed",IS_MOBILE_DEVICE);
 mt.player.position.copy(mt.market);
 runFx(402,cam,0,0);
 assert(i.getObjectByName("South gate goods").visible);

@@ -1,3 +1,5 @@
+import {houses} from "./masonry.js?v=3.6.0";
+export {dressBlocks,parchment} from "./masonry.js?v=3.6.0";
 // The regional map keeps its old coordinates. Use one local metre for people,
 // their equipment, buildings and the clear space along streets.
 export const metre=40;
@@ -288,7 +290,7 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
     group.add(mesh);
     return mat;
   }
-  quarter.stoneMaterials=[batch(stone,"Quarter houses"),batch(lime,"Limestone trim and stairs")];
+  quarter.stoneMaterials=[houses(group,[...stone,...lime])];
   batch(inlays,"Roof crossing marks");
   batch(wood,"Doors and courtyard furniture");
 }
