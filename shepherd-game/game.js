@@ -1,15 +1,16 @@
-import * as town from "./town.js?v=3.1.0";
-import {flockLevel,streets} from "./soundscape.js?v=3.1.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.1.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.1.0";
-import * as geo from "./geography.js?v=3.1.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.1.0";
+import {viewHands,makeGuide} from "./gear.js?v=3.2.0";
+import * as town from "./town.js?v=3.2.0";
+import {flockLevel,streets} from "./soundscape.js?v=3.2.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.2.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.2.0";
+import * as geo from "./geography.js?v=3.2.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.2.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.1.0";
+import { createDavidModel } from "./davidModel.js?v=3.2.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2260,7 +2261,7 @@ async function runGameStartup(e) {
                   name: "CampHayTrough",
                   url: "./assets/models/camp_hay_trough_game.glb",
                   position: [-236, 78],
-                  size: 122,
+                  size: 63,
                   yaw: Math.PI / 2,
                 });
                 loadCampProp(e, {
@@ -2269,7 +2270,7 @@ async function runGameStartup(e) {
                   // Use the complete same-design asset on both profiles.
                   url: "./assets/models/mobile/camp_water_trough_game.glb",
                   position: [-204, -76],
-                  size: 127,
+                  size: 63,
                   yaw: Math.PI / 2,
                 });
                 // The obsolete four-stone cairn was removed.  It had no
@@ -2283,61 +2284,11 @@ async function runGameStartup(e) {
             const e = new t.Group();
             e.name = "DavidFirstPersonSlingRig";
 
-            // The first-person limbs repeat David's established tunic, skin
-            // and hand palette instead of the old anonymous rectangular arm.
-            const tunicMaterial = ge(0xc8a06c);
-            const skinMaterial = ge(0xc9895a);
-            const handMaterial = ge(0xe3a06a);
-            const rightShoulder = new t.Group();
-            rightShoulder.name = "DavidFirstPersonRightShoulder";
-            // Corner-entry first-person framing: only the hand and a clipped
-            // strip of wrist rise from the lower-right edge.  The hidden
-            // shoulder remains outside the camera frustum.
-            rightShoulder.position.set(65, -34, -50);
-            rightShoulder.rotation.set(-0.05, -0.06, -0.1);
-            const upperArm = new t.Mesh(
-              new t.CylinderGeometry(5.4, 4.8, 6, 7),
-              tunicMaterial,
-            );
-            upperArm.position.y = -3;
-            upperArm.visible = false;
-            const elbow = new t.Group();
-            elbow.position.y = 0;
-            elbow.rotation.z = -0.04;
-            const forearm = new t.Mesh(
-              new t.CylinderGeometry(4.3, 3.7, 12, 7),
-              skinMaterial,
-            );
-            forearm.position.set(-3, 2, 0);
-            forearm.rotation.z = 0.45;
-            const hand = new t.Mesh(
-              new t.DodecahedronGeometry(5.1, 1),
-              handMaterial,
-            );
-            hand.name = "DavidFirstPersonRightHand";
-            hand.position.set(-7, 8, 0);
-            hand.scale.set(0.78, 1.05, 0.72);
-            const grip = new t.Group();
-            grip.name = "SlingGripPivot";
-            grip.position.set(-11, 8, -0.5);
-            elbow.add(forearm, hand, grip);
-            rightShoulder.add(upperArm, elbow);
-            e.add(rightShoulder);
-
+            const grip=new t.Group();
             const slingSpin = new t.Group();
             slingSpin.name = "HistoricalRotatingSlingSpinPivot";
             grip.add(slingSpin);
-            // The source asset is authored vertically (grip at Y=0, pouch at
-            // negative Y).  Its resting direction now hangs down-left under
-            // gravity and also points slightly forward into the scene rather
-            // than lying perfectly horizontal across the screen.
-            const slingDisplay = new t.Group();
-            slingDisplay.name = "HistoricalRotatingSlingDownLeftForwardDisplay";
-            const slingReadyDirection = new t.Vector3(-0.92, -0.4, -0.32).normalize();
-            slingDisplay.quaternion.setFromUnitVectors(
-              new t.Vector3(0, -1, 0),
-              slingReadyDirection,
-            );
+            const slingDisplay=new t.Group();
             slingSpin.add(slingDisplay);
             const stone = new t.Mesh(
               new t.DodecahedronGeometry(3.9, 1),
@@ -2417,17 +2368,11 @@ async function runGameStartup(e) {
 
             e.userData.sling = slingSpin;
             e.userData.slingDisplay = slingDisplay;
-            // This near-camera-facing axis is also perpendicular to the new
-            // down-left/forward resting vector.  That preserves a large,
-            // readable orbit instead of shrinking the sling into a cone.
-            e.userData.slingSpinAxis = new t.Vector3(-0.3, -0.06, 1).normalize();
-            e.userData.slingStone = stone;
-            e.userData.rightShoulder = rightShoulder;
-            e.userData.rightElbow = elbow;
-              e.position.set(0, 0, -10),
-              (e.visible = !1),
-              r.add(e),
-              (mt.aimRig = e);
+            e.userData.slingStone=stone;
+            e.userData.pose=viewHands(e,grip,slingSpin,stone);
+            mt.arc=makeGuide(i);
+            e.visible=false;
+            r.add(e);mt.aimRig=e;
           })(),
           i.add(r),
           addEventListener("resize", Le),
@@ -2499,7 +2444,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.1.0",
+  Wt = "3.2.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2571,6 +2516,11 @@ function outsideColliderHeight(collider, y, padding) {
   return y - padding >= collider.yMax - tolerance || y + padding <= collider.yMin;
 }
 function colliderBlocksPoint(collider, point, clearance, verticalPadding = 0) {
+  if(collider.trough && verticalPadding===pt){
+    // A solid rim surrounds the recessed interior. Sheep still see a single
+    // solid rectangle, even while David is standing in it.
+    if(colliderBlocksHorizontal(collider,point.x,point.z,-5))return false;
+  }
   // A jump from the adjoining 58-unit plinth can clear short vessels
   // and land inside them. Keep their footprints closed to the player.
   if(collider.type==="temple" && verticalPadding===pt && point.y < collider.yMin+168)
@@ -2699,6 +2649,7 @@ function collisionPenetrationScore(point, clearance = 18) {
     }
   for (const collider of nearby) {
     if (outsideColliderHeight(collider, point.y, pt)) continue;
+    if(collider.trough && colliderBlocksHorizontal(collider,point.x,point.z,-5))continue;
     if ((collider.type === "civic-step" || collider.type === "stairs" || collider.type === "rampart") && !colliderBlocksHorizontal(collider,point.x,point.z,0)) continue;
     if ("rect" === collider.shape) {
       const dx = point.x - collider.x,
@@ -2797,7 +2748,9 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
     if (playerPlatforms.has(collider.type) && collider.yMax > surface &&
         feet + 0.001 >= collider.yMax &&
         colliderBlocksHorizontal(collider, worldX, worldZ, 0))
-      surface = collider.yMax;
+      surface = collider.trough && colliderBlocksHorizontal(collider,worldX,worldZ,-5)
+        ? Math.max(surface,collider.yMax-collider.trough.userData.footprint.y+2)
+        : collider.yMax;
   }
   return edges>1 ? Math.max(surface,ledge) : surface;
 }
@@ -3778,6 +3731,7 @@ function loadCampProp(camp, config) {
       const longestSide = Math.max(sourceSize.x, sourceSize.z);
       const scale = config.size / Math.max(longestSide, 0.0001);
       model.scale.setScalar(scale);
+      if(config.name==="CampHayTrough")model.scale.y*=.65;
       model.updateMatrixWorld(true);
 
       // Correct the imported origin from measured geometry rather than using
@@ -3789,6 +3743,35 @@ function loadCampProp(camp, config) {
       model.position.z-=center.z;
       model.position.y -= scaledBounds.min.y;
       holder.userData.footprint=scaledBounds.getSize(new t.Vector3());
+      if(config.faceCampCenter){
+        // The source mesh has a centre pole across its +Z doorway. Open just
+        // this panel, leaving the awning, other walls and tie ropes intact.
+        model.updateMatrixWorld(true);
+        const v=new t.Vector3();
+        model.traverse(mesh=>{
+          if(!mesh.isMesh)return;
+          const geom=mesh.geometry,pos=geom.attributes.position,idx=geom.index;
+          const inside=new Uint8Array(pos.count),keep=[];
+          for(let j=0;j<pos.count;j++){
+            v.fromBufferAttribute(pos,j).applyMatrix4(mesh.matrixWorld);
+            inside[j]=v.z>29&&Math.abs(v.x)<37&&v.y<76;
+          }
+          for(let j=0;j<(idx?.count??pos.count);j+=3){
+            const a=idx?idx.getX(j):j,b=idx?idx.getX(j+1):j+1,c=idx?idx.getX(j+2):j+2;
+            if(!inside[a]&&!inside[b]&&!inside[c])keep.push(a,b,c);
+          }
+          geom.setIndex(keep);
+          for(const mat of [].concat(mesh.material))mat.side=t.DoubleSide;
+        });
+        mt.openTent=holder;
+      }else{
+        const water=config.name==="CampWaterTrough";
+        holder.userData.filling=water?"water":"hay";
+        const spray=new t.InstancedMesh(water?new t.SphereGeometry(1,5,4):new t.BoxGeometry(.54,.54,4.4),
+          new t.MeshBasicMaterial({color:water?0x9adff4:0xeebf60,transparent:true,opacity:.84,depthWrite:false}),20);
+        spray.visible=false;spray.frustumCulled=false;
+        holder.add(spray);holder.userData.spray=spray;
+      }
       model.traverse((part) => {
         if (!part.isMesh) return;
         part.castShadow = false;
@@ -3818,6 +3801,7 @@ function loadCampProp(camp, config) {
 function clearCampShapes(){
   for(let j=z.length-1;j>=0;j--)if(z[j].type==="camp")z.splice(j,1);
   collisionRevision++;
+  mt.troughs=[];
 }
 function campPoint(x,z){
   const camp=mt.goalSite,c=Math.cos(camp.rotation.y),s=Math.sin(camp.rotation.y);
@@ -3828,9 +3812,10 @@ function groundFurniture(){
   if(!camp)return;
   clearCampShapes();
   const yaw=camp.rotation.y;
-  function solid(x,z,w,d,a,height){
-    const p=campPoint(x,z);
+  function solid(x,localZ,w,d,a,height){
+    const p=campPoint(x,localZ);
     Ot(p.x,p.z,w,d,yaw+a,"camp",-Infinity,te(p.x,p.z)+height);
+    return z.at(-1);
   }
   for(const b of mt.campStonePlacements)solid(b.x,b.z,38,18,b.rotation,22);
   for(const [obj,offset] of camp.userData.groundAnchors.slice(0,2))
@@ -3854,7 +3839,19 @@ function groundFurniture(){
       .multiply(new t.Quaternion().setFromUnitVectors(new t.Vector3(0,1,0),normal));
     const base=Math.min(...samples.map(([u,v,y])=>y-u*dx-v*dz));
     h.position.set(x,base-camp.position.y-.7,z);
-    solid(x,z,f.x,f.z,a,f.y);
+    if(h.name==="CampTentGroundedHolder" || f.x>200){
+      // Split side walls, back and front cheeks leave a 74 unit entrance.
+      const wall=(u,v,w,d)=>solid(x+c*u+s*v,z-s*u+c*v,w,d,a,138);
+      wall(0,-71,182,31);
+      for(const side of [-1,1]){
+        wall(side*91,0,18,142);
+        wall(side*60,64,46,34);
+      }
+    }else{
+      const shape=solid(x,z,f.x,f.z,a,f.y);
+      mt.troughs.push(shape);
+      shape.trough=h;
+    }
   }
   mt.guideDirty=true;
   if(rest)rest=null;
@@ -3866,9 +3863,9 @@ function startRest(){
     if(mt.guide.closed(p.x,p.z,22) || places.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<43))return;
     places.push({...p,kind,face});
   }
-  for(const offset of [0,-48,48]){
-    add(-143,-76+offset,"water",campPoint(-204,-76+offset));
-    add(-175,78+offset,"hay",campPoint(-236,78+offset));
+  for(const offset of [-22,22]){
+    add(-163,-76+offset,"water",campPoint(-204,-76+offset));
+    add(-196,78+offset,"hay",campPoint(-236,78+offset));
     add(7,offset,"wander");
   }
   for(let v=-184;v<=184;v+=47)for(let u=-173;u<=175;u+=47)
@@ -8077,7 +8074,7 @@ function hitCityCitizen(citizen) {
   return true;
 }
 function Te() {
-  bag=readBag();
+  bag=readBag();forkOwned=false;idleFor=0;
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
@@ -8269,6 +8266,8 @@ const wares = [
   {id:"care", name:"양 치료용품", price:15, effect:"가까운 양 한 마리 체력 +50"},
   {id:"food", name:"비상 식량", price:10, effect:"다비드 체력 +30"},
 ];
+const stock=[...wares,{id:"fork",name:"Y자형 나무 돌팔매",price:30,effect:"기존 돌팔매 교체 · 예상 궤적 표시"}];
+let forkOwned=false;
 const belt = ["sling","staff",...wares.map(item=>item.id)];
 function readBag(source) {
   return Object.fromEntries(wares.map(({id})=>[id,
@@ -8276,9 +8275,15 @@ function readBag(source) {
 }
 let bag = readBag(), marketOpen = false, selectedWare = 0;
 function trade(item) {
+  if(item.id==="fork" && forkOwned)return "이미 교체했습니다.";
   if (ut.money < item.price) return "셰켈이 부족합니다.";
   if (bag[item.id]>=999) return "가방이 가득 찼습니다.";
   ut.money -= item.price;
+  if(item.id==="fork"){
+    forkOwned=true;
+    selectBelt("sling");
+    return "Y자형 나무 돌팔매로 교체했습니다.";
+  }
   bag[item.id]++;
   return "구매했습니다.";
 }
@@ -8322,15 +8327,15 @@ function nearMarket() {
   return depth>=48 && depth<=95 && Math.abs(side)<=70;
 }
 function showMarket(index,message="") {
-  selectedWare=(index+wares.length)%wares.length;
+  selectedWare=(index+stock.length)%stock.length;
   e("#marketMoney").textContent=ut.money+" "+marketText("셰켈");
   e("#marketMessage").textContent=marketText(message);
-  wares.forEach(({id,name,price,effect},j)=>{
+  stock.forEach(({id,name,price,effect},j)=>{
     const row=e("#buy-"+id);
     row.setAttribute("aria-pressed",String(j===selectedWare));
-    row.querySelector("strong").textContent=marketText(name)+" ×"+bag[id];
+    row.querySelector("strong").textContent=marketText(name)+(id==="fork"?"":" ×"+bag[id]);
     row.querySelector("small").textContent=marketText(effect);
-    row.querySelector("b").textContent=price+" "+marketText("셰켈");
+    row.querySelector("b").textContent=id==="fork"&&forkOwned?marketText("교체 완료"):price+" "+marketText("셰켈");
     if (j===selectedWare) row.focus({preventScroll:true});
   });
 }
@@ -8355,7 +8360,7 @@ function closeMarket() {
 }
 function buySelected() {
   if (!marketOpen||!nearMarket()) return;
-  showMarket(selectedWare,trade(wares[selectedWare]));
+  showMarket(selectedWare,trade(stock[selectedWare]));
   Re();
   $e();
 }
@@ -8379,7 +8384,7 @@ function beltKey(event) {
     } else if (key==="Enter"||key==="Space") {
       const button=document.activeElement;
       if (button===e("#marketBack")) closeMarket();
-      else if (button?.id?.startsWith("buy-") && button!==e("#buy-"+wares[selectedWare].id)) button.click();
+      else if (button?.id?.startsWith("buy-") && button!==e("#buy-"+stock[selectedWare].id)) button.click();
       else buySelected();
     }
     return true;
@@ -8414,6 +8419,7 @@ function setupMarket() {
   e("#sheepPrompt").onclick=interact;
   e("#marketBack").onclick=closeMarket;
   e("#confirmPurchase").onclick=buySelected;
+  e("#buy-fork").onclick=()=>showMarket(stock.length-1);
   for(const [j,item] of wares.entries()) {
     e("#buy-"+item.id).onclick=()=>showMarket(j);
     e("#pack-"+item.id).onclick=()=>{
@@ -8426,11 +8432,11 @@ function setupMarket() {
 }
 setupMarket();
 function Re() {
-  const signature=[L,bag.water,bag.care,bag.food].join("/");
+  const signature=[L,forkOwned,bag.water,bag.care,bag.food].join("/");
   if (signature===Re.last) return;
   Re.last=signature;
   const item=wares.find(w=>w.id===L);
-  const label=marketText(item?.name || (L==="sling"?"회전식 돌팔매":"지팡이"));
+  const label=marketText(item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):"몽둥이"));
   e("#beltName").textContent=label+(item?" ×"+bag[L]:"");
   for(const {id,name} of wares) {
     const pack=e("#pack-"+id);
@@ -8438,26 +8444,26 @@ function Re() {
     pack.setAttribute("aria-label",marketText(name)+" ×"+bag[id]);
     pack.disabled=!bag[id];
   }
+  e("#slingPreview").src=forkOwned?"assets/ui/weapon-fork.svg":"assets/ui/weapon-sling.svg";
   const t = e("#weaponIcon");
   if (t) t.style.backgroundImage=item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
   t &&
-    (t.classList.toggle("sling", "sling" === L),
+    (t.classList.toggle("fork",forkOwned && L==="sling"),t.classList.toggle("sling", "sling" === L),
     t.classList.toggle("staff", "staff" === L),
     t.setAttribute("aria-label",label));
   const mobileAttack = e("#mobileAttackBtn");
   const mobileWeaponButton = e("#mobileWeaponBtn");
   const mobileWeaponIcon = e("#mobileWeaponIcon");
   if (mobileAttack) {
-    // Mobile has two dedicated action buttons. The large edge button always
-    // remains the sling, regardless of the weapon last used on desktop/HUD.
+    mobileAttack.classList.toggle("fork",forkOwned);
     mobileAttack.classList.add("sling");
     mobileAttack.classList.remove("staff");
-    mobileAttack.setAttribute("aria-label", "돌팔매 던지기");
+    mobileAttack.setAttribute("aria-label",marketText(forkOwned?"Y자형 나무 돌팔매":"돌팔매 던지기"));
   }
   if (mobileWeaponIcon) {
     mobileWeaponIcon.classList.remove("sling");
     mobileWeaponIcon.classList.add("staff");
-    mobileWeaponButton?.setAttribute("aria-label", "지팡이 사용");
+    mobileWeaponButton?.setAttribute("aria-label",marketText("몽둥이 사용"));
   }
 }
 function triggerCombatFeedback(kind) {
@@ -9545,102 +9551,104 @@ document.addEventListener(
             (k = 0.55), (o.userData.staffSwing = 0.36);
             const n = e("#weaponIcon");
             n?.classList.remove("swing"), n?.classList.add("swing");
-            let s = !1;
-            const a = new t.Vector3(
-              Math.sin(o.rotation.y),
-              0,
-              Math.cos(o.rotation.y),
-            );
-            for (const t of mt.enemies) {
-              if (t.userData.hp <= 0) continue;
-              const e = t.position.clone().sub(o.position);
-              e.y = 0;
-              const n = e.length();
-              n < 155 &&
-                n > 0 &&
-                e.normalize().dot(a) > -0.18 &&
-                ((t.userData.hp -= 38),
-                t.position.addScaledVector(a, 48),
-                (s = !0),
-                triggerCombatFeedback("hit"),
-                t.userData.hp <= 0 && Ue(t));
-            }
-            const guard = mt.southGateGuard;
-            if (guard) {
-              const offset = guard.position.clone().sub(o.position);
-              offset.y = 0;
-              const guardDistance = offset.length();
-              guardDistance < 155 &&
-                guardDistance > 0 &&
-                offset.normalize().dot(a) > -0.18 &&
-                (hitSouthGateGuard(), (s = !0), triggerCombatFeedback("hit"));
-            }
-            for (const citizen of mt.cityCitizens) {
-              if (!citizen.userData.entryActive || !citizen.visible) continue;
-              const offset = citizen.position.clone().sub(o.position);
-              offset.y = 0;
-              const citizenDistance = offset.length();
-              if (
-                citizenDistance < 145 &&
-                citizenDistance > 0 &&
-                offset.normalize().dot(a) > -0.05
-              ) {
-                hitCityCitizen(citizen);
-                s = true;
-                triggerCombatFeedback("hit");
-                break;
+            o.userData.strike=()=>{
+              let s = !1;
+              const a = new t.Vector3(
+                Math.sin(o.rotation.y),
+                0,
+                Math.cos(o.rotation.y),
+              );
+              for (const t of mt.enemies) {
+                if (t.userData.hp <= 0) continue;
+                const e = t.position.clone().sub(o.position);
+                e.y = 0;
+                const n = e.length();
+                n < 155 &&
+                  n > 0 &&
+                  e.normalize().dot(a) > -0.18 &&
+                  ((t.userData.hp -= 38),
+                  t.position.addScaledVector(a, 48),
+                  (s = !0),
+                  triggerCombatFeedback("hit"),
+                  t.userData.hp <= 0 && Ue(t));
               }
-            }
-            const hitEnemy = s;
-            o.userData.urgedSheep = !1;
-            // The staff has two deliberately separate contexts: close defence
-            // when an enemy is in reach, otherwise quiet flock guidance.
-            for (const e of hitEnemy ? [] : mt.sheep) {
-              const n = e.position.clone().sub(o.position);
-              n.y = 0;
-              const i = n.length();
-              i < 155 &&
-                i > 0 &&
-                n.normalize().dot(a) > 0.05 &&
-                ((e.userData.urgeUntil = performance.now() + 5500),
-                (e.userData.recallUntil = performance.now() + 5500),
-                e.userData.target.set(
-                  o.position.x + 230 * a.x,
-                  0,
-                  o.position.z + 230 * a.z,
-                ),
-                (e.userData.stuckTime = 0),
-                (o.userData.urgedSheep = !0),
-                (s = !0));
-            }
-            (function (t) {
-              t && kt("staff"),
-                (function (t = 0.12, e = 0.04, o = 900) {
-                  if (!y) return;
-                  if ((Rt(), !m || !M)) return;
-                  const n = Math.max(1, Math.floor(m.sampleRate * t)),
-                    s = m.createBuffer(1, n, m.sampleRate),
-                    a = s.getChannelData(0);
-                  for (let t = 0; t < n; t++)
-                    a[t] = (2 * Math.random() - 1) * (1 - t / n);
-                  const i = m.createBufferSource(),
-                    r = m.createBiquadFilter(),
-                    c = m.createGain();
-                  (i.buffer = s),
-                    (r.type = "lowpass"),
-                    (r.frequency.value = o),
-                    (c.gain.value = e),
-                    i.connect(r).connect(c).connect(M),
-                    i.start();
-                })(0.12, t ? 0.07 : 0.035, t ? 700 : 1100);
-            })(s),
-              o.userData.urgedSheep
-                ? eo("지팡이로 양들을 재촉했습니다.")
-                : s && eo("지팡이로 상대를 밀쳐냈습니다.");
+              const guard = mt.southGateGuard;
+              if (guard) {
+                const offset = guard.position.clone().sub(o.position);
+                offset.y = 0;
+                const guardDistance = offset.length();
+                guardDistance < 155 &&
+                  guardDistance > 0 &&
+                  offset.normalize().dot(a) > -0.18 &&
+                  (hitSouthGateGuard(), (s = !0), triggerCombatFeedback("hit"));
+              }
+              for (const citizen of mt.cityCitizens) {
+                if (!citizen.userData.entryActive || !citizen.visible) continue;
+                const offset = citizen.position.clone().sub(o.position);
+                offset.y = 0;
+                const citizenDistance = offset.length();
+                if (
+                  citizenDistance < 145 &&
+                  citizenDistance > 0 &&
+                  offset.normalize().dot(a) > -0.05
+                ) {
+                  hitCityCitizen(citizen);
+                  s = true;
+                  triggerCombatFeedback("hit");
+                  break;
+                }
+              }
+              const hitEnemy = s;
+              o.userData.urgedSheep = !1;
+              // The rod has two deliberately separate contexts: close defence
+              // when an enemy is in reach, otherwise quiet flock guidance.
+              for (const e of hitEnemy ? [] : mt.sheep) {
+                const n = e.position.clone().sub(o.position);
+                n.y = 0;
+                const i = n.length();
+                i < 155 &&
+                  i > 0 &&
+                  n.normalize().dot(a) > 0.05 &&
+                  ((e.userData.urgeUntil = performance.now() + 5500),
+                  (e.userData.recallUntil = performance.now() + 5500),
+                  e.userData.target.set(
+                    o.position.x + 230 * a.x,
+                    0,
+                    o.position.z + 230 * a.z,
+                  ),
+                  (e.userData.stuckTime = 0),
+                  (o.userData.urgedSheep = !0),
+                  (s = !0));
+              }
+              (function (t) {
+                t && kt("staff"),
+                  (function (t = 0.12, e = 0.04, o = 900) {
+                    if (!y) return;
+                    if ((Rt(), !m || !M)) return;
+                    const n = Math.max(1, Math.floor(m.sampleRate * t)),
+                      s = m.createBuffer(1, n, m.sampleRate),
+                      a = s.getChannelData(0);
+                    for (let t = 0; t < n; t++)
+                      a[t] = (2 * Math.random() - 1) * (1 - t / n);
+                    const i = m.createBufferSource(),
+                      r = m.createBiquadFilter(),
+                      c = m.createGain();
+                    (i.buffer = s),
+                      (r.type = "lowpass"),
+                      (r.frequency.value = o),
+                      (c.gain.value = e),
+                      i.connect(r).connect(c).connect(M),
+                      i.start();
+                  })(0.12, t ? 0.07 : 0.035, t ? 700 : 1100);
+              })(s),
+                o.userData.urgedSheep
+                  ? eo("몽둥이로 양들을 재촉했습니다.")
+                  : s && eo("몽둥이로 상대를 밀쳐냈습니다.");
+            };
           })()
         : 0 === o.button &&
           G &&
-          ut.stones > 0 &&
+          (ut.stones>0 || (selectBelt("staff"),eo("돌이 없어 몽둥이로 자동 전환했습니다."),false)) &&
           ((P = !0), (T = 0), (e("#charge").style.display = "block")));
   }),
   document.addEventListener("mouseup", (o) => {
@@ -9650,17 +9658,9 @@ document.addEventListener(
       (e("#crosshair").style.display = "none"),
       (e("#charge").style.display = "none")),
       0 === o.button &&
-        P &&
-        ((mt.aimRig &&
-          ((mt.aimRig.userData.slingReleaseStartedAt = performance.now()),
-          (mt.aimRig.userData.slingReleaseCharge = T))),
-        (function () {
-          if (ut.stones <= 0)
-            return (
-              (L = "staff"),
-              Re(),
-              void eo("돌이 없어 지팡이로 자동 전환했습니다.")
-            );
+        S && !b && P &&
+        ((function () {
+          if(ut.stones<=0)return;
           ut.stones--,
             at.active && (at.shotsLeft = Math.max(0, at.shotsLeft - 1));
           const e = new t.Vector3();
@@ -9669,7 +9669,7 @@ document.addEventListener(
           r.getWorldDirection(o).normalize();
           const specialTarget = findSpecialSlingAnimalTarget();
           if (
-            canTriggerSpecialSlingAttack() &&
+            !forkOwned && canTriggerSpecialSlingAttack() &&
             ut.slingCharge>=fullCharge &&
             startSpecialSlingAttack(specialTarget, T, o)
           ) {
@@ -9677,10 +9677,12 @@ document.addEventListener(
             $e();
             return;
           }
-          if(!at.active && !playerInCity(0) && ut.slingCharge<fullCharge){
+          const powerShot=forkOwned && !at.active && !playerInCity(0) && ut.slingCharge===fullCharge;
+          if(powerShot)ut.slingCharge=0;
+          else if(!at.active && !playerInCity(0) && ut.slingCharge<fullCharge){
             if(++ut.slingCharge===fullCharge)eo("필살기 준비 완료");
           }
-          const n = (0.024 + 0.035 * T) * (1 - 0.008 * ut.skill);
+          const n = forkOwned?0:(0.024 + 0.035 * T) * (1 - 0.008 * ut.skill);
           (o.x += (Math.random() - 0.5) * n),
             (o.y += (Math.random() - 0.5) * n),
             (o.z += (Math.random() - 0.5) * n),
@@ -9689,12 +9691,15 @@ document.addEventListener(
             new t.DodecahedronGeometry("큰 돌" === ut.quality ? 5 : 3.5, 0),
             ge(4998203),
           );
-          s.position.copy(e).addScaledVector(o, 20),
+          const launch=forkOwned?forkShot(T):null;
+          if(powerShot)s.material=new t.MeshBasicMaterial({color:0x89ecff});
+          s.position.copy(launch?.origin||e.clone().addScaledVector(o,20)),
             (s.castShadow = !0),
             (s.userData = {
-              velocity: o.multiplyScalar(340 + 360 * T),
+              velocity: launch?.velocity||o.multiplyScalar(340 + 360 * T),
+              fork:forkOwned,
               life: 4,
-              damage: ("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
+              damage: powerShot?250:("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
               previous: s.position.clone(),
             });
           const a = new t.BufferGeometry(),
@@ -9707,7 +9712,7 @@ document.addEventListener(
           const l = new t.Line(
             a,
             new t.LineBasicMaterial({
-              color: 16110218,
+              color: powerShot?0x64dfff:16110218,
               transparent: !0,
               opacity: 0.72,
               depthWrite: !1,
@@ -9985,9 +9990,7 @@ function setupMobileControls() {
     event.preventDefault();
     event.stopPropagation();
     if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
-    // This is a dedicated staff action, not a weapon-switch menu. One touch
-    // equips the staff and immediately performs the existing attack/guidance
-    // action according to what is in front of David.
+    // The legacy save id "staff" now selects the rod worn on the left.
     L = "staff";
     Re();
     document.dispatchEvent(
@@ -10067,6 +10070,13 @@ function setupMobileControls() {
     if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
+    I=-.055;
+    let prevX=event.clientX,prevY=event.clientY;
+    attackButton.onpointermove=ev=>{
+      if(ev.pointerId!==attackPointerId)return;
+      B-=(ev.clientX-prevX)*E;I=t.MathUtils.clamp(I-(ev.clientY-prevY)*E*.68,-1.3,1.1);
+      prevX=ev.clientX;prevY=ev.clientY;
+    };
     attackButton.setPointerCapture?.(event.pointerId);
     attackButton.classList.add("pressed");
     L = "sling";
@@ -10443,6 +10453,71 @@ function updateAdaptiveRendering(now) {
 function Ye(e, o, n) {
   return new t.Color(e).lerp(new t.Color(o), n);
 }
+function landingSpray(hero,landed,dt){
+  for(const c of mt.troughs||[]){
+    const d=c.trough.userData,p=d.spray;
+    if(!p)continue;
+    if(landed&&colliderBlocksHorizontal(c,hero.position.x,hero.position.z,-5)){
+      d.impact=c.trough.worldToLocal(hero.position.clone());d.impact.y=d.footprint.y-2;
+      d.since=0;p.visible=true;
+    }
+    if(!p.visible)continue;
+    d.since+=dt;const f=d.since/.58;
+    if(f>1){p.visible=false;continue;}
+    const obj=new t.Object3D();
+    p.material.opacity=.9*(1-f*f);
+    for(let k=0;k<p.count;k++){
+      const a=k*2.4,r=f*(14+k%7*3);
+      obj.position.copy(d.impact).add(new t.Vector3(Math.cos(a)*r,(46+k%6*8)*f-105*f*f,Math.sin(a)*r));
+      obj.rotation.set(f*7,a+f*6,a);
+      obj.scale.setScalar(.7+k%3*.21);
+      obj.updateMatrix();p.setMatrixAt(k,obj.matrix);
+    }
+    p.instanceMatrix.needsUpdate=true;
+  }
+}
+function forkShot(charge){
+  const origin=r.localToWorld(new t.Vector3(-3.5,-2.9,-30));
+  const speed=390+355*charge;
+  const aim=r.getWorldDirection(new t.Vector3()).multiplyScalar(245).add(r.position).sub(origin);
+  // Zero the sights along the camera ray. Use measured draw speed and
+  // compensate for gravity even when aiming above or below the horizon.
+  const velocity=aim.clone();
+  for(let step=0;step<4;step++){
+    const time=velocity.length()/speed;
+    velocity.copy(aim);velocity.y+=60*time*time;
+  }
+  velocity.normalize().multiplyScalar(speed);
+  return {origin,velocity};
+}
+function arcBlocked(from,p){
+  if(p.y<=te(p.x,p.z))return true;
+  if(collisionRevision!==indexedCollisionRevision)rebuildCollisionIndex();
+  const cell=collisionGrid.get(collisionCellKey(Math.floor(p.x/COLLISION_CELL_SIZE),Math.floor(p.z/COLLISION_CELL_SIZE)));
+  for(const objects of [cell,globalCollisionObjects])for(const c of objects||[])
+    if(southernJerusalemUpgrade.projectileColliders.has(c.type)&&colliderBlocksPoint(c,p,3))return true;
+  if(at.active&&mt.practiceTarget&&p.distanceTo(mt.practiceTarget.position.clone().add(new t.Vector3(0,108,0)))<mt.practiceTarget.userData.hitRadius)return true;
+  for(const actor of mt.enemies)if(actor.userData.hp>0&&projectileTouchesActor(from,p,actor))return true;
+  const touches=(a,h)=>a&&Math.hypot(p.x-a.position.x,p.z-a.position.z,p.y-a.position.y-a.userData.bodyHeight*h)<a.userData.hitRadius;
+  return touches(mt.southGateGuard,.55)||mt.cityCitizens.some(a=>a.userData.entryActive&&a.visible&&touches(a,.52));
+}
+let idleFor=0;
+for(const key of ["keydown","pointerdown","wheel","pointermove","blur","touchstart","mousemove"])
+  window.addEventListener(key,ev=>{
+    if(key==="mousemove"&&!ev.movementX&&!ev.movementY)return;
+    idleFor=0;
+  },{passive:true,capture:true});
+function poseEquipment(hero,dt,moving,running){
+  const d=hero.userData;
+  const disabled=!!(G||mount||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const safe=!!d.gearPose&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
+    !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
+  idleFor=safe?idleFor+dt:0;
+  d.musicTime=idleFor>12?idleFor-12:0;
+  d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
+    idle:idleFor,ctx:m,out:M,disabled});
+}
+
 function _e(o, n) {
   windTime.value=n;
   const frameNow = n * 1000;
@@ -10627,7 +10702,7 @@ function _e(o, n) {
           (t.userData.flame.visible = !mt.updateAtmosphere),
           (t.userData.flame.material.opacity = o * (0.84 + 0.12 * e)),
           (t.userData.flame.scale.y = 0.92 + 0.18 * e),
-          (t.visible = o > 0.02);
+          (t.visible = o > 0.02 && t.parent.visible && !G);
       }
       if (mt.templeNightLight) {
         const playerPosition = mt.player?.position;
@@ -10810,45 +10885,12 @@ function _e(o, n) {
     (function (e) {
       const o = mt.player;
       if (!o) return;
-      if (((k = Math.max(0, k - e)), o.userData.staff))
-        if (o.userData.staffSwing > 0) {
-          o.userData.staffSwing = Math.max(0, o.userData.staffSwing - e);
-          const swingProgress = 1 - o.userData.staffSwing / 0.36;
-          const swingAmount = Math.sin(swingProgress * Math.PI);
-          const staff = o.userData.staff;
-          if (staff.userData.baseQuaternion) {
-            staff.quaternion
-              .copy(staff.userData.baseQuaternion)
-              .multiply(
-                new t.Quaternion().setFromEuler(
-                  new t.Euler(
-                    0.35 * swingAmount,
-                    0,
-                    1.45 * swingAmount,
-                    "XYZ",
-                  ),
-                ),
-              );
-          } else {
-            (staff.rotation.z = 1.45 * swingAmount - 0.45),
-              (staff.rotation.x = 0.35 * swingAmount);
-          }
-        } else {
-          const staff = o.userData.staff;
-          if (staff.userData.baseQuaternion) {
-            staff.quaternion.slerp(
-              staff.userData.baseQuaternion,
-              Math.min(1, 12 * e),
-            );
-          } else {
-            (staff.rotation.z = t.MathUtils.lerp(
-              staff.rotation.z,
-              -0.025,
-              Math.min(1, 10 * e),
-            )),
-              (staff.rotation.x *= Math.max(0, 1 - 10 * e));
-          }
-        }
+      k=Math.max(0,k-e);
+      o.userData.staffSwing=Math.max(0,o.userData.staffSwing-e);
+      if(o.userData.strike && o.userData.staffSwing<=.15){
+        if(L==="staff"&&!specialSlingAttack.active)o.userData.strike();
+        o.userData.strike=null;
+      }
       if (IS_MOBILE_DEVICE) {
         // Direction is applied immediately; only speed receives a short ramp.
         // The old angular cap made the vector lag behind the visible knob and
@@ -11006,7 +11048,9 @@ function _e(o, n) {
       }
       o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
+      const inAir=!o.userData.grounded;
       updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
+      landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
@@ -11015,10 +11059,11 @@ function _e(o, n) {
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
+      poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
         A = 3;
-        const mobileAimPitch = G ? -0.56 : -Math.PI / 4;
+        const mobileAimPitch = G ? I : -Math.PI / 4;
         I = t.MathUtils.lerp(I, mobileAimPitch, Math.min(1, 5.2 * e));
         if (hasMovementInput) {
           const cameraTurn =
@@ -11073,9 +11118,9 @@ function _e(o, n) {
         M = Math.sin(I),
         y = new t.Vector3(Math.sin(B) * w, M, Math.cos(B) * w).normalize(),
         x = new t.Vector3(o.position.x, o.position.y + 20, o.position.z),
-        g = G && !IS_MOBILE_DEVICE ? i.clone().multiplyScalar(20) : new t.Vector3();
+        g = new t.Vector3();
       x.add(g);
-      const mobileFollowView = IS_MOBILE_DEVICE,
+      const mobileFollowView = IS_MOBILE_DEVICE && !G,
         v = !mobileFollowView && !G && F[A].firstPerson,
         z = new t.Vector3(
           o.position.x,
@@ -11089,7 +11134,8 @@ function _e(o, n) {
       }
       o.userData.cameraFloor=z.y;
       let D;
-      if (mobileFollowView) {
+      if(G) D=z.clone().addScaledVector(y,1.5);
+      else if (mobileFollowView) {
         const flatForward = new t.Vector3(Math.sin(B), 0, Math.cos(B));
         D = new t.Vector3(
           o.position.x - flatForward.x * R,
@@ -11102,6 +11148,14 @@ function _e(o, n) {
         D = z.clone().addScaledVector(y, -R);
         D.y += G ? 8 : 3 === A ? 34 : 24;
       }
+      const tent=mt.openTent;
+      if(tent?.visible&&tent.parent===mt.goalSite&&mt.goalSite.visible&&!G&&!specialSlingAttack.active&&o.position.distanceToSquared(mt.goalSite.position)<430**2){
+        const loc=tent.worldToLocal(o.position.clone());
+        if(Math.abs(loc.x)<82&&Math.abs(loc.z)<68&&loc.y<102){
+          D.copy(z).addScaledVector(y,6);
+          o.userData.inTent=true;
+        }else o.userData.inTent=false;
+      }else o.userData.inTent=false;
       if (!v && !specialSlingAttack.active) shortenCameraBoom(z,D);
       D.y=Math.max(D.y,te(D.x,D.z)+18),
         [o.position.x, o.position.y, o.position.z, D.x, D.y, D.z].every(
@@ -11113,15 +11167,26 @@ function _e(o, n) {
           D.set(o.position.x, o.position.y + V, o.position.z + R)),
         // Desktop orbit shares this frame's heading with WASD. Keep the
         // spring for zoom/FOV and mobile follow, never for pointer yaw.
-        mobileFollowView ? r.position.lerp(D,f) : r.position.copy(D);
+        mobileFollowView && !o.userData.inTent ? r.position.lerp(D,f) : r.position.copy(D);
       if (mobileFollowView && !specialSlingAttack.active) shortenCameraBoom(z,r.position);
-      const b = mobileFollowView
+      const b = mobileFollowView && !o.userData.inTent
         ? new t.Vector3(
             o.position.x + Math.sin(B) * (mobileFocusedAim ? 330 : 150),
             o.position.y + (mobileFocusedAim ? 26 : 17),
             o.position.z + Math.cos(B) * (mobileFocusedAim ? 330 : 150),
           )
         : z.clone().addScaledVector(y, 520);
+      // Only change the presentation camera. Mouse yaw, pitch and the
+      // selected camera mode are preserved and return on the first input.
+      if(o.userData.musicTime&&!o.userData.inTent){
+        const yaw=o.rotation.y+.45+.2*Math.sin(o.userData.musicTime*.26);
+        const focus=o.position.clone().add(new t.Vector3(0,3,0));
+        const eye=focus.clone().add(new t.Vector3(78*Math.sin(yaw),17,78*Math.cos(yaw)));
+        shortenCameraBoom(focus,eye);
+        if(eye.distanceTo(focus)>45){
+          r.position.copy(eye);b.copy(focus);
+        }
+      }
       if (
         (r.lookAt(b),
         (() => {
@@ -11135,56 +11200,13 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = mobileFollowView || !(G || (!G && F[A].firstPerson))),
+        (o.visible = !G && !o.userData.inTent && (mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
-        mt.aimRig.visible = G && !mobileFollowView;
-        const t = mt.aimRig.userData.sling;
-        const shoulder = mt.aimRig.userData.rightShoulder;
-        const elbow = mt.aimRig.userData.rightElbow;
-        const spinAxis = mt.aimRig.userData.slingSpinAxis;
-        const spinning = G && P;
-        const phase = performance.now() * 0.014;
-        const releaseStartedAt = mt.aimRig.userData.slingReleaseStartedAt || 0;
-        const releaseAge = performance.now() - releaseStartedAt;
-        const releasing = G && releaseAge >= 0 && releaseAge < 300;
-        const releaseT = releasing
-          ? Math.max(0, Math.min(1, releaseAge / 300))
-          : 0;
-        // Fast forward cast for the first half, then a softer return.  This is
-        // deliberately separate from the backward preparation orbit: the hand
-        // does not continuously circle with the sling.
-        const castEnvelope = releasing
-          ? releaseT < 0.46
-            ? Math.sin((releaseT / 0.46) * Math.PI * 0.5)
-            : Math.cos(((releaseT - 0.46) / 0.54) * Math.PI * 0.5)
-          : 0;
-        if (t) {
-          // Clockwise on-screen motion (left side rising, top moving right)
-          // is the player's backward preparation rotation in this right-hand
-          // first-person view.  The slightly tilted, mostly camera-facing
-          // axis makes the full pouch orbit legible instead of collapsing to
-          // a thin depth-line.  Release remains a separate forward cast.
-          const orbitAngle = spinning
-            ? -phase
-            : releasing
-              ? -castEnvelope * 0.92
-              : 0;
-          if (spinAxis) t.quaternion.setFromAxisAngle(spinAxis, orbitAngle);
-        }
-        if (shoulder) {
-          shoulder.rotation.z = -0.1 - castEnvelope * 0.05;
-          shoulder.rotation.x = -0.05 + castEnvelope * 0.2;
-          shoulder.rotation.y = -0.06 - castEnvelope * 0.07;
-        }
-        if (elbow) {
-          elbow.rotation.z = -0.04 + castEnvelope * 0.06;
-          elbow.rotation.x = castEnvelope * 0.2;
-        }
-        const loadedStone = mt.aimRig.userData.slingStone;
-        if (loadedStone)
-          loadedStone.visible = G && ut.stones > 0 && !(releasing && releaseAge < 175);
-          (mt.aimRig.rotation.z = 0);
+        const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
+        mt.aimRig.visible=G||eyeRod;
+        mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing);
+        mt.arc(r,G&&forkOwned&&ut.stones>0?forkShot(P?T:0):null,arcBlocked);
       }
       updateSpecialSlingAttack(e, performance.now());
     })(o),
@@ -11763,6 +11785,7 @@ function _e(o, n) {
           o.userData.velocity.lerp(homingVelocity, Math.min(1, 18 * e));
         } else {
           o.userData.velocity.y -= 120 * e;
+          if(o.userData.fork)o.position.y+=60*e*e; // exact, frame independent gravity
         }
         if (
           (o.position.addScaledVector(o.userData.velocity, e),
@@ -12143,7 +12166,7 @@ function _e(o, n) {
       if (!o || frameNow < performanceState.nextTargetLockAt) return;
       performanceState.nextTargetLockAt = frameNow + (window.document.body.classList.contains("mobile-device") ? 110 : 66);
       let n = !1;
-      if (G && ut.skill >= 50 && mt.enemies.some((t) => t.userData.hp > 0)) {
+      if (G && !forkOwned && ut.skill >= 50 && mt.enemies.some((t) => t.userData.hp > 0)) {
         const raycaster = performanceState.targetRaycaster;
         raycaster.setFromCamera(performanceState.targetCenter, r),
           (n = raycaster
@@ -12642,6 +12665,7 @@ function buildSaveRecord() {
     state,
     weapon: L,
     supplies: {...bag},
+    slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
     view: { yaw: B, pitch: I },
     missionCycle: $,
@@ -12807,6 +12831,7 @@ function no() {
     ut.thirstFailed = !1;
     ut.flockLost = !1;
     bag = readBag(saved.supplies);
+    forkOwned=saved.slingType==="fork";
     L = belt.includes(saved.weapon) ? saved.weapon : "sling";
     A = IS_MOBILE_DEVICE
       ? 3

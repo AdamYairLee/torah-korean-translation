@@ -1,0 +1,258 @@
+import * as T from "./three.module.js";
+const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
+const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>T.MathUtils.smoothstep(x,0,1);
+function part(parent,shape,color,x=0,y=0,z=0){
+  const obj=new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.7}));
+  obj.position.set(x,y,z);parent.add(obj);return obj;
+}
+function bead(group,color,x,y,z,w,h,d){
+  const a=part(group,new T.SphereGeometry(1,12,8),color,x,y,z);
+  a.scale.set(w,h,d);return a;
+}
+function span(obj,a,b){
+  obj.position.lerpVectors(a,b,.5);
+  obj.scale.y=a.distanceTo(b);
+  obj.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize());
+  return obj;
+}
+function stick(group,col,w,a,b,tip=w){
+  return span(part(group,new T.CylinderGeometry(tip,w,1,10),col),a,b);
+}
+const wood=0x894724,honey=0xc17b38,brass=0xe7bb66,hide=0x582c1d;
+function kinnor(root){
+  // Seven strings, lower sound chest and joined arms (WikiMikdash, כינור).
+  const g=new T.Group();g.name="Kinnor";root.add(g);
+  bead(g,wood,0,0,0,15,8,5);
+  bead(g,honey,0,.7,1,14,7,4.5);
+  bead(g,hide,0,-.6,5.42,2.9,2.5,.23);
+  for(const sign of [-1,1]){
+    const path=new T.CatmullRomCurve3([[10,-1],[12,8],[16,20],[15,29],[12,32]].map(([x,y])=>V(x*sign,y,1)));
+    part(g,new T.TubeGeometry(path,16,1.75,8,false),wood);
+    bead(g,brass,sign*12,32,1,2,2,2);
+  }
+  stick(g,wood,1.5,V(-18,28,1),V(18,28,1));
+  stick(g,hide,.85,V(-9,4,5),V(9,4,5));
+  const strings=[];
+  for(let i=-3;i<=3;i++){
+    strings.push(stick(g,0xffe5af,.22,V(i*2.35,4,5),V(i*3.42,28,2)));
+    stick(g,brass,.6,V(i*3.42,26,2),V(i*3.42,31,2));
+  }
+  g.visible=false;
+  return {g,strings};
+}
+const tune=[0,2,4,5,4,null,3,2,1,3,5,6,5,null,4,2,0,2,4,6,5,4,3,null,1,3,2,1,0,null,null,null];
+function pluck(ctx,bus,index){
+  if(!ctx||!bus||ctx.state==="suspended")return;
+  const freq=[293.665,329.628,349.228,440,493.883,523.251,587.33][index];
+  const now=ctx.currentTime;
+  for(const [harmonic,level,length] of [[1,.142,1.84],[2.002,.05,.91],[3.006,.028,.47],[4.01,.012,.19],[6.03,.008,.081]]){
+    const osc=ctx.createOscillator(),amp=ctx.createGain();
+    osc.frequency.value=freq*harmonic;
+    amp.gain.setValueAtTime(0,now);
+    amp.gain.linearRampToValueAtTime(level,now+.005);
+    amp.gain.exponentialRampToValueAtTime(.00003,now+length);
+    osc.connect(amp).connect(bus);osc.start(now);osc.stop(now+length+.01);
+  }
+}
+export function equipDavid(root,rig,posed,staff,club){
+  const {g,strings}=kinnor(root);
+  const local=obj=>root.worldToLocal(obj.getWorldPosition(V()));
+  const palms={};
+  for(const side of ["L","R"]){
+    const hand=rig[side+"_Hand"];
+    if(!hand)continue;
+    // Centroids of the actual palm vertices weighted to each wrist.
+    const palm=new T.Object3D();hand.add(palm);palm.name=side+"_Palm";
+    palm.position.copy(side==="L"?V(-.00021,.05403,-.00243):V(.01103,.06191,-.0006));
+    palms[side]=palm;
+  }
+  function aim(joint,end,direction){
+    const q=joint.quaternion;
+    posed.push([joint,q.clone()]);
+    const inv=joint.parent.getWorldQuaternion(new T.Quaternion()).invert();
+    const current=end.getWorldPosition(V()).sub(joint.getWorldPosition(V())).applyQuaternion(inv).normalize();
+    const target=direction.clone().applyQuaternion(root.getWorldQuaternion(new T.Quaternion())).applyQuaternion(inv).normalize();
+    q.premultiply(new T.Quaternion().setFromUnitVectors(current,target));
+  }
+  // Two link IK. Use a lateral elbow pole so neither arm folds through the chest.
+  function reach(side,target,forward){
+    const a=rig[side+"_Upperarm"],b=rig[side+"_Forearm"],c=rig[side+"_Hand"],p=palms[side];
+    if(!a||!b||!c||!p)return target;
+    const base=local(a),u=local(b).distanceTo(base),v=local(c).distanceTo(local(b));
+    const hand=forward.normalize().multiplyScalar(local(c).distanceTo(local(p)));
+    const axis=target.clone().sub(hand).sub(base);
+    const d=T.MathUtils.clamp(axis.length(),Math.abs(u-v)+.01,u+v-.01);
+    axis.normalize();
+    const pole=V(side==="L"?1:-1,-1,-.68);
+    pole.addScaledVector(axis,-axis.dot(pole)).normalize();
+    const along=(u*u-v*v+d*d)/(2*d);
+    const elbow=pole.multiplyScalar(Math.sqrt(Math.max(0,u*u-along*along))).addScaledVector(axis,along);
+    aim(a,b,elbow);aim(b,c,axis.multiplyScalar(d).sub(elbow));aim(c,p,hand);
+    return local(p);
+  }
+  let last=-1,bus,equipTime=0;
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled}){
+    const music=idle>12&&!disabled;
+    g.visible=music;
+    if(!music&&bus){bus.gain.setTargetAtTime(0,ctx.currentTime,.022);bus=null;}
+    if(!music)last=-1;
+    if(disabled){equipTime=0;staff.visible=false;club.visible=true;club.position.set(25,4,-9);club.rotation.set(0,0,0);return;}
+    const lift=smooth((idle-12)/.72);
+    const beat=(idle-12-.82)/.355,j=Math.floor(beat),note=tune[j%tune.length];
+    const hit=beat-j;
+    if(music){
+      g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+16*lift,9+15*lift);
+      g.rotation.set(-.16,.45-.71*lift,.38-.46*lift);
+      if(j>=0&&j!==last){
+        last=j;
+        if(note!=null && ctx && out){
+          if(!bus){bus=ctx.createGain();bus.connect(out);}
+          pluck(ctx,bus,note);
+        }
+      }
+      strings.forEach((s,i)=>s.material.emissive.setHex(i===note&&hit<.39?0xa95210:0));
+      const next=tune[(j+1)%tune.length]??2;
+      const pos=T.MathUtils.lerp(note??2,next,smooth((hit-.26)/.74));
+      reach("R",root.worldToLocal(g.localToWorld(V((pos-3)*2.86,13+2*Math.sin(beat),3.8+3*Math.sin(Math.PI*hit)))),V(.65,-.38,.8));
+      reach("L",root.worldToLocal(g.localToWorld(V(12,6,1))),V(-.22,-.5,1));
+    }
+    staff.visible=!music;
+    if(!music){
+      const stride=moving?Math.sin(phase):0;
+      const palm=reach("R",V(-33,31+Math.abs(stride)*4,25+stride*7),V(.05,-.2,1));
+      staff.rotation.set((running ? .29 : .09)+.14*stride,0,.045);
+      // Offset the curved shaft itself, not its overall bounding-box centre.
+      const offset=V(-.6,palm.y+58-(moving?6:0),3.6).applyQuaternion(staff.quaternion);
+      staff.position.copy(palm).sub(offset);
+    }
+    if(music)equipTime=0;
+    const equipped=rod&&!music;
+    equipTime=T.MathUtils.clamp(equipTime+(equipped?(swing>0?dt*2.8:dt):-dt),0,.32);
+    const draw=smooth(equipTime/.32);
+    const a=1-swing/.36,wind=Math.sin(Math.PI*clamp(a/.36)),strike=Math.sin(Math.PI*clamp((a-.25)/.75));
+    const grip=V(25,18,-8).lerp(V(34-27*strike,33+16*wind-10*strike,25+15*strike-12*wind),draw);
+    const hold=!music&&draw>0?reach("L",grip,V(-.17,-.24,1)):grip;
+    club.rotation.set(draw*(.53-1.1*wind+1.38*strike),0,Math.PI*(1-draw)+draw*(.78*strike-.31*wind));
+    club.position.copy(hold).add(V(0,14,0).applyQuaternion(club.quaternion));
+  };
+}
+
+// Camera-space hands. Distances are in world units. Both bands share one
+// moving pouch, while the left wrist stays locked to the fork handle.
+function handRig(group,sign){
+  const g=new T.Group();group.add(g);
+  const skin=0xc98757;
+  bead(g,skin,0,0,0,1.62,2.05,1.72);
+  for(let i=0;i<4;i++)bead(g,0xe4a175,-sign*.62,1.14-i*.76,-1.12,1.36,.48,.83);
+  const thumb=bead(g,0xd89762,-sign*1.15,.78,.44,.85,1.6,.87);
+  thumb.rotation.z=.68*sign;
+  const wrist=stick(group,skin,2.24,V(),up,1.42);
+  const cuff=stick(group,hide,2,V(),up,1.84);
+  const trim=stick(group,honey,2.07,V(),up);
+  const sleeve=stick(group,0xe6d7b5,3,V(),up,2.57);
+  return (at,edge)=>{
+    g.position.copy(at);
+    const from=V(sign*edge*.7,-11,-14),to=at.clone().add(V(.1*sign,-.6,.3));
+    const along=t=>from.clone().lerp(to,t);
+    span(wrist,from,to);span(cuff,along(.69),along(.84));
+    span(trim,along(.72),along(.745));span(sleeve,from,along(.35));
+  };
+}
+export function viewHands(root,grip,spin,stone){
+  const old=new T.Group(),fork=new T.Group();
+  root.add(old,fork);old.add(grip);
+  const right=handRig(old,1),brace=handRig(fork,-1),pull=handRig(fork,1);
+  const frame=new T.Group();fork.add(frame);
+  stick(frame,wood,1.02,V(0,-10,0),V(0,-3.8,0),.9);
+  stick(frame,hide,1.09,V(0,-9.5,0),V(0,-5,0));
+  const ends=[];
+  for(const side of [-1,1]){
+    const joint=V(side*3.45,-2.8,0),end=V(side*4,0,0);
+    stick(frame,wood,1.09,V(0,-4.3,0),joint,.8);
+    stick(frame,honey,.86,joint,V(side*4,.86,0),.69);
+    for(let j=-1;j<=1;j++)stick(frame,hide,.83,V(side*4,j*.3-.11,0),V(side*4,j*.3+.11,0));
+    ends.push([end,stick(fork,0xe2b368,.179,V(),up)]);
+  }
+  const pouch=bead(fork,hide,0,0,0,1.55,.84,.55);
+  fork.name="Fork";pouch.name="Sling pouch";
+  for(const [,band] of ends)band.name="Band";
+  const shot=bead(fork,0x898681,0,0,0,.85,.82,.81);
+  const rod=new T.Group(),head=new T.Group();root.add(rod);rod.add(head);
+  const holdRod=handRig(rod,-1);
+  stick(head,wood,1,V(0,-3,0),V(0,12,0),1.8);
+  bead(head,honey,0,12,0,1.78,1.9,1.78);
+  const axis=V(-.84,0,.54).normalize();
+  let phase=0,release=1,draw=0,wasPulling=false,castFrom=0,castTo=0;
+  return (dt,cam,isFork,charging,power,loaded,eyeRod,swing)=>{
+    const half=30*Math.tan(cam.fov*Math.PI/360),edge=Math.min(18,half*cam.aspect*.87);
+    rod.visible=eyeRod;old.visible=!isFork&&!eyeRod;fork.visible=isFork&&!eyeRod;
+    if(eyeRod){
+      const a=1-swing/.36,h=Math.sin(Math.PI*clamp((a-.24)/.76));
+      head.position.set(-edge*.64+7*h,-6,-25-9*h);
+      head.rotation.set(-.23-1.48*h,0,-.24-.6*h);
+      holdRod(head.position,edge);
+      return;
+    }
+    if(wasPulling&&!charging){
+      release=0;castFrom=phase;castTo=Math.PI+2*Math.PI*Math.ceil((phase-Math.PI)/6.283185307179586);
+    }
+    release+=dt;wasPulling=charging;
+    if(isFork){
+      draw=charging ? .12+.88*power : release<.12?draw*(1-smooth(release/.09)):0;
+      frame.position.set(-3.5,-2.9,-30);
+      brace(V(-3.92,-9.16,-30),edge);
+      const mid=V(-3.5-.19*draw,-2.9-.16*draw,-29+11*draw);
+      for(const [tip,band] of ends)span(band,tip.clone().add(frame.position),mid);
+      pouch.position.copy(mid);shot.position.copy(mid);shot.position.z-=.62;
+      shot.visible=loaded&&(charging||release>.3);
+      const recoil=charging?0:Math.sin(Math.PI*clamp(release/.32));
+      pull(mid.clone().add(V(1.77+recoil*5,-.82-2*recoil,1.1+recoil*2)),edge);
+    }else{
+      if(charging)phase=(phase+dt*(8+power*6))%(Math.PI*2);
+      else if(release<.18)phase=T.MathUtils.lerp(castFrom,castTo,smooth(release/.18));
+      else phase=T.MathUtils.lerp(Math.PI,Math.PI*2,smooth((release-.18)/.34))%(Math.PI*2);
+      const cast=charging?0:Math.sin(Math.PI*clamp(release/.36));
+      grip.position.set(edge*.64+Math.sin(phase)*1.17,-3.4-Math.cos(phase)*1.14,-34-6*cast);
+      right(grip.position.clone().add(V(.68,-.5,.1)),edge);
+      // Positive rotation takes the pouch forward (-Z) across the top.
+      spin.quaternion.setFromAxisAngle(axis,phase);
+      spin.scale.setScalar(Math.min(.214,half*.69/42,edge*.7/42));
+      stone.visible=loaded&&(charging||release>.34);
+    }
+  };
+}
+export function makeGuide(scene){
+  const path=new T.BufferGeometry(),attr=new T.BufferAttribute(new Float32Array(3*257),3);
+  path.setAttribute("position",attr);
+  const line=new T.Line(path,new T.LineBasicMaterial({color:0x92f5ff,transparent:true,opacity:.64,depthWrite:false}));
+  line.frustumCulled=false;line.visible=false;
+  const dots=new T.Points(path,new T.PointsMaterial({size:3,sizeAttenuation:false,color:0xffebb4,transparent:true,opacity:.79,depthWrite:false}));
+  dots.frustumCulled=false;line.add(dots);
+  const ring=new T.Mesh(new T.RingGeometry(.61,1,32),new T.MeshBasicMaterial({color:0xffca66,side:T.DoubleSide,transparent:true,opacity:.89,depthWrite:false}));
+  line.add(ring);scene.add(line);
+  const a=V(),p=V(),mid=V();
+  return (cam,shot,blocked)=>{
+    line.visible=!!shot;if(!shot)return;
+    a.copy(shot.origin);let k=0,hit=false;
+    for(;k<=256;k++){
+      const time=k/64;
+      p.copy(shot.origin).addScaledVector(shot.velocity,time);p.y-=60*time*time;
+      attr.setXYZ(k,p.x,p.y,p.z);
+      if(k&&blocked(a,p)){
+        // Locate first contact, so the marker stays above the ground.
+        for(let n=0;n<6;n++){
+          mid.lerpVectors(a,p,.5);
+          if(blocked(a,mid))p.copy(mid);else a.copy(mid);
+        }
+        attr.setXYZ(k,p.x,p.y,p.z);hit=true;break;
+      }
+      a.copy(p);
+    }
+    path.setDrawRange(0,Math.min(k+1,257));attr.needsUpdate=true;
+    ring.visible=hit;
+    ring.position.copy(p).addScaledVector(cam.getWorldDirection(a),-4);
+    ring.position.y+=.8;
+    ring.scale.setScalar(Math.max(1,cam.position.distanceTo(p)*.009));
+    ring.quaternion.copy(cam.quaternion);
+  };
+}

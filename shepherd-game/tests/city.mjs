@@ -1183,7 +1183,7 @@ for(let j=0;j<18;j++){
   const a=j*Math.PI/9;
   if(j!==9)mt.campStonePlacements.push({x:326*Math.sin(a),z:240*Math.cos(a),rotation:a});
 }
-mt.goalSite.userData.campProps=[[205,35,260,224,130],[-236,78,122,63,62],[-204,-76,127,71,41]].map(([x,w,W,D,H],j)=>{
+mt.goalSite.userData.campProps=[[205,35,260,224,130],[-236,78,63,32,21],[-204,-76,63,35,21]].map(([x,w,W,D,H],j)=>{
   const obj=new t.Group();
   obj.userData={campLocalX:x,campLocalZ:w,campYaw:j?Math.PI/2:Math.atan2(-x,-w),footprint:new t.Vector3(W,H,D)};
   mt.goalSite.add(obj);
@@ -1202,11 +1202,16 @@ for(const [x,w,yaw] of [[-1700,-1300,1.31],[2100,1900,-1.34],[-2800,-2580,.46]])
   mt.goalSite.position.set(x,y,w);
   mt.goalSite.rotation.y=yaw;
   groundFurniture();mt.guide.build();
-  assert.equal(z.filter(q=>q.type==="camp").length,20);
+  assert.equal(z.filter(q=>q.type==="camp").length,24);
   for(const prop of mt.goalSite.userData.campProps){
     const q=prop.getWorldPosition(new t.Vector3());q.y=te(q.x,q.z)+pt;
     nightWatch.active=true;
-    assert(!canPlayerMoveTo(hero.position,q));
+    assert(canPlayerMoveTo(hero.position,q));
+    const isTent=prop===mt.goalSite.userData.campProps[0];
+    const edge=prop.localToWorld(new t.Vector3(0,0,isTent?-70:prop.userData.footprint.z/2));
+    edge.y=te(edge.x,edge.z)+pt;
+    assert(!canPlayerMoveTo(hero.position,edge));
+    if(!isTent)assert(samplePlayerSurface(q.x,q.z,q.y+55)<q.y-pt+6);
     nightWatch.active=false;
   }
   mt.sheep.forEach((s,j)=>{
