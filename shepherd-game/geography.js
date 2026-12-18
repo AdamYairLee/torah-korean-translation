@@ -4,6 +4,7 @@
 // Gihon: City of David eastern slope, IAA Jerusalem Area U. The western
 // hill's later name, Mount Zion, is deliberately not projected backwards.
 import * as T from "./three.module.js";
+import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
 export const HALF=3800, CELLS=240, court=460;
 export const spring={x:1220,z:760,r:186}, pool={x:-690,z:2910,r:270};
 const {smoothstep:s,lerp:mix,clamp}=T.MathUtils;
@@ -120,14 +121,39 @@ function elevation(x,z) {
   y=mix(37,y,s(Math.hypot(x-spring.x,z-spring.z),174,395));
   // Level the trading area, gate landing and pen without flattening the ravine.
   y=mix(29,y,s(Math.hypot(Math.max(0,abs(x-40)-290),Math.max(0,abs(z-2990)-242)),20,260));
+  // Incised drainage and eroded beds on the outer slopes. Fade out before
+  // the city foundations, the approach roads and the cultivated valley.
+  const relief=s(abs(x),1680,2490)*s(k,260,550)*s(h,110,415);
+  if(relief){
+    const fold=noise(x*.0026,z*.003,17);
+    const branch=noise(x*.005,z*.005,31);
+    const channel=abs(noise(x*.0017+branch*.22,z*.0027+fold*.27,2));
+    const bed=y*.108+fold*2.3+branch;
+    y+=relief*(43*fold+15*branch+7*noise(x*.012,z*.014,21)
+      +18*channel-26*bell(5*channel)+3.6*Math.tanh(2.7*sin(bed)));
+  }
+  // A single winding scarp behind the recesses, with a continuous
+  // shoulder towards the upper olive slope instead of three isolated caps.
+  if(x>1060&&z>750&&z<3180){
+    const axis=1678-.282*(z-1298)+42*sin(.0105*z)+23*noise(x*.004,z*.009,2);
+    const dx=x-axis;
+    const band=s(z,750,1260)*(1-s(z,2610,3180));
+    const rise=s(dx,-95,187);
+    const ledge=196-.079*(z-1300)+55*s(dx,105,467)+21*sin(z*.0086)+
+      26*noise(x*.004,z*.004,7)+9*noise(x*.015,z*.014,65);
+    y=mix(y,Math.max(y,ledge),rise*band*(1-s(dx,458,1035)));
+  }
   for(const cave of caves) {
     const dx=x-cave.mouth, dz=abs(z-cave.z);
     if(dx< -280 || dx>590 || dz>410)continue;
     const ledge=s(dx,0,unit);
-    const crest=cave.y+146+17*s(dx,unit,260)+6*sin(z*.035+dx*.021);
+    const crown=1-s(dz,33,144);
+    const crest=cave.y+130+15*crown+19*s(dx,unit,224)+
+      8*noise(x*.014,z*.015,2)+5*sin(z*.031+dx*.016);
     const rock=mix(cave.y,crest,ledge);
-    const weight=(1-s(dz,cave.r+16,405))*s(dx,-270,-75)*(1-s(dx,260,585));
-    y=mix(y,rock,weight);
+    const flank=s(dz,cave.r,257);
+    const weight=(1-s(dz,cave.r,289+45*sin(dx*.012)))*s(dx,-270,-75)*(1-s(dx,240,572));
+    y=mix(y,mix(rock,cave.y+134*s(dx,-81,144),flank),weight);
   }
   return y;
 }
@@ -144,7 +170,7 @@ export function ground(x,z){
   return u+v<=1 ? field[m]*(1-u-v)+field[m+1]*u+field[m+stride]*v
     : field[m+1]*(1-v)+field[m+stride]*(1-u)+field[m+stride+1]*(u+v-1);
 }
-const chalk=new T.Color(0xf5d298),lichen=new T.Color(0x9a9b58),shale=new T.Color(0x9a7457),
+const chalk=new T.Color(0xe9cfaa),lichen=new T.Color(0x859957),shale=new T.Color(0x9a7457),
   dry=new T.Color(0xe5c394),dust=new T.Color(0xf4d6a2),rut=new T.Color(0x996942);
 export function surfaceTint(color,x,z) {
   const [k,t,h]=channels(x,z);
@@ -158,10 +184,20 @@ export function surfaceTint(color,x,z) {
   color.lerp(shale,.47*s(steep,.22,.78));
   color.lerp(lichen,moisture*(.47+grain*.13)).lerp(dry,.72*(1-s(wash,5,56)));
   color.multiplyScalar(1+.06*grain+.065*sin(.18*ground(x,z)+.003*z)*s(steep,.24,.72));
+  const patch=noise(x*.005,z*.005,5)+.48*noise(x*.014,z*.014,5);
+  const groves=bell((x-2010)/595)*(1-s(z,1040,2560));
+  color.lerp(lichen,.95*groves*s(patch,-1.1,.34));
+  color.lerp(chalk,s(abs(x),1610,2570)*(.43+.24*patch)*(1-.86*groves));
+  const concave=ground(x+48,z)+ground(x-48,z)+ground(x,z+48)+ground(x,z-48)-4*ground(x,z);
+  color.multiplyScalar(1+.083*patch-.18*s(concave,2,29));
+  for(const c of caves){
+    const bed=(1-s(abs(x-c.mouth),68,177))*(1-s(abs(z-c.z),104,238));
+    color.lerp(chalk,.78*bed);
+  }
   const crop=cropAt(x,z);
   if(crop) color.lerp(crop===1?dust:lichen,.46).multiplyScalar(.84+.12*sin(x*.1));
   for(const c of caves) if(abs(z-c.z)<140 && x>c.x-150 && x<c.x+142)
-    color.multiplyScalar(1-.85*s(x-c.x,-150,45)*(1-s(abs(z-c.z),75,140)));
+    color.multiplyScalar(1-.36*s(x-c.x,-150,45)*(1-s(abs(z-c.z),75,140)));
   if(abs(z)>2630){
     const d=abs(x-road(z)),blend=s(abs(z),2630,2900);
     color.lerp(dust,blend*(1-s(d,71,124+grain*11))*.93);
@@ -199,103 +235,219 @@ export function banks(z) {
   const width=76+lake*(910+130*sin(z*.003));
   return {left:mid-width,right:mid+width,level:-132-76*s(z,-3600,2900)};
 }
-export function buildVista() {
-  const positions=[],colors=[],indices=[];
-  const haze=new T.Color(0xb1c1cb),tint=new T.Color();
-  function point(x,z,y,color,light=1) {
+// Share exact rim coordinates. Keep the fine grid near the player, zip
+// successively coarser rows together further out, without T junctions.
+export const rimShade=`
+  uniform vec4 air;
+  vec3 edgeRock(vec3 tint,float grain,float d){
+    vec3 sky=mix(vec3(.012,.021,.05),vec3(.37,.412,.49),air.x);
+    vec3 light=mix(vec3(.035,.057,.12),vec3(.92,.88,.84),air.x)+vec3(.42,.16,.05)*air.y;
+    return mix(tint*(.16+.66*grain)*light,sky,.7*smoothstep(410.,6060.,d));
+  }
+`;
+export function buildVista(terrain,mobile=false) {
+  const positions=[],colors=[],indices=[],water=[];
+  const tint=new T.Color();
+  function point(x,z,y,color,light=1,wet=0) {
     const index=positions.length/3;
     positions.push(x,y,z);
-    tint.set(color).multiplyScalar(light).lerp(haze,.12+.55*s(Math.hypot(x,z),5200,11000));
+    tint.set(color).multiplyScalar(light);
     colors.push(tint.r,tint.g,tint.b);
+    water.push(wet);
     return index;
   }
   function stitch(a,b) {
-    if(!a) return;
-    for(let j=1;j<a.length;j++) indices.push(a[j-1],a[j],b[j-1],b[j-1],a[j],b[j]);
+    if(!a)return;
+    let i=0,j=0;
+    while(i+1<a.length || j+1<b.length) {
+      const advance=(i+1)*(b.length-1)<=(j+1)*(a.length-1);
+      const u=a[i],v=b[j],w=advance?a[++i]:b[++j];
+      const dx=positions[v*3]-positions[u*3],dz=positions[v*3+2]-positions[u*3+2];
+      if(dz*(positions[w*3]-positions[u*3])>dx*(positions[w*3+2]-positions[u*3+2]))
+        indices.push(u,v,w);
+      else indices.push(u,w,v);
+    }
   }
-  // Three nested mountain belts. Continue the exact boundary vertices at
-  // full resolution, then decimate away from the player.
   const rim=Array.from({length:CELLS+1},(_,j)=>j*spacing-HALF);
-  const extension=Array.from({length:15},(_,j)=>HALF+(j+1)*384);
-  const west=[...extension.map(x=>-x).reverse(),...rim];
-  const depth=[...west,...extension];
+  const extension=[48,115,204,313,440,580,730,890,1060,1240,1430,1640,1870,
+    2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7500].map(v=>HALF+v);
+  const depth=[...extension.map(x=>-x).reverse(),...rim,...extension];
   function highlands(x,z) {
     const d=Math.max(-x,abs(z))-HALF;
-    const b=s(z,2950,4300),n=s(-z,3200,4800);
-    const saddle=sin(x*.003+cos(.0025*z))*sin(z*.0032+x*.0009);
-    const fold=cos(.005*x-.003*z)+sin(.007*z+.004*x);
-    const layer=sin(.00285*d+.63*sin(.003*x)+.4*cos(.004*z));
-    const y=308+258*s(d,0,5450)+96*n+87*b+(105+61*n)*saddle+43*fold+138*layer;
-    const height=mix(ground(x,z),y,s(d,0,1350));
-    return point(x,z,height,n>.55?0x899581:b>.45?0xb9a177:0xa59c7c,
-      1+.14*saddle+.085*fold+.12*layer);
+    const north=s(-z,3100,5300),south=s(z,3100,5300);
+    const east=s(x,1450,3800);
+    const fold=noise(x*.00066,7,z*.00076);
+    const spur=noise(x*.0021,fold*.47,z*.0026);
+    const rain=abs(noise(x*.0016+spur*.24,51,z*.00125));
+    const far=295+411*s(d,0,5700)+110*north-248*east+
+      254*fold+91*spur+204*rain-139*bell(rain*6)+
+      124*sin(.003*d+2.1*fold+1.8*spur)+37*noise(x*.009,2,z*.007);
+    const y=mix(ground(x,z),far,s(d,0,1190));
+    const tint=north>.5?0x989678:south>.5?0xc7a075:0xb5a17e;
+    return point(x,z,y,tint,.95+.13*fold+.17*spur-.16*bell(rain*7));
   }
-  for(const dir of [-1,1]) {
+  for(const side of [-1,1,0]){
     let last;
-    for(const d of [HALF,...extension]) {
-      const row=west.map(x=>highlands(x,dir*d));
+    for(const [i,d] of [HALF,...extension].entries()) {
+      const n=i===0?240:i<3?120:i<10?80:60;
+      const row=Array.from({length:n+1},(_,j)=>{
+        const p=j===n?HALF:2*HALF*j/n-HALF;
+        return side?highlands(p,side*d):highlands(-d,p);
+      });
       stitch(last,row); last=row;
     }
   }
-  let prev;
-  for(const d of [HALF,...extension]) {
-    const row=rim.map(z=>highlands(-d,z));
-    stitch(prev,row); prev=row;
+  for(const side of [-1,1]){
+    let last;
+    for(const d of [HALF,...extension]){
+      const row=[HALF,...extension].map(v=>highlands(-v,side*d));
+      stitch(last,row);last=row;
+    }
   }
-  prev=null;
+  let last;
   for(const z of depth) {
     const {left,right,level}=banks(z);
-    const row=[highlands(HALF,z)];
-    const start=positions[positions.length-2];
-    const ridges=sin(z*.004)+.5*sin(z*.009);
-    for(let j=1;j<=6;j++) {
-      const f=j/6;
-      const x=mix(HALF,left-22,f);
-      const y=mix(start,level+5,f)+(36*ridges+24*sin(j*2+z*.006))*sin(Math.PI*f);
-      row.push(point(x,z,y,z>900?0xf4d598:0xc9a878,.98+.08*ridges+.09*cos(j*2+z*.006)));
+    const row=[highlands(HALF,z)],start=positions[positions.length-2];
+    const bend=noise(z*.003,33,2);
+    for(let j=1;j<=13;j++) {
+      const f=j/13, x=mix(HALF,left-26,f);
+      const lobe=noise(x*.002,z*.002,6),cut=abs(noise(x*.0022,z*.0034+.41*lobe,4));
+      const abrasion=54*lobe+37*noise(x*.006,z*.009,0)+36*cut-41*bell(6*cut);
+      const y=mix(start,level+5,f)+abrasion*sin(Math.PI*f);
+      row.push(point(x,z,y,0xd9b790,.94+.17*lobe-.27*bell(7*cut)));
     }
-    const water=z>3100?0x378eac:0x4a9eac;
-    row.push(point(left,z,level,0x86c8ce),point(mix(left,right,.17),z,level,water,1+.11*ridges),
-      point(mix(left,right,.85),z,level,water,.82+.08*sin(z*.033)),point(right,z,level,0x80beca));
-    row.push(point(right+24,z,level+8,0xdfc193));
-    for(let j=1;j<=9;j++){
-      const f=j/9,x=mix(right+24,9560,f);
-      const shelf=s(f,.08,.68);
-      const y=mix(level+28,707+61*cos(z*.0016),shelf)+
-        (77*sin(z*.002+f*7)+35*ridges+26*sin(x*.006+z*.005))*s(f,0,.32);
-      row.push(point(x,z,y,j>5?0x817888:0xba8c78,.92+.11*ridges+.09*sin(z*.003+j)));
+    const salt=s(z,2650,4110);
+    row.push(point(left,z,level,salt>.4?0xe6dac2:0x959760,1,.01),
+      point(left+14,z,level,0x74bcbb,1,1),
+      point(mix(left,right,.48),z,level,0x307b90,1,.99),
+      point(right-14,z,level,0x5aa9a8,1,1),
+      point(right,z,level,salt>.4?0xdac9ad:0x929656,1,.01));
+    for(let j=0;j<=19;j++){
+      const f=j/19,x=mix(right+27,11300,f);
+      const g=noise(x*.00091,z*.00141,5),w=noise(x*.0024,z*.0053,41);
+      const gully=abs(noise(f*5.1,z*.0018+.34*bend+.17*w,8));
+      const ridge=s(f+.054*bend+.048*g,.052,.41);
+      const y=mix(level+6,623+217*s(f,.4,1)+120*g,ridge)+
+        (106*w+76*g+115*gully-168*bell(5*gully)+65*sin(x*.006+g*4))*s(f,0,.19);
+      row.push(point(x,z,y,f>.46?0x9a7d78:0xbc8a6a,1+.16*g+.17*w-.24*bell(5*gully)));
     }
-    stitch(prev,row);prev=row;
+    stitch(last,row);last=row;
   }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
-  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);
-  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({
-    vertexColors:true,side:T.DoubleSide,fog:false,toneMapped:false
-  }));
-  const sky={value:new T.Vector2(1,0)};
-  mesh.userData.air=sky.value;
-  mesh.material.customProgramCacheKey=()=>"judean-vista";
-  mesh.material.onBeforeCompile=shader=>{
-    shader.uniforms.atmosphere=sky;
-    shader.vertexShader="uniform vec2 atmosphere;\n"+shader.vertexShader.replace("#include <project_vertex>",`
-      #include <project_vertex>
-      float depth=smoothstep(1350.,11200.,length(mvPosition.xyz));
-      float east=smoothstep(4550.,9200.,position.x);
-      float mist=depth*(.75+.2*(1.-smoothstep(-550.,650.,position.y)));
-      vec3 haze=mix(vec3(.53,.67,.79),vec3(.56,.54,.72),east);
-      haze=mix(haze,vec3(.97,.54,.32),.68*atmosphere.y);
-      haze=mix(vec3(.31,.40,.74),haze,atmosphere.x);
-      vColor.rgb=mix(vColor.rgb,haze,.55*mist);
-    `);
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  g.setAttribute("water",new T.Float32BufferAttribute(water,1));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mat=new T.MeshBasicMaterial({vertexColors:true,fog:false});
+  const mesh=new T.Mesh(g,mat),air=mesh.userData.air=new T.Vector4(1,0,0,0);
+  // Match the playable surface at the perimeter, including its normal and
+  // colour. The outer belts have their own distance haze, independent of fog.
+  if(terrain)terrain.userData.air=air;
+  const src=terrain?.geometry.attributes;
+  if(src)for(let i=0;i<water.length;i++){
+    const x=positions[i*3],z=positions[i*3+2];
+    if(Math.max(abs(x),abs(z))!==HALF)continue;
+    const k=Math.round((x+HALF)/spacing)+stride*Math.round((z+HALF)/spacing);
+    for(const attr of ['normal','color'])g.attributes[attr].copyAt(i,src[attr],k);
+  }
+  mat.customProgramCacheKey=()=>"rift-light";
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.air={value:air};
+    shader.uniforms.dust={value:terrain?.material.map};
+    const vary='uniform vec4 air; varying vec3 hill,hillN; varying float shore;\n';
+    shader.vertexShader=vary+'attribute float water;\n'+shader.vertexShader.replace("#include <project_vertex>",`
+      hill=position; hillN=normal; shore=water;
+      #include <project_vertex>`);
+    shader.fragmentShader=rimShade+vary.replace('uniform vec4 air;','')+'uniform sampler2D dust;\n'+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      float dist=length(cameraPosition-hill);
+      float east=smoothstep(5300.,8300.,hill.x);
+      vec3 sun=normalize(vec3(1.5*cos(air.z),.15+air.x*1.25,.85*sin(air.z)));
+      vec3 n=normalize(hillN);
+      vec3 grain=texture2D(dust,(hill.xz+hill.y*vec2(.32,.78))*.00183).rgb;
+      float fold=sin(hill.y*.079+hill.x*.009+grain.r*23.+3.*sin(.013*hill.z));
+      float irradiance=.32+.76*max(0.,dot(sun,n));
+      float rim=smoothstep(3800.,4250.,max(abs(hill.x),abs(hill.z)));
+      vec3 rock=vColor.rgb*(grain.r*.66+.20)*irradiance*(.92+.15*fold*(1.-n.y));
+      rock*=mix(vec3(.026,.04,.094),vec3(1.12,1.04,.95),air.x)+vec3(.54,.14,.031)*air.y;
+      vec3 mist=mix(vec3(.38,.42,.48),vec3(.34,.28,.33),east);
+      mist=mix(mist,vec3(.78,.36,.17),.57*air.y);
+      mist=mix(vec3(.011,.023,.052),mist,air.x);
+      float depth=smoothstep(450.,8800.,dist);
+      float haze=.61*depth+.11*(1.-smoothstep(0.,640.,hill.y))*rim;
+      if(shore>.01){
+        vec3 view=normalize(cameraPosition-hill);
+        float glint=pow(max(dot(reflect(-view,vec3(0.,1.,0.)),sun),0.),18.);
+        float ripple=sin(hill.x*.019+hill.z*.073+air.w*2.+grain.r*17.);
+        vec3 sea=mix(vec3(.009,.025,.05),vec3(.019,.117,.162),air.x);
+        sea+=vec3(.31,.23,.12)*glint*(.72+.26*ripple)+air.x*(.025+.012*ripple);
+        rock=mix(rock,sea,smoothstep(.01,.91,shore));
+      }
+      outgoingLight=mix(rock,mist,clamp(haze,0.,.8));
+      if(rim<1.)outgoingLight=mix(edgeRock(vColor.rgb,texture2D(dust,hill.xz*.0035).r,dist),outgoingLight,rim);
+      #include <opaque_fragment>`);
   };
+  if(mobile){
+    // Distant relief has no nearby point lights. Move the solar and
+    // atmospheric terms to the vertices on phones. Keep the exact rim.
+    mat.customProgramCacheKey=()=>"rift-light-mobile";
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.air={value:air};
+      shader.uniforms.dust={value:terrain?.material.map};
+      const vary="varying vec3 hill,litRock,mist; varying vec2 depthShore;\n";
+      shader.vertexShader=vary+"uniform vec4 air; attribute float water;\n"+shader.vertexShader
+        .replace("#include <project_vertex>",`
+          #include <project_vertex>
+          hill=position;
+          float dist=length(mvPosition.xyz);
+          vec3 sun=normalize(vec3(1.5*cos(air.z),.15+air.x*1.25,.85*sin(air.z)));
+          float diffuseTerm=.32+.76*max(0.,dot(sun,normal));
+          vec3 sky=mix(vec3(.38,.42,.48),vec3(.34,.28,.33),smoothstep(5300.,8300.,position.x));
+          sky=mix(sky,vec3(.78,.36,.17),.57*air.y);
+          float haze=.61*smoothstep(450.,8800.,dist)+.11*(1.-smoothstep(0.,640.,position.y));
+          mist=mix(vec3(.011,.023,.052),sky,air.x)*haze;
+          litRock=vColor.rgb*diffuseTerm*(1.-haze)*(mix(vec3(.026,.04,.094),vec3(1.12,1.04,.95),air.x)+vec3(.54,.14,.031)*air.y);
+          depthShore=vec2(dist,water);
+        `);
+      shader.fragmentShader=rimShade+vary+"uniform sampler2D dust;\n"+shader.fragmentShader
+        .replace("#include <opaque_fragment>",`
+          float rim=smoothstep(3800.,4250.,max(abs(hill.x),abs(hill.z)));
+          float grain=texture2D(dust,(hill.xz+hill.y*vec2(.32,.78))*.00183).r;
+          vec3 rock=litRock*(.19+.61*grain);
+          if(depthShore.y>.01){
+            float wave=sin(hill.z*.066+air.w*1.8+grain*9.);
+            vec3 water=mix(vec3(.007,.013,.034),vec3(.035,.137,.162)+.012*wave,air.x);
+            rock=mix(rock,water,smoothstep(.01,.91,depthShore.y));
+          }
+          outgoingLight=rock+mist;
+          if(rim<1.)outgoingLight=mix(edgeRock(vColor.rgb,texture2D(dust,hill.xz*.0035).r,depthShore.x),outgoingLight,rim);
+          #include <opaque_fragment>`);
+    };
+  }
+  mesh.renderOrder=4;
   mesh.name="Judean hills, Samaria, Bethlehem, Jordan valley and Dead Sea";
-  return mesh;
+  if(!terrain)return mesh;
+  // Cull entire horizon sectors behind the camera. Retain one material,
+  // one shared set of attributes and one index per triangle.
+  const belts=new T.Group(),zones=new Map();
+  belts.name=mesh.name;belts.userData.air=air;
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*3,x=positions[a],z=positions[a+2];
+    const key=Math.floor((Math.atan2(z,x)+Math.PI)*6/Math.PI)%12;
+    if(!zones.has(key))zones.set(key,[]);
+    zones.get(key).push(indices[i],indices[i+1],indices[i+2]);
+  }
+  for(const section of zones.values()){
+    const shape=new T.BufferGeometry(),box=new T.Box3(),point=new T.Vector3();
+    for(const [name,attr] of Object.entries(g.attributes))shape.setAttribute(name,attr);
+    for(const id of section)box.expandByPoint(point.fromBufferAttribute(g.attributes.position,id));
+    shape.setIndex(section);shape.boundingBox=box;shape.boundingSphere=box.getBoundingSphere(new T.Sphere());
+    const sector=new T.Mesh(shape,mat);
+    sector.renderOrder=4;belts.add(sector);
+  }
+  return belts;
 }
-export function updateVista(mesh,day,dusk) {
-  if(mesh)mesh.userData.air.set(day,dusk);
-  if(mesh) mesh.material.color.setRGB(.085+.915*day+.15*dusk,.115+.885*day+.042*dusk,.19+.81*day);
+export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
+  if(mesh)mesh.userData.air.set(day,dusk,(phase-.25)*Math.PI*2,seconds);
 }
 
 export function addMarkers(scene,collide,i18n) {
@@ -347,31 +499,6 @@ export function addMarkers(scene,collide,i18n) {
   }
 }
 
-export function addOutcrops(scene,inside) {
-  // Low, partly buried shelves, aligned with local contour lines.
-  const transforms=[];
-  const dummy=new T.Object3D();
-  for(let j=0;j<1760;j++) {
-    const x=3520*sin(j*214.57),z=3470*cos(j*43.118);
-    if(inCourt(x,z,140)||inside(x,z,200)||reserved(x,z,95)) continue;
-    const dx=ground(x+25,z)-ground(x-25,z),dz=ground(x,z+25)-ground(x,z-25);
-    if(Math.hypot(dx,dz)<22) continue;
-    dummy.rotation.y=Math.atan2(dx,dz);
-    dummy.position.set(x,ground(x,z)-8,z);
-    dummy.scale.set(51+21*sin(j),13+3*cos(j),20+5*sin(j));
-    dummy.updateMatrix();
-    transforms.push(dummy.matrix.clone());
-  }
-  const shelves=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),
-    new T.MeshLambertMaterial({flatShading:true}),transforms.length);
-  transforms.forEach((matrix,j)=>{
-    shelves.setMatrixAt(j,matrix);
-    shelves.setColorAt(j,new T.Color([0xc69d70,0xe2c193,0xb79169,0xd0b08b][j%4]));
-  });
-  shelves.name="Limestone shelves";
-  scene.add(shelves);
-}
-
 const lines=[];
 function trace(count,fn,color,width) {
   lines.push({color,width,path:Array.from({length:count+1},(_,i)=>fn(i/count))});
@@ -409,7 +536,7 @@ export function drawMap(ctx,project) {
 // to the triangle diagonals used for movement.
 export function tileGround(mesh) {
   if(!mesh.parent || mesh.geometry.attributes.position.count!==field.length) return;
-  const root=mesh.parent,source=mesh.geometry;
+  const root=mesh.parent,source=mesh.geometry,tiles=[];
   const size=CELLS/4, p=source.attributes.position, v=new T.Vector3();
   for(let row=0;row<CELLS;row+=size) for(let col=0;col<CELLS;col+=size) {
     const box=new T.Box3(),indices=[];
@@ -427,10 +554,92 @@ export function tileGround(mesh) {
     geometry.setIndex(indices);
     geometry.boundingBox=box;
     geometry.boundingSphere=box.getBoundingSphere(new T.Sphere());
-    const cell=new T.Mesh(geometry,mesh.material);
+    // The central two columns include the complete city and its paving.
+    const outer=(col===0||col===CELLS-size);
+    const cell=new T.Mesh(geometry,(outer&&mesh.userData.hillside)||mesh.material);
     cell.name="Jerusalem terrain";
     cell.receiveShadow=mesh.receiveShadow;
+    cell.renderOrder=2;
+    // At distance, collapse only the interiors of 2x2 patches. Border
+    // fans preserve every shared vertex. Never decimate entrances or walls.
+    const coarse=[];
+    for(let j=0;j<size;j+=2)for(let k=0;k<size;k+=2){
+      const i=col+k,l=row+j,a=l*stride+i;
+      const x=p.getX(a+stride+1),z=p.getZ(a+stride+1);
+      if(abs(x)<1510&&abs(z)<3210 || nearCave(x,z,115)){
+        for(const offset of [0,1,CELLS,CELLS+1]){
+          const f=(l*CELLS+i+offset)*6;
+          if(cutCell(i+offset%CELLS,l+Math.floor(offset/CELLS)))continue;
+          for(let h=0;h<6;h++)coarse.push(source.index.array[f+h]);
+        }
+      }else if(k&&j&&k<size-2&&j<size-2){
+        coarse.push(a,a+stride*2,a+2,a+stride*2,a+stride*2+2,a+2);
+      }else{
+        const rim=[a];
+        if(!k)rim.push(a+stride);
+        rim.push(a+2*stride);
+        if(j===size-2)rim.push(a+2*stride+1);
+        rim.push(a+2*stride+2);
+        if(k===size-2)rim.push(a+stride+2);
+        rim.push(a+2);
+        if(!j)rim.push(a+1);
+        rim.forEach((b,k)=>coarse.push(a+stride+1,b,rim[(k+1)%rim.length]));
+      }
+    }
+    const low=new T.BufferGeometry();
+    for(const [key,value] of Object.entries(source.attributes))low.setAttribute(key,value);
+    low.setIndex(coarse);low.boundingSphere=geometry.boundingSphere;low.boundingBox=box;
+    cell.userData.range=(x,z,r)=>{
+      const dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
+      const limit=r+(cell.geometry===geometry?136:0);
+      cell.geometry=dx*dx+dz*dz<limit*limit?geometry:low;
+    };
+    tiles.push(cell);
     root.add(cell);
   }
   root.remove(mesh);
+  return tiles;
+}
+// For exterior phone materials, interpolate irradiance and the dominant
+// light vector over the existing terrain grid. The normal detail still
+// perturbs sunlight and torch light at the pixel, including after sundown.
+export function slopeLight(shader){
+  const vary="varying vec3 incident,lightAxis;\n";
+  shader.vertexShader=vary+shader.vertexShader
+    .replace("#include <common>","#include <common>\n#include <lights_pars_begin>")
+    .replace("#include <project_vertex>",`
+      #include <project_vertex>
+      vec3 face=normalize(transformedNormal);
+      incident=ambientLightColor;
+      lightAxis=vec3(0.);
+      #if NUM_HEMI_LIGHTS > 0
+        incident+=getHemisphereLightIrradiance(hemisphereLights[0],face);
+      #endif
+      #if NUM_DIR_LIGHTS > 0
+        vec3 sun=directionalLights[0].direction;
+        incident+=directionalLights[0].color*max(0.,dot(face,sun));
+        lightAxis+=sun*directionalLights[0].color.r;
+      #endif
+      #if NUM_POINT_LIGHTS > 0
+        for(int k=0;k<NUM_POINT_LIGHTS;k++){
+          vec3 delta=pointLights[k].position-mvPosition.xyz;
+          float d2=dot(delta,delta);
+          if(d2<pointLights[k].distance*pointLights[k].distance){
+            float d=sqrt(max(d2,100.));
+            vec3 axis=delta/d;
+            vec3 radiance=pointLights[k].color*
+              getDistanceAttenuation(d,pointLights[k].distance,pointLights[k].decay);
+            incident+=radiance*max(0.,dot(face,axis));
+            lightAxis+=axis*radiance.r;
+          }
+        }
+      #endif
+      lightAxis/=max(.1,length(lightAxis));
+      incident*=RECIPROCAL_PI;
+    `);
+  shader.fragmentShader=vary+shader.fragmentShader.replace(
+    /#include <lights_lambert_fragment>[\s\S]*?#include <envmap_fragment>/,`
+      float reliefLight=dot(normal-nonPerturbedNormal,lightAxis);
+      vec3 outgoingLight=incident*diffuseColor.rgb*clamp(1.+1.3*reliefLight,.43,1.78);
+    `);
 }
