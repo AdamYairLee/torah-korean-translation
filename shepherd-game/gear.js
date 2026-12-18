@@ -152,11 +152,16 @@ function handRig(group,sign){
   const sleeve=stick(group,0xe6d7b5,3,V(),up,2.57);
   return (at,edge)=>{
     g.position.copy(at);
-    const from=V(sign*edge*.7,-11,-14),to=at.clone().add(V(.1*sign,-.6,.3));
+    const from=group.name==='Fork'?V(sign*17,-12,17):V(sign*edge*.7,-11,-14),to=at.clone().add(V(.1*sign,-.6,.3));
     const along=t=>from.clone().lerp(to,t);
     span(wrist,from,to);span(cuff,along(.69),along(.84));
     span(trim,along(.72),along(.745));span(sleeve,from,along(.35));
   };
+}
+// Project the fork between the two tips, 77% down the viewport.
+// Both render and launch must share this camera-local point during zoom.
+export function forkMuzzle(cam){
+  return V(0,-.54*30*Math.tan(cam.fov*Math.PI/360),-30);
 }
 export function viewHands(root,grip,spin,stone){
   const old=new T.Group(),fork=new T.Group();
@@ -199,9 +204,10 @@ export function viewHands(root,grip,spin,stone){
     release+=dt;wasPulling=charging;
     if(isFork){
       draw=charging ? .12+.88*power : release<.12?draw*(1-smooth(release/.09)):0;
-      frame.position.set(-3.5,-2.9,-30);
-      brace(V(-3.92,-9.16,-30),edge);
-      const mid=V(-3.5-.19*draw,-2.9-.16*draw,-29+11*draw);
+      fork.position.copy(forkMuzzle(cam));
+      fork.scale.setScalar(half*.051);
+      brace(V(-.42,-6.15,0),edge);
+      const mid=V(0,-.2*draw,1+11*draw);
       for(const [tip,band] of ends)span(band,tip.clone().add(frame.position),mid);
       pouch.position.copy(mid);shot.position.copy(mid);shot.position.z-=.62;
       shot.visible=loaded&&(charging||release>.3);
