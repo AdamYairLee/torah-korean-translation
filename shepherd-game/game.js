@@ -2,10 +2,10 @@ import * as passage from "./tsinor.js?v=3.5.0";
 import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
 import * as town from "./town.js?v=3.6.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.3.0";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.4.0";
-import * as geo from "./geography.js?v=3.3.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.6.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.7.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.7.0";
+import * as geo from "./geography.js?v=3.7.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.7.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -1294,13 +1294,13 @@ async function runGameStartup(e) {
                   bottom: { value: new t.Color(13032941) },
                 },
                 vertexShader:
-                  "varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+                  "varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);}",
                 fragmentShader:
-                  "varying vec3 vPos; uniform vec3 top; uniform vec3 middle; uniform vec3 bottom; void main(){float h=normalize(vPos).y; vec3 c=h>0.15?mix(middle,top,smoothstep(0.15,0.9,h)):mix(bottom,middle,smoothstep(-0.25,0.15,h)); gl_FragColor=vec4(c,1.0);}",
+                  "varying vec3 vPos; uniform vec3 top; uniform vec3 middle; uniform vec3 bottom; void main(){float h=normalize(vPos).y; vec3 c=h>0.15?mix(middle,top,smoothstep(0.15,0.9,h)):mix(bottom,middle,smoothstep(-0.25,0.15,h)); float outer=smoothstep(1200.,1740.,max(abs(cameraPosition.x),abs(cameraPosition.z)*.52));float dust=outer*(1.-smoothstep(.015,.365,h));c=mix(c,bottom*.96,.78*dust);gl_FragColor=vec4(c,1.0);}",
               });
             p = o;
             const n = new t.Mesh(e, o);
-            n.renderOrder = -100;
+            n.renderOrder = IS_MOBILE_DEVICE ? 5 : -100;
             i.add(n);
             // A single GPU draw call supplies the whole star field.  Per-star
             // reveal thresholds let dusk uncover stars gradually without
@@ -1467,146 +1467,7 @@ async function runGameStartup(e) {
                 const dressing = mt.wilderness = new t.Group();
                 dressing.name="Wilderness";
                 i.add(dressing);
-                const e = ee(210041),
-                  o = [ge(9269845), ge(11111269), ge(12624501), ge(7495500)];
-                for (let n = 0; n < 140; n++) {
-                  const s = 7180 * (e() - 0.5),
-                    a = 7180 * (e() - 0.5);
-                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 110) || he(s, a) > 0.62) continue;
-                  const r = new t.Mesh(
-                    new t.CircleGeometry(9 + 31 * e(), 5 + Math.floor(3 * e())),
-                    o[n % o.length],
-                  );
-                  r.geometry.rotateX(-Math.PI/2)
-                    .scale(1.5 + 3.5 * e(), 1, 0.6 + 0.55 * e()).rotateY(e() * Math.PI);
-                  const vertices = r.geometry.attributes.position;
-                  for (let j=0; j<vertices.count; j++)
-                    vertices.setY(j, te(s+vertices.getX(j), a+vertices.getZ(j)) + 0.34);
-                  r.geometry.computeVertexNormals();
-                  r.position.set(s, 0, a);
-                  r.receiveShadow = true;
-                    dressing.add(r);
-                }
-                const n = [ge(6246465), ge(7758157), ge(9598810), ge(11571816)];
-                for (let o = 0; o < 640; o++) {
-                  const s = 7100 * (e() - 0.5),
-                    a = 7100 * (e() - 0.5);
-                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 90) || he(s, a) > 0.74) continue;
-                  const r = 2.2 + 9.5 * e(),
-                    c = r > 8 ? 1 : 0,
-                    l = new t.Mesh(
-                      new t.IcosahedronGeometry(r, c),
-                      n[o % n.length],
-                    );
-                  l.scale.set(
-                    1 + 2.2 * e(),
-                    0.28 + 0.55 * e(),
-                    0.65 + 1.35 * e(),
-                  ),
-                    l.rotation.set(
-                      0.45 * (e() - 0.5),
-                      e() * Math.PI,
-                      0.35 * (e() - 0.5),
-                    ),
-                    l.position.set(s, te(s, a) + 0.23 * r, a),
-                    (l.castShadow = !0),
-                    (l.receiveShadow = !0),
-                    dressing.add(l);
-                }
-                for (let o = 0; o < 115; o++) {
-                  const s = 6700 * (e() - 0.5),
-                    a = 6700 * (e() - 0.5);
-                  if ((isInsideTempleCourt(s, a,110) || geo.reserved(s, a, 40)) || Kt(s, a, 220) || he(s, a) > 0.55) continue;
-                  const r = new t.Group(),
-                    c = 3 + Math.floor(5 * e());
-                  for (let s = 0; s < c; s++) {
-                    const a = 7 + 14 * e(),
-                      i = new t.Mesh(
-                        new t.DodecahedronGeometry(a, 0),
-                        n[(o + s) % n.length],
-                      );
-                    i.scale.set(
-                      1.5 + 1.6 * e(),
-                      0.35 + 0.42 * e(),
-                      0.65 + 0.8 * e(),
-                    ),
-                      i.position.set(
-                        (s - (c - 1) / 2) * (10 + 7 * e()),
-                        0.18 * a,
-                        12 * (e() - 0.5),
-                      ),
-                      i.rotation.set(
-                        0.3 * (e() - 0.5),
-                        e() * Math.PI,
-                        0.22 * (e() - 0.5),
-                      ),
-                      r.add(i);
-                  }
-                  r.position.set(s, te(s, a) + 0.2, a),
-                    (r.rotation.y = e() * Math.PI),
-                    geo.seatCluster(r, te),
-                    dressing.add(r);
-                }
-                const s = [ge(10192220), ge(11639404), ge(7759950)],
-                  a = [ge(9143401), ge(10327674), ge(7564377)];
-                for (let o = 0; o < 520; o++) {
-                  const n = 6980 * (e() - 0.5),
-                    a = 6980 * (e() - 0.5);
-                  if ((isInsideTempleCourt(n, a,110) || geo.reserved(n, a, 40)) || Kt(n, a, 150) || he(n, a) > 0.5) continue;
-                  const r = Math.exp(
-                      -((n - 1030 - 70 * Math.sin(0.00125 * (a + 180))) ** 2) /
-                        24e4,
-                    ),
-                    c =
-                      0.35 + ((Math.sin(0.006 * n + 0.003 * a) + 1) / 2) * 0.65;
-                  if (e() > c * (0.34 + 0.3 * r)) continue;
-                  const l = new t.Group(),
-                    h = 3 + Math.floor(5 * e());
-                  for (let n = 0; n < h; n++) {
-                    const a = 5 + 12 * e(),
-                      i = new t.Mesh(
-                        new t.ConeGeometry(0.6 + 0.8 * e(), a, 4),
-                        s[(o + n) % s.length],
-                      );
-                    i.position.set(7 * (e() - 0.5), 0.5 * a, 7 * (e() - 0.5)),
-                      (i.rotation.z = 0.48 * (e() - 0.5)),
-                      (i.rotation.x = 0.2 * (e() - 0.5)),
-                      l.add(i);
-                  }
-                  l.position.set(n, te(n, a) + 0.15, a),
-                    (l.rotation.y = e() * Math.PI),
-                    l.scale.setScalar(0.75 + 0.75 * e()),
-                    geo.seatCluster(l, te),
-                    dressing.add(l);
-                }
-                for (let o = 0; o < 190; o++) {
-                  const n = 6900 * (e() - 0.5),
-                    s = 6900 * (e() - 0.5);
-                  if ((isInsideTempleCourt(n, s,110) || geo.reserved(n, s, 40)) || Kt(n, s, 180) || he(n, s) > 0.42) continue;
-                  const r = new t.Group(),
-                    c = 4 + Math.floor(5 * e());
-                  for (let n = 0; n < c; n++) {
-                    const s = new t.Mesh(
-                      new t.DodecahedronGeometry(3.2 + 4.8 * e(), IS_MOBILE_DEVICE ? 0 : 1),
-                      a[(o + n) % a.length],
-                    );
-                    s.scale.set(
-                      1.4 + 0.7 * e(),
-                      0.35 + 0.25 * e(),
-                      1 + 0.5 * e(),
-                    ),
-                      s.position.set(
-                        18 * (e() - 0.5),
-                        1.5 + 2 * e(),
-                        18 * (e() - 0.5),
-                      ),
-                      r.add(s);
-                  }
-                  r.position.set(n, te(n, s) + 0.2, s),
-                    (r.rotation.y = e() * Math.PI),
-                    geo.seatCluster(r, te),
-                    dressing.add(r);
-                }
+                mt.tufts=plantSlopes(dressing,Yt,IS_MOBILE_DEVICE);
               })();
           })(),
           (function () {
@@ -1976,25 +1837,6 @@ async function runGameStartup(e) {
                 [690, 1820, 0.85],
                 [-560, 2520, 0.75],
               ].forEach((t) => oe(...t));
-            const e = ee(4401),
-              o = [8416601, 9599068, 10849128, 7234390];
-            for (let n = 0; n < 300; n++) {
-              const s = (e() - 0.5) * X * 0.9,
-                a = (e() - 0.5) * X * 0.9;
-              if ((isInsideTempleCourt(s,a,110) || geo.reserved(s,a,30)) || Yt(s, a, 80)) continue;
-              const r = 4 + 16 * e(),
-                c = new t.Mesh(new t.DodecahedronGeometry(r, 0), ge(o[n % 4]));
-              c.scale.set(0.8 + 0.9 * e(), 0.45 + 0.55 * e(), 0.7 + 1.1 * e()),
-                c.position.set(s, te(s, a) + 0.35 * r, a),
-                c.rotation.set(e(), e() * Math.PI, e()),
-                // Decorative wilderness rocks do not need hundreds of
-                // individual sun-shadow submissions.
-                (c.castShadow = !1),
-                mt.wilderness.add(c);
-                // Decorative wilderness rocks no longer create invisible movement blockers.
-                // Buildings, walls and trees retain collision, but open ground stays traversable.
-              }
-            batchJerusalemStaticGeometry(mt.wilderness,true);
             oe(-1750, 850, 0.8),
               (function () {
                 const { x: e, z: o, r: n } = ft, spring=new t.Group();
@@ -2321,7 +2163,7 @@ async function runGameStartup(e) {
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
-  geo.tileGround(mt.terrain);
+  mt.landTiles=geo.tileGround(mt.terrain);
   mt.guide=createGuide(isSheepBlockedAt);
   mt.guide.build();
   mt.guideDirty=false;
@@ -2371,7 +2213,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.6.0",
+  Wt = "3.7.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -6452,8 +6294,8 @@ function createMountOfOlivesGrove() {
       const distant=new t.MeshLambertMaterial({map:source.material.map,side:t.DoubleSide});
       breeze(distant,"olive");
       const levels=[[source.geometry,source.material],
-        [oliveLod(source.geometry,n?13:24),distant],
-        [oliveLod(source.geometry,n?6:8),distant]];
+        [oliveLod(source.geometry,n?12:19),distant],
+        [oliveLod(source.geometry,n?6:7),distant]];
       for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
       i.add(grove);
       mt.oliveGrove = grove;
@@ -6466,11 +6308,11 @@ function createMountOfOlivesGrove() {
 }
 function createDistantMountainHorizon() {
   if (!i || mt.distantMountains) return;
-  mt.distantMountains = geo.buildVista();
+  mt.distantMountains = geo.buildVista(mt.terrain,IS_MOBILE_DEVICE);
   i.add(mt.distantMountains);
   geo.addMarkers(i, Ot, window.ShepherdI18n);
-  geo.addOutcrops(i, Yt);
-  buildCaves(i,Ot);
+  performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
+  mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
   mt.grainFields=buildGrain(i,IS_MOBILE_DEVICE,ee(7829));
 }
 function applyBanditModel(enemy) {
@@ -10513,8 +10355,8 @@ function updateAdaptiveRendering(now) {
   if((mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
     performanceState.nextTreesAt=now+(n?230:155);
     const hot=n && performanceState.mobileThermalTier>=2;
-    const near=hot?290:consistentlySlow?340:n?400:425;
-    const mid=hot?740:consistentlySlow?930:n?1090:1310;
+    const near=hot?152:consistentlySlow?182:n?223:252;
+    const mid=hot?590:consistentlySlow?710:n?855:1090;
     const far=hot?2750:n?(consistentlySlow?3150:3900):4600;
     mt.palacePalms?.userData.updateRange(player,consistentlySlow);
     if(mt.oliveGrove)for(const batch of mt.oliveGrove.children)
@@ -10625,6 +10467,12 @@ function updateAdaptiveRendering(now) {
   }
   // Short grass and pebbles occupy only a few pixels at this range.
   const detailRange = n ? (performanceState.mobileThermalTier>=2 ? 800 : 1350) : 2100;
+  for(const cell of mt.landTiles || [])cell.userData.range(player.x,player.z,n?650:970);
+  for(const patch of mt.tufts || []){
+    const {center,radius}=patch.geometry.boundingSphere;
+    patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (Math.min(detailRange,n?680:1040)+radius)**2;
+  }
+  for(const cave of mt.hollows || []) cave.userData.selectDetail(player.x,player.z,detailRange);
   for(const field of mt.grainFields || []) {
     const {center,radius}=field.geometry.boundingSphere;
     field.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
@@ -10980,7 +10828,7 @@ function _e(o, n) {
         mt.templeNightLight.intensity = 3500*z*fade;
         mt.courtMarble.emissive.setRGB(.26*z,.235*z,.185*z);
       }
-      geo.updateVista(mt.distantMountains, l, v);
+      geo.updateVista(mt.distantMountains, l, v, s, n);
       // Strong blue daylight sky.  The distant mountain meshes use their own
       // fog-free materials, so their authored colours remain untouched.
       const D = Ye(1516347, 4034513, l).lerp(new t.Color(4886441), 0.18 * v),

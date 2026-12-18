@@ -1,3 +1,4 @@
+import {cropRuns,kidron,rimShade,slopeLight} from "./geography.js?v=3.7.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.6.0";
 import {streetWear} from "./town.js?v=3.6.0";
 import * as T from "./three.module.js";
@@ -400,17 +401,23 @@ function dressBuildings(world,quarter,desktop) {
 }
 function dressWilderness(ground,mobile,quarter,colliders) {
   const {normal,color,position}=ground.geometry.attributes;
+  const drain=new Float32Array(normal.count*2);
   const tint=new T.Color(),rock=new T.Color(0x998572);
   for(let j=0;j<normal.count;j++) {
     const slope=T.MathUtils.smoothstep(1-normal.getY(j),0.035,0.38);
     const x=position.getX(j),z=position.getZ(j);
+    drain[j*2]=x-kidron(z)+13+7*Math.sin(z*.033)+6*Math.sin(z*.071);
+    const fade=T.MathUtils.smoothstep;
+    for(const [a,b] of cropRuns)drain[j*2+1]=Math.max(drain[j*2+1],
+      fade(z,a-94,a+16)*(1-fade(z,b-16,b+94)));
     const band=Math.sin(x*0.009+Math.sin(z*0.013)*2+z*0.004);
     tint.fromBufferAttribute(color,j).lerp(rock,0.58*slope).multiplyScalar(1+0.073*band);
     color.setXYZ(j,tint.r,tint.g,tint.b);
   }
   color.needsUpdate=true;
-  ground.material.map.anisotropy=mobile?2:4;
-  ground.material.normalMap.anisotropy=mobile?1:2;
+  ground.geometry.setAttribute("drain",new T.BufferAttribute(drain,2));
+  ground.material.map.anisotropy=mobile?1:2;
+  ground.material.normalMap.anisotropy=1;
   // Reuse the rock normal map at a finer scale. No extra terrain pass or
   // extra sampler on mobile.
   ground.material.normalMap.repeat.set(mobile?32:45,mobile?32:45);
@@ -419,26 +426,56 @@ function dressWilderness(ground,mobile,quarter,colliders) {
   // fog still takes care of the horizon and all performance-related culling.
   const sky={value:new T.Vector3()};
   const {paving,contact}=streetPaving(ground,quarter,position,color,colliders,mobile);
-  ground.material.customProgramCacheKey=()=>"dry-haze-flags";
+  ground.material.customProgramCacheKey=()=>"dry-haze-flags-"+mobile;
   ground.material.onBeforeCompile=shader=>{
     shader.uniforms.drySky=sky;
+    shader.uniforms.air={value:ground.userData.air??new T.Vector4(1,0,0,0)};
     shader.uniforms.paving={value:paving};
     shader.uniforms.footprint={value:contact};
     shader.uniforms.mineral={value:grainMap()};
-    shader.vertexShader="attribute float cityStone,cityWear; varying vec2 plan; varying vec4 street; varying float airDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",`
+    shader.vertexShader="attribute vec2 drain; varying vec4 bedInfo; attribute float cityStone,cityWear; varying vec2 plan; varying vec4 street; varying float airDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",`
       #include <project_vertex>
       vec2 path=position.xz;plan=path;
+      bedInfo=vec4(drain,position.y,1.-normal.y);
       path+=vec2(3.5*sin(path.y*.019)+2.*sin(path.x*.024),2.1*cos(path.x*.017)+2.8*sin(path.y*.013));
       street=vec4(path/vec2(311.,237.),cityStone,cityWear);
       airDepth=smoothstep(640.,3950.,length(mvPosition.xyz))*(1.-.38*smoothstep(0.,590.,position.y));
     `);
-    shader.fragmentShader="uniform sampler2D paving,footprint,mineral;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
+    shader.fragmentShader=rimShade+"varying vec4 bedInfo; uniform sampler2D paving,footprint,mineral;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
       shader.fragmentShader.replace("#include <lights_fragment_begin>",localLights).replace("#include <map_fragment>",`
         vec4 flags=vec4(.5,.5,1.,1.);
         float paved=smoothstep(.14,.94,street.z);
         vec3 earth=diffuseColor.rgb;
+        float stream=0.,mud=0.,strata=0.;
+        vec2 ripple=vec2(0.);
         if(paved<1.){
-          #include <map_fragment>
+          vec2 uv=(plan+bedInfo.z*vec2(.16,.38))*.00258;
+          ${mobile?`
+          vec3 gravel=texture2D(map,uv*1.48).rgb;
+          vec3 fines=gravel;
+          strata=smoothstep(.036,.33,bedInfo.w);
+          diffuseColor.rgb*=(.045+1.07*gravel.r)*vec3(1.03,.99,.89);
+          `:`          vec3 gravel=texture2D(map,uv).rgb;
+          vec3 fines=texture2D(map,mat2(.0063,.0081,-.0081,.0063)*plan+gravel.r*.024).rgb;
+          float vein=sin(bedInfo.z*.22+.018*plan.x+gravel.r*9.+fines.r);
+          strata=smoothstep(.036,.33,bedInfo.w);
+          float patina=clamp(.54+.9*(gravel.r-fines.r)+.2*strata*vein,.12,.88);
+          float tone=mix(fines.r,gravel.r,patina);
+          vec3 dry=mix(vec3(.85,.65,.42),vec3(1.15,1.01,.86),smoothstep(.1,.55,tone));
+          dry*=.034+.84*tone+.26*fines.r;
+          dry*=1.+strata*(.19*vein-.27*smoothstep(.8,1.,vein));
+          diffuseColor.rgb*=dry*vec3(1.02,1.1,1.21);
+          `}
+          if(abs(bedInfo.x)<49. && bedInfo.y>.01){
+            float edge=abs(bedInfo.x+3.*sin(plan.y*.094)+6.*(gravel.r-.36));
+            float width=bedInfo.y*(11.+2.*sin(plan.y*.121)+5.*fines.r);
+            mud=1.-smoothstep(width,width+23.,edge);
+            stream=1.-smoothstep(width-1.3,width+1.6,edge);
+            ripple=texture2D(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w).rb-.5;
+            ripple+=.55*(texture2D(mineral,plan.yx*.058-vec2(.17,.02)*air.w).rb-.5);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.63,.49),mud);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.53+fines.r+.27*ripple.y),stream);
+          }
         }
         if(paved>0.){
           flags=texture2D(paving,street.xy);
@@ -449,11 +486,13 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           diffuseColor.rgb=mix(diffuseColor.rgb,earth*stone,paved);
         }
       `).replace("#include <roughnessmap_fragment>",`
-        float roughnessFactor=mix(roughness,flags.a-.035*street.w,paved);
+        float roughnessFactor=mix(.93-.18*mud-.50*stream,flags.a-.035*street.w,paved);
       `).replace("#include <normal_fragment_maps>",`
         vec3 flatBed=normal;
         if(paved<1.){
-          #include <normal_fragment_maps>
+          vec2 gradients=texture2D(normalMap,vNormalMapUv).rg*2.-1.;
+          vec2 tilt=mix(gradients*(.88+.34*strata),ripple*.4,stream);
+          normal=normalize(flatBed+mat3(viewMatrix)*vec3(tilt.x,0.,-tilt.y));
         }
         vec2 slopes=flags.rg*2.-1.;
         vec3 bed=normalize(flatBed+mat3(viewMatrix)*vec3(slopes.x,0.,slopes.y)*1.31);
@@ -461,8 +500,27 @@ function dressWilderness(ground,mobile,quarter,colliders) {
       `).replace("#include <shadowmap_pars_fragment>",softSun)
       .replace("#include <opaque_fragment>",`
         outgoingLight=mix(outgoingLight,drySky,.32*airDepth);
-        #include <opaque_fragment>`);
+        if(stream>0.){
+          float glancing=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+          outgoingLight+=drySky*stream*(.066+.22*glancing+.13*ripple.x);
+        }
+        float edgeFade=smoothstep(3450.,3800.,max(abs(plan.x),abs(plan.y)));
+        if(edgeFade>0.)outgoingLight=mix(outgoingLight,
+          edgeRock(earth*vColor.rgb,texture2D(map,plan*.0035).r,length(vViewPosition)),edgeFade);
+        #include <opaque_fragment>`).replace("#include <fog_fragment>",`
+        vec3 beforeFog=gl_FragColor.rgb;
+        #include <fog_fragment>
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeFog,edgeFade);`);
   };
+  if(mobile){
+    const hill=new T.MeshLambertMaterial({map:ground.material.map,normalMap:ground.material.normalMap,vertexColors:true});
+    hill.customProgramCacheKey=()=>"outer-slopes";
+    hill.onBeforeCompile=shader=>{
+      ground.material.onBeforeCompile(shader);
+      slopeLight(shader);
+    };
+    ground.userData.hillside=hill;
+  }
   ground.userData.haze=sky.value;
   ground.material.flatShading=false;
   ground.material.needsUpdate=true;
