@@ -30,30 +30,36 @@ lane(2.5,[0,45],[-348,42],[-498,-155],[-532,-486],[-495,-744],[-510,-1210],
 lane(2.6,[538,-115],[980,-120]);
 lane(2.25,[-495,-744],[0,-707],[497,-744]);
 // Western family courtyards and potters' lane. A short branch ends at a yard.
-lane(1.65,[-348,42],[-367,352],[-341,650],[-398,934],[-385,1288],
-  [-324,1550],[-368,1860],[-300,2006],[-296,2305],[-255,2515],[0,2620]);
-lane(1.25,[-705,42],[-648,372],[-681,680],[-633,988],[-681,1264],[-603,1550],[-542,1855],[-368,1860]);
+lane(1.65,[-348,42],[-348,337],[-306,425],[-324,672],[-382,753],[-404,942],
+  [-339,1047],[-352,1278],[-273,1486],[-306,1621],[-323,1834],[-271,1948],[-299,2129],[-256,2288],[-216,2554],[0,2620]);
+lane(1.35,[-705,42],[-659,334],[-620,457],[-637,653],[-622,824],[-589,901],
+  [-612,1156],[-635,1373],[-584,1498],[-596,1710],[-529,1868],[-323,1834]);
 lane(2.1,[-705,42],[-348,42]);
-lane(1.6,[-648,372],[-367,352],[0,350]);
-lane(2.15,[-681,680],[-341,650],[0,650]);
-lane(1.55,[-633,988],[-398,934],[24,1010]);
-lane(1.9,[-681,1264],[-385,1288],[0,1340]);
-lane(1.2,[-603,1550],[-324,1550],[-24,1660]);
-lane(1.8,[-300,2006],[0,2010]);
-lane(1.3,[-296,2305],[12,2340]);
-lane(1.1,[-385,1288],[-512,1150]);
-// Eastern stair street, with an upper room spanning a narrow passage.
-lane(1.8,[356,35],[390,330],[349,651],[395,977],[355,1310],
-  [355,1630],[310,2000],[334,2308],[277,2530],[0,2620]);
-lane(1.45,[704,38],[663,342],[665,635],[716,1020],[631,1360],[646,1612],[579,1982],[310,2000]);
-lane(2,[356,35],[704,38]);
-lane(1.65,[0,350],[390,330],[663,342]);
-lane(2.3,[0,650],[349,651],[665,635]);
-lane(1.4,[24,1010],[395,977],[716,1020]);
-lane(2.1,[0,1340],[355,1310],[631,1360]);
-lane(1.75,[-24,1660],[355,1630],[646,1612]);
-lane(1.2,[0,2010],[310,2000]);
-lane(1.8,[12,2340],[334,2308]);
+lane(1.55,[-659,334],[-508,300],[-348,337],[0,350]);
+lane(1.7,[-637,653],[-588,605],[-395,567],[-324,672],[-126,616],[0,650]);
+lane(1.35,[-589,901],[-404,942]);
+lane(1.25,[-339,1047],[-180,948],[24,1010]);
+lane(1.8,[-612,1156],[-548,1238],[-352,1278],[-131,1292],[0,1340]);
+lane(1.22,[-584,1498],[-526,1519],[-388,1480],[-318,1553],[-306,1621]);
+lane(1.4,[-271,1948],[-155,1955],[0,2010]);
+lane(1.3,[-256,2288],[-127,2307],[12,2340]);
+lane(1.12,[-339,1047],[-388,1148],[-478,1191]);
+lane(1.25,[-323,1834],[-409,1789],[-564,1807]);
+// Staggered turns between neighbouring courtyards. Cross streets on
+// opposite sides of the market lane meet at different junctions.
+lane(1.7,[356,35],[343,283],[416,410],[332,627],[405,744],[366,916],
+  [411,1080],[355,1310],[355,1630],[278,1762],[284,1988],[354,2140],[308,2320],[277,2568],[0,2620]);
+lane(1.32,[704,38],[654,244],[726,371],[658,620],[686,780],[664,994],
+  [691,1191],[631,1360],[646,1612],[601,1710],[598,1921],[476,2003],[368,2018],[284,1988]);
+lane(1.75,[356,35],[704,38]);
+lane(1.25,[0,350],[159,391],[273,368],[343,283]);
+lane(1.35,[416,410],[540,315],[726,371]);
+lane(1.5,[0,650],[178,647],[332,627],[658,620]);
+lane(1.3,[24,1010],[245,925],[366,916],[664,994]);
+lane(1.5,[0,1340],[201,1265],[355,1310],[477,1291],[631,1360]);
+lane(1.55,[355,1630],[505,1612],[646,1612]);
+lane(1.3,[0,2010],[136,1955],[284,1988]);
+lane(1.55,[12,2340],[184,2303],[308,2320],[403,2308],[487,2326],[546,2294]);
 export {roads};
 
 // Paint wear directly on terrain vertices at startup. No overlaid road
@@ -89,48 +95,31 @@ export function dwellings(){
     result.push({district,x,z,width:w*metre,depth:d*metre,height:h*metre-10,
       rotation:deg*Math.PI/180,side,material:(result.length*5+side)%3});
   }
-  // Facing the council square, then two shared yards and terraced workshops.
-  const artisan=(...args)=>lot("craft",...args);
-  artisan(-812,211,3.5,5,2.8,-7,1);
-  artisan(-520,203,4.5,5,3.2,-4,2);
-  artisan(-201,203,5,4.5,3.2,4,2);
-  artisan(209,200,5,4,2.8,-3,2);
-  artisan(531,190,4.5,4.75,3.2,4,2);
-  artisan(786,186,2.5,3,2.3,5,3);
-  const court=(...args)=>lot("court",...args);
-  court(-781,517,3,4.75,3.2,6,1);
-  court(-495,498,4.5,4.5,5.8,3,1);
-  court(-203,483,4.5,4,3.2,-4);
-  court(200,486,5,5,5.8,3,3);
-  court(530,482,4.75,5,3.2,0,0);
-  court(764,511,3,3.5,2.8,-3,3);
-  court(-770,846,2.75,4.5,2.8,-5,1);
-  court(-520,814,4.25,3.75,3.2,-3,2);
-  court(-206,807,4.5,4,2.8,6,2);
-  court(208,821,4.25,5,3.2,-6,2);
-  court(534,819,5,6,5.8,1,2);
-  court(-227,1133,5,5,5.8,-6,3);
-  court(211,1158,4.75,5,3.2,2,1);
-  court(516,1157,4.5,5,3.2,-8,3);
-  const west=(...args)=>lot("west",...args);
-  west(-502,1411,3.5,4,2.8,-6,2);
-  west(-190,1461,3.75,4,3.2,-10,3);
-  west(-470,1704,2.5,4,2.3,7,2);
-  west(-201,1821,4,5,2.8,2,1);
-  west(-445,2134,4,4.5,3.2,-10,1);
-  west(-172,2164,3.75,5,2.8,-3,1);
-  const east=(...args)=>lot("east",...args);
-  east(196,1488,5,5,3.2,0,3);
-  east(486,1489,4,4,5.8,0,1);
-  east(169,1816,4.5,6,5.8,4,1);
-  east(472,1809,3,6,3.2,6,3);
-  east(185,2156,3.75,5.25,2.8,-4,3);
-  east(461,2153,4,5,3.2,8,3);
-  const market=(...args)=>lot("market",...args);
-  market(-380,2378,2.5,3,2.3,9,2);
-  market(-149,2429,2.5,3,2.3,-5,1);
-  market(160,2442,2.5,3,2.3,6,3);
-  market(427,2410,2.5,3,2.8,-9,2);
+  // Each block follows a different bend of the lane. Short work sheds
+  // near the market lead up to higher living quarters and store rooms.
+  const plan=[
+    ["craft",[
+      [-799,275,3.2,6.35,2.65,-5,1],[-509,171,5.15,3.5,2.75,-8,2],[-186,192,5,4.9,2.65,9,2],
+      [192,225,4.5,4.7,2.6,-18,2],[515,167,4.4,4.1,2.9,11,2],[783,252,2.75,5.6,2.4,8,3]]],
+    ["court",[
+      [-783,628,2.9,5.2,2.95,18,1],[-478,460,4.2,3.2,4.15,-18,1],[-184,478,3.7,4.2,2.8,11,0],
+      [215,526,4.8,3.5,3.45,12,3],[554,491,4.35,4.3,3.3,-7,0],[771,581,2.9,5.12,2.55,-11,3],
+      [-735,974,3.05,5.8,3.2,10,1],[-499,730,3.1,4.65,2.75,-11,2],[-218,802,5.4,4.3,2.85,-12,2],
+      [180,787,4.15,4.25,3.3,-15,2],[537,791,4.1,5.1,3.45,11,2],
+      [-184,1136,4.7,5.05,3.25,11,3],[210,1116,5.3,4.55,2.75,-11,1],[536,1140,4.4,5.25,3.15,-10,3]]],
+    ["west",[
+      [-470,1369,3.35,3.7,2.8,-15,2],[-162,1442,3.65,5.3,2.75,9,3],
+      [-445,1628,4.55,3.9,2.45,12,2],[-158,1780,4.75,6.5,2.6,4,1],
+      [-432,2033,3.85,6.45,3.5,7,1],[-146,2131,4.3,5.7,2.55,-5,1]]],
+    ["east",[
+      [196,1488,5,5,3.2,0,3],[486,1489,4,4,4.65,0,1],
+      [156,1797,4.2,6.1,3.2,6,1],[435,1852,5.1,4.35,3.55,19,3],
+      [161,2150,4.65,6,2.7,8,3],[498,2185,4.25,3.75,2.95,-13,3]]],
+    ["market",[
+      [-403,2340,4.25,4.7,2.45,17,2],[-130,2432,2.5,3.85,2.3,-4,1],
+      [145,2448,3.65,4.3,2.35,8,3],[419,2444,3.3,3.5,2.55,-17,2]]]
+  ];
+  for(const [kind,rows] of plan)for(const row of rows)lot(kind,...row);
   return result;
 }
 
@@ -145,6 +134,9 @@ export function terraceSteps(terrain){
   return steps;
 }
 
+// Paired inlays mark the tested running jumps from the south market.
+export const roofWays=[[33,25,23,21,17,14,8,2],[34,30,28,26,18,19,16,10,4]];
+export const cityMouth={x:750,z:792};
 // Build all timber and stone in shared batches; no per-house draw loops at runtime.
 export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   const lots=quarter.houses=dwellings();
@@ -189,7 +181,7 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
     // Gaps in the parapets are deliberate access points for roof traversals.
     for(const axis of [0,1])for(const sign of [-1,1]){
       const len=axis?d:w, depth=axis?w:d;
-      const gap=48,part=(len-gap)/2;
+      const gap=Math.min(len-24,86),part=(len-gap)/2;
       for(const end of [-1,1]){
         const u=axis?sign*(depth/2-1):end*(gap+part)/2;
         const v=axis?end*(gap+part)/2:sign*(depth/2-1);
@@ -205,11 +197,11 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   // landing on it both use the same geometry. The two ends bear on the roofs.
   const pair=lots.filter(h=>h.district==="east" && h.z<1600);
   const bottom=pair[0].ground+pair[0].height+10;
-  const top=bottom+95;
-  blocks(stone,350,top-47.5,1485,116,95,86,0,0xb99a72);
+  const top=bottom+50;
+  blocks(stone,350,top-25,1485,116,50,86,0,0xb99a72);
   blocks(wood,350,bottom+4,1485,116,8,88,0,0x634531);
   blocks(lime,350,top-4,1485,116,8,90,0,0xe4cda0);
-  for(const sign of [-1,1])blocks(wood,350,bottom+51,1485+sign*43,19,26,2,0x493526);
+  for(const sign of [-1,1])blocks(wood,350,bottom+25,1485+sign*43,19,26,2,0x493526);
   collide(350,1485,116,90,0,"bridge",bottom,top);
   // Courtyard benches, loom supports, worktops and produce boards. Reserve
   // their whole footprint, including the legs, for movement and navigation.
@@ -225,6 +217,59 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   table(-410,216,20,69,36,0xa4774c);
   table(420,170,24,64,37,0xa4774c);
   for(const sign of [-1,1])table(sign*116,2525,60,19,36,0x835438);
+  table(-422,1037,20,72,20,0x845235);
+  table(758,948,72,22,21,0x855839);
+  // Stone hood and dark lintelled opening in the eastern water court.
+  const h=terrain(783,792);
+  for(const sign of [-1,1]){
+    blocks(stone,789,h+27,792+sign*44,68,126,20,0,0xbda17c);
+    collide(789,792+sign*44,68,20,0,"building",-Infinity,h+90);
+  }
+  blocks(wood,808,h+37,792,6,84,70,0,0x1d1711);
+  blocks(lime,788,h+86,792,74,18,114,0,0xe6c999);
+  blocks(wood,750,h+78,792,6,10,112,0,0x73502e);
+  for(let j=-1;j<=1;j++)blocks(wood,746,h+78,792+j*10,3,8,5,0,0x50c7b7);
+  collide(808,792,6,70,0,"building",-Infinity,h+78);
+  collide(788,792,74,114,0,"bridge",h+77,h+95);
+  // Offset low rooms break up long facades and double as steps from a yard.
+  quarter.annexes=[];
+  for(const [id,side,u,width,depth,rise] of [
+    [12,2,6,80,58,51],[22,0,-31,88,60,46],
+    [24,3,43,96,63,59],[31,1,16,69,46,62],
+    [15,1,-19,76,49,58],[11,2,9,74,66,52]
+  ]){
+    const house=lots[id],a=house.rotation+side*Math.PI/2;
+    const r=(side%2?house.width:house.depth)/2+depth/2-3;
+    const x=house.x+u*Math.cos(a)+r*Math.sin(a),z=house.z-u*Math.sin(a)+r*Math.cos(a);
+    const base=terrain(x,z)-44,top=terrain(x,z)+rise;
+    blocks(stone,x,(base+top)/2,z,width-4,top-base,depth-2,a,0xae885e);
+    blocks(lime,x,top-3,z,width,6,depth,a,0xe6d1a4);
+    blocks(wood,x+Math.sin(a)*depth/2,top-20,z+Math.cos(a)*depth/2,width*.47,9,3,a,0x4c3022);
+    collide(x,z,width,depth,a,"building",-Infinity,top);
+    quarter.annexes.push({x,z,width,depth,rotation:a});
+  }
+  const inlays=[];
+  for(const [j,way] of roofWays.entries()){
+    const start=lots[way[0]],a=start.rotation,sign=j?-1:1;
+    for(const band of [-1,1]){
+      const r=sign*(start.width/2+2.8),v=band*22;
+      const x=start.x+r*Math.cos(a)+v*Math.sin(a),z=start.z-r*Math.sin(a)+v*Math.cos(a);
+      blocks(inlays,x,start.ground+start.height-21,z,3,41,12,a,j?0x167476:0xad4b25);
+      blocks(inlays,x,start.ground+start.height-35,z,4,4,12,a,0xffe4af);
+    }
+  }
+  for(const [k,path] of roofWays.entries())for(let j=1;j<path.length;j++){
+    const a=lots[path[j-1]],b=lots[path[j]];
+    for(const [from,to] of [[a,b],[b,a]]){
+      const yaw=Math.atan2(to.x-from.x,to.z-from.z),angle=yaw-from.rotation;
+      const offset=Math.min(from.width/Math.abs(Math.sin(angle)),from.depth/Math.abs(Math.cos(angle)))*.5;
+      const Y=from.ground+from.height+10;
+      for(const [gap,length,tint] of [[12,16,k?0x167476:0xad4b25],[23,4,0xffe4af]]){
+        blocks(inlays,from.x+Math.sin(yaw)*(offset-gap),Y+.6,from.z+Math.cos(yaw)*(offset-gap),
+          34,1.2,length,yaw,tint);
+      }
+    }
+  }
   const dummy=new T.Object3D();
   function batch(list,name){
     const mat=new T.MeshLambertMaterial();
@@ -244,5 +289,6 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
     return mat;
   }
   quarter.stoneMaterials=[batch(stone,"Quarter houses"),batch(lime,"Limestone trim and stairs")];
+  batch(inlays,"Roof crossing marks");
   batch(wood,"Doors and courtyard furniture");
 }
