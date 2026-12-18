@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<g transform="rotate(18 32 32)" stroke-linecap="round" fill="none">
+<path id="fork" d="M32 56V34Q15 29 15 10M32 34Q49 29 49 10" stroke="#402013" stroke-width="12"/>
+<path d="M32 56V34Q15 29 15 10M32 34Q49 29 49 10" stroke="#c7803a" stroke-width="8"/>
+<path d="M30 54V34Q13 28 13 10M34 31Q47 25 47 10" stroke="#ffce7a" stroke-width="2"/>
+<path d="M15 11L32 18L49 11" stroke="#582519" stroke-width="6"/>
+<path d="M15 11L32 18L49 11" stroke="#ffdfa5" stroke-width="3"/>
+<path d="M28 17L36 17M28 42L36 40M28 47L36 45M28 52L36 50" stroke="#582519" stroke-width="5"/>
+</g></svg>

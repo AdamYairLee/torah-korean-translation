@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <title>Protect the Flock · v3.1.0</title>
+    <title>Protect the Flock · v3.2.0</title>
     <meta
       name="description"
       content="A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness."
@@ -18,10 +18,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Protect the Flock" />
-    <link rel="manifest" href="manifest.webmanifest?v=3.1.0" />
+    <link rel="manifest" href="manifest.webmanifest?v=3.2.0" />
     <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-    <link rel="stylesheet" href="game.css?v=3.1.0" />
+    <link rel="stylesheet" href="game.css?v=3.2.0" />
   </head>
   <body>
     <div id="languageGate" class="overlay language-gate">
@@ -60,7 +60,7 @@
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양떼를 지켜라</h1>
-          <p class="alpha-badge">v3.1.0</p>
+          <p class="alpha-badge">v3.2.0</p>
           <p class="subtitle">고대 예루샬라임과 유대 광야의 3D 양치기 모험</p>
           <p class="alpha-note">
             <span>양 떼를 이끌고 물과 안전한 야영지를 찾으십시오.</span><br /><span>야생 동물과 성 안의 위험으로부터 양 떼를 지키십시오.</span>
@@ -164,7 +164,7 @@
         </div>
         <div id="notice"></div>
       </div>
-      <div id="beltPreview" class="hidden" aria-hidden="true"><img src="assets/ui/weapon-sling.svg" alt=""><img src="assets/ui/weapon-staff.svg" alt=""><img src="assets/ui/market-water-v25.svg" alt=""><img src="assets/ui/market-care-v25.svg" alt=""><img src="assets/ui/market-food-v25.svg" alt=""></div>
+      <div id="beltPreview" class="hidden" aria-hidden="true"><img id="slingPreview" src="assets/ui/weapon-sling.svg" alt=""><img src="assets/ui/weapon-rod.svg" alt=""><img src="assets/ui/market-water-v25.svg" alt=""><img src="assets/ui/market-care-v25.svg" alt=""><img src="assets/ui/market-food-v25.svg" alt=""></div>
       <button id="sheepPrompt" class="hidden" type="button"><kbd dir="ltr">F</kbd><span>양 구매 · 100셰켈</span></button>
       <button id="marketPrompt" class="hidden"><kbd>F · </kbd><span>남문 상점</span></button>
       <div id="marketPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="marketTitle">
@@ -173,6 +173,7 @@
           <button id="buy-water"><img src="assets/ui/market-water-v25.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
           <button id="buy-care"><img src="assets/ui/market-care-v25.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
           <button id="buy-food"><img src="assets/ui/market-food-v25.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
+          <button id="buy-fork"><img src="assets/ui/weapon-fork.svg" alt=""><span><strong></strong><small></small></span><b></b></button>
           <div id="marketMessage" role="status"></div>
           <footer><button id="confirmPurchase">구매</button><button id="marketBack">닫기</button></footer>
           <div class="marketKeys">↑ ↓ 선택 · Enter 구매 · Esc 닫기</div>
@@ -197,7 +198,7 @@
           <button id="mobileCollectBtn" class="mobile-stone-button mobile-collect-button" type="button" aria-label="돌 줍기">
             <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 48 20 27l13-12 15 8 5 25z"/><path d="m20 27 12 7 16-11M32 34l1 14"/></svg>
           </button>
-          <button id="mobileWeaponBtn" class="mobile-stone-button mobile-weapon-button" type="button" aria-label="지팡이 사용">
+          <button id="mobileWeaponBtn" class="mobile-stone-button mobile-weapon-button" type="button" aria-label="몽둥이 사용">
             <span id="mobileWeaponIcon" class="mobile-weapon-icon staff" aria-hidden="true"></span>
           </button>
           <button id="mobileAttackBtn" class="mobile-stone-button mobile-attack-button sling" type="button" aria-label="돌팔매 던지기">
@@ -302,7 +303,7 @@
             <p><strong>Shift</strong><span>점프 · 벽 쪽으로 이동하면 턱 잡기</span></p>
             <p><strong>Z</strong><span>양 호출</span></p>
             <p><strong>우클릭</strong><span>조준</span></p>
-            <p><strong>좌클릭</strong><span>발사</span></p>
+            <p><strong>좌클릭</strong><span>길게 눌러 준비 · 놓으면 발사</span></p>
             <p><strong>R</strong><span>돌 줍기</span></p>
             <p><strong>Q</strong><span>장비와 물품 왼쪽 전환</span></p>
             <p><strong>E</strong><span>장비와 물품 오른쪽 전환</span></p>
@@ -310,6 +311,10 @@
             <p><strong>Ctrl / 좌클릭</strong><span>물품 사용</span></p>
             <p><strong>Enter</strong><span>치트 콘솔</span></p>
             <p><strong>Esc</strong><span>메뉴</span></p>
+          </div>
+          <div class="gearNotes">
+            <p>지팡이는 평소 오른손에 듭니다. Q 또는 E로 몽둥이를 고른 후 좌클릭으로 휘두르세요.</p>
+            <p>남문 상점에서 30셰켈로 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.</p>
           </div>
           <div class="guideWares">
             <span><img src="assets/ui/market-water-v25.svg" alt=""><span>물주머니</span></span>
@@ -341,9 +346,9 @@
       <span id="loadingPercent">0%</span>
       <p id="loadingStatus" class="loading-status">게임을 준비하고 있습니다…</p>
     </div>
-    <script src="i18n.js?v=3.1.0"></script>
+    <script src="i18n.js?v=3.2.0"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
-    <script src="install-pwa.js?v=3.1.0" defer></script>
-    <script type="module" src="game.js?v=3.1.0"></script>
+    <script src="install-pwa.js?v=3.2.0" defer></script>
+    <script type="module" src="game.js?v=3.2.0"></script>
   </body>
 </html>

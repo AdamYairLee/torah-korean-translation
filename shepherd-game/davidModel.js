@@ -1,3 +1,4 @@
+import {equipDavid} from "./gear.js?v=3.2.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([
@@ -524,8 +525,6 @@ export function createDavidModel({
   player.userData.staffVisual = staffEquipment;
   player.userData.staffSwing = 0;
 
-  // 사용 아이템이 아닌 고정 장비. 애니메이션 모델이 준비되면 Waist
-  // 뼈에 붙여 몸과 함께 움직이되, 별도의 사용/공격 상태는 만들지 않는다.
   const clubLocalLength = 46;
   const clubEquipment = new T.Group();
   clubEquipment.name = "DavidLeftWaistClubEquipment";
@@ -721,7 +720,7 @@ export function createDavidModel({
       });
 
       separateSandals(importedModel,importedRoot);
-      // 공격 지팡이와 고정 몽둥이는 유지하고 절차형 몸체만 교체한다.
+      // 지팡이와 몽둥이는 유지하고 절차형 몸체만 교체한다.
       fallbackChildren.forEach((child) => {
         child.visible =
           child === staffEquipment || child === clubEquipment;
@@ -828,36 +827,7 @@ export function createDavidModel({
       player.userData.specialSlingPlaying = false;
       player.userData.specialSlingAction = null;
 
-      // The staff is equipment, so it must inherit the animated right-hand
-      // bone. Object3D.attach preserves its current world alignment while the
-      // pivot becomes a child of the hand. Attacks rotate this pivot, adding a
-      // swing on top of the hand animation without detaching the staff.
-      const rightHand =
-        importedModel.getObjectByName("R_Hand") ||
-        importedModel.getObjectByName("RightHand");
-      if (rightHand) {
-        const staffSwingPivot = new T.Group();
-        staffSwingPivot.name = "StaffRightHandSwingPivot";
-        rightHand.add(staffSwingPivot);
-        staffSwingPivot.position.set(0, 0, 0);
-        staffSwingPivot.rotation.set(0, 0, 0);
-        staffSwingPivot.scale.set(1, 1, 1);
-        staffSwingPivot.attach(staffEquipment);
-        staffSwingPivot.userData.baseQuaternion =
-          staffSwingPivot.quaternion.clone();
-        player.userData.staff = staffSwingPivot;
-        player.userData.staffVisual = staffEquipment;
-      }
-
-      const waistBone =
-        importedModel.getObjectByName("Waist") ||
-        importedModel.getObjectByName("Pelvis") ||
-        importedModel.getObjectByName("Hip");
-      if (waistBone) {
-        // 현재의 세로 정렬과 왼쪽 허리 위치를 보존한 채 허리뼈에 붙인다.
-        // 이후에는 걷기/달리기 애니메이션만 상속하고 무기 입력은 받지 않는다.
-        waistBone.attach(clubEquipment);
-      }
+      player.userData.gearPose=equipDavid(bodyRoot,rig,posed,staffEquipment,clubEquipment);
 
       player.userData.updateLocomotionAnimation = (
         delta,

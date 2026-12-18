@@ -1,4 +1,4 @@
-import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.1.0";
+import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.2.0";
 
 const step=64, size=115, mid=57, count=size*size;
 const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;

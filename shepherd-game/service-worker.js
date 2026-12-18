@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.1.0";
+const CACHE_VERSION = "protect-the-flock-v3.2.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -34,7 +34,9 @@ const SHELL_FILES = [
   "./assets/ui/market-care-v25.svg",
   "./assets/ui/market-food-v25.svg",
   "./assets/ui/weapon-sling.svg",
-  "./assets/ui/weapon-staff.svg"
+  "./gear.js",
+  "./assets/ui/weapon-rod.svg",
+  "./assets/ui/weapon-fork.svg"
 ];
 
 self.addEventListener("install", (event) => {

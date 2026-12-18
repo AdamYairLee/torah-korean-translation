@@ -15,7 +15,7 @@ for(const lang of ["he","en","ko"]) {
   const document={addEventListener(){},exitPointerLock(){}};
   vm.runInNewContext(strings,{window:win,document,location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const tr=win.ShepherdI18n.tr;
-  for(const word of ["양 구매 · 100셰켈","양 대기장에 빈자리가 없습니다.","돌 줍기","필살기","양 타기","양에서 내리기","필살기 준비 완료","상점 열기 · 양 구매 · 양 타기와 내리기","양은 최대 30마리까지 살 수 있습니다.","↑ ↓ 선택 · Enter 구매 · Esc 닫기","Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
+  for(const word of ["지팡이","몽둥이","몽둥이 사용","몽둥이를 들었습니다.","몽둥이로 양들을 재촉했습니다.","몽둥이로 상대를 밀쳐냈습니다.","돌이 없어 몽둥이로 자동 전환했습니다.","길게 눌러 준비 · 놓으면 발사","지팡이는 평소 오른손에 듭니다. Q 또는 E로 몽둥이를 고른 후 좌클릭으로 휘두르세요.","남문 상점에서 30셰켈로 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.","Y자형 나무 돌팔매","기존 돌팔매 교체 · 예상 궤적 표시","이미 교체했습니다.","교체 완료","Y자형 나무 돌팔매로 교체했습니다.","양 구매 · 100셰켈","양 대기장에 빈자리가 없습니다.","돌 줍기","필살기","양 타기","양에서 내리기","필살기 준비 완료","상점 열기 · 양 구매 · 양 타기와 내리기","양은 최대 30마리까지 살 수 있습니다.","↑ ↓ 선택 · Enter 구매 · Esc 닫기","Ctrl / 좌클릭","남문 상점","셰켈","물주머니","양 치료용품","비상 식량","사용했습니다.","구매했습니다.","구매","닫기","셰켈이 부족합니다.","장비와 물품 전환","존중 +2 상승 · 셰켈 +25","회전식 돌팔매","지팡이","가까운 양 한 마리 체력 +50","양 떼 수분 +40","다비드 체력 +30","물품 사용","남문 상점 열기","맹수가 양 떼에 접근합니다!","양을 모두 지켰습니다! 야간 보너스 10셰켈"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
@@ -58,6 +58,10 @@ for(const lang of ["he","en","ko"]) {
       press("Enter");assert.equal(ut.money,left);press("ArrowDown");
     }
     press("Enter");assert.equal(ut.money,0);
+    assert(!forkOwned);
+    ut.money=65;press("Enter");assert(forkOwned&&ut.money===35&&L==="sling");
+    press("Enter");assert.equal(ut.money,35);
+    assert.deepEqual(belt,["sling","staff","water","care","food"]);
     assert.deepEqual(bag,{food:1,water:1,care:1});
     assert.deepEqual(readBag(JSON.parse(JSON.stringify(bag))),bag);
     assert.deepEqual(readBag({food:-5,care:null,water:"oops"}),readBag());
@@ -123,7 +127,7 @@ new Function("t","assert",`
   assert(Math.abs(B+1.2)<1e-6 && Math.abs(I+.0408)<1e-6);
   for (const fps of [24,60,120]) for(const firstPerson of [true,false]){
     const F=[{distance:190,height:135,fov:58,firstPerson}],A=0;
-    const IS_MOBILE_DEVICE=false,G=false,e=1/fps,o=new t.Group(),i=new t.Vector3();
+    const mt={},IS_MOBILE_DEVICE=false,G=false,e=1/fps,o=new t.Group(),i=new t.Vector3();
     const te=()=>0,shortenCameraBoom=()=>{},r=new t.PerspectiveCamera();
     let R=190,V=135,U=58;
     r.position.set(0,5,-190);
