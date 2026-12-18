@@ -1,11 +1,11 @@
 import * as passage from "./tsinor.js?v=3.5.0";
 import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
-import * as town from "./town.js?v=3.3.0";
+import * as town from "./town.js?v=3.6.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.3.0";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.4.0";
 import * as geo from "./geography.js?v=3.3.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.4.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.6.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -1685,7 +1685,7 @@ async function runGameStartup(e) {
                   k = P + L,
                   B = k - C,
                   I = new t.Mesh(
-                    new t.BoxGeometry(x + 24, Math.max(70, P - G + 52), 96),
+                    new t.BoxGeometry(x + 14, Math.max(70, P - G + 52), 96),
                     c[0],
                   );
                 I.position.set(M, G + Math.max(70, P - G + 52) / 2 - 15, y),
@@ -1693,41 +1693,13 @@ async function runGameStartup(e) {
                   (I.castShadow = !0),
                   (I.receiveShadow = !0),
                   r.add(I);
-                const E = new t.Mesh(new t.BoxGeometry(x + 9, B, 70), l);
+                const E = new t.Mesh(new t.BoxGeometry(x + 14, B, 95), l);
                 E.position.set(M, C + B / 2, y),
                   (E.rotation.y = T),
                   (E.castShadow = !0),
                   (E.receiveShadow = !0),
                   r.add(E);
-                for (let e = 0; e < 8; e++) {
-                  const o = C + 42 + (e * (B - 84)) / 7,
-                    n = new t.Mesh(
-                      new t.BoxGeometry(x + 12, 3.4, 74),
-                      e % 2 ? c[0] : c[2],
-                    );
-                  n.position.set(M, o, y), (n.rotation.y = T), r.add(n);
-                }
-                const R = (B - 82) / 7;
-                for (let e = 0; e < 7; e++) {
-                  const o = Math.max(2, Math.round(x / 88));
-                  for (let n = 0; n < o; n++) {
-                    const s = x / o - 3.5,
-                      a = -x / 2 + s / 2 + n * (x / o) + (e % 2 ? 0.34 * s : 0);
-                    if (a > x / 2 - s / 3) continue;
-                    const i = M + Math.cos(T) * a,
-                      l = y - Math.sin(T) * a,
-                      h = new t.Mesh(
-                        new t.BoxGeometry(s, R - 5, 9.5),
-                        c[(e + n) % 3],
-                      );
-                    h.position.set(i, C + 48 + e * R, l),
-                      (h.rotation.y = T),
-                      h.translateZ(39.5),
-                      (h.castShadow = !0),
-                      r.add(h);
-                  }
-                }
-                const V = new t.Mesh(new t.BoxGeometry(x + 14, 12, 104), c[2]);
+                const V = new t.Mesh(new t.BoxGeometry(x + 14, 12, 96), c[2]);
                 if (
                   (V.position.set(M, k - 8, y),
                   (V.rotation.y = T),
@@ -1810,6 +1782,7 @@ async function runGameStartup(e) {
                     civicStairs(site,x,edge,royal?424:404,royal?81:125,top,o);
                   }
                 })(r, c, o, n),
+                town.dressBlocks(r,IS_MOBILE_DEVICE),
                 (function (e, o, n, s) {
                   const a = 70, i = -2050, d = dt.courtY, r = new t.Group();
                   r.position.set(a, 0, i);
@@ -2347,7 +2320,7 @@ async function runGameStartup(e) {
   plantPalacePalms();
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
-      IS_MOBILE_DEVICE,te,samplePlayerSurface,pt);
+      IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   geo.tileGround(mt.terrain);
   mt.guide=createGuide(isSheepBlockedAt);
   mt.guide.build();
@@ -2398,7 +2371,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.5.0",
+  Wt = "3.6.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4099,7 +4072,7 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
       (S.castShadow = !0),
       (S.receiveShadow = !0),
       e.add(S);
-    const b = new t.Mesh(new t.BoxGeometry(d, p, u), r);
+    const b = new t.Mesh(new t.BoxGeometry(d, p, u+12), r);
     b.position.set(y, z - 4 + p / 2, x),
       (b.rotation.y = l),
       (b.castShadow = !0),
@@ -4437,20 +4410,31 @@ function buildGateApproaches() {
   }
   coverStall(i,x,y+97,w,yaw,false);
   Ot(x,w,148,96,yaw,"building",-Infinity,y+97);
-  const mesh = new t.InstancedMesh(new t.BoxGeometry(),new t.MeshLambertMaterial(),blocks.length);
-  const dummy = new t.Object3D();
-  blocks.forEach(({x,y,z,width,height,depth,color,rotation},index)=>{
-    dummy.position.set(x,y,z);
-    dummy.rotation.y=rotation;
-    dummy.scale.set(width,height,depth);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index,dummy.matrix);
-    mesh.setColorAt(index,new t.Color(color));
-  });
-  mesh.receiveShadow = true;
-  mesh.name = "Gate stairs and south market";
-  i.add(mesh);
-  mt.gateMasonry = mesh;
+  // Culling one loop-wide batch always submitted every tread on the map.
+  const cells=new Map(),dummy=new t.Object3D();
+  const group=mt.gateMasonry=new t.Group();
+  group.name="Gate stairs and south market";
+  const shape=new t.BoxGeometry(),material=new t.MeshStandardMaterial();
+  for(const block of blocks){
+    const key=Math.floor(block.x/1550)+":"+Math.floor((block.z+640)/1280);
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(block);
+  }
+  for(const parts of cells.values()){
+    const mesh=new t.InstancedMesh(shape,material,parts.length);
+    parts.forEach(({x,y,z,width,height,depth,color,rotation},index)=>{
+      dummy.position.set(x,y,z);
+      dummy.rotation.y=rotation;
+      dummy.scale.set(width,height,depth);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index,dummy.matrix);
+      mesh.setColorAt(index,new t.Color(color));
+    });
+    mesh.receiveShadow=true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  i.add(group);
 }
 function Me(e, o, n = 1) {
   if (zt(e, o, 120) || Kt(e, o, -20)) return null;
@@ -12494,32 +12478,8 @@ function _e(o, n) {
          last.revision!==collisionRevision||last.route!==dt?.points){
         const s=map.getContext("2d");
         performanceState.mapPose={x:o.x,z:o.z,yaw:B,revision:collisionRevision,route:dt?.points};
-        (s.fillStyle = (() => {
-            const parchment = s.createLinearGradient(0, 0, mapWidth, mapHeight);
-            parchment.addColorStop(0, "#ead7a5");
-            parchment.addColorStop(0.48, "#c6a46b");
-            parchment.addColorStop(1, "#e0c58d");
-            return parchment;
-          })()),
-        s.fillRect(0, 0, mapWidth, mapHeight);
-        s.save();
-        s.globalAlpha = 0.13;
-        s.strokeStyle = "#6e4c26";
-        s.lineWidth = 0.7;
-        for (let fiber = 12; fiber < mapHeight; fiber += 17) {
-          s.beginPath();
-          s.moveTo(8, fiber + 1.4 * Math.sin(fiber));
-          s.bezierCurveTo(
-            48,
-            fiber - 2,
-            124,
-            fiber + 2,
-            mapWidth - 8,
-            fiber - 1,
-          );
-          s.stroke();
-        }
-        s.restore();
+        const sheet=performanceState.parchment??=town.parchment(mapWidth,mapHeight);
+        s.drawImage(sheet,0,0);
         geo.drawMap(s, i);
         s.font = "bold 9px sans-serif";
         for (const t of Ft) {
