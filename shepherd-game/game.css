@@ -1033,3 +1033,22 @@ body.mobile-device #keyGuideCloseBtn{position:sticky;bottom:0;z-index:1}
   .padTips p+p{padding:0;border:0}
 }
 
+/* Tsinor uses the same map and context action as the streets. */
+#shaftHud,.shaftTouch{display:none}
+.underground #hud>:not(#minimapScroll,#notice,#shaftHud,#reconnectHint),
+.underground #mobileView,.underground #pocket,
+.underground .mobile-action-cluster button:not(#mobileRunBtn),
+.mobile-device .shaftDesktop{display:none!important}
+.mobile-device .shaftTouch{display:block}
+.underground #shaftHud{
+  position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  display:grid;gap:4px;text-align:center;width:max-content;max-width:48vw;
+  padding:7px 17px;border:1px solid #b9955480;border-radius:6px;background:#20180fd9;
+  color:#fae8c6;font-size:clamp(12px,1.9vh,19px);line-height:1.35
+}
+#shaftTitle{color:#ffce7b;font-size:1.18em}
+.underground #sheepPrompt{bottom:calc(11% + env(safe-area-inset-bottom,0px));left:50%}
+body.mobile-device.underground #mobileRunBtn{grid-area:sling}
+.underground #notice{top:64%;text-align:center;white-space:normal;font-size:clamp(14px,2.6vh,24px)}
+.exploreGuide{border-top:1px solid #907755;text-align:start;font-size:clamp(12px,1.7vh,15px);line-height:1.45;max-width:670px;margin:auto}
+.exploreGuide p{margin:5px 0}

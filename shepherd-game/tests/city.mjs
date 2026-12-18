@@ -1237,3 +1237,51 @@ for(const [x,w,yaw] of [[-1700,-1300,1.31],[2100,1900,-1.34],[-2800,-2580,.46]])
 }
 console.log("Camp occupancy, night collisions, water, feeding and roaming passed");
 `);
+
+// Check actual motion and collisions at four frame rates, including approach to the doors.
+run(`
+const hero=mt.player=new t.Group(),houses=southernJerusalemUpgrade.houses
+const routes=[];
+for(const [j,a] of houses.entries())for(const [k,b] of houses.entries()){
+ const len=Math.hypot(b.x-a.x,b.z-a.z)
+ if(j===k||len>375)continue;
+ const dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
+ const r=h=>Math.min(h.width/Math.abs(dx*Math.cos(h.rotation)-dz*Math.sin(h.rotation)),h.depth/Math.abs(dz*Math.cos(h.rotation)+dx*Math.sin(h.rotation)))*.5
+ const ya=a.ground+a.height+10,yb=b.ground+b.height+10
+ let works=false
+ for(const off of [24,10,36,48]){
+  const d=r(a)-off
+  const start={x:a.x+dx*d,y:ya+pt,z:a.z+dz*d}
+  if(jt(start,playerRadius))continue
+  for(const fps of [30,60,24,120]){
+   hero.position.copy(start);hero.userData={grounded:true}
+   for(let i=0;i<fps*2;i++){
+    if(i<Math.floor((len-d)/240*fps))movePlayerWithSweptCollision(hero,{x:dx*240/fps,z:dz*240/fps});
+    updatePlayerHeight(hero,1/fps,i===0)
+   }
+   const p=hero.position
+   works=Math.abs(p.y-pt-yb)<.15&&Math.hypot(p.x-b.x,p.z-b.z)<r(b)&&hero.userData.grounded&&!jt(p,playerRadius);
+   if(!works)break
+  }
+  if(works)break;
+ }
+ if(works)routes.push([j,k])
+}
+for(const path of town.roofWays)for(let k=1;k<path.length;k++){
+  for(const [a,b] of [[path[k-1],path[k]],[path[k],path[k-1]]])
+    assert(routes.some(([u,v])=>a===u&&b===v),"marked crossing "+a+" to "+b);
+}
+assert.equal(new Set(routes.flat()).size,houses.length);
+const civic=z.filter(c=>c.type==="palace"||c.type==="government");
+const [hall,palace]=civic;
+assert(palace.w*palace.d>hall.w*hall.d*1.4);
+for(const site of civic){
+  for(const side of [-63,0,63]){
+    for(let u=0;u<site.d/2-20;u+=3){
+      const p={x:site.x+side,z:site.z+site.d/2-u,y:site.yMax+pt};
+      assert(!jt(p,playerRadius),site.type+" entrance");
+    }
+  }
+}
+console.log("Clear approaches to civic doors. Directional running jumps",routes.length);
+`);

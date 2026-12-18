@@ -1,4 +1,4 @@
-import {equipDavid} from "./gear.js?v=3.2.1";
+import {equipDavid} from "./gear.js?v=3.3.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([

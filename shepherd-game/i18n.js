@@ -17,6 +17,32 @@
       : null;
 
   const he = {
+    "양이 지쳤습니다":"הכבשה התעייפה",
+    "찌노르 들어가기":"כניסה לצינור",
+    "찌노르 · 예루샬라임의 비밀 통로":"הצינור · המעבר הסודי של ירושלים",
+    "샘으로 나가기":"יציאה למעיין",
+    "성 안으로 나가기":"יציאה אל העיר",
+    "토기 살펴보기":"בדיקת כלי החרס",
+    "밧줄 잡기 · 오르기":"אחיזה בחבל לעלייה",
+    "밧줄 잡기 · 내려가기":"אחיזה בחבל לירידה",
+    "기혼 샘 입구":"כניסה ממעיין הגיחון",
+    "암석 통로":"מעבר בסלע",
+    "숨겨진 물 저장실":"בור המים הנסתר",
+    "수직 갱도":"פיר אנכי",
+    "경사 통로":"מנהרה משופעת",
+    "성 안쪽 출구":"היציאה בתוך העיר",
+    "물길 옆 토기에서 물을 길어 나른 흔적을 발견했습니다.":"ליד התעלה מצאתם כלי חרס ששימשו לשאיבת מים ולהובלתם.",
+    "토기 조사 완료":"כלי החרס נבדקו",
+    "조이스틱 위로 오르기 · 아래로 내려가기":"הזיזו את הבקר למעלה כדי לעלות או למטה כדי לרדת",
+    "W 오르기 · S 내려가기":"עלייה W · ירידה S",
+    "밀어서 둘러보기 · 청록색 방에 토기":"גררו כדי להביט סביב · כלי חרס בחדר הטורקיז",
+    "마우스로 둘러보기 · 청록색 방에 토기":"הביטו סביב בעזרת העכבר · כלי חרס בחדר הטורקיז",
+    "일부 양만 탈 수 있습니다. 90초 타면 60초 동안 쉽니다.":"אפשר לרכוב רק על חלק מהכבשים. אחרי 90 שניות רכיבה הכבשה זקוקה למנוחה של 60 שניות.",
+    "남문 시장의 적갈색과 청록색 표식을 따라 지붕 사이를 달려서 점프하세요.":"עקבו אחר סימני החמרה והטורקיז מהשוק בשער הדרומי. רוצו וקפצו בין הגגות.",
+    "기혼 샘 서쪽 바위 틈과 성 동쪽 골목이 찌노르로 연결됩니다.":"הצינור מחבר בין הפתח בסלע ממערב למעיין הגיחון ובין הסמטאות המזרחיות בעיר.",
+    "F로 통로 출입, 토기 조사, 밧줄 잡기 · W 오르기 · S 내려가기":"לחצו על F כדי להיכנס, לצאת, לבדוק כלי חרס או לאחוז בחבל. עלו בעזרת W ורדו בעזרת S.",
+    "화면의 동작 버튼을 누르세요. 밧줄을 잡고 조이스틱을 위아래로 미세요.":"הקישו על כפתור הפעולה שמופיע על המסך. בעת האחיזה בחבל הזיזו את הבקר למעלה או למטה.",
+
     "한 손으로 이동하면서 다른 손으로 점프하거나 돌을 주우세요.":"אפשר לנוע ביד אחת ולקפוץ או לאסוף אבנים ביד השנייה.",
     "달리기는 길게 누르세요. 돌팔매는 누른 채 밀어 조준하고 놓으면 발사됩니다.":"החזיקו כדי לרוץ. לכיוון גררו את כפתור הקלע ושחררו כדי לירות.",
     "화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.":"גררו כדי להביט מסביב. הקשה בזמן הנגינה תפסיק אותה.",
@@ -144,6 +170,32 @@
   };
 
   const en = {
+    "양이 지쳤습니다":"The sheep is tired.",
+    "찌노르 들어가기":"Enter the Tsinor",
+    "찌노르 · 예루샬라임의 비밀 통로":"Tsinor · The secret passage of Jerusalem",
+    "샘으로 나가기":"Exit to the spring",
+    "성 안으로 나가기":"Exit into the city",
+    "토기 살펴보기":"Inspect the jars",
+    "밧줄 잡기 · 오르기":"Grip the rope to climb",
+    "밧줄 잡기 · 내려가기":"Grip the rope to descend",
+    "기혼 샘 입구":"Gihon Spring entrance",
+    "암석 통로":"Rock passage",
+    "숨겨진 물 저장실":"Hidden cistern",
+    "수직 갱도":"Vertical shaft",
+    "경사 통로":"Sloping tunnel",
+    "성 안쪽 출구":"City exit",
+    "물길 옆 토기에서 물을 길어 나른 흔적을 발견했습니다.":"The jars beside the channel show where water was drawn and carried.",
+    "토기 조사 완료":"Jars examined",
+    "조이스틱 위로 오르기 · 아래로 내려가기":"Push up to climb or down to descend",
+    "W 오르기 · S 내려가기":"W to climb · S to descend",
+    "밀어서 둘러보기 · 청록색 방에 토기":"Drag to look around · Jars in the teal room",
+    "마우스로 둘러보기 · 청록색 방에 토기":"Mouse to look around · Jars in the teal room",
+    "일부 양만 탈 수 있습니다. 90초 타면 60초 동안 쉽니다.":"Only some sheep can be ridden. After 90 seconds of riding a sheep needs 60 seconds of rest.",
+    "남문 시장의 적갈색과 청록색 표식을 따라 지붕 사이를 달려서 점프하세요.":"Follow the rust and teal markings from the south gate market. Run and jump between rooftops.",
+    "기혼 샘 서쪽 바위 틈과 성 동쪽 골목이 찌노르로 연결됩니다.":"The Tsinor connects the gap west of Gihon Spring to the eastern alleys inside the city.",
+    "F로 통로 출입, 토기 조사, 밧줄 잡기 · W 오르기 · S 내려가기":"Press F to enter, exit, examine jars or grip the rope. W climbs and S descends.",
+    "화면의 동작 버튼을 누르세요. 밧줄을 잡고 조이스틱을 위아래로 미세요.":"Tap the action shown on screen. On the rope, move the stick up or down.",
+
     "한 손으로 이동하면서 다른 손으로 점프하거나 돌을 주우세요.":"Keep moving with one thumb and jump or pick up stones with the other.",
     "달리기는 길게 누르세요. 돌팔매는 누른 채 밀어 조준하고 놓으면 발사됩니다.":"Hold Run to sprint. Drag the sling button to aim and release to shoot.",
     "화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.":"Drag the scene to look around. During a song, tap to stop playing.",
@@ -407,13 +459,13 @@
     if (document.body) document.body.classList.toggle('lang-he', lang === 'he');
     const description = document.querySelector('meta[name="description"]');
     if (lang === 'he') {
-      document.title = 'שמור על הצאן · v3.2.1';
+      document.title = 'שמור על הצאן · v3.3.0';
       if (description) description.content = 'הרפתקת רועים תלת־ממדית למחשבים ולמכשירים ניידים, בירושלים העתיקה ובמדבר יהודה.';
     } else if (lang === 'ko') {
-      document.title = '양떼를 지켜라 · v3.2.1';
+      document.title = '양떼를 지켜라 · v3.3.0';
       if (description) description.content = '고대 예루샬라임과 유대 광야를 배경으로 양 떼를 지키는 데스크톱·모바일 3D 양치기 모험입니다.';
     } else {
-      document.title = 'Protect the Flock · v3.2.1';
+      document.title = 'Protect the Flock · v3.3.0';
       if (description) description.content = 'A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness.';
     }
   }

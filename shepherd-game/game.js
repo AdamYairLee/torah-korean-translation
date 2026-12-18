@@ -1,16 +1,17 @@
-import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.2.1";
-import * as town from "./town.js?v=3.2.1";
-import {flockLevel,streets} from "./soundscape.js?v=3.2.1";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.2.1";
-import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.2.1";
-import * as geo from "./geography.js?v=3.2.1";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.2.1";
+import * as passage from "./tsinor.js?v=3.3.0";
+import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
+import * as town from "./town.js?v=3.3.0";
+import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.3.0";
+import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.3.0";
+import * as geo from "./geography.js?v=3.3.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.3.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.2.1";
+import { createDavidModel } from "./davidModel.js?v=3.3.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -756,6 +757,7 @@ function Bt() {
   m && "suspended" === m.state && m.resume().catch(() => {}), y && It();
 }
 function It() {
+  if(mt.tunnel)return;
   if (!y) return Lt.wind.pause(), Lt.birds.pause(), void Lt.night.pause();
   Lt.wind.paused && Lt.wind.play().catch(() => {});
   const t = Ze(ut.worldTime).name;
@@ -1770,111 +1772,43 @@ async function runGameStartup(e) {
               }
               for (const t of d) pe(r, o, n, t.x, t.z, 270, l, 0, t.rot, 1);
               (function (e, o, n, s) {
-                  const a = 40,
-                    i = -410,
-                    r = 720,
-                    c = 430,
-                    l = [];
-                  for (const t of [-360, 0, 360])
-                    for (const e of [-215, 0, 215])
-                      l.push(te(n + a + t, s + i + e));
-                  const h = Math.min(...l),
-                    d = Math.max(...l) + 10,
-                    p = d - h + 24,
-                    u = new t.Mesh(new t.BoxGeometry(810, p, 510), o[0]);
-                  u.position.set(a, h + p / 2 - 6, i),
-                    (u.castShadow = !0),
-                    (u.receiveShadow = !0),
-                    e.add(u);
-                  const m = new t.Mesh(new t.BoxGeometry(r, 18, c), o[2]);
-                  m.position.set(a, d + 9, i), (m.receiveShadow = !0), e.add(m);
-                  const f = [
-                    [-205, -70, 225, 190, 234],
-                    [40, -80, 245, 205, 146],
-                    [257, 77, 170, 150, 167],
-                    [-95, 100, 230, 135, 124],
-                  ];
-                  for (const [dx, dz, width, depth, height] of f)
-                    Ot(n + a + dx, s + i + dz, width + 10, depth + 10, 0, "building", -Infinity, d + 28 + height);
-                  for (const [n, s, r, c, l] of f) {
-                    const h = new t.Mesh(new t.BoxGeometry(r, l, c), o[1]);
-                    h.position.set(a + n, d + 18 + l / 2, i + s),
-                      (h.castShadow = !0),
-                      (h.receiveShadow = !0),
-                      e.add(h);
-                    const p = new t.Mesh(
-                      new t.BoxGeometry(r + 10, 10, c + 10),
-                      o[2],
-                    );
-                    p.position.set(a + n, d + 23 + l, i + s), e.add(p);
+                  // Both terraces open south. The main stair, court and doors
+                  // share a clear centreline, with columns on the sides only.
+                  for(const royal of [false,true]){
+                    const site=new t.Group(), x=royal?-45:40;
+                    const w=royal?772:590, depth=royal?470:412;
+                    const edge=royal?-827.5:-155, zc=edge-depth/2;
+                    const samples=[];
+                    for(const u of [-.5,0,.5])for(const v of [-.5,0,.5])
+                      samples.push(te(n+x+w*u,s+zc+depth*v));
+                    const bottom=Math.min(...samples)-16;
+                    const top=Math.max(...samples)+(royal?36:25);
+                    site.name=royal?"DavidPalaceProceduralLOD":"Council terrace";
+                    if(royal)mt.davidPalaceProcedural=site;
+                    e.add(site);
+                    function solid(cx,cz,width,length,lo,hi,material){
+                      const part=new t.Mesh(new t.BoxGeometry(width,hi-lo,length),material);
+                      part.position.set(cx,(lo+hi)/2,cz);
+                      part.castShadow=part.receiveShadow=true;
+                      site.add(part);
+                    }
+                    solid(x,zc,w-4,depth-4,bottom,top-10,o[0]);
+                    solid(x,zc,w,depth,top-10,top,o[2]);
+                    Ot(n+x,s+zc,w,depth,0,royal?"palace":"government",-Infinity,top);
+                    const wings=royal?
+                      [[0,-103,316,214,355],[-246,-79,166,198,251],[246,-79,166,198,251],
+                        [-249,73,136,100,174],[249,73,136,100,174]]:
+                      [[0,-102,256,142,146],[-185,-46,100,232,182],[185,-62,102,204,114]];
+                    for(const [dx,dz,width,length,height] of wings){
+                      solid(x+dx,zc+dz,width,length,top,top+height,o[1]);
+                      solid(x+dx,zc+dz,width+8,length+8,top+height,top+height+10,o[2]);
+                      Ot(n+x+dx,s+zc+dz,width+8,length+8,0,"building",-Infinity,top+height+10);
+                    }
+                    const column=(u,v,width,length,h,lo=0)=>Ot(n+x+u,s+zc+v,width,length,0,"building",top+lo,top+h);
+                    if(royal)dressPalace(site,x,zc,top-16,bottom,wings,column);
+                    else dressHall(site,x,top-18,zc,wings,column);
+                    civicStairs(site,x,edge,royal?424:404,royal?81:125,top,o);
                   }
-                  for (let o = -5; o <= 5; o++) {
-                    const n = new t.Mesh(
-                      new t.BoxGeometry(17, 65, 17),
-                      ge(14206628),
-                    );
-                    n.position.set(a + 48 * o, d + 50.5, -216.5), e.add(n);
-                  }
-                  dressHall(e,a,d,i,f);
-                  civicStairs(e,a,-155,432,125,d+18,o);
-                  Ot(n+a,s-216.5,516,27,0,"building",d+91,d+105);
-                  Ot(n + a, s + i, 810, 510, 0, "government", -Infinity, d + 18);
-                  for (let col = -5; col <= 5; col++)
-                    Ot(n + a + 48 * col, s - 216.5, 24, 24, 0, "building", -Infinity, d + 91);
-                })(r, c, o, n),
-                (function (e, o, n, s) {
-                  const a = new t.Group(),
-                    i = -45,
-                    r = -1010,
-                    c = 600,
-                    l = 360,
-                    h = [
-                      [-300, -180],
-                      [300, -180],
-                      [-300, 180],
-                      [300, 180],
-                      [0, 0],
-                    ].map(([t, e]) => te(n + i + t, s + r + e)),
-                    d = Math.min(...h),
-                    p = Math.max(...h) + 12,
-                    u = p - d + 20,
-                    m = new t.Mesh(new t.BoxGeometry(575, u, 365), o[0]);
-                  m.position.set(i, d + u / 2 - 5, r),
-                    (m.castShadow = !0),
-                    (m.receiveShadow = !0),
-                    a.add(m);
-                  const f = new t.Mesh(new t.BoxGeometry(c, 14, l), o[2]);
-                  f.position.set(i, p + 8, r), (f.receiveShadow = !0), a.add(f);
-                  const w = [
-                    [-150, 0, 165, 170, 225],
-                    [55, -55, 205, 155, 310],
-                    [120, 80, 120, 105, 150],
-                    [-50, 90, 115, 90, 145],
-                  ];
-                  for (const [dx, dz, width, depth, height] of w)
-                    Ot(n + i + dx, s + r + dz, width + 8, depth + 8, 0, "building", -Infinity, p + 26 + height);
-                  for (const [e, n, s, c, l] of w) {
-                    const h = new t.Mesh(new t.BoxGeometry(s, l, c), o[1]);
-                    h.position.set(i + e, p + 16 + l / 2, r + n),
-                      (h.castShadow = !0),
-                      (h.receiveShadow = !0),
-                      a.add(h);
-                    const d = new t.Mesh(
-                      new t.BoxGeometry(s + 8, 10, c + 8),
-                      o[2],
-                    );
-                    d.position.set(i + e, p + 21 + l, r + n), a.add(d);
-                  }
-                  dressPalace(a,i,r,p,d,w);
-                  civicStairs(a,i,-827.5,322,81,p+15,o);
-                  Ot(n+i,s+r+165.6,313,34,0,"building",p+120,p+135);
-                  a.name = "DavidPalaceProceduralLOD";
-                  mt.davidPalaceProcedural = a;
-                  e.add(a);
-                  Ot(n + i, s + r, 575, 365, 0, "palace", -Infinity, p + 15);
-                  Ot(n + i, s + r, c, l, 0, "palace", -Infinity, p + 15);
-                  for (let col = -2.5; col <= 2.5; col++)
-                    Ot(n + i + 56 * col, s - 844, 26, 26, 0, "building", -Infinity, p + 120.5);
                 })(r, c, o, n),
                 (function (e, o, n, s) {
                   const a = 70, i = -2050, d = dt.courtY, r = new t.Group();
@@ -2464,7 +2398,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.2.1",
+  Wt = "3.3.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3470,7 +3404,7 @@ function $t(e, o) {
 function plantPalacePalms(){
   const sites=[];
   for(const side of [-1,1]){
-    for(const [offset,w] of [[370,-1130],[370,-950],[240,-754]]){
+    for(const [offset,w] of [[422,-1145],[422,-959],[252,-754]]){
       const x=-45+side*offset,y=te(x,w);
       if(jt({x,y:y+pt,z:w},32))continue;
       sites.push({x,y,z:w});
@@ -3480,11 +3414,11 @@ function plantPalacePalms(){
   }
   // Flank the porticoes, leaving the columns, doors and approach open.
   for(const [kind,offset,front,back,size] of [
-    ["palace",258,111,-126,.82],["government",307,184,-135,.72]
+    ["palace",355,152,-172,.82],["government",264,153,-129,.72]
   ]){
     const slab=z.find(c=>c.type===kind);
     for(const side of [-1,1])for(const depth of [front,back]){
-      const x=slab.x+side*(kind==="government" && depth===back?338:offset);
+      const x=slab.x+side*offset;
       const w=slab.z+depth,y=slab.yMax;
       sites.push({x,y,z:w,size});
       z.push({shape:"circle",x,z:w,r:11,type:"palace-palm",yMin:y-2,yMax:y+136*size});
@@ -3501,7 +3435,7 @@ function plantPalacePalms(){
 function regionAt(p,inside){
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
   if(!inside)return geo.district(p.x,p.z);
-  if(Math.hypot(Math.max(0,Math.abs(p.x+45)-300),Math.max(0,Math.abs(p.z+1010)-182))<115)
+  if(Math.hypot(Math.max(0,Math.abs(p.x+45)-386),Math.max(0,Math.abs(p.z+1062.5)-235))<115)
     return "다비드 왕가의 궁전";
   return p.z> -827.5?"다비드의 도시":"성전산";
 }
@@ -4024,10 +3958,10 @@ function campTick(dt){
     return;
   }
   if(!rest && !nightWatch.active && gap(p)>362 && !mt.sheep.some(s=>gap(s.position)<295))return;
-  if(mount && !dismount())return;
+  // The rider stays seated. The other sheep start feeding immediately.
   if(!rest || rest.herd!==mt.sheep.length)startRest();
   if(mt.sheep.some(s=>gap(s.position)<295))ut.thirst=100;
-  if(!mt.sheep.every(s=>rest.assigned.get(s)?.arrived))return;
+  if(mount||!mt.sheep.every(s=>rest.assigned.get(s)?.arrived))return;
   rest.elapsed+=dt;
 }
 
@@ -4994,6 +4928,7 @@ function Se(e) {
     o.scale.setScalar(town.sheepHeight(o.userData.modelScale)/60),
     i.add(o),
     mt.sheep.push(o),
+    (mt.sheep.length>=15 && mt.sheep.length%5===0 && chooseRiders()),
     applySheepModel(o),
     o
   );
@@ -8100,6 +8035,7 @@ function Te() {
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
+  mt.tunnel=null;mt.jarsFound=false;document.body.classList.remove("underground");
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -8205,6 +8141,7 @@ function Te() {
     const spot = _t(o, n, true);
     e.position.set(spot.x, te(spot.x, spot.z) + 1, spot.z);
   }
+  chooseRiders();
   const s = ["거친 돌", "둥근 돌", "좋은 돌", "큰 돌"];
   let a = 0,
     r = 0;
@@ -8720,6 +8657,102 @@ function createSheepShop() {
   shop.userData = { sheepShop:true, price:100 };
   i.add(shop); mt.sheepShop=shop; return shop;
 }
+function tunnelDoor(){
+  const hero=mt.player;
+  if(!hero?.userData.grounded||hero.userData.climb||mount||G||at.active||specialSlingAttack.active)return -1;
+  const {x,y,z}=hero.position;
+  if(Math.abs(y-te(x,z)-pt)>15)return -1;
+  if(Math.hypot(x-ft.x+73,z-ft.z)<80)return 0;
+  if(Math.hypot(x-town.cityMouth.x,z-town.cityMouth.z)<68)return 1;
+  return -1;
+}
+function tunnelControls(){
+  mobileInput.cancelAll?.();
+  for(const code of Object.keys(K))K[code]=false;
+  N=ct=G=P=false;T=0;stopIdle();
+  for(const id of ["#charge","#crosshair"])e(id).style.display="none";
+  e("#beltPreview").classList.add("hidden");
+  e("#sheepPrompt").classList.add("hidden");
+  e("#marketPrompt").classList.add("hidden");
+  document.body.classList.toggle("underground",!!mt.tunnel);
+  performanceState.nextMinimapAt=0;
+  mt.mapNext=0;
+}
+function enterTunnel(source,saved=null){
+  mt.tunnelWorld??=passage.create();
+  mt.tunnel=passage.begin(source,saved);
+  mt.tunnel.found||=!!mt.jarsFound;
+  tunnelControls();
+  if(!saved){B=source?0:Math.PI;I=-.08;}
+  mt.player.userData.gearPose?.({dt:0,disabled:true,ctx:m,idle:0,swing:0,phase:0});
+  for(const sound of [Lt.wind,Lt.birds,Lt.night,...Lt.sheep])sound.pause();
+  currentSheepBleatAudio?.pause();
+  mt.drip=0;
+  if(!saved)eo("찌노르 · 예루샬라임의 비밀 통로");
+}
+function useTunnel(){
+  const p=mt.tunnel;
+  const result=passage.use(p);
+  if(result==="rope"){
+    tunnelControls();I=p.rope===0 ? .87:-.87;
+    B=Math.PI;
+  }else if(result==="found"){
+    mt.jarsFound=true;
+    eo("물길 옆 토기에서 물을 길어 나른 흔적을 발견했습니다.");
+    Ut(661,.5,.09,"sine",883);
+  }else if(result===0||result===1){
+    mt.tunnel=null;tunnelControls();
+    const x=result?town.cityMouth.x-20:ft.x,z=result?town.cityMouth.z:ft.z-12;
+    const hero=mt.player;
+    hero.position.set(x,te(x,z)+pt,z);
+    hero.userData.lastSafePosition?.copy(hero.position);
+    Object.assign(hero.userData,{grounded:true,departure:null,climb:null,takeoff:null,verticalVelocity:0,
+      clearFooting:hero.position.clone(),cameraFloor:null});
+    hero.rotation.y=B=result? -Math.PI/2:Math.PI;I=-.16;
+    r.position.copy(hero.position);
+    r.position.y+=22;
+    updateJerusalemSheepHold();
+    if(!result&&citySheepWaitingForPickup)eo("양들은 남문 밖 양 상점 곁의 안전한 대기장에서 기다립니다.");
+    else if(result===p.source||!result)eo(result?"성 안쪽 출구":"기혼 샘 입구");
+    Bt();
+  }
+}
+function tunnelFrame(delta,now){
+  const state=mt.tunnel;
+  const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.targetForward*mobileInput.targetMagnitude;
+  const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
+  const end=passage.advance(state,delta,forward,right,B,K.Space||mobileInput.running);
+  if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
+  mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000);
+  if(now>=mt.mapNext){
+    mt.mapNext=now+95;
+    passage.drawMap(s,state,B);
+    const label=passage.action(state);
+    const prompt=e("#sheepPrompt");
+    prompt.classList.toggle("hidden",!label);
+    if(label)hudValue("#sheepPrompt span",label);
+    const climb=state.rope!==null;
+    hudValue("#shaftTitle",marketText(passage.section(state))+(climb?" · "+(state.rope/40).toFixed(1)+" / 13 m":""));
+    hudValue("#shaftHelp",climb?(IS_MOBILE_DEVICE?"조이스틱 위로 오르기 · 아래로 내려가기":"W 오르기 · S 내려가기"):
+      (state.found?"토기 조사 완료":IS_MOBILE_DEVICE?"밀어서 둘러보기 · 청록색 방에 토기":"마우스로 둘러보기 · 청록색 방에 토기"));
+  }
+  if(now>mt.drip){
+    mt.drip=now+1800+Math.random()*2700;
+    if(y&&m&&m.state==="running")Ut(700,.13,.032,"sine",1030);
+  }
+  if(now>=performanceState.nextAutoSaveAt){
+    performanceState.nextAutoSaveAt=now+45000;oo(true);
+  }
+}
+function chooseRiders(){
+  // Stable per animal, including after a sale, loss or load. Only fill vacancies.
+  const eligible=mt.sheep.filter(s=>!s.userData.rideable);
+  const count=Math.max(1,Math.floor(mt.sheep.length/5));
+  for(let j=mt.sheep.length-eligible.length;j<count&&eligible.length;j++){
+    const [sheep]=eligible.splice(Math.floor(Math.random()*eligible.length),1);
+    sheep.userData.rideable=true;
+  }
+}
 function nearbyMount(){
   const hero=mt.player;
   if(!hero?.userData.grounded || hero.userData.climb || rest || nightWatch.active ||
@@ -8728,33 +8761,51 @@ function nearbyMount(){
   let best=null,range=66;
   for(const sheep of mt.sheep){
     const q=sheep.position,d=Math.hypot(q.x-p.x,q.z-p.z);
-    if(d>=range || sheep.userData.safeHold || sheep.userData.hp<=0 ||
+    if(!sheep.userData.rideable || sheep.userData.rideRest>0 || d>=range || sheep.userData.safeHold || sheep.userData.hp<=0 ||
        Math.abs(q.y-p.y+pt)>20 || !mt.guide?.clear(p,q,18))continue;
     best=sheep;range=d;
   }
   return best;
 }
-function dismount(){
+function dismount(tired=false){
   const hero=mt.player;
   if(!mount)return true;
   const p=hero.position;
-  for(let i=0;i<12;i++){
+  for(let i=0;i<(tired?24:12);i++){
     const angle=hero.rotation.y+Math.PI*(.5+i*7/6);
-    const x=p.x+45*Math.sin(angle),z=p.z+45*Math.cos(angle);
+    const radius=i<12?45:28;
+    const x=p.x+radius*Math.sin(angle),z=p.z+radius*Math.cos(angle);
     const q=new t.Vector3(x,te(x,z)+pt,z);
     if(Math.abs(q.y-p.y)>16 || !mt.guide.clear(p,q,playerRadius) || jt(q,playerRadius))continue;
     hero.position.copy(q);hero.userData.lastSafePosition?.copy(q);
-    mount.userData.target.set(0,0,0);
-    mount.userData.lastPos.copy(mount.position);
-    mount=null;
-    return true;
+    return leaveMount(tired);
   }
+  // A narrow pocket may have no safe offset. Keep the valid ridden footing
+  // and let the sheep move off under its normal flock steering.
+  if(tired)return leaveMount(true);
   eo("내릴 자리가 없습니다. 조금 더 이동하세요.");
   return false;
 }
+function leaveMount(tired){
+  const animal=mount;
+  mount=null;
+  animal.userData.target.set(0,0,0);
+  animal.userData.lastPos.copy(animal.position);
+  if(tired){
+    animal.userData.rideTime=0;
+    animal.userData.rideRest=60;
+    eo("양이 지쳤습니다");
+  }
+  return true;
+}
 function interact(){
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
+  if(mt.tunnel){useTunnel();return;}
   if(mount){dismount();return;}
+  if(mt.gihon){
+    const door=tunnelDoor();
+    if(door>=0){enterTunnel(door);return;}
+  }
   if(tryBuySheep())return;
   if(nearMarket()){openMarket();return;}
   const sheep=nearbyMount();
@@ -8770,13 +8821,14 @@ function updateInteractionPrompt(){
   const active=!at.active&&!specialSlingAttack.active&&!b&&!G;
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
-  const label=active&&!market && (mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
+  const door=active?tunnelDoor():-1;
+  const label=active&&!market && (door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   const prompt=e("#sheepPrompt");
   prompt.classList.toggle("hidden",!label);
   if(label){
     const span=prompt.querySelector("span"),value=marketText(label);
-    if(span.textContent!==value)span.textContent=value;
+    if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
   }
 }
 function rideFrame(hero,x,z,dt,running){
@@ -8787,6 +8839,8 @@ function rideFrame(hero,x,z,dt,running){
   mount.rotation.set(0,hero.rotation.y-Math.PI/2,0);
   data.lastPos.copy(mount.position);
   updateRiggedAnimalAnimation(mount,travel>.04,running?1:.48);
+  data.rideTime=(data.rideTime||0)+dt;
+  if(data.rideTime>=90-1e-6)dismount(true);
   if(!hero.userData.specialSlingPlaying)hero.userData.poseJump?.(0,1,0,true);
   if(!data.importedSheepModel)data.legs?.forEach((leg,k)=>{
     leg.rotation.z=travel>.04?Math.sin(data.runPhase+(k===1||k===2?Math.PI:0))*.55:0;
@@ -8839,6 +8893,7 @@ function removeSheepFromFlock(sheep, attacker) {
   if (nightWatch.active) nightWatch.perfect=false;
   if(mount===mt.sheep[index])mount=null;
   mt.sheep.splice(index, 1);
+  if(sheep.userData.rideable)chooseRiders();
   i.remove(sheep);
   kt("sheep");
   Ae(sheep.position, "enemy");
@@ -9418,6 +9473,9 @@ document.addEventListener(
       if(!t.repeat) closeKeyGuide();
       return;
     }
+    if(mt.tunnel&&!b&&["KeyQ","KeyE","KeyR","KeyZ","KeyV","ShiftLeft","ShiftRight","ControlLeft","ControlRight"].includes(t.code)){
+      t.preventDefault();return;
+    }
     if (beltKey(t)) return;
     if (
       (Et(),
@@ -9558,6 +9616,7 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
+    if(mt.tunnel)return;
     if (o.target?.closest?.("button, #marketPanel")) return;
     if (o.button===0 && wares.some(w=>w.id===L)) {
       if (document.pointerLockElement===c?.domElement) useSelected();
@@ -10172,7 +10231,8 @@ function setupMobileControls() {
     if(musicView){orbitMusic(dx,dy,E);return;}
     idleFor=0;
     B-=dx*E;
-    if(F[A].firstPerson)mobileInput.eyePitch=t.MathUtils.clamp(mobileInput.eyePitch-dy*E*.68,-1.3,1.1);
+    if(mt.tunnel)I=t.MathUtils.clamp(I-dy*E*.68,-1.3,1.1);
+    else if(F[A].firstPerson)mobileInput.eyePitch=t.MathUtils.clamp(mobileInput.eyePitch-dy*E*.68,-1.3,1.1);
     else mobileInput.height=t.MathUtils.clamp(mobileInput.height+dy*.94,55,330);
   });
   for(const key of ["pointerup","pointercancel","lostpointercapture"])
@@ -10657,6 +10717,7 @@ function poseEquipment(hero,dt,moving,running){
 function _e(o, n) {
   windTime.value=n;
   const frameNow = n * 1000;
+  if(mt.tunnel){tunnelFrame(o,frameNow);return;}
   const frameMs = Math.min(
     80,
     Math.max(4, performanceState.lastObservedFrameMs || o * 1000),
@@ -11379,6 +11440,8 @@ function _e(o, n) {
       if (
         (mt.sheep.forEach((s, a) => {
           if(s===mount)return;
+          if(s.userData.rideRest>0)s.userData.rideRest=Math.max(0,s.userData.rideRest-e);
+          if(s.userData.rideTime>0)s.userData.rideTime=Math.max(0,s.userData.rideTime-e);
           let i = s.userData.target;
           const now = performance.now();
           if(rest){campWalk(s,a,e);return;}
@@ -12405,7 +12468,7 @@ function _e(o, n) {
           if (t.name === "예루샬라임" && southernJerusalemUpgrade.houses.length) {
             s.fillStyle = "#9c7a4f";
             s.beginPath();
-            for (const house of southernJerusalemUpgrade.houses) {
+            for (const house of [...southernJerusalemUpgrade.houses,...(southernJerusalemUpgrade.annexes||[])]) {
               const marker = i({ x: house.x, z: house.z });
               if (Math.hypot(marker.dx, marker.dz) > W) continue;
               const co=Math.cos(house.rotation),si=Math.sin(house.rotation);
@@ -12602,7 +12665,8 @@ function Qe(stamp) {
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   _e(Math.min(.05,rawDelta),now/1e3);
-  c.render(i, r);
+  if(mt.tunnel)c.render(mt.tunnelWorld.scene,mt.tunnelWorld.camera);
+  else c.render(i, r);
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
   updateMobileThermalBudget(
@@ -12805,6 +12869,8 @@ function buildSaveRecord() {
     language: window.ShepherdI18n?.getLanguage?.() || "en",
     state,
     weapon: L,
+    underground:mt.tunnel?{...mt.tunnel,yaw:B,pitch:I}:null,
+    jarsFound:!!mt.jarsFound,
     supplies: {...bag},
     slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
@@ -12820,6 +12886,8 @@ function buildSaveRecord() {
     sheep: mt.sheep.map((sheep) => ({
       x: sheep.position.x,
       z: sheep.position.z,
+      rideable:!!sheep.userData.rideable,
+      rideTime:sheep.userData.rideTime||0,rideRest:sheep.userData.rideRest||0,
       hp: Number.isFinite(sheep.userData.hp) ? sheep.userData.hp : 100,
     })),
     flock: {
@@ -12925,6 +12993,9 @@ function restoreSavedSheep(savedSheep, playerPosition) {
     );
     const sheep = mt.sheep[index];
     sheep.position.set(safe.x, te(safe.x, safe.z) + 1, safe.z);
+    sheep.userData.rideable=saved.rideable===true;
+    sheep.userData.rideTime=t.MathUtils.clamp(Number(saved.rideTime)||0,0,90);
+    sheep.userData.rideRest=t.MathUtils.clamp(Number(saved.rideRest)||0,0,60);
     const savedHp = Number(saved.hp);
     sheep.userData.hp = t.MathUtils.clamp(Number.isFinite(savedHp) ? savedHp : 100, 1, 100);
     sheep.userData.safeHold = false;
@@ -12948,6 +13019,7 @@ function savedNumber(value, fallback) {
 function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
+  mt.tunnel=null;mt.jarsFound=false;document.body.classList.remove("underground");
   mount=rest=null;
   try {
     const state = saved.state || {};
@@ -13006,6 +13078,7 @@ function no() {
     nightWatch.lastPhase = "";
     nightWatch.sheepLocked = false;
     restoreSavedSheep(saved.sheep, placedPlayer);
+    chooseRiders();
     if (saved.flock && typeof saved.flock === "object") {
       citySheepWaitingForPickup = !!saved.flock.waitingForPickup;
       playerWasInsideJerusalem = !!saved.flock.playerWasInsideJerusalem;
@@ -13036,6 +13109,12 @@ function no() {
       routeChoice.name = typeof saved.route.name === "string" ? saved.route.name : "";
       routeChoice.spawnMultiplier = t.MathUtils.clamp(savedNumber(saved.route.spawnMultiplier, 1), 0.5, 3);
       routeChoice.rewardRespect = t.MathUtils.clamp(savedNumber(saved.route.rewardRespect, 0), 0, 10);
+    }
+    mt.jarsFound=saved.jarsFound===true;
+    if(saved.underground&&[0,1].includes(saved.underground.source)){
+      B=savedNumber(saved.underground.yaw,Math.PI);
+      I=t.MathUtils.clamp(savedNumber(saved.underground.pitch,0),-1.3,1.1);
+      enterTunnel(saved.underground.source,saved.underground);
     }
     $e();
     Re();

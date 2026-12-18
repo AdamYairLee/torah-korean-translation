@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.2.1";
+import {caves,ground,cropRuns,kidron} from "./geography.js?v=3.3.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -155,29 +155,47 @@ export function dressPen(shop) {
 
 // Iron Age Levantine volutes, stone courses and timber lintels. The
 // arrangement of the palace is interpretive, not a surveyed reconstruction.
-export function dressPalace(parent,cx,cz,level,bottom,blocks){
+export function dressPalace(parent,cx,cz,level,bottom,blocks,column){
   const {block,put,finish}=builder();
   const ivory=0xecd6aa,cedar=0x65412b,sand=0xcda573;
-  for(let j=-2.5;j<=2.5;j++){
-    const x=j*56;
-    block(x,20,166,26,10,26,sand);
-    put(new T.CylinderGeometry(8.5,10,77,12),ivory,x,62,166);
-    block(x,99,166,22,6,22,sand);
-    block(x,108,166,34,15,21,ivory);
-    block(x,118,166,39,6,25,sand);
+  for(const sign of [-1,1])for(const depth of [40,114,188]){
+    const x=sign*146;
+    column(x,depth,28,28,105);
+    block(x,20,depth,26,10,26,sand);
+    put(new T.CylinderGeometry(8.5,10,77,12),ivory,x,62,depth);
+    block(x,99,depth,22,6,22,sand);
+    block(x,108,depth,34,15,21,ivory);
+    block(x,118,depth,39,6,25,sand);
     for(const sign of [-1,1]){
       const line=[];
       for(let k=0;k<=24;k++){
         const a=k*.315,r=7.4-.253*k;
         line.push(new T.Vector3(sign*(9-r*Math.cos(a)),r*Math.sin(a),0));
       }
-      put(new T.TubeGeometry(new T.CatmullRomCurve3(line),24,1.22,5,false),0xb18457,x,107,177);
-      block(x+sign*3,108,177,1.6,12,2,cedar,-sign*.57);
+      put(new T.TubeGeometry(new T.CatmullRomCurve3(line),24,1.22,5,false),0xb18457,x,107,depth+11);
+      block(x+sign*3,108,depth+11,1.6,12,2,cedar,-sign*.57);
     }
   }
-  block(0,125,165,303,9,30,cedar);
-  block(0,132,165,313,6,34,ivory);
-  for(let j=-9;j<=9;j++)block(j*16,125,182,6,7,6,0x96613e);
+  for(const side of [-1,1]){
+    const x=side*146;
+    block(x,125,114,32,9,198,cedar);
+    block(x,132,114,36,6,202,ivory);
+    column(x,114,36,202,119,105);
+    for(let k=0;k<12;k++)block(x-side*17,125,26+k*16,6,6,7,0xb48338);
+    // Deep indigo standards with woven borders flank the royal portal.
+    block(side*64,107,12,32,150,3,0x244565);
+    for(const sign of [-1,1])block(side*64+sign*14,107,14,2,150,2,0xe0b85d);
+    block(side*64,94,15,16,16,2,0xf1c974,Math.PI/4);
+    block(side*64,179,14,40,5,6,0xd99f42);
+    block(side*32,71,7,56,110,5,cedar);
+    for(let k=0;k<5;k++)block(side*(5+12*k),71,11,10,106,3,0x97603c);
+    for(const y of [36,102])block(side*32,y,14,54,4,3,0xc89b52);
+    block(side*83,71,6,12,110,14,ivory);
+    block(side*91,16.6,121,4,1,203,0xb38c44);
+  }
+  block(0,140,7,184,15,21,ivory);
+  block(0,152,7,192,9,26,cedar);
+  block(0,161,7,196,9,28,0xd5ab56);
   for(const [x,z,w,d,h] of blocks){
     const front=z+d/2;
     for(let j=-1;j<=1;j++){
@@ -197,6 +215,7 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks){
       const extra=2+k*2;
       block(x,h+9+k*5,z,w+extra,5,d+extra,k===1?cedar:ivory);
     }
+    if(x===0)continue;
     block(x,51,front+1,37,71,3,cedar);
     for(let j=-2;j<=2;j++)block(x+j*7,51,front+3,5.8,67,2,0x805032);
     for(const sign of [-1,1])block(x+sign*21,51,front+3,5,71,5,ivory);
@@ -205,12 +224,12 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks){
   }
   for(let row=0;row<Math.ceil((level-bottom+35)/19);row++){
     for(const sign of [-1,1])for(const side of [0,1]){
-      const span=side?365:575;
+      const span=side?470:772;
       for(let a=0;a<span;){
         const w=Math.min(a===0 && row%2?22:48+6*Math.sin(a+row),span-a);
         const offset=a+w/2-span/2;
         const tone=[0xa68863,0xb69971,0x9a7e5d,0xc09e73][Math.floor(a/47+row)%4];
-        if(w>1)block(side?sign*288:offset,2-row*19,side?offset:sign*183,
+        if(w>1)block(side?sign*384:offset,2-row*19,side?offset:sign*233,
           side?6:w-1,18,side?w-1:6,tone);
         a+=w;
       }
@@ -374,7 +393,7 @@ export function oliveBatch(trees,levels,groundAt){
   return batch;
 }
 
-export function dressHall(parent,x,y,z,blocks){
+export function dressHall(parent,x,y,z,blocks,column){
   const {block,put,finish}=builder();
   const cedar=0x71482e,cream=0xe1c292;
   for(const [dx,dz,w,d,h] of blocks){
@@ -392,10 +411,20 @@ export function dressHall(parent,x,y,z,blocks){
     put(new T.BoxGeometry(2,6.6,1.7).rotateZ(.22).rotateX(-.16),0x482714,dx+21.5,71,face+4.9);
     block(dx,96,face+2,61,8,5,cream);
   }
-  // Short, square piers under a cedar beam echo the palace colonnade.
-  block(0,96,193.5,508,10,24,cedar);
-  block(0,103,193.5,516,4,27,cream);
-  for(let j=-5;j<=5;j++)block(48*j,87,193.5,25,8,24,cream);
+  // Open council yard, short shaded galleries and red clay capitals.
+  for(const sign of [-1,1]){
+    for(const dx of [119,218]){
+      block(sign*dx,60,145,19,84,19,cream);
+      block(sign*dx,23,145,26,10,26,cedar);
+      block(sign*dx,98,145,29,10,26,0x98563d);
+      column(sign*dx,145,26,26,85);
+    }
+    for(let row=0;row<6;row++)
+      block(sign*169,108,92+row*13,143,10,13,row%2?0xa25233:0xdebc87);
+    column(sign*169,124,143,79,95,85);
+    for(let j=0;j<7;j++)block(sign*(104+j*21),106,168,8,8,12,cedar);
+    for(let j=0;j<3;j++)block(sign*60,19,80+j*23,8,1.5,15,0xaa7650);
+  }
   const hall=finish("Council hall trim");
   hall.position.set(x,y,z);parent.add(hall);
 }
@@ -485,21 +514,23 @@ export function springEnclosure(group,collide){
     block(cx,rows*14-5,cz,w-5,rows*28-3,d-5,0x665442);
     collide(x+cx,z+cz,w,d,0,"spring-rock",-Infinity,y+rows*28-3);
   }
-  wall(-107,0,190,58,5,true);
+  for(const side of [-1,1])wall(-107,side*68,54,58,5,true);
   wall(-3,99,246,49,4,false);
   wall(100,-1,155,46,3,true);
-  // Natural bedrock and fissure under a projecting limestone ledge.
+  // Open passage through the western rock face. The rear wall is recessed.
   for(const sign of [-1,1]){
     for(let k=0;k<5;k++){
-      const r=23+rand()*9;
-      put(new T.DodecahedronGeometry(1,0).scale(r,26,r*.8),
-        stone[k],-74+rand()*6,7+k*10,sign*(30+rand()*18),sign*.23);
+      put(new T.DodecahedronGeometry(1,0).scale(26,24,14),
+        stone[k],-82+rand()*5,7+k*16,sign*52,sign*.23);
     }
-    collide(x-67,z+sign*39,46,54,0,"spring-rock",-Infinity,y+75);
+    collide(x-85,z+sign*53,48,30,0,"spring-rock",-Infinity,y+90);
   }
-  put(new T.DodecahedronGeometry(1,1).scale(30,17,58),0x8c7258,-70,54,0,.12);
-  put(new T.IcosahedronGeometry(1,1).scale(8,25,24),0x261f19,-71,19,0);
-  collide(x-65,z,45,30,0,"spring-rock",-Infinity,y+66);
+  block(-105,102,0,62,42,92,0x80654b);
+  block(-71,85,0,10,15,113,0xc8ae86);
+  for(let j=-1;j<=1;j++)block(-65,85,j*10,4,10,6,0x50c7b7);
+  block(-135,42,0,5,86,88,0x191611);
+  collide(x-105,z,62,42+50,0,"spring-rock",y+81,y+123);
+  collide(x-135,z,5,88,0,"spring-rock",-Infinity,y+86);
   for(let k=0;k<46;k++){
     const a=rand()*Math.PI*2,r=55+rand()*13;
     if(Math.sin(a)<-.78 || Math.cos(a)<-.72)continue;
