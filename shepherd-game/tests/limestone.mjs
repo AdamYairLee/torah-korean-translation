@@ -12,8 +12,8 @@ for(const mobile of [true,false]){
   walls[0].material.side=T.DoubleSide;
   let samples=0;
   for(const [u,v] of Object.values(passage.trails).flat()){
-    for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-      const x=u*104+i*10,z=v*104+j*10;
+    for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+      const x=u*104+i*8,z=v*104+j*8;
       const p=passage.begin(0,{x,z});
       if(p.x!==x||p.z!==z)continue;
       const floor=z<0?520+Math.max(0,-z-52)*.136:0;

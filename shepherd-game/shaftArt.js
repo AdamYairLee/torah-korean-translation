@@ -4,7 +4,7 @@ import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 import {seed,stoneNoise} from "./limestone.js?v=3.4.0";
 const v=(...p)=>new T.Vector3(...p),Y=v(0,1,0),smooth=T.MathUtils.smoothstep;
-function sculpt(){
+export function sculpt(){
   const parts=[];
   function add(g,color,detail=0){
     g.deleteAttribute("uv");
@@ -63,7 +63,7 @@ function arm(){
   band(4.72,16.4,.16,0x947046);
   return finish();
 }
-function grip(root,side){
+export function grip(root,side){
   const hand=palm(),limb=arm();
   hand.scale.x=side;root.add(hand,limb);
   const axis=v();

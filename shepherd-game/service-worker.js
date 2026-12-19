@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.8.1";
+const CACHE_VERSION = "protect-the-flock-v3.9.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -11,6 +11,7 @@ const SHELL_FILES = [
   "./gd-sdk.js",
   "./game.js",
   "./town.js",
+  "./craft.js",
   "./masonry.js",
   "./tsinor.js",
   "./shaftArt.js",

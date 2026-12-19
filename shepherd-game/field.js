@@ -1,6 +1,6 @@
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.8.0";
-import {parchment,roads,cityMouth} from "./town.js?v=3.6.0";
+import * as geo from "./geography.js?v=3.9.0";
+import {parchment,roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
 // Keep the page still and rotate one baked relief map. The two axes and all
@@ -53,7 +53,7 @@ function atlas(quarter,stairs,route){
   for(const {course} of stairs){
     stroke(course,"#604731",54);stroke(course,"#ffeab3",27);
   }
-  for(const [x,z] of [[0,3000],[0,-3000],[980,-120]]){
+  for(const [x,z] of [[0,3000],[0,-3000],[980,-120],[-1016,-120],[980,-2097]]){
     c.fillStyle="#fff2c8";c.fillRect(x-65,z-64,130,128);
     c.strokeStyle="#65391c";c.lineWidth=19;c.strokeRect(x-59,z-57,118,114);
   }

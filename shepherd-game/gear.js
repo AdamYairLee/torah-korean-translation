@@ -1,3 +1,4 @@
+import {grip as wrap,sculpt} from "./shaftArt.js?v=3.9.0";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
 const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>T.MathUtils.smoothstep(x,0,1);
@@ -56,6 +57,9 @@ function pluck(ctx,bus,index){
 }
 export function equipDavid(root,rig,posed,staff,club){
   const {g,strings}=kinnor(root);
+  const action=new T.Group();root.add(action);action.visible=false;
+  const fork=yoke(action),tip=new T.Object3D();fork.frame.add(tip);root.userData.forkTip=tip;
+  const pebble=bead(action,0x84dcff,0,0,0,4,4,4);
   const local=obj=>root.worldToLocal(obj.getWorldPosition(V()));
   const palms={};
   for(const side of ["L","R"]){
@@ -91,11 +95,25 @@ export function equipDavid(root,rig,posed,staff,club){
     return local(p);
   }
   let last=-1,bus,equipTime=0;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null}){
     const music=idle>12&&!disabled;
     g.visible=music;
     if(!music&&bus){bus.gain.setTargetAtTime(0,ctx.currentTime,.022);bus=null;}
     if(!music)last=-1;
+    action.visible=finishTime!==null;
+    if(action.visible){
+      const u=smooth((finishTime+2.9)/2.5),snap=smooth(finishTime/.095),down=smooth((finishTime-.21)/1.1);
+      const grip=reach("L",V(13,26+9*u-35*down,47-20*down),V(0,.15,1));
+      const pull=reach("R",V(-5-12*u,36+10*u-20*down,29-27*u-6*snap),V(.4,.2,1));
+      fork.frame.position.copy(grip).add(V(0,13,0));
+      fork.frame.scale.setScalar(2.17);
+      const mid=pull.lerp(fork.frame.position,snap);
+      for(const [point,band] of fork.ends){
+        span(band,point.clone().multiplyScalar(2.17).add(fork.frame.position),mid);
+        band.scale.x=band.scale.z=2.2;
+      }
+      pebble.position.copy(mid);pebble.visible=finishTime<=0;
+    }
     if(disabled){equipTime=0;staff.visible=false;club.visible=true;club.position.set(25,4,-9);club.rotation.set(0,0,0);return;}
     const lift=smooth((idle-12)/.72);
     const beat=(idle-12-.82)/.355,j=Math.floor(beat),note=tune[j%tune.length];
@@ -139,24 +157,48 @@ export function equipDavid(root,rig,posed,staff,club){
 
 // Camera-space hands. Distances are in world units. Both bands share one
 // moving pouch, while the left wrist stays locked to the fork handle.
-function handRig(group,sign){
-  const g=new T.Group();group.add(g);
-  const skin=0xc98757;
-  bead(g,skin,0,0,0,1.62,2.05,1.72);
-  for(let i=0;i<4;i++)bead(g,0xe4a175,-sign*.62,1.14-i*.76,-1.12,1.36,.48,.83);
-  const thumb=bead(g,0xd89762,-sign*1.15,.78,.44,.85,1.6,.87);
-  thumb.rotation.z=.68*sign;
-  const wrist=stick(group,skin,2.24,V(),up,1.42);
-  const cuff=stick(group,hide,2,V(),up,1.84);
-  const trim=stick(group,honey,2.07,V(),up);
-  const sleeve=stick(group,0xe6d7b5,3,V(),up,2.57);
-  return (at,edge)=>{
-    g.position.copy(at);
-    const from=group.name==='Fork'?V(sign*17,-12,17):V(sign*edge*.7,-11,-14),to=at.clone().add(V(.1*sign,-.6,.3));
-    const along=t=>from.clone().lerp(to,t);
-    span(wrist,from,to);span(cuff,along(.69),along(.84));
-    span(trim,along(.72),along(.745));span(sleeve,from,along(.35));
-  };
+function handRig(group,sign,size=.5){
+  const hold=wrap(group,sign);
+  return (at,edge)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*17,-12,17):V(sign*edge*.99,-12,-14),size);
+}
+// Tapered fork with inner grain, bound tips and a hide-wrapped handle.
+function yoke(fork){
+  const {lathe,band,add,oval,finish}=sculpt(),ends=[];
+  lathe([[0,-10],[1,-9.9],[.89,-8],[.95,-5],[1.17,-4],[.53,-3.3],[0,-3.28]],wood,1.8);
+  for(let j=0;j<12;j++)band(.95,-9.4+j*.39,.235,j%3?hide:0x693521,.13);
+  for(const s of [-1,1]){
+    const curve=new T.CatmullRomCurve3([[0,-4],[1.9,-3.56],[3.47,-2.5],[3.9,-1.1],[4,.68]].map(([x,y])=>V(x*s,y,.09*Math.sin(y))));
+    const g=new T.TubeGeometry(curve,20,1,12);
+    const p=g.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const u=Math.floor(j/13)/20,c=curve.getPointAt(u);
+      const v=V().fromBufferAttribute(p,j).sub(c).multiplyScalar(1.07-.41*u+.04*Math.sin(u*16)).add(c);
+      p.setXYZ(j,v.x,v.y,v.z);
+    }
+    g.computeVertexNormals();add(g,0xae6532,1.65);
+    oval(4*s,.67,.06,.66,.16,.66,0xcf9651);
+    for(let j=0;j<5;j++)add(new T.TorusGeometry(.745,.154,6,16).rotateX(Math.PI/2).rotateZ(-.09*s).translate((3.95+j*.018)*s,-.72+j*.272,0),j===2?brass:hide);
+    ends.push([V(s*4,0,0),stick(fork,0xd4a15c,.135,V(),up)]);
+  }
+  const frame=finish();fork.add(frame);return {frame,ends};
+}
+function braid(spin){
+  const {add,oval,finish}=sculpt();
+  for(const s of [-1,1]){
+    for(let k=0;k<2;k++){
+      const pts=Array.from({length:63},(_,j)=>{
+        const a=j*.99+k*Math.PI;
+        return V(s*(1.6+j*.05)+.37*Math.cos(a),-j*.612,.37*Math.sin(a));
+      });
+      add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),86,.49,5),k?0xb98447:0xefd594,1);
+    }
+    const seam=new T.CatmullRomCurve3([V(-4.7,-37,s),V(-3,-42,s*2.6),V(0,-43,s*2.7),V(3,-42,s*2.6),V(4.7,-37,s)]);
+    add(new T.TubeGeometry(seam,20,.55,6),0xe2b778);
+    for(let j=0;j<5;j++)add(new T.TorusGeometry(1,.25,5,10).rotateX(Math.PI/2).translate(s*4.53,-35.7-.5*j,0),hide);
+  }
+  oval(0,-42,0,5.33,2.54,3.71,hide);
+  add(new T.TorusGeometry(3.15,.81,6,18).rotateY(.52).translate(1,-.4,0),0xbb8446,1);
+  spin.add(finish());
 }
 // Project the fork between the two tips, 77% down the viewport.
 // Both render and launch must share this camera-local point during zoom.
@@ -166,18 +208,9 @@ export function forkMuzzle(cam){
 export function viewHands(root,grip,spin,stone){
   const old=new T.Group(),fork=new T.Group();
   root.add(old,fork);old.add(grip);
-  const right=handRig(old,1),brace=handRig(fork,-1),pull=handRig(fork,1);
-  const frame=new T.Group();fork.add(frame);
-  stick(frame,wood,1.02,V(0,-10,0),V(0,-3.8,0),.9);
-  stick(frame,hide,1.09,V(0,-9.5,0),V(0,-5,0));
-  const ends=[];
-  for(const side of [-1,1]){
-    const joint=V(side*3.45,-2.8,0),end=V(side*4,0,0);
-    stick(frame,wood,1.09,V(0,-4.3,0),joint,.8);
-    stick(frame,honey,.86,joint,V(side*4,.86,0),.69);
-    for(let j=-1;j<=1;j++)stick(frame,hide,.83,V(side*4,j*.3-.11,0),V(side*4,j*.3+.11,0));
-    ends.push([end,stick(fork,0xe2b368,.179,V(),up)]);
-  }
+  const right=handRig(old,1,.49),brace=handRig(fork,-1,.49),pull=handRig(fork,1,.415);
+  const {frame,ends}=yoke(fork);
+  braid(spin);
   const pouch=bead(fork,hide,0,0,0,1.55,.84,.55);
   fork.name="Fork";pouch.name="Sling pouch";
   for(const [,band] of ends)band.name="Band";
@@ -206,20 +239,20 @@ export function viewHands(root,grip,spin,stone){
       draw=charging ? .12+.88*power : release<.12?draw*(1-smooth(release/.09)):0;
       fork.position.copy(forkMuzzle(cam));
       fork.scale.setScalar(half*.051);
-      brace(V(-.42,-6.15,0),edge);
+      brace(V(0,-6.42,0),edge);
       const mid=V(0,-.2*draw,1+11*draw);
       for(const [tip,band] of ends)span(band,tip.clone().add(frame.position),mid);
       pouch.position.copy(mid);shot.position.copy(mid);shot.position.z-=.62;
       shot.visible=loaded&&(charging||release>.3);
       const recoil=charging?0:Math.sin(Math.PI*clamp(release/.32));
-      pull(mid.clone().add(V(1.77+recoil*5,-.82-2*recoil,1.1+recoil*2)),edge);
+      pull(mid.clone().add(V(.38+recoil*5,-.88-2*recoil,.52+recoil*2)),edge);
     }else{
       if(charging)phase=(phase+dt*(8+power*6))%(Math.PI*2);
       else if(release<.18)phase=T.MathUtils.lerp(castFrom,castTo,smooth(release/.18));
       else phase=T.MathUtils.lerp(Math.PI,Math.PI*2,smooth((release-.18)/.34))%(Math.PI*2);
       const cast=charging?0:Math.sin(Math.PI*clamp(release/.36));
       grip.position.set(edge*.64+Math.sin(phase)*1.17,-3.4-Math.cos(phase)*1.14,-34-6*cast);
-      right(grip.position.clone().add(V(.68,-.5,.1)),edge);
+      right(grip.position,edge);
       // Positive rotation takes the pouch forward (-Z) across the top.
       spin.quaternion.setFromAxisAngle(axis,phase);
       spin.scale.setScalar(Math.min(.214,half*.69/42,edge*.7/42));

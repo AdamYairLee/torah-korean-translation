@@ -3,6 +3,12 @@
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
 const strokes={
+  예:"2,1 0,3 0,8 2,10 4,8 4,3 2,1|4,4 6,4|4,7 6,7|6,0 6,11|9,0 9,11",
+  루:"1,0 9,0 9,2 1,2 1,5 9,5|0,7 10,7|5,7 5,11",
+  샬:"3,0 2,4 0,6|2,3 5,6|7,0 7,6|7,2 10,2|7,4 10,4|1,7 8,7 8,9 1,9 1,11 8,11",
+  라:"0,1 5,1 5,5 0,5 0,10 5,10|7,0 7,11|7,5 10,5",
+  임:"3,0 0,2 0,5 3,6 6,5 6,2 3,0|9,0 9,6|1,8 9,8 9,11 1,11 1,8",
+  J:"2,0 8,0|7,0 7,9 5,11 2,11 0,9",U:"1,0 1,9 3,11 6,11 8,9 8,0",
   쇼:"5,1 4,4 1,6|4.6,3 9,6|3,7 3,10|7,7 7,10|0,10 10,10",
   므:"1,1 9,1 9,7 1,7 1,1|0,10 10,10",
   론:"1,0 9,0 9,2 1,2 1,4 9,4|5,4 5,7|0,7 10,7|1,8.5 1,11 9,11",
@@ -71,8 +77,8 @@ function engraving(lines,side){
   tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
   return tex;
 }
-export function waystone(m,lines,terrain){
-  const relief=engraving(lines,m.side);
+export function waystone(m,lines,terrain,city="예루샬라임"){
+  const relief=engraving(lines,m.side),back=engraving([city],-m.side);
   const stone=new T.BoxGeometry(2,2,2,32,36,12);
   const {position:p,normal}=stone.attributes,colors=[],front=[];
   for(let i=0;i<p.count;i++){
@@ -84,7 +90,7 @@ export function waystone(m,lines,terrain){
     const Y=y*99*(scale+chip)+65+7*x*m.side;
     const Z=z*35*(scale+chip)+2.7*f;
     p.setXYZ(i,X,Y,Z);
-    front.push(Math.abs(normal.getZ(i)));
+    front.push(-m.side*normal.getZ(i));
     const tone=(.88+.21*f+.14*g+.05*Math.sin(Y*.27+f*3))*(.69+.31*T.MathUtils.smoothstep(Y,-3,53));
     colors.push(tone,tone*.88,tone*.71);
   }
@@ -94,7 +100,7 @@ export function waystone(m,lines,terrain){
   const mat=new T.MeshStandardMaterial({map:terrain.map,normalMap:terrain.normalMap,vertexColors:true,roughness:.85});
   mat.customProgramCacheKey=()=>"carved-waystone";
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.chisel={value:relief};
+    shader.uniforms.chisel={value:relief};shader.uniforms.reverseCut={value:back};
     const varying="varying vec2 tablet; varying float inscription;\n";
     shader.vertexShader=varying+"attribute float carved;\n"+shader.vertexShader.replace("#include <uv_vertex>",`
       #include <uv_vertex>
@@ -102,15 +108,15 @@ export function waystone(m,lines,terrain){
       vMapUv=uv*vec2(.58,.74)+.07;
       vNormalMapUv=uv*vec2(1.32,1.54);
     `);
-    shader.fragmentShader=varying+"uniform sampler2D chisel;\n"+shader.fragmentShader
+    shader.fragmentShader=varying+"uniform sampler2D chisel,reverseCut;\n"+shader.fragmentShader
       .replace("#include <map_fragment>",`
-        vec4 tool=texture2D(chisel,tablet);
+        vec4 tool=inscription<0.?texture2D(reverseCut,tablet):texture2D(chisel,tablet);
         vec3 sand=texture2D(map,vMapUv).rgb;
         diffuseColor.rgb*=vec3(.31,.236,.162)+1.07*sand;
-        diffuseColor.rgb*=1.-inscription*(.73*tool.b+.17*tool.a);
+        diffuseColor.rgb*=1.-abs(inscription)*(.73*tool.b+.17*tool.a);
       `).replace("#include <normal_fragment_maps>",`
         vec3 grain=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
-        vec2 edge=inscription*(tool.rg-vec2(.502))*3.2;
+        vec2 edge=abs(inscription)*(tool.rg-vec2(.502))*3.2;
         normal=normalize(tbn*vec3(grain.xy*.77+edge,max(.4,grain.z)));
       `);
   };

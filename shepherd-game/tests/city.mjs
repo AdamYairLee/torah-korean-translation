@@ -269,7 +269,7 @@ for(const jump of [-1,25,43]){
   reset(370,-273);
   assert(approach(-3,0,jump)[0]>=331);
 }
-for(const [x,w] of [[-461,10],[38,445],[150,-451],[-450,52],[24,3],[24,-98],
+for(const [x,w] of [[-646,10],[38,516],[150,-517],[-631,63],[642,210],[24,3],[24,-98],
  [218,108],[-91,-251],[52,-251],[-101,173],[42,173],[-290,65],[-325,-160]]){
   assert(jt({x:x+70,z:w-2050,y:dt.courtY+pt+5},17),"Fixture "+x+","+w);
 }
@@ -466,7 +466,7 @@ for(let j=0;j<70;j++){
   updatePlayerHeight(david,1/30,j===0);
   assert(david.position.x>=x+60+playerRadius);
 }
-// All three gate openings must remain passable below the lintel.
+// All gate openings must remain passable below the lintel.
 for(const c of z.filter(c=>c.type==="lintel")){
   for(let offset=-100;offset<=100;offset+=5){
     const x=c.x+Math.sin(c.rotation)*offset, z=c.z+Math.cos(c.rotation)*offset;
@@ -836,7 +836,7 @@ for(const w of [geo.spring,geo.pool]) {
 }
 for(const x of [-580,720]) for (const z of [-2570,-1530]) {
  assert(insideCityPerimeter(x,z));
- assert(!jt({x,z,y:te(x,z)+pt},17));
+ assert(jt({x,z,y:te(x,z)+pt},17));
 }
 for(const h of southernJerusalemUpgrade.houses) {
  const f=geo.footing(h,te);
@@ -1360,4 +1360,56 @@ for(const {side,course} of mt.gateFlights){
   assert(!f.node&&raider.distance(street,f)<66,side+" return to street");
 }
 console.log("Bandits climbed, attacked and descended on all three flights");
+`);
+
+// Walk through both new lintels in either direction. Check the continuous
+// ramp against a down-facing ray, not merely the height sampler.
+run(`
+const hero=mt.player=new t.Group();
+const q=[];
+(()=>{ ${part("const { x: e, z: o, r: n } = ft,","\n              })();")} 0; })();
+assert.equal(z.filter(c=>c.type==="lintel").length,5);
+function place(x,w){
+  hero.position.set(x,te(x,w)+pt,w);
+  hero.userData={grounded:true,verticalVelocity:0};
+}
+for(const [from,to,w] of [[-735,-1255,-120],[640,1160,-2097]]){
+  for(const [a,b] of [[from,to],[to,from]]){
+    place(a,w);
+    for(let j=0;j<Math.abs(b-a)/2;j++){
+      movePlayerWithSweptCollision(hero,{x:2*Math.sign(b-a),z:0});
+      updatePlayerHeight(hero,1/60,false);
+    }
+    assert(Math.abs(hero.position.x-b)<.01,"Gate at "+w);
+  }
+}
+for(const [from,to,w] of [[703,895,792],[1210,960,760]]){
+  place(from,w);
+  for(let j=0;j<130;j++){
+    movePlayerWithSweptCollision(hero,{x:2*Math.sign(to-from),z:0});
+    updatePlayerHeight(hero,1/60,false);
+  }
+  assert(Math.abs(hero.position.x-to)>100);
+}
+for(const [x,w,dx,dz] of [[1220,985,0,-3],[1421,756,-3,0]]){
+  let climbed=0;
+  for(let jump=0;jump<38;jump++){
+    place(x,w);let caught=false;
+    for(let j=0;j<100;j++){
+      movePlayerWithSweptCollision(hero,{x:dx,z:dz});
+      updatePlayerHeight(hero,1/60,j===jump);caught ||= !!hero.userData.climb;
+    }
+    const p=hero.position;
+    if(caught&&!jt(p,13)&&p.y>te(p.x,p.z)+pt+60)climbed++;
+  }
+  assert(climbed>=3,"catch the spring ledge");
+}
+const ramp=i.getObjectByName("Temple altar incline");
+ramp.updateWorldMatrix(true,true);
+for(let w=-225;w<=-160;w++){
+  const ray=new t.Raycaster(new t.Vector3(338,580,w-2050),new t.Vector3(0,-1,0));
+  const hit=ray.intersectObject(ramp,false)[0];
+  assert(hit&&Math.abs(te(338,w-2050)-hit.point.y)<.002);
+}
+console.log("West and sight gates, sealed Gihon mouths, rock grips and 66 ramp contacts passed");
 `);

@@ -1,4 +1,4 @@
-import {waystone} from "./waystone.js?v=3.8.0";
+import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:
 // IAA Hadashot Arkheologiyot 125 (id 4343) and 134 (id 26253), Silwan.
@@ -453,7 +453,7 @@ export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
 
 export function addMarkers(scene,collide,i18n,terrain){
   for(const m of markers){
-    const mesh=waystone(m,m.lines.map(key=>i18n?.tr(key)??key),terrain);
+    const mesh=waystone(m,m.lines.map(key=>i18n?.tr(key)??key),terrain,i18n?.tr("예루샬라임")??"예루샬라임");
     const y=ground(m.x,m.z);
     mesh.position.set(m.x,y,m.z);
     scene.add(mesh);

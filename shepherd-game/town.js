@@ -1,5 +1,7 @@
-import {houses} from "./masonry.js?v=3.6.0";
-export {dressBlocks,parchment} from "./masonry.js?v=3.6.0";
+import * as T from "./three.module.js";
+import {mergeGeometries} from "./BufferGeometryUtils.js";
+import {houses} from "./masonry.js?v=3.9.0";
+export {dressBlocks,parchment} from "./masonry.js?v=3.9.0";
 // The regional map keeps its old coordinates. Use one local metre for people,
 // their equipment, buildings and the clear space along streets.
 export const metre=40;
@@ -26,9 +28,9 @@ function lane(width,...points){
 lane(4,[0,3000],[0,2620],[12,2340],[0,2010],[-24,1660],[0,1340],
   [24,1010],[0,650],[0,350],[0,45]);
 lane(3,[0,45],[356,35],[538,-115],[574,-490],[497,-744],[508,-1190],
-  [705,-1370],[811,-1630],[818,-1920],[723,-2050]);
+  [705,-1370],[811,-1630],[818,-1920],[811,-2097],[720,-2097]);
 lane(2.5,[0,45],[-348,42],[-498,-155],[-532,-486],[-495,-744],[-510,-1210],
-  [-708,-1430],[-737,-2140],[-624,-2450],[-596,-2574],[-507,-2608],[-380,-2645],[0,-2735],[0,-3000]);
+  [-708,-1430],[-737,-2140],[-624,-2450],[-613,-2596],[-507,-2608],[-380,-2645],[0,-2735],[0,-3000]);
 lane(2.6,[538,-115],[980,-120]);
 lane(2.25,[-495,-744],[0,-707],[497,-744]);
 // Western family courtyards and potters' lane. A short branch ends at a yard.
@@ -62,6 +64,8 @@ lane(1.5,[0,1340],[201,1265],[355,1310],[477,1291],[631,1360]);
 lane(1.55,[355,1630],[505,1612],[646,1612]);
 lane(1.3,[0,2010],[136,1955],[284,1988]);
 lane(1.55,[12,2340],[184,2303],[308,2320],[403,2308],[487,2326],[546,2294]);
+lane(2.4,[-498,-155],[-1016,-120]);
+lane(1.55,[811,-2097],[980,-2097]);
 export {roads};
 
 // Paint wear directly on terrain vertices at startup. No overlaid road
@@ -223,6 +227,9 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   table(758,948,72,22,21,0x855839);
   // Stone hood and dark lintelled opening in the eastern water court.
   const h=terrain(783,792);
+  const back=terrain(858,792);
+  blocks(stone,848,(h+95+back-46)/2,792,83,h+95-back+46,111,0,0xbda17c);
+  collide(848,792,83,111,0,"building",-Infinity,h+95);
   for(const sign of [-1,1]){
     blocks(stone,789,h+27,792+sign*44,68,126,20,0,0xbda17c);
     collide(789,792+sign*44,68,20,0,"building",-Infinity,h+90);
@@ -293,4 +300,63 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   quarter.stoneMaterials=[houses(group,[...stone,...lime])];
   batch(inlays,"Roof crossing marks");
   batch(wood,"Doors and courtyard furniture");
+}
+
+// Convert only the outer colonnade in court space. Quantized mobile vertices
+// may have no headroom, so write floating positions before rebaking bounds.
+export function fitCourt(model,base){
+  model.updateMatrixWorld(true);
+  const p=new T.Vector3();
+  model.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.geometry.userData.courtFit)return;
+    const g=mesh.geometry,src=g.attributes.position,inv=mesh.matrixWorld.clone().invert();
+    const dst=new T.BufferAttribute(new Float32Array(src.count*3),3);
+    for(let i=0;i<src.count;i++){
+      p.fromBufferAttribute(src,i).applyMatrix4(mesh.matrixWorld);
+      const {x,z}=p;
+      if(Math.abs(x)>484.8&&Math.abs(z)>464.8){
+        p.x=Math.sign(x)*649;p.z=Math.sign(z)*519;
+      }else if(x< -360||z< -335||z>325){
+        p.x=(x+461)*1294/946-647;
+        p.z=(z+450)*1034/895-517;
+      }
+      // Bury the separate stair run below the slab. Leave the altar rim,
+      // its four projecting horns, and the sanctuary entrance intact.
+      if(x>245&&x<292&&z>=-237&&z< -162&&
+        (Math.abs(x-246)<1.7||Math.abs(x-291)<1.7))p.y=base+1;
+      p.applyMatrix4(inv);dst.setXYZ(i,p.x,p.y,p.z);
+    }
+    g.setAttribute("position",dst);g.computeBoundingBox();g.computeBoundingSphere();
+    g.userData.courtFit=true;
+  });
+}
+export function courtEdge(root,base,collide,material){
+  const group=new T.Group();group.name="Temple boundary and altar ramp";root.add(group);
+  const pieces=[];
+  function block(x,z,w,d,h,bottom=4){
+    pieces.push(new T.BoxGeometry(w,h,d).translate(x,base+bottom+h*.5,z));
+    collide(x,z,w,d,bottom,bottom+h);
+  }
+  // Eastern wall leaves a single opening on the sanctuary axis.
+  for(const [a,b] of [[-520,-114],[20,520]]){
+    block(641,(a+b)/2,18,b-a,142);
+    block(641,(a+b)/2,23,b-a,8,146);
+    for(let z=a+27;z<b-12;z+=57)block(627,z,13,15,145);
+  }
+  for(const z of [-116,22])block(635,z,42,24,176);
+  block(635,-47,40,122,48,120);
+  for(const [x,z,w,d] of [[-645,0,12,1040],[0,-515,1290,12],[0,515,1290,12]]){
+    // A continuous foot course closes the low seam on both asset tiers.
+    block(x,z,w,d,11);
+  }
+  const wall=new T.Mesh(mergeGeometries(pieces),material);
+  wall.castShadow=wall.receiveShadow=true;group.add(wall);
+  const slope=new T.BoxGeometry(45,1,67),p=slope.attributes.position;
+  for(let j=0;j<p.count;j++){
+    const z=p.getZ(j)-192.5;
+    p.setXYZ(j,268+p.getX(j),base+(p.getY(j)<0?1:4+37.65*(-159-z)/67),z);
+  }
+  slope.computeVertexNormals();
+  const ramp=new T.Mesh(slope,material);ramp.name="Temple altar incline";
+  ramp.castShadow=ramp.receiveShadow=true;group.add(ramp);
 }

@@ -1,7 +1,8 @@
-import {localLights,softSun} from "./masonry.js?v=3.6.0";
+import {market,finish as craftFinish,gallery,standards} from "./craft.js?v=3.9.0";
+import {localLights,softSun} from "./masonry.js?v=3.9.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.8.0";
+import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.9.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -355,11 +356,29 @@ export function dressPen(shop) {
   block(0,126,0,6,6,162,cedar);
   // Carved sheep silhouette over the open side.
   block(0,94,-72,77,33,5,0x503124);
-  for(let j=-2;j<=2;j++)
-    put(new T.IcosahedronGeometry(8,1),0xffefcd,j*6,94+3*Math.cos(j),-76);
-  put(new T.IcosahedronGeometry(7,1),0xc29154,18,96,-78);
-  for(const x of [-10,10]) block(x,85,-76,3,9,3,rope);
-  shop.add(finish("Timber sheepfold"));
+  const relief=(x,y,z,a,b,c,tint,rot=0)=>put(new T.SphereGeometry(1,9,6).scale(a,b,c),tint,x,y,z,rot);
+  for(const s of [-1,1]){
+    block(0,94+s*14,-75,74,1,1,0xcf9953);
+    relief(34*s,94,-75,1.3,1.3,1,0xd9ae65);
+    block(s*9-2,86,-76,2.4,9,2,0xbc8750);
+    block(s*9-2,82,-76,3.5,2.2,2.5,0x38251b);
+  }
+  relief(-2,95,-77,15,8,2.8,0xffdfad);
+  for(let i=0;i<14;i++){
+    const a=i*Math.PI/7;
+    relief(-2+12*Math.cos(a),95+5.4*Math.sin(a),-77,4.2,3.85,2.5,i%3?0xf4d5a1:0xffedc4);
+  }
+  relief(14,97,-80,5.9,7,2,0x9e6438,.28);
+  relief(19,94,-80,4.3,3.3,2,0xc38650);
+  relief(9,100,-81,5,1.9,2,0x764124,.28);
+  relief(16,99,-82,1.08,1.15,.5,0x190e07);
+  relief(22,94,-82,1,.8,.5,0x382015);
+  const timbers=finish("Timber sheepfold");
+  timbers.material=craftFinish("oak");
+  const p=timbers.geometry.attributes.position,uv=[];
+  for(let j=0;j<p.count;j++)uv.push((p.getX(j)+p.getZ(j))/37,p.getY(j)/104);
+  timbers.geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  shop.add(timbers);
   coverStall(shop,0,115,0,0,true);
 }
 
@@ -393,10 +412,7 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks,column){
     column(x,114,36,202,119,105);
     for(let k=0;k<12;k++)block(x-side*17,125,26+k*16,6,6,7,0xb48338);
     // Deep indigo standards with woven borders flank the royal portal.
-    block(side*64,107,12,32,150,3,0x244565);
-    for(const sign of [-1,1])block(side*64+sign*14,107,14,2,150,2,0xe0b85d);
-    block(side*64,94,15,16,16,2,0xf1c974,Math.PI/4);
-    block(side*64,179,14,40,5,6,0xd99f42);
+    block(side*64,179,26,44,4,5,0xd99f42);
     block(side*32,71,7,56,110,5,cedar);
     for(let k=0;k<5;k++)block(side*(5+12*k),71,11,10,106,3,0x97603c);
     for(const y of [36,102])block(side*32,y,14,54,4,3,0xc89b52);
@@ -445,6 +461,7 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks,column){
       }
     }
   }
+  standards(parent,cx,level,cz,windTime);
   const trim=finish("Royal portico");
   trim.position.set(cx,level,cz);
   parent.add(trim);
@@ -452,25 +469,8 @@ export function dressPalace(parent,cx,cz,level,bottom,blocks,column){
 
 // Seamed hide panels with a sag between poles. Procedural mottling is
 // shared by both stalls, with no extra downloaded textures.
-let hideMap;
 export function coverStall(parent,x,y,z,yaw,pen){
-  if(!hideMap){
-    const size=128,bytes=new Uint8Array(size*size*4);
-    let seed=216;
-    for(let j=0;j<size*size;j++){
-      const u=(j%size)/size,v=Math.floor(j/size)/size;
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      const grain=seed/4294967296*24+10*Math.sin(u*19+Math.sin(v*15))*Math.sin(7*v);
-      const edge=Math.min(u,v,1-u,1-v);
-      const value=edge<.018?86:edge<.036 && ((u+v)*18)%1<.64?249:209+grain;
-      bytes.set([value,value,value,255],j*4);
-    }
-    hideMap=new T.DataTexture(bytes,size,size);
-    hideMap.magFilter=T.LinearFilter;
-    hideMap.minFilter=T.LinearMipmapLinearFilter;
-    hideMap.generateMipmaps=true;
-    hideMap.needsUpdate=true;
-  }
+  market(parent,x,y-(pen?115:97),z,yaw,pen);
   const patches=[];
   const cols=pen?6:5,rows=pen?4:3,w=pen?194:150,d=pen?158:98;
   for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
@@ -489,10 +489,9 @@ export function coverStall(parent,x,y,z,yaw,pen){
     g.setAttribute("flex",new T.Float32BufferAttribute(weights,1));
     g.computeVertexNormals();patches.push(g);
   }
-  const mesh=new T.Mesh(mergeGeometries(patches),new T.MeshLambertMaterial({
-    side:T.DoubleSide,map:hideMap,vertexColors:true
-  }));
+  const mesh=new T.Mesh(mergeGeometries(patches),craftFinish("leather"));
   mesh.position.set(x,y,z);mesh.rotation.y=yaw;
+  mesh.receiveShadow=mesh.castShadow=true;
   breeze(mesh.material,"hide");
   mesh.name="Stitched hide awning";parent.add(mesh);
 }
@@ -662,12 +661,11 @@ export function dressHall(parent,x,y,z,blocks,column){
       block(sign*dx,98,145,29,10,26,0x98563d);
       column(sign*dx,145,26,26,85);
     }
-    for(let row=0;row<6;row++)
-      block(sign*169,108,92+row*13,143,10,13,row%2?0xa25233:0xdebc87);
     column(sign*169,124,143,79,95,85);
     for(let j=0;j<7;j++)block(sign*(104+j*21),106,168,8,8,12,cedar);
     for(let j=0;j<3;j++)block(sign*60,19,80+j*23,8,1.5,15,0xaa7650);
   }
+  gallery(parent,x,y,z);
   const hall=finish("Council hall trim");
   hall.position.set(x,y,z);parent.add(hall);
 }
@@ -775,6 +773,14 @@ export function springEnclosure(group,collide,mobile=false){
   rock(-110,110,0,37,31,69,.83,n+6,m+3,.44);
   rock(-85,104,-9,29,28,59,.92,n+6,m,.52);
   solid(-105,0,67,90,137,79);
+  // Bond the throat into the eastern city curtain. The sloping grade
+  // rises sharply behind the mouth, so embed the stone in the hillside.
+  for(let j=0;j<3;j++){
+    const u=-173-j*46,top=139+22*j;
+    bed(u,top*.43,0,47,top*.59,83);
+    for(let k=-1;k<=1;k++)rock(u,top-17,46*k,37,24,34,.93,n,m,.49);
+    solid(u,0,53,134,top);
+  }
   solid(-146,2,33,103,93);
   for(const sign of [-1,1])solid(-118,sign*38,38,22,91);
   // Jagged, tapering throat. The dark bend is recessed behind the trigger.

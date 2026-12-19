@@ -1,5 +1,5 @@
 import {health,hurt,fallDirection} from "./bandit.js?v=3.8.0";
-import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.8.0";
+import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.9.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -25,8 +25,7 @@ function corridor(points,level){
 // From the spring through a rock-cut channel, by a side cistern, to the shaft.
 const lower=corridor([[6,16],[6,13],[2,13],[2,10],[-3,10],[-3,7],
   [2,7],[2,4],[0,4],[0,1]],0);
-const upper=corridor([[0,-1],[0,-4],[-4,-4],[-4,-7],[1,-7],[1,-10],
-  [-2,-10],[-2,-14]],1);
+const upper=corridor([[0,-1],[0,-4],[-3,-4],[-3,-7],[0,-7],[0,-10]],1);
 const room=corridor([[-3,8],[-6,8],[-6,9],[-7,9],[-7,7],[-6,7],[-6,8]],0);
 export const trails={lower,upper,room};
 const exits=[lower[0],upper.at(-1)];
@@ -304,7 +303,7 @@ function carve(scene,mobile){
       base[axis]+=sign;
       if(occupied(...base))continue;
       if(sign<0)base[axis]++;
-      const end=axis===2&&((x===6&&z===16&&sign===1)||(x===-2&&z===-14&&sign===-1));
+      const end=axis===2&&(exits.some(([u,v])=>x===u&&z===v&&Math.sign(v)===sign));
       const vertex=(i,j)=>{
         const a=base.map(b=>b*resolution);a[u]+=i;a[v]+=j;
         return node(...a);
@@ -672,7 +671,7 @@ function drawBase(ctx,level,u,v){
 }
 export function drawMap(ctx,p,yaw,time=0){
   const level=p.rope!=null?2:p.z<0?1:0;
-  const scale=level?13.6:10.8,u=x=>90+(x+(level?1.5:.5))*scale,v=z=>116+(z+(level?7.5:-8.5))*scale;
+  const scale=level?17.4:10.8,u=x=>90+(x+(level?1.5:.5))*scale,v=z=>116+(z+(level?5.5:-8.5))*scale;
   ctx.save();ctx.clearRect(0,0,180,232);
   if(typeof document!=="undefined"){
     if(!charts.has(level)){

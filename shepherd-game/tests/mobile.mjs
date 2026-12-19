@@ -44,7 +44,7 @@ function e(id){
   return dom.get(id);
 }
 const run=new Function("t","assert","e",[
-  'const n=true, a=e("canvas"),wares=[],specialSlingAttack={},at={},marketText=x=>x;',
+  'const mt={},n=true, a=e("canvas"),wares=[],specialSlingAttack={},at={},marketText=x=>x;',
   'const addEventListener=()=>{},Re=()=>{},Be=()=>{},F=[{},{},{firstPerson:true},{}];',
   'let L="staff",S=true,b=false,G=false,P=false,T=0,ct=false,N=false,A=3,E=.006,B=0,I=0;',
   'const document={addEventListener,dispatchEvent(ev){if(ev.button===2)G=ev.type==="mousedown";if(ev.button===0&&ev.type==="mouseup")shots++;}};',
