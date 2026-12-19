@@ -215,7 +215,6 @@ let i,
   h = null,
   d = null,
   p = null,
-  u = null,
   m = null,
   f = null,
   w = null,
@@ -1389,19 +1388,6 @@ async function runGameStartup(e) {
               (stars.renderOrder = 1),
               i.add(stars),
               (mt.stars = stars);
-            const s = new t.Mesh(
-              new t.CircleGeometry(95, 32),
-              new t.MeshBasicMaterial({
-                color: 16771250,
-                transparent: !0,
-                opacity: 0.75,
-                depthWrite: !1,
-              }),
-            );
-            s.position.set(-1300, 1150, -2500),
-              s.lookAt(0, 300, 0),
-              i.add(s),
-              (u = s);
           })(),
           (function () {
             const e = new t.PlaneGeometry(X, X, geo.CELLS, geo.CELLS);
@@ -2225,7 +2211,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.8.0",
+  Wt = "3.8.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10990,22 +10976,10 @@ function _e(o, n) {
         );
         mt.eastPanorama.material.opacity = 0.82 + 0.16 * l;
       }
-      if (
-        (d &&
-          ((d.intensity = 0.66 + 1.56 * l),
-          d.color.copy(Ye(5400719, 13098736, l)),
-          d.groundColor.copy(Ye(3813680, 6243373, l))),
-        u)
-      ) {
-        const t = (s - 0.25) * Math.PI * 2;
-        u.position.set(
-          3e3 * Math.cos(t),
-          1800 * Math.sin(t),
-          -2300 * Math.sin(t),
-        ),
-          (u.visible = l > 0.04),
-          (u.material.opacity = 0.35 + 0.45 * l),
-          u.lookAt(r.position);
+      if (d) {
+        d.intensity = 0.66 + 1.56 * l;
+        d.color.copy(Ye(5400719, 13098736, l));
+        d.groundColor.copy(Ye(3813680, 6243373, l));
       }
       m &&
         w &&
