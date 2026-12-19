@@ -1037,8 +1037,8 @@ body.mobile-device #keyGuideCloseBtn{position:sticky;bottom:0;z-index:1}
 #shaftVitals,#shaftHud,.shaftTouch{display:none}
 .underground #hud>:not(#minimapScroll,#notice,#shaftHud,#shaftVitals,#damageEdge,#reconnectHint),
 .underground #mobileView,.underground #pocket,
-.underground:not(.shaftFight) .mobile-action-cluster button:not(#mobileRunBtn),
-.underground.shaftFight .mobile-action-cluster button:not(#mobileRunBtn,#mobileWeaponBtn),
+.underground .mobile-action-cluster button:not(#mobileRunBtn,#mobileWeaponBtn),
+.underground #mobileWeaponIcon,
 .mobile-device .shaftDesktop{display:none!important}
 .mobile-device .shaftTouch{display:block}
 .underground #shaftHud{
@@ -1071,7 +1071,7 @@ body.mobile-device.underground.shaftFight #shaftVitals{
 }
 body.mobile-device.underground.shaftFight #shaftVitals kbd,
 body.underground.shaftFight #shaftHelp{display:none}
-body.mobile-device.underground.shaftFight #mobileWeaponBtn{display:grid!important;grid-area:jump}
+body.mobile-device.underground:not(.onRope) #mobileWeaponBtn{display:grid!important;grid-area:jump}
 body.mobile-device.underground.shaftFight #shaftHud{left:33%;max-width:28vw;font-size:11px}
 @media(max-width:680px){body.mobile-device.underground.shaftFight #shaftHud{display:none}}
 
@@ -1083,3 +1083,9 @@ body.mobile-device.underground.shaftFight #shaftHud{left:33%;max-width:28vw;font
   text-shadow:0 2px 3px #120b05;font-size:clamp(14px,2.5vh,23px);line-height:1.3
 }
 body:not(.mobile-device) #sheepPrompt.seated{bottom:8%}
+
+#mobileWeaponBtn .torchAction,body.mobile-device.underground.onRope #mobileWeaponBtn{display:none!important}
+body.mobile-device.underground #mobileWeaponBtn .torchAction{display:block!important;width:75%;height:75%;pointer-events:none}
+.underground.shaftFight #shaftVitals{grid-template-columns:auto minmax(41px,1fr) auto;width:clamp(208px,23vw,310px)}
+#shaftVitals kbd{max-width:88px;white-space:normal;text-align:center}
+body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:auto 1fr;width:clamp(120px,26vw,200px)}

@@ -2,7 +2,7 @@
 // clock without WebGL, a browser or a sound device.
 import assert from "node:assert/strict";
 import * as T from "../three.module.js";
-import {viewHands,makeGuide,equipDavid,forkMuzzle} from "../gear.js";
+import {viewHands,makeGuide,equipDavid,forkMuzzle,openingHarp} from "../gear.js";
 const group=()=>new T.Group();
 const root=group(),grip=group(),spin=group(),stone=group();
 root.name="View";grip.add(spin);spin.add(stone);stone.position.y=-42;
@@ -90,3 +90,17 @@ const ready=at(-1),contact=at(0),follow=at(.32);
 assert(ready.x>20&&follow.x< -20&&contact.z>ready.z+25&&contact.z>follow.z+25);
 step(0);assert(staff.visible);
 console.log("Seated music, windup, forward contact and follow-through passed");
+// Title music is driven by the audio clock, independent of render frames.
+{
+  let mix,started=0,stopped=0,fade=0;
+  const loop={connect:g=>g,start:()=>started++,stop:at=>stopped=at,disconnect(){}};
+  const stop=openingHarp({currentTime:7,createBuffer(ch,size,rate){
+    assert.equal(ch,1);assert.equal(size/rate,11.36);
+    mix=new Float32Array(size);return {getChannelData:()=>mix};
+  },createBufferSource:()=>loop,createGain:()=>({connect(){},disconnect(){},
+    gain:{setValueAtTime(){},linearRampToValueAtTime(x,at){assert.equal(x,0);fade=at;}}})},{});
+  assert.equal(started,1);assert(loop.loop);
+  assert(mix.some(x=>Math.abs(x)>.08)&&mix.every(x=>Math.abs(x)<1));
+  stop();assert.equal(fade,7.34);assert.equal(stopped,7.35);
+  loop.onended();
+}

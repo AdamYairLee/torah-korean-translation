@@ -17,6 +17,19 @@
       : null;
 
   const he = {
+    "뱀":"נחש",
+    "전갈":"עקרב",
+    "좌클릭":"לחיצה שמאלית",
+    "횃불 휘두르기":"הנפת לפיד",
+    "Space 달리기 · 좌클릭 횃불 휘두르기":"החזיקו רווח לריצה · לחצו על לחצן העכבר השמאלי להנפת הלפיד",
+    "달리기 길게 누르기 · 횃불 버튼으로 공격":"החזיקו את כפתור הריצה · הקישו על הלפיד כדי לתקוף",
+    "F 출입·조사·밧줄 잡기 · W 오르기 · S 내려가기 · Space 달리기 · 좌클릭 횃불 휘두르기":"לחצו על F למעבר, לבדיקה או לאחיזה בחבל. טפסו עם W ורדו עם S. החזיקו את מקש הרווח לריצה ולחצו על לחצן העכבר השמאלי להנפת הלפיד",
+    "동작 버튼으로 출입·조사·밧줄 잡기. 조이스틱 위아래로 등반하세요. 달리기를 누른 채 횃불 버튼으로 공격할 수 있습니다.":"הקישו על כפתור הפעולה למעבר, לבדיקה או לאחיזה בחבל. הזיזו את הג׳ויסטיק מעלה או מטה לטיפוס. אפשר להחזיק את כפתור הריצה ולהקיש על הלפיד כדי לתקוף תוך כדי ריצה.",
+    "앞쪽에서 뱀의 소리가 들립니다":"נשמע קול לחישה של נחש מלפנים",
+    "앞쪽에서 전갈의 소리가 들립니다":"נשמע קול רשרוש של עקרב מלפנים",
+    "뒤쪽에서 뱀의 소리가 들립니다":"נשמע קול לחישה של נחש מאחוריך",
+    "뒤쪽에서 전갈의 소리가 들립니다":"נשמע קול רשרוש של עקרב מאחוריך",
+
     "조사하기":"בדיקה",
     "건너편에서 수상한 소리가 들립니다":"רעש חשוד נשמע מהעבר השני",
     "토기가 비어 있습니다.":"הכד ריק.",
@@ -24,10 +37,6 @@
     "다비드":"דוד",
     "강도":"שודד",
     "강도가 달아났습니다. 존중 +5":"השודד ברח. כבוד +5",
-    "밀어서 둘러보기 · 달리기 버튼 길게 누르기":"גררו כדי להביט סביב · החזיקו את כפתור הריצה",
-    "마우스로 둘러보기 · Shift 달리기":"הזיזו את העכבר כדי להביט סביב · החזיקו Shift כדי לרוץ",
-    "F 출입·조사·밧줄 잡기 · W 오르기 · S 내려가기 · Shift 달리기 · Ctrl 몽둥이 공격":"לחצו על F למעבר, לבדיקה או לאחיזה בחבל. טפסו עם W ורדו עם S. החזיקו Shift לריצה ולחצו על Ctrl לתקיפה בשבט.",
-    "동작 버튼으로 출입·조사·밧줄 잡기. 조이스틱 위아래로 등반하고 달리기는 길게 누르세요. 강도가 보이면 몽둥이 버튼으로 공격하세요.":"הקישו על כפתור הפעולה למעבר, לבדיקה או לאחיזה בחבל. הזיזו את הבקר למעלה או למטה לטיפוס והחזיקו את כפתור הריצה כדי לרוץ. כשהשודד מופיע הקישו על השבט לתקיפה.",
     "+1 셰켈":"‎+1 שקל",
     "+2 셰켈":"‎+2 שקלים",
     "+5 셰켈":"‎+5 שקלים",
@@ -184,6 +193,19 @@
   };
 
   const en = {
+    "뱀":"Snake",
+    "전갈":"Scorpion",
+    "좌클릭":"Left click",
+    "횃불 휘두르기":"Swing torch",
+    "Space 달리기 · 좌클릭 횃불 휘두르기":"Space to run · Left click to swing the torch",
+    "달리기 길게 누르기 · 횃불 버튼으로 공격":"Hold Run · Tap the torch to attack",
+    "F 출입·조사·밧줄 잡기 · W 오르기 · S 내려가기 · Space 달리기 · 좌클릭 횃불 휘두르기":"F to enter, exit, search or grip the rope · W up · S down · Hold Space to run · Left click to swing the torch",
+    "동작 버튼으로 출입·조사·밧줄 잡기. 조이스틱 위아래로 등반하세요. 달리기를 누른 채 횃불 버튼으로 공격할 수 있습니다.":"Tap the action button to enter, exit, search or grab the rope. Move the joystick up or down to climb. Hold Run and tap the torch to attack while running.",
+    "앞쪽에서 뱀의 소리가 들립니다":"You hear a snake hissing ahead of you.",
+    "앞쪽에서 전갈의 소리가 들립니다":"You hear a scorpion scuttling ahead of you.",
+    "뒤쪽에서 뱀의 소리가 들립니다":"You hear a snake hissing behind you.",
+    "뒤쪽에서 전갈의 소리가 들립니다":"You hear a scorpion scuttling behind you.",
+
     "조사하기":"Search",
     "건너편에서 수상한 소리가 들립니다":"You hear a suspicious sound from the other side.",
     "토기가 비어 있습니다.":"The jar is empty.",
@@ -191,10 +213,6 @@
     "다비드":"David",
     "강도":"Bandit",
     "강도가 달아났습니다. 존중 +5":"The bandit fled. Respect +5",
-    "밀어서 둘러보기 · 달리기 버튼 길게 누르기":"Drag to look around · Hold Run to sprint",
-    "마우스로 둘러보기 · Shift 달리기":"Mouse to look around · Hold Shift to sprint",
-    "F 출입·조사·밧줄 잡기 · W 오르기 · S 내려가기 · Shift 달리기 · Ctrl 몽둥이 공격":"F to enter, exit, search or grip the rope · W up · S down · Hold Shift to sprint · Ctrl to strike with the rod",
-    "동작 버튼으로 출입·조사·밧줄 잡기. 조이스틱 위아래로 등반하고 달리기는 길게 누르세요. 강도가 보이면 몽둥이 버튼으로 공격하세요.":"Use the action button to enter, exit, search or grip the rope. Move the joystick up or down to climb. Hold Run to sprint. Tap the rod to strike when a bandit appears.",
     "+1 셰켈":"+1 shekel",
     "+2 셰켈":"+2 shekels",
     "+5 셰켈":"+5 shekels",
@@ -532,7 +550,13 @@
     saveLanguage(next);
     const url = new URL(location.href);
     url.searchParams.set('lang', next);
-    location.href = url.toString();
+    // Keep the initial gesture and its AudioContext alive through the title.
+    if(!lang){
+      try{ history.replaceState(history.state,'',url.toString()); }
+      catch { location.href=url.toString();return; }
+      lang=next;
+      applyLanguage();
+    }else location.href=url.toString();
   }
 
   window.ShepherdI18n = { tr: tr, getLanguage: function () { return lang || 'en'; }, setLanguage: setLanguage };
@@ -541,6 +565,9 @@
     document.querySelectorAll('[data-lang]').forEach(function (button) {
       button.addEventListener('click', function () { setLanguage(button.dataset.lang); });
     });
+    applyLanguage();
+  });
+  function applyLanguage(){
     const gate = document.querySelector('#languageGate');
     if (!lang) {
       document.documentElement.lang = 'en';
@@ -570,5 +597,5 @@
       }
     });
     observer.observe(document.body, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['placeholder','aria-label','alt','title'] });
-  });
+  }
 })();

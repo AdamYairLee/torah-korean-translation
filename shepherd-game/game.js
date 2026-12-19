@@ -1,9 +1,9 @@
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash} from "./field.js?v=3.9.0";
-import * as raider from "./bandit.js?v=3.8.0";
-import {animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.9.0";
-import * as passage from "./tsinor.js?v=3.9.0";
-import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.10.0";
+import * as raider from "./bandit.js?v=3.11.0";
+import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.11.0";
+import * as passage from "./tsinor.js?v=3.11.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.11.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
@@ -15,7 +15,7 @@ import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.10.0";
+import { createDavidModel } from "./davidModel.js?v=3.11.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -573,7 +573,7 @@ let guideOrigin="settings";
 function refreshTouchGuide(){
   for(const sample of document.querySelectorAll("[data-pad]")){
     const control=document.getElementById(sample.dataset.pad);
-    const icon=control.querySelector("svg")?.cloneNode(true);
+    const icon=control.querySelector("svg:not(.torchAction)")?.cloneNode(true);
     if(icon)sample.replaceChildren(icon);
     sample.classList.toggle("fork",control.classList.contains("fork"));
     sample.nextElementSibling.textContent=control.getAttribute("aria-label");
@@ -626,6 +626,7 @@ function closeKeyGuide() {
       Rt(),
       m?.resume?.(),
       Vt(y),
+      playOpeningHarp(),
       Ct(),
       y && setTimeout(() => Ut(620, 0.12, 0.07, "sine", 180), 80);
   }),
@@ -636,6 +637,7 @@ function closeKeyGuide() {
       Rt(),
       m?.resume?.(),
       Vt(y),
+      playOpeningHarp(),
       Ct(),
       y && Ut(520, 0.05, 0.025, "sine", 60);
   }),
@@ -755,11 +757,19 @@ function kt(t) {
       (e.currentTime = 0), e.play();
     } catch {}
 }
+let endOpeningHarp=null;
+function playOpeningHarp(){
+  if(S||!y||endOpeningHarp)return;
+  try{
+    Rt();
+    if(m&&M)endOpeningHarp=openingHarp(m,M);
+  }catch(error){console.warn("Opening harp unavailable",error);}
+}
 function Bt() {
   m && "suspended" === m.state && m.resume().catch(() => {}), y && It();
 }
 function It() {
-  if(mt.tunnel)return;
+  if(!S||mt.tunnel)return;
   if (!y) return Lt.wind.pause(), Lt.birds.pause(), void Lt.night.pause();
   Lt.wind.paused && Lt.wind.play().catch(() => {});
   const t = Ze(ut.worldTime).name;
@@ -794,7 +804,7 @@ function Rt() {
     (s.frequency.value = 650),
     (s.Q.value = 0.25),
     (w = m.createGain()),
-    (w.gain.value = 0.22),
+    (w.gain.value = S ? 0.22 : 0),
     f.connect(s).connect(w).connect(M),
     f.start();
 }
@@ -1155,6 +1165,8 @@ async function revealPlayableGame(loadingScreen, loadingBar, loadingPercent, loa
   await paintFrame();
   performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
   S=true;b=false;
+  endOpeningHarp?.();endOpeningHarp=null;
+  It();
   Qe(performance.now());
   await paintFrame();
   if(loadingScreen){
@@ -1230,15 +1242,8 @@ async function runGameStartup(e) {
     new Promise(done=>mt.dirtNormal=createWildernessNormalTexture(done))
   ]);
   await Promise.all([loadStartupAssets(setLoadingStage),settleWithin(texturesReady,12000,"Terrain maps")]),
-    (async function () {
-      if ((Ct(), y))
-        try {
-          await Lt.wind.play();
-        } catch {}
-    })(),
-    Et().then(() => {
-      y && Ut(520, 0.12, 0.08, "sine", 160);
-    }),
+    Ct(),
+    Et(),
     Dt("gameScreen"),
     setLoadingStage(46, "world"),
     c ||
@@ -1615,7 +1620,7 @@ async function runGameStartup(e) {
                     const bottom=Math.min(...samples)-16;
                     const top=Math.max(...samples)+(royal?36:25);
                     site.name=royal?"DavidPalaceProceduralLOD":"Council terrace";
-                    if(royal){mt.davidPalaceProcedural=site;mt.palaceDeck=top;}
+                    if(royal){mt.davidPalaceProcedural=site;mt.palaceDeck=top;}else mt.guardHallTop=top;
                     e.add(site);
                     function solid(cx,cz,width,length,lo,hi,material){
                       const part=new t.Mesh(new t.BoxGeometry(width,hi-lo,length),material);
@@ -2158,7 +2163,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.10.0",
+  Wt = "3.11.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -5297,6 +5302,8 @@ function createSouthGateGuard() {
       model.position.x -= center.x;
       model.position.z -= center.z;
       model.position.y -= box.min.y;
+      model.updateMatrixWorld(true);
+      guard.userData.poseGuard=guardRig(model,town.human.guard/152.4);
       guard.add(model);
       guard.userData.importedModel = model;
       guard.userData.importedModelBaseY = model.position.y;
@@ -5329,6 +5336,7 @@ function hitSouthGateGuard() {
 function resetSouthGateGuard(guard, clearAlert = true) {
   if (!guard) return;
   if (clearAlert) setGuardAlerted(false);
+  guard.userData.pursuit=null;
   guard.userData.chaseActivated = false;
   guard.userData.stuckFor = 0;
   guard.userData.searchFor = 0;
@@ -5595,278 +5603,98 @@ function moveNpcWithSweptCollision(npc, angle, distance) {
   }
   return moved;
 }
-function tryMoveGuard(guard, dx, dz, distance, step) {
-  const desired = Math.atan2(dx, dz);
-  // Try the direct route first, then increasingly broad left/right detours.
-  // This lets the large guard follow alleys without ever passing through walls.
-  const offsets = [0, 0.34, -0.34, 0.68, -0.68, 1.02, -1.02, 1.4, -1.4];
-  for (const offset of offsets) {
-    const angle = desired + offset;
-    if (moveNpcWithSweptCollision(guard, angle, step)) return true;
+function tryMoveGuard(f,goal){
+  // The outside post and stepped council forecourt are beyond the street grid.
+  // Enter each only via its clear approach, in either direction.
+  if(f.path?.length&&f.goal&&f.goal.step===goal.step&&raider.distance(f.goal,goal)<34)return f.path;
+  const outside=p=>p.z>2860&&Math.abs(p.x)<205;
+  const hall=p=>p.z<0&&p.z>=-567&&Math.abs(p.x-40)<200;
+  const door={x:0,z:2860},post={x:0,z:3135},base={x:40,z:12},landing={x:40,z:-180};
+  const before=[],after=[];
+  let a=f,b=goal;
+  if(outside(goal)){
+    if(outside(f))return f.z>=3134?[goal]:[post,goal];
+    b=door;after.push(post,goal);
+  }else if(hall(goal)){
+    const end={x:t.MathUtils.clamp(goal.x,-57,137),z:Math.max(-361,goal.z)};
+    if(hall(f))return [end];
+    b=base;
+    if(end.z<landing.z)after.push(landing);
+    after.push(end);
   }
-  return false;
+  if(outside(f)){
+    if(Math.abs(f.x)>1)before.push(post);
+    before.push(door);a=door;
+  }else if(hall(f)){
+    if(f.z<landing.z)before.push(landing);
+    before.push(base);a=base;
+  }
+  const route=moveBanditAlongStreets(a,b);
+  if(!route.length||after.length&&raider.distance(route.at(-1),b)>2){
+    f.refresh=.85;
+    return before;
+  }
+  if(route.length>1)f.refresh=.65;
+  return before.concat(route,after);
 }
-function chooseGuardRoadWaypoint(guard, targetX, targetZ) {
-  const candidates = [...CITY_CITIZEN_MAIN_LOOP, ...CITY_CITIZEN_SOUTH_SPUR];
-  let best = null;
-  for (const point of candidates) {
-    const fromDistance = Math.hypot(
-      point.x - guard.position.x,
-      point.z - guard.position.z,
-    );
-    const targetDistance = Math.hypot(point.x - targetX, point.z - targetZ);
-    if (fromDistance < 35 || isInsideTempleCourt(point.x, point.z, 40)) continue;
-    const score = fromDistance * 0.38 + targetDistance;
-    if (!best || score < best.score) best = { ...point, score };
-  }
-  if (best) {
-    guard.userData.roadWaypointX = best.x;
-    guard.userData.roadWaypointZ = best.z;
-    guard.userData.roadWaypointFor = 1.1;
-  }
+function guardFloor(x,z){
+  return z<0&&z>=-567&&Math.abs(x-40)<200?
+    samplePlayerSurface(x,z,mt.guardHallTop+pt+.01):te(x,z);
 }
-function updateSouthGateGuard(delta) {
-  const guard = mt.southGateGuard;
-  const player = mt.player;
-  if (!guard?.parent || !player) return;
-  if (getActiveCityBandits().length) suspendGuardForCityBandits();
-  const playerInside = playerInCity(-55);
-  if (guard.userData.alerted && playerInside)
-    guard.userData.chaseActivated = true;
-  if (guard.userData.alerted && !playerInside && guard.userData.chaseActivated)
-    beginGuardReturn(guard);
-  const playerDx = player.position.x - guard.position.x;
-  const playerDz = player.position.z - guard.position.z;
-  const playerDistance = Math.max(0.001, Math.hypot(playerDx, playerDz));
-  // Sight ray sampling is one of the most expensive NPC operations.  Cache it
-  // briefly; pursuit remains responsive while avoiding dozens of collision
-  // probes every rendered frame.
-  guard.userData.sightCheckFor -= delta;
-  if (guard.userData.sightCheckFor <= 0) {
-    guard.userData.sightCheckFor = 0.11;
-    guard.userData.cachedHasSight =
-      guard.userData.alerted &&
-      playerInside &&
-      playerDistance < 920 &&
-      hasClearNpcSight(guard, player);
+function updateSouthGateGuard(delta){
+  const guard=mt.southGateGuard,player=mt.player;
+  if(!guard?.parent||!player)return;
+  const data=guard.userData,at=guard.position;
+  if(data.alerted&&getActiveCityBandits().length)suspendGuardForCityBandits();
+  const wall=data.alerted&&aboveCityWall(player.position);
+  if(data.alerted){
+    if(wall||playerInCity(-55)){
+      data.chaseActivated=true;data.sightLostFor=0;
+    }else if(data.chaseActivated&&(data.sightLostFor+=delta)>1.25)beginGuardReturn(guard);
   }
-  const hasSight = guard.userData.cachedHasSight;
-  if (hasSight) {
-    guard.userData.lastSeenX = player.position.x;
-    guard.userData.lastSeenZ = player.position.z;
-    guard.userData.sightLostFor = 0;
-  } else if (guard.userData.alerted && playerInside) {
-    guard.userData.sightLostFor += delta;
-  }
-  // When chasing from outside, route through the physical south-gate opening
-  // before pursuing David. A direct line to an interior player intersects the
-  // wall and leaves a large NPC wedged against it.
-  const guardInside = Yt(guard.position.x, guard.position.z, -42);
-  const gateWaypointActive =
-    guard.userData.alerted && playerInside && !guardInside;
-  let targetX = gateWaypointActive
-    ? 0
-    : hasSight
-      ? player.position.x
-      : guard.userData.lastSeenX;
-  let targetZ = gateWaypointActive
-    ? 2825
-    : hasSight
-      ? player.position.z
-      : guard.userData.lastSeenZ;
-  if (
-    guard.userData.alerted &&
-    playerInside &&
-    !gateWaypointActive &&
-    (guard.userData.roadWaypointFor || 0) > 0
-  ) {
-    const waypointDistance = Math.hypot(
-      guard.userData.roadWaypointX - guard.position.x,
-      guard.userData.roadWaypointZ - guard.position.z,
-    );
-    guard.userData.roadWaypointFor -= delta;
-    if (waypointDistance > 28) {
-      targetX = guard.userData.roadWaypointX;
-      targetZ = guard.userData.roadWaypointZ;
-    } else {
-      guard.userData.roadWaypointFor = 0;
+  const chase=data.alerted&&data.chaseActivated;
+  let moving=false,thrust=0;
+  if(chase||data.returningHome){
+    const f=data.pursuit??=raider.start(at,at.y);
+    const target=chase?heroFeet():{x:data.homeX,z:data.homeZ};
+    if(f.returning!==data.returningHome){
+      f.returning=data.returningHome;f.path=null;f.refresh=0;
     }
-  }
-  if (guard.userData.returningHome) {
-    // An interior guard first walks through the actual south-gate opening,
-    // then turns toward his outside post. He is never teleported home.
-    if (guardInside) {
-      targetX = 0;
-      targetZ = 3060;
-    } else {
-      targetX = guard.userData.homeX;
-      targetZ = guard.userData.homeZ;
-    }
-  }
-  const dx = targetX - guard.position.x;
-  const dz = targetZ - guard.position.z;
-  const distance = Math.max(0.001, Math.hypot(dx, dz));
-  let moving = false;
-  if (guard.userData.returningHome) {
-    if (distance <= 18 && !guardInside) {
-      guard.position.set(
-        guard.userData.homeX,
-        te(guard.userData.homeX, guard.userData.homeZ),
-        guard.userData.homeZ,
-      );
-      guard.userData.lastSafePosition?.copy(guard.position);
-      guard.userData.returningHome = false;
-      guard.userData.returnStuckFor = 0;
-      guard.rotation.y = guard.userData.facingOffset;
-    } else {
-      const step = Math.min(Math.max(0, distance - 10), guard.userData.speed * 0.72 * delta);
-      if (tryMoveGuard(guard, dx, dz, distance, step)) {
-        moving = true;
-        guard.userData.returnStuckFor = Math.max(
-          0,
-          guard.userData.returnStuckFor - delta * 2,
-        );
-      } else {
-        guard.userData.returnStuckFor += delta;
-        // Keep visibly searching for a walkable direction instead of vanishing.
-        guard.rotation.y += delta * 1.5;
+    f.moving=false;f.refresh-=delta;
+    const nav=mt.guardNav??={net:banditNav().net,ground:guardFloor,path:tryMoveGuard};
+    raider.track(f,target,delta*(f.node?108:data.speed),nav,!!(chase&&wall));
+    moving=f.moving;
+    at.set(f.x,f.y,f.z);
+    const distance=raider.distance(at,target);
+    if(moving)guard.rotation.y=f.yaw+data.facingOffset;
+    data.stuckFor=moving?0:data.stuckFor+delta;
+    if(chase){
+      if(distance<97&&Math.abs(f.y-target.y)<30&&banditSight(f,target)){
+        thrust=1-t.MathUtils.smoothstep(distance,42,97);
+        guard.rotation.y=Math.atan2(target.x-f.x,target.z-f.z)+data.facingOffset;
+        if(distance<=46&&performance.now()>=data.caughtCooldownUntil)showGuardCaught();
       }
+      if(data.stuckFor>5.2)beginGuardReturn(guard);
+    }else if(distance<2||data.stuckFor>8)resetSouthGateGuard(guard);
+  }else{
+    data.sightCheckFor-=delta;
+    if(data.sightCheckFor<=0){
+      data.sightCheckFor=.15;
+      data.cachedHasSight=ut.respect<=70&&raider.distance(at,player.position)<760&&hasClearNpcSight(guard,player);
     }
-  } else if (guard.userData.searchFor > 0) {
-    guard.userData.searchFor -= delta;
-    guard.userData.searchPhase += delta * 2.7;
-    if (hasSight) {
-      guard.userData.searchFor = 0;
-      guard.userData.stuckFor = 0;
-    } else {
-      // Actively sweep several reachable points around the last sighting.
-      // When a doorway or alley is blocked the guard tries the next point,
-      // visibly turning and walking instead of rotating in one spot.
-      const searchOffsets = [
-        [0, 0], [95, 0], [-95, 0], [0, 95], [0, -95],
-        [72, 72], [-72, 72], [72, -72], [-72, -72],
-      ];
-      const offset =
-        searchOffsets[guard.userData.searchWaypoint % searchOffsets.length];
-      const searchX = guard.userData.searchOriginX + offset[0];
-      const searchZ = guard.userData.searchOriginZ + offset[1];
-      const searchDx = searchX - guard.position.x;
-      const searchDz = searchZ - guard.position.z;
-      const searchDistance = Math.hypot(searchDx, searchDz);
-      guard.userData.searchWaypointFor += delta;
-      if (
-        searchDistance < 24 ||
-        guard.userData.searchWaypointFor > 1.15
-      ) {
-        guard.userData.searchWaypoint =
-          (guard.userData.searchWaypoint + 1) % searchOffsets.length;
-        guard.userData.searchWaypointFor = 0;
-      } else {
-        const searchStep = Math.min(
-          searchDistance - 12,
-          guard.userData.speed * 0.64 * delta,
-        );
-        moving = tryMoveGuard(
-          guard,
-          searchDx,
-          searchDz,
-          searchDistance,
-          searchStep,
-        );
-        if (moving)
-          guard.rotation.y =
-            Math.atan2(searchDx, searchDz) + guard.userData.facingOffset;
-        else
-          guard.rotation.y += delta * 1.8;
-      }
-      if (guard.userData.searchFor <= 0) beginGuardReturn(guard);
-    }
-  } else if (guard.userData.alerted && distance > 46) {
-    const step = Math.min(distance - 62, guard.userData.speed * delta);
-    if (tryMoveGuard(guard, dx, dz, distance, step)) {
-      moving = true;
-      guard.userData.stuckFor = Math.max(0, guard.userData.stuckFor - delta * 2);
-    } else {
-      guard.userData.stuckFor += delta;
-      if (guard.userData.stuckFor > 0.22)
-        chooseGuardRoadWaypoint(
-          guard,
-          hasSight ? player.position.x : guard.userData.lastSeenX,
-          hasSight ? player.position.z : guard.userData.lastSeenZ,
-        );
-    }
-    if (
-      guard.userData.stuckFor > 2.4 ||
-      (!hasSight && guard.userData.sightLostFor > 4.2 && distance < 92)
-    ) {
-      // Look substantially farther left/right before giving up the search.
-      guard.userData.searchFor = 5.2;
-      guard.userData.searchPhase = 0;
-      guard.userData.searchWaypoint = 0;
-      guard.userData.searchWaypointFor = 0;
-      guard.userData.searchOriginX = guard.userData.lastSeenX;
-      guard.userData.searchOriginZ = guard.userData.lastSeenZ;
-      guard.userData.stuckFor = 0;
-    }
-  } else if (
-    guard.userData.alerted &&
-    !gateWaypointActive &&
-    playerDistance <= 46 &&
-    performance.now() >= guard.userData.caughtCooldownUntil
-  ) {
-    showGuardCaught();
+    guard.rotation.y=data.facingOffset+(data.cachedHasSight?
+      Math.atan2(player.position.x-at.x,player.position.z-at.z):0);
   }
-  if (guard.userData.searchFor <= 0) {
-    if (guard.userData.returningHome || guard.userData.alerted) {
-      guard.rotation.y = Math.atan2(dx, dz) + guard.userData.facingOffset;
-    } else {
-      // Idle surveillance is independent of stale chase/search targets.
-      // Re-evaluate David's live position every frame while he loiters near
-      // the south gate; otherwise face outward (+Z) from the wall.
-      const watchingGateVisitor =
-        ut.respect <= 70 &&
-        playerDistance < 760 &&
-        hasClearNpcSight(guard, player);
-      guard.rotation.y = watchingGateVisitor
-        ? Math.atan2(playerDx, playerDz) + guard.userData.facingOffset
-        : guard.userData.facingOffset;
-    }
-  }
-  const groundedY = te(guard.position.x, guard.position.z);
-  if (Number.isFinite(groundedY)) guard.position.y = groundedY;
-  else if (guard.userData.lastSafePosition)
-    guard.position.copy(guard.userData.lastSafePosition);
-  const model = guard.userData.importedModel;
-  if (model) {
-    if (moving) {
-      guard.userData.runPhase += delta * 11;
-      model.position.y =
-        guard.userData.importedModelBaseY +
-        Math.abs(Math.sin(guard.userData.runPhase)) * 1.2;
-      model.rotation.z = Math.sin(guard.userData.runPhase) * 0.022;
-      // The supplied guard is one fused mesh, so the spear cannot be animated
-      // independently. A restrained forward pursuit lean makes the held spear
-      // read as aimed without deforming or duplicating the character.
-      guard.userData.chasePose = t.MathUtils.lerp(
-        guard.userData.chasePose,
-        0.12,
-        Math.min(1, delta * 7),
-      );
-      model.rotation.x = -guard.userData.chasePose;
-    } else {
-      model.position.y = t.MathUtils.lerp(
-        model.position.y,
-        guard.userData.importedModelBaseY,
-        Math.min(1, delta * 10),
-      );
-      model.rotation.z *= Math.max(0, 1 - delta * 10);
-      guard.userData.chasePose = t.MathUtils.lerp(
-        guard.userData.chasePose,
-        0,
-        Math.min(1, delta * 8),
-      );
-      model.rotation.x = -guard.userData.chasePose;
-    }
+  if(moving)data.runPhase+=delta*11;
+  const blend=1-Math.exp(-10*delta);
+  data.chasePose+=((chase?1:0)-data.chasePose)*blend;
+  const model=data.importedModel;
+  if(model){
+    const stride=moving?Math.sin(data.runPhase):0;
+    model.position.y=data.importedModelBaseY+Math.abs(stride)*1.22;
+    model.rotation.z=stride*.025;
+    model.rotation.x=data.chasePose*.085;
+    data.poseGuard?.(stride,data.chasePose,thrust);
   }
 }
 function loadOliveTreeModel() {
@@ -7921,7 +7749,7 @@ function Te() {
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
-  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mount=rest=null;
@@ -8313,7 +8141,7 @@ function Re() {
   if (mobileWeaponIcon) {
     mobileWeaponIcon.classList.remove("sling");
     mobileWeaponIcon.classList.add("staff");
-    mobileWeaponButton?.setAttribute("aria-label",marketText("몽둥이 사용"));
+    mobileWeaponButton?.setAttribute("aria-label",marketText(mt.tunnel?"횃불 휘두르기":"몽둥이 사용"));
   }
 }
 function triggerCombatFeedback(kind) {
@@ -8577,6 +8405,8 @@ function tunnelControls(){
   e("#marketPrompt").classList.add("hidden");
   document.body.classList.remove("shaftFight");
   document.body.classList.toggle("underground",!!mt.tunnel);
+  e("#mobileWeaponBtn").setAttribute("aria-label",marketText(mt.tunnel?"횃불 휘두르기":"몽둥이 사용"));
+  document.body.classList.toggle("onRope",mt.tunnel?.rope!=null);
   mt.duelActive=false;
   clearTimeout(to);e("#notice").innerText="";
   performanceState.nextMinimapAt=0;
@@ -8587,7 +8417,7 @@ function resetPassage(){
   resetFade(mt.tunnelWorld?.enemy);
   e("#passageFade").style.opacity="0";
   for(const body of mt.departures||[]){resetFade(body);i.remove(body);}
-  mt.departures=[];mt.banditNav=null;
+  mt.departures=[];mt.banditNav=mt.guardNav=null;
 }
 function crossPassage(swap){
   if(mt.crossing)return;
@@ -8610,7 +8440,7 @@ function enterTunnel(source,saved=null){
   mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE);
   mt.tunnel=passage.begin(source,saved,Math.random,mt.lastJar);
   mt.lastJar=mt.tunnel.jar;
-  if(mt.tunnel.foe)applyBanditModel(mt.tunnelWorld.enemy);
+  if(mt.tunnel.foe&&!mt.tunnel.foe.kind)applyBanditModel(mt.tunnelWorld.enemy);
   // The surface clock pauses here, including when restoring a night save.
   const sun=Math.sin(Math.PI*t.MathUtils.clamp(((ut.worldTime??.29)-.03)/.76,0,1));
   mt.tunnelWorld.daylight=Math.min(1,sun/.34);
@@ -8663,7 +8493,8 @@ function tunnelStrike(){
   if(S&&!b&&!mt.crossing&&mt.tunnel&&passage.strike(mt.tunnel))Ut(152,.18,.045,"triangle",-90);
 }
 function shaftWarning(){
-  eo("건너편에서 수상한 소리가 들립니다");
+  const species=mt.tunnel.foe?.kind;
+  eo(passage.warning(mt.tunnel,B));
   if(!y||!m||!M||m.state!=="running"||!m.createBuffer)return;
   // Two gravel scuffs, then a softer echo. Generated only on an encounter.
   const sound=m.createBuffer(1,Math.floor(m.sampleRate*.38),m.sampleRate);
@@ -8671,7 +8502,10 @@ function shaftWarning(){
   let last=0;
   for(let i=0;i<a.length;i++){
     const u=i/a.length;
-    last=.88*last+.12*(Math.random()*2-1);
+    const noise=Math.random()*2-1;
+    if(species==="snake"){a[i]=noise*.25*Math.sin(u*Math.PI);continue;}
+    if(species==="scorpion"){a[i]=noise*.47*Math.exp(-8*(u*4%1))*(1-u);continue;}
+    last=.88*last+.12*noise;
     a[i]=last*Math.min(1,u*36)*Math.exp(-u*5)*(.87+.21*Math.cos(i*.008));
   }
   for(const delay of [0,.48,.76]){
@@ -8688,7 +8522,8 @@ function shaftDuel(p,delta){
   if(event==="miss")Ut(136,.17,.043,"triangle",-85);
   if(event==="hit"){Ut(134,.16,.14,"triangle",-96);triggerCombatFeedback("hit");}
   if(event==="damage"&&!ut.invincible){
-    ut.hp=Math.max(0,ut.hp-14);
+    const damage=p.foe.kind==="snake"?10:p.foe.kind==="scorpion"?7:14;
+    ut.hp=Math.max(0,ut.hp-damage);
     triggerCombatFeedback("damage");Ut(95,.22,.18,"triangle",-50);
     if(!ut.hp){
       b=true;mobileInput.cancelAll?.();
@@ -8700,7 +8535,7 @@ function shaftDuel(p,delta){
       setTimeout(()=>ke(e("#gameOver"),0),0);
     }
   }
-  if(event==="hit"&&p.foe?.hp===0)settleBandit(p.foe);
+  if(event==="hit"&&!p.foe?.kind&&p.foe?.hp===0)settleBandit(p.foe);
   const fighting=passage.active(p)&&ut.hp>0;
   if(mt.duelActive!==fighting){
     document.body.classList.toggle("shaftFight",fighting);
@@ -8708,7 +8543,8 @@ function shaftDuel(p,delta){
     if(fighting){clearTimeout(to);e("#notice").innerText="";}
   }
   if(fighting){
-    const hp=Math.ceil(ut.hp),foe=Math.ceil(100*p.foe.hp/raider.health);
+    hudValue("#shaftEnemyName",passage.enemyName(p.foe));
+    const hp=Math.ceil(ut.hp),foe=Math.ceil(100*p.foe.hp/passage.maxLife(p.foe));
     const panel=e("#shaftVitals"),key=hp+"/"+foe;
     if(panel.dataset.hp!==key){
       panel.dataset.hp=key;
@@ -8721,7 +8557,7 @@ function tunnelFrame(delta,now){
   const state=mt.tunnel;
   const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.targetForward*mobileInput.targetMagnitude;
   const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
-  const end=passage.advance(state,delta,forward,right,B,K.ShiftLeft||K.ShiftRight||K.Space||mobileInput.running);
+  const end=passage.advance(state,delta,forward,right,B,K.Space||mobileInput.running);
   if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
   shaftDuel(state,delta);
   if(b)return;
@@ -8735,9 +8571,10 @@ function tunnelFrame(delta,now){
     prompt.classList.toggle("hidden",!label);
     if(label)hudValue("#sheepPrompt span",label);
     const climb=state.rope!==null;
+    document.body.classList.toggle("onRope",climb);
     hudValue("#shaftTitle",marketText(passage.section(state))+(climb?" · "+(state.rope/40).toFixed(1)+" / 13 m":""));
     hudValue("#shaftHelp",climb?(IS_MOBILE_DEVICE?"조이스틱 위로 오르기 · 아래로 내려가기":"W 오르기 · S 내려가기"):
-      (IS_MOBILE_DEVICE?"밀어서 둘러보기 · 달리기 버튼 길게 누르기":"마우스로 둘러보기 · Shift 달리기"));
+      (IS_MOBILE_DEVICE?"달리기 길게 누르기 · 횃불 버튼으로 공격":"Space 달리기 · 좌클릭 횃불 휘두르기"));
   }
   if(now>mt.drip){
     mt.drip=now+1800+Math.random()*2700;
@@ -9650,13 +9487,15 @@ function updateSpecialSlingAttack(delta, now) {
     launchSpecialSlingStone();
   if (elapsed >= specialSlingAttack.endAt) finishSpecialSlingAttack();
 }
-document.addEventListener(
-  "pointerdown",
-  () => {
-    Et();
-  },
-  { passive: !0 },
-),
+function unlockSound(){
+  Et();
+  playOpeningHarp();
+}
+document.addEventListener("pointerdown",unlockSound,{passive:true,capture:true});
+// Touch browsers may grant audio only on pointerup. Click covers keyboard activation.
+for(const type of ["pointerup","click"])
+  document.addEventListener(type,()=>{if(!S&&(!endOpeningHarp||m?.state!=="running"))unlockSound();},{capture:true});
+
   window.addEventListener(
     "keydown",
     (t) => {
@@ -9682,11 +9521,11 @@ document.addEventListener(
       return;
     }
     if(mt.tunnel&&S&&!b){
-      if(t.code==="ShiftLeft"||t.code==="ShiftRight"){
+      if(t.code==="Space"){
         K[t.code]=true;t.preventDefault();return;
       }
-      if(t.code==="ControlLeft"||t.code==="ControlRight"){
-        t.preventDefault();if(!t.repeat)tunnelStrike();return;
+      if(["ShiftLeft","ShiftRight","ControlLeft","ControlRight"].includes(t.code)){
+        t.preventDefault();return;
       }
       if(["KeyQ","KeyE","KeyR","KeyZ","KeyV"].includes(t.code)){
         t.preventDefault();return;
@@ -9833,8 +9672,11 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.tunnel||mt.crossing||mt.buck||mt.seat)return;
-    if (o.target?.closest?.("button, #marketPanel")) return;
+    if(mt.crossing||mt.buck||mt.seat||o.target?.closest?.("button, #marketPanel"))return;
+    if(mt.tunnel){
+      if(o.button===0&&!IS_MOBILE_DEVICE)tunnelStrike();
+      return;
+    }
     if (o.button===0 && wares.some(w=>w.id===L)) {
       if (document.pointerLockElement===c?.domElement) useSelected();
       return;
@@ -13027,7 +12869,7 @@ function savedNumber(value, fallback) {
 function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
-  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mount=rest=null;

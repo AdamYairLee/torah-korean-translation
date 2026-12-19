@@ -1,4 +1,4 @@
-import {fallTime} from "./bandit.js?v=3.8.0";
+import {fallTime} from "./bandit.js?v=3.11.0";
 // Close-range first person props. Static details share one indexed draw per part.
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -79,20 +79,12 @@ export function grip(root,side){
     limb.quaternion.setFromUnitVectors(Y,axis.normalize());
   };
 }
-function stave(club){
+function torchHandle(){
   const {lathe,band,finish}=sculpt();
-  const profile=club?[[0,-7],[1.6,-6.9],[1.82,-6.3],[1.13,-4],[1.12,3.6],[1.51,8.8],[1.85,13.3],
-    [2.24,15],[2.94,17],[3.05,18.2],[2.8,19.5],[2.1,20.42],[1,20.9],[0,21]]:
-    [[0,-7],[1.05,-7],[.91,1],[1.1,9],[1.5,11.2],[0,11.2]];
-  lathe(profile,club?0x794522:0x572b16,1.6);
+  lathe([[0,-7],[1.05,-7],[.91,1],[1.1,9],[1.5,11.2],[0,11.2]],0x572b16,1.6);
   for(let j=0;j<17;j++)band(1.12,-4.15+j*.49,.28,j%3?hide:0x713b22,.15);
-  if(club){
-    for(let i=0;i<6;i++)band(1.72+.038*i,12.42+.31*i,.155,i%2?0xb7884a:0x512c19,.045);
-    band(1.42,6.4,.16,0x462115);
-  }else{
-    for(let j=0;j<11;j++)band(1.15+j*.047,8.2+j*.39,.28,j>7?0x1f1512:j%2?0x6f4229:0x38231a,.11);
-    band(1.29,8,.21,gold);
-  }
+  for(let j=0;j<11;j++)band(1.15+j*.047,8.2+j*.39,.28,j>7?0x1f1512:j%2?0x6f4229:0x38231a,.11);
+  band(1.29,8,.21,gold);
   return finish();
 }
 function flame(){
@@ -132,15 +124,14 @@ function flame(){
   mesh.position.set(0,15.82,2.38);return mesh;
 }
 export function equipment(scene,camera){
-  const climbing=new T.Group(),lamp=new T.Group(),rod=new T.Group();
-  scene.add(climbing);camera.add(lamp,rod);
+  const climbing=new T.Group(),lamp=new T.Group();
+  scene.add(climbing);camera.add(lamp);
   const holds=[grip(climbing,-1),grip(climbing,1)],elbow=v();
-  const club=stave(true),stick=stave(false),fire=flame();
-  lamp.add(stick,fire);rod.add(club);
-  const right=grip(rod,1);right(0,0,0,v(12,-13,17),.54);
-  const holding=grip(lamp,1);holding(0,0,0,v(14,-15,14),.52);
+  const stick=torchHandle(),fire=flame();
+  lamp.add(stick,fire);
+  const holding=grip(lamp,1),armEnd=v();
   // Keep props in front of close walls without detaching them from their hands.
-  for(const item of [rod,lamp,climbing]){
+  for(const item of [lamp,climbing]){
     if(item!==climbing)item.scale.setScalar(.36);
     item.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){
       o.material.roughness=.84;
@@ -161,10 +152,11 @@ export function equipment(scene,camera){
       };
     }});
   }
-  return (p,time,pitch,fighting)=>{
+  return (p,time,pitch,light)=>{
     const climb=p.rope!=null;
-    climbing.visible=climb;lamp.visible=!climb;rod.visible=fighting;
+    climbing.visible=climb;lamp.visible=!climb;
     if(climb){
+      light.set(0,6,-15);
       // A planted hand remains at a fixed point on the rope. The other
       // releases, clears the rope to the side, reaches up and curls back in.
       for(let j=0;j<2;j++){
@@ -179,16 +171,23 @@ export function equipment(scene,camera){
       return;
     }
     const t=p.step*.044,bob=.47*Math.sin(t*1.85)+.12*Math.sin(time*3.1);
-    const side=fighting?-1:1,edge=Math.min(1,camera.aspect/1.56);
-    lamp.scale.x=side*.36;
-    lamp.position.set(side*(16.3*edge+.4*Math.cos(t))*.36,(-12.2+bob)*.36,-8.9);
-    lamp.rotation.z=side*(.14+.038*Math.sin(t));
-    fire.material.uniforms.clock.value=time;
+    const edge=Math.min(1,camera.aspect/1.56);
     const beat=p.swing>0?.61-p.swing:0;
-    const cock=smooth(beat,0,.125),sweep=smooth(beat,.125,.285),settle=smooth(beat,.31,.61);
-    const arc=sweep-settle,wind=cock-sweep;
-    rod.position.set((12.5*edge+3*wind-11*arc)*.36,(-11.5+3*wind+6*arc+bob)*.36,-8-1.6*arc);
-    rod.rotation.set(-.33+wind*.51-arc*.96,.19-arc*.68,.24-wind*.85+arc*.74,"YXZ");
+    const sweep=smooth(beat,.105,.316),wind=smooth(beat,0,.105)-sweep;
+    const cross=sweep-smooth(beat,.34,.61),reach=Math.sin(Math.PI*sweep);
+    lamp.position.set((16.3*edge+.4*Math.cos(t)+1.9*wind-21*cross)*.36,
+      (-12.2+bob+3*wind+6*reach+2*cross)*.36,-8.9+wind-3.1*reach);
+    lamp.rotation.set(.41*wind-.95*reach-.48*cross,-.47*cross,
+      .14+.038*Math.sin(t)-.49*wind+1.07*cross,"YXZ");
+    // The elbow stays at the right edge of the screen as the wrist rotates.
+    armEnd.set(10,-10,-2).sub(lamp.position).applyQuaternion(lamp.quaternion.clone().invert()).divideScalar(.36);
+    holding(0,0,0,armEnd,.52);
+    fire.quaternion.copy(lamp.quaternion).invert();
+    fire.rotation.z-=.39*reach;
+    fire.position.set(0,12.6,0).add(v(0,3.22,1.35).applyQuaternion(fire.quaternion));
+    fire.material.uniforms.clock.value=time;
+    light.copy(fire.position).multiplyScalar(.36).applyQuaternion(lamp.quaternion).add(lamp.position);
+    light.z-=5;
   };
 }
 
@@ -345,4 +344,149 @@ export function animate(body,f,height){
   bend("R_Upperarm",-.50*raised+.61*cut-.59*death,0,0,1);
   bend("R_Forearm",-.24-.12*raised+.39*cut);
   bend("R_Hand",.28+.62*raised+2.19*cut-.26*death);
+}
+
+// Units match the 40-unit metre in town.js. One batched mesh and one
+// material per species, built only on first sight in torchlight.
+export function crawler(kind,mobile){
+  const snake=kind==="snake",parts=[];
+  function add(g,color,segment=0){
+    const p=g.attributes.position,c=new T.Color(color),rgb=[],flex=[];
+    for(let j=0;j<p.count;j++){
+      const z=p.getZ(j),x=p.getX(j),y=p.getY(j);
+      const mottling=.91+.13*Math.sin(x*22+z*16)+.09*Math.sin(y*42+z*24);
+      const patch=Math.cos(2.6*z+1.62*Math.abs(x));
+      const shade=mottling*(snake&&segment===0?(y<.53?1.46:patch>.24?.37:patch>-.13?1.36:1):1);
+      rgb.push(c.r*shade,c.g*shade,c.b*shade);flex.push(segment);
+    }
+    g.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
+    g.setAttribute("partId",new T.Float32BufferAttribute(flex,1));parts.push(g);
+  }
+  function oval(x,y,z,a,b,c,col,id=0){
+    add(new T.SphereGeometry(1,mobile?6:8,mobile?4:5).scale(a,b,c).translate(x,y,z),col,id);
+  }
+  function bone(a,b,r,s,col,id){
+    const d=b.clone().sub(a),m=a.clone().lerp(b,.5);
+    add(new T.CylinderGeometry(s,r,d.length(),mobile?4:6,1,true)
+      .applyQuaternion(new T.Quaternion().setFromUnitVectors(Y,d.normalize())).translate(m.x,m.y,m.z),col,id);
+  }
+  if(snake){
+    const tube=new T.CylinderGeometry(1,1,24,mobile?7:10,mobile?46:68, true).rotateX(Math.PI/2);
+    const p=tube.attributes.position;
+    for(let j=0;j<p.count;j++){
+      const z=p.getZ(j),r=(.04+.98*smooth(z,-12,-3))*(1-.3*smooth(z,5,11));
+      p.setXYZ(j,p.getX(j)*r,r*(.83+.8*p.getY(j)),z);
+    }
+    tube.computeVertexNormals();add(tube,0xb68548);
+    oval(0,1,12.4,1.16,.86,1.69,0x97602c,1);
+    oval(0,.61,12.88,.94,.42,1.38,0xe3bb76,1);
+    for(const k of [-1,1]){
+      oval(.92*k,1.35,12.96,.272,.26,.3,0xe9bc5a,1);
+      oval(1.04*k,1.45,13.08,.18,.205,.14,0x170d08,1);
+      bone(v(0,.8,13.9),v(.32*k,.65,15.1),.072,.018,0xb93323,1);
+    }
+  }else{
+    for(let j=0;j<6;j++)oval(0,.85,-2.08+j*.79,.9+.23*Math.sin(j*.64),.65,.59,j%2?0xb06925:0x854017);
+    for(const k of [-1,1]){
+      for(let j=0;j<4;j++){
+        const z=-1.84+j*.89,id=k*(j%2?1:-1);
+        const knee=v(k*(2.06+.22*Math.sin(j)),1.2,z+.35*(j-1.5));
+        bone(v(k*.52,.8,z),knee,.2,.164,0xc17726,id);
+        bone(knee,v(k*3.22,.04,z+.98*(j-1.5)),.18,.048,0xe4a44a,id);
+      }
+      bone(v(k*.57,.8,1.3),v(2.29*k,1,2.88),.295,.23,0x864216,2);
+      oval(2.25*k,1,3.05,.59,.56,.98,0xce7b24,2);
+      for(const j of [-1,1])bone(v(k*2.25+j*.35,1,3.42),v(k*2.03+j*.23,1.24,4.67),.268,.063,0x703210,2);
+      oval(.36*k,1.39,1.82,.17,.19,.19,0x100902);
+    }
+    let tail=v(0,.84,-2.12);
+    for(let j=0;j<8;j++){
+      const a=(j+1)*.459,next=v(0,2.57-1.82*Math.cos(a),-2.12-1.74*Math.sin(a));
+      bone(tail,next,.31,.385,0xb26218,3);
+      oval(next.x,next.y,next.z,.41,.4,.38,j===7?0x6a2d10:0xc98430,3);tail=next;
+    }
+    bone(tail,v(0,2.93,-.62),.23,.018,0x27140c,3);
+  }
+  const g=mergeGeometries(parts),material=new T.MeshStandardMaterial({vertexColors:true,roughness:snake?.48:.37});
+  const mesh=new T.Mesh(g,material),motion=new T.Vector4(),tilt=new T.Vector2();
+  mesh.name=kind;g.computeBoundingSphere();g.boundingSphere.radius+=7;
+  material.customProgramCacheKey=()=>"cave-"+kind;
+  material.onBeforeCompile=s=>{
+    s.uniforms.crawl={value:motion};s.uniforms.tilt={value:tilt};
+    s.vertexShader="attribute float partId; uniform vec4 crawl; uniform vec2 tilt;\n"+s.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n"+(snake?`
+        float neck=smoothstep(3.,12.,position.z);
+        transformed.x+=sin(crawl.x-position.z*.43)*(1.-neck*.86)*1.56;
+        transformed.y+=neck*(1.23+.24*sin(crawl.x)+3.44*crawl.z);
+        transformed.z+=neck*4.7*crawl.w;`:`
+        if(abs(partId)==1.){
+          float stepPhase=crawl.x+position.z*.62;
+          transformed.z+=.48*partId*sin(stepPhase)*crawl.y;
+          transformed.y+=.38*max(0.,partId*cos(stepPhase))*crawl.y;
+        }else if(partId==2.)transformed.z+=crawl.w*1.02;
+        else if(partId==3.){
+          float tip=smoothstep(1.2,4.1,position.y);
+          transformed.z+=tip*(.43*sin(crawl.x*.36)+2.3*crawl.w);
+          transformed.y+=tip*(crawl.z-.91*crawl.w);
+        }`)+`
+        transformed.y+=dot(tilt,clamp(vec2(-position.z,position.z)/${snake?"9.":"3.5"},0.,1.));`);
+  };
+  const h=mesh.userData.heights=[0,0,0];
+  mesh.userData.motion=(f,time)=>{
+    const attack=f.mode==="wind"?smooth(.56-f.timer,.44,.56):f.mode==="recover"?1-smooth(.57-f.timer,0,.22):0;
+    motion.set(time*1.65+f.phase*(snake?2.5:4),f.moving?1:0,f.mode==="wind"?1-attack:0,attack);
+    tilt.set(h[0]-h[1],h[2]-h[1]);
+    mesh.scale.setScalar(f.mode==="fallen"?smooth(f.timer,0,.79):f.mode==="escape"?smooth(f.timer,0,.47):1);
+  };
+  return mesh;
+}
+
+// Both guard LODs are baked into one mesh. Reuse the same vertex buffers
+// and texture, partition only the index buffer around the shaft and fist.
+export function guardRig(model,k){
+  const part=model.getObjectByProperty("isMesh",true),src=part?.geometry;
+  if(!src?.index)return;
+  const pos=src.attributes.position,pts=[],weights=new Float32Array(pos.count*2);
+  const fist=v(-35.5,78,28);
+  for(let j=0;j<pos.count;j++){
+    const p=v().fromBufferAttribute(pos,j).applyMatrix4(part.matrixWorld).divideScalar(k);
+    pts.push(p);
+    weights[2*j]=Math.sign(p.x)*(1-smooth(p.y,9,48));
+    weights[2*j+1]=1-smooth(p.distanceTo(fist),13,29);
+  }
+  const armor=[],pole=[],center=v(),ix=src.index.array;
+  for(let j=0;j<ix.length;j+=3){
+    const a=ix[j],b=ix[j+1],c=ix[j+2];
+    const {x,y,z}=center.copy(pts[a]).add(pts[b]).add(pts[c]).divideScalar(3);
+    const shaft=(y<69||y>88)&&Math.abs(x+24+.144*y)<(y>128?11:5.3)&&Math.abs(z-28)<(y>128?8:5.2);
+    (shaft?pole:armor).push(a,b,c);
+  }
+  if(!pole.length)return;
+  function share(indices){
+    const g=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(src.attributes))g.setAttribute(name,attr);
+    g.setIndex(indices);return g;
+  }
+  const pivot=new T.Group(),spear=new T.Mesh(share(pole),part.material);
+  spear.name="Guard spear";
+  const grip=fist.multiplyScalar(k).applyMatrix4(part.matrixWorld.clone().invert());
+  spear.position.copy(grip).negate();pivot.add(spear);part.add(pivot);
+  part.geometry=share(armor);
+  part.geometry.setAttribute("guardWeight",new T.BufferAttribute(weights,2));
+  part.material=part.material.clone();
+  const stride={value:new T.Vector3()},unit=k/part.matrixWorld.elements[0];
+  part.material.onBeforeCompile=shader=>{
+    shader.uniforms.guardStep=stride;
+    shader.vertexShader="attribute vec2 guardWeight;uniform vec3 guardStep;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>",`#include <begin_vertex>
+      transformed.z+=dot(guardWeight,guardStep.xy);
+      transformed.y+=abs(guardWeight.x)*max(0.,sign(guardWeight.x)*guardStep.z);`);
+  };
+  return (step,ready,lunge)=>{
+    const reach=ready*(6+10*lunge)*unit;
+    stride.value.set(step*17*unit,reach,step*6*unit);
+    pivot.position.copy(grip);pivot.position.z+=reach;
+    pivot.rotation.x=ready*(1.39+.06*lunge+.025*step);
+    pivot.rotation.z=-ready*.125;
+  };
 }

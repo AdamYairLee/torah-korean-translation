@@ -78,7 +78,7 @@ for(const fps of [24,30,60,120]){
   Object.assign(p.foe,{x:p.x,z:p.z-44,mode:"chase",seen:true,lit:true,cool:2});
   for(let n=0;n<2;n++){
     assert(strike(p));
-    for(let k=0;k<fps*.65;k++)combat(p,dt,Math.PI,()=>k===0?1:0);
+    for(let k=0;k<fps*.65;k++)combat(p,dt,Math.PI,()=>n===0||k===0?1:0);
   }
   assert.equal(p.foe.mode,"escape");
   assert(!strike(p));
