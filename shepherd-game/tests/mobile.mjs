@@ -22,6 +22,9 @@ for(const lang of ["he","en","ko"]){
     location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const words=buttons.map(id=>html.split('id="'+id+'"')[1].split('aria-label="')[1].split('"')[0]);
   for(const m of guide.matchAll(/>([^<>]*[가-힣][^<>]*)</g))words.push(m[1]);
+  for(const m of html.matchAll(/class="shaft(?:Desktop|Touch)">([^<]+)</g))words.push(m[1]);
+  words.push("달리기 길게 누르기 · 횃불 버튼으로 공격","Space 달리기 · 좌클릭 횃불 휘두르기","횃불 휘두르기","뱀","전갈");
+  for(const side of ["앞쪽","뒤쪽"])for(const kind of ["전갈","뱀"])words.push(side+"에서 "+kind+"의 소리가 들립니다");
   for(const word of words){
     const label=window.ShepherdI18n.tr(word);
     assert(label&&(!/[가-힣]/.test(label)||lang==="ko"),word);
@@ -49,11 +52,11 @@ const run=new Function("t","assert","e",[
   'let L="staff",S=true,b=false,G=false,P=false,T=0,ct=false,N=false,A=3,E=.006,B=0,I=0;',
   'const document={addEventListener,dispatchEvent(ev){if(ev.button===2)G=ev.type==="mousedown";if(ev.button===0&&ev.type==="mouseup")shots++;}};',
   'class MouseEvent{constructor(type,data){this.type=type;this.button=data.button}}',
-  'let shots=0;',
+  'let shots=0,swings=0;function tunnelStrike(){swings++;}',
   part("const mobileInput = {","let pausedForPortrait"),
   part('  e("#mobileJump").onclick=',"\n}"),
   part("function updateMobileCharge","let Fe = null"),
-  'return {mobileInput,get flags(){return [ct,N,G,A,shots]}}'
+  'return {mobileInput,mt,get swings(){return swings},get flags(){return [ct,N,G,A,shots]}}'
 ].join("\n"));
 const state=run(t,assert,e),stick=e("#mobileJoystick"),attack=e("#mobileAttackBtn"),d=state.mobileInput;
 stick.emit("pointerdown",11,61,55);assert(!d.active);
@@ -77,6 +80,12 @@ for(const a of [0,1,2,3]){
 }
 attack.emit("pointerdown",16);d.cancelAll();
 assert.deepEqual(state.flags,[false,false,false,3,1]);assert(!d.active);
+state.mt.tunnel={};
+stick.emit("pointerdown",21,60,5);
+e("#mobileRunBtn").emit("pointerdown",22);
+e("#mobileWeaponBtn").emit("pointerdown",23);
+assert(d.active&&d.running&&state.swings===1&&state.flags[4]===1);
+d.cancelAll();state.mt.tunnel=null;
 const cam=new t.PerspectiveCamera(43,16/9,.75,20000);
 const launch=new Function("r","t","forkMuzzle",part("function forkShot","function stoneHitsWall")+"return forkShot")(cam,t,forkMuzzle);
 for(const yaw of [-2,-1,.6,2])for(const pitch of [-.98,-.1,0,.6,1.05]){

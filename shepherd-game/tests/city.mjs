@@ -1457,3 +1457,38 @@ for(const b of southernJerusalemUpgrade.benches){
  assert(res.every(c=>!c.userData.listening))
 }
 `)
+
+run(`
+const {raider}=systems;
+${part("function moveBanditAlongStreets","function wallBandit()")}
+${part("function resetSouthGateGuard","function caveDepth(")}
+${part("function tryMoveGuard","function loadOliveTreeModel()")}
+let caught=0;
+const showGuardCaught=()=>caught++,setGuardAlerted=value=>guard.userData.alerted=value;
+const player=mt.player=new t.Group(),guard=mt.southGateGuard=new t.Group();
+i.add(guard);
+const home={x:-170,z:3135};
+const ring=mt.rampartRoute;
+const targets=[{x:40,y:mt.guardHallTop,z:-310},...mt.gateFlights.map(({course})=>ring[(ring.indexOf(course.at(-1))+24)%ring.length])];
+for(const p of targets){
+  const data=guard.userData={homeX:home.x,homeZ:home.z,speed:126,facingOffset:0,caughtCooldownUntil:0,runPhase:0,chasePose:0};
+  resetSouthGateGuard(guard);data.alerted=true;caught=0;
+  player.position.set(p.x,p.y+1+pt,p.z);
+  let max=0,climbed=false;
+  for(let j=0;j<4200&&!caught;j++){
+    const old=guard.position.clone();
+    updateSouthGateGuard(1/30);
+    if(data.pursuit?.node?.step>3)climbed=true;
+    max=Math.max(max,Math.abs(old.y-guard.position.y));
+    if(!data.alerted)break;
+  }
+  assert.equal(caught,1);assert.equal(climbed,p!==targets[0]);assert(max<9);
+  player.position.set(0,pt,3400);
+  for(let j=0;j<4200&&(data.returningHome||data.alerted);j++){
+    const old=guard.position.clone();
+    updateSouthGateGuard(1/30);
+    max=Math.max(max,old.distanceTo(guard.position));
+  }
+  assert(max<10);assert(raider.distance(guard.position,home)<1);
+}
+`);

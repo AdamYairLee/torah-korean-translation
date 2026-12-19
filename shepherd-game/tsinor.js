@@ -1,5 +1,5 @@
-import {health,hurt,fallDirection} from "./bandit.js?v=3.8.0";
-import {equipment,adversary,animate,pottery} from "./shaftArt.js?v=3.9.0";
+import {health,hurt,fallDirection} from "./bandit.js?v=3.11.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.11.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -56,6 +56,14 @@ function sight(a,b,margin=10){
   }
   return true;
 }
+export const enemyName=f=>f?.kind==="snake"?"뱀":f?.kind==="scorpion"?"전갈":"강도";
+export const maxLife=f=>f?.kind==="snake"?55:f?.kind==="scorpion"?28:health;
+export function warning(p,yaw){
+  const f=p.foe;
+  if(!f?.kind)return "건너편에서 수상한 소리가 들립니다";
+  const front=(f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw)>=0;
+  return (front?"앞쪽":"뒤쪽")+"에서 "+enemyName(f)+"의 소리가 들립니다";
+}
 export function begin(end,saved,random=Math.random,lastJar=-1){
   const [x,z]=exits[end];
   if(!Number.isInteger(lastJar)||!ledges[lastJar])lastJar=-1;
@@ -74,14 +82,18 @@ export function begin(end,saved,random=Math.random,lastJar=-1){
     }
     const f=saved.foe;
     if(f&&[f.x,f.z,f.hp,f.timer,f.cool,f.phase,f.yaw,f.lost].every(Number.isFinite)&&
-       clear(f.x,f.z,p)&&f.hp>0&&f.hp<=health&&['waiting','warning','chase','wind','recover','search','retreat'].includes(f.mode)){
+       clear(f.x,f.z,p)&&(!f.kind||["snake","scorpion"].includes(f.kind))&&f.hp>0&&f.hp<=maxLife(f)&&['waiting','warning','chase','wind','recover','search','retreat'].includes(f.mode)){
       p.foe={...f};
       p.swing=T.MathUtils.clamp(Number(saved.swing)||0,0,.61);
     }
-  }else if(random()<.02){
+  }else{
+    // One mutually exclusive encounter per passage. Existing saves never reroll.
+    const roll=random();
+    if(roll>=.06)return p;
+    const kind=roll<.02?null:roll<.04?"snake":"scorpion";
     const route=random()<.5?lower:upper;
     const [i,j]=route[6+Math.floor(random()*(route.length-12))];
-    p.foe={x:i*span,z:j*span,hp:health,mode:"waiting",timer:0,cool:0,phase:0,
+    p.foe={kind,x:i*span,z:j*span,hp:maxLife({kind}),mode:"waiting",timer:0,cool:0,phase:0,
       yaw:0,lost:0,stun:0,lit:false,seen:false};
   }
   return p;
@@ -131,7 +143,7 @@ function path(a,b){
 const center=c=>({x:c.x*span,z:c.z*span});
 export const active=p=>!!(p.rope===null&&p.foe?.lit&&p.foe.hp>0);
 export function strike(p){
-  if(!active(p)||p.swing>0)return false;
+  if(p.rope!==null||p.swing>0||p.foe?.mode==="escape"||p.foe?.mode==="fallen")return false;
   p.swing=.61;return true;
 }
 export function combat(p,dt,yaw,random=Math.random){
@@ -192,7 +204,7 @@ export function combat(p,dt,yaw,random=Math.random){
   }
   const aim=((f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw))/Math.max(.01,d);
   f.rest=Math.max(0,(f.rest||0)-dt);
-  if(p.swing>0&&p.swing+dt>=.6099&&visible&&aim>.38&&d>1&&d<98&&
+  if(!f.kind&&p.swing>0&&p.swing+dt>=.6099&&visible&&aim>.38&&d>1&&d<98&&
      f.mode==="chase"&&!f.stun&&!f.rest&&random()<.27){
     f.dodge=.27;f.rest=1.85;
   }
@@ -203,8 +215,17 @@ export function combat(p,dt,yaw,random=Math.random){
     if(!impact)return;
   }
   if(impact&&visible&&range(f,p)<=76&&aim>.38){
-    hurt(f,38,true,random);
-    if(f.mode==="fallen")fallDirection(f,(x,z)=>clear(x,z,p)?0:100);
+    if(f.kind!=="scorpion"&&random()<(f.kind ? .4 : .19)){
+      f.hp=0;f.mode="escape";f.timer=2.2;f.dodge=0;f.stun=0;
+    }else if(f.kind){
+      f.hp=Math.max(0,f.hp-38);
+      f.mode=f.hp?"chase":"fallen";f.timer=f.hp?0:.79;
+      f.stun=.25;f.cool=.56;
+    }else{
+      // Keep sword combat health and respect rules, roll fear only once per swing.
+      hurt(f,38,true,()=>1);
+      if(f.mode==="fallen")fallDirection(f,(x,z)=>clear(x,z,p)?0:100);
+    }
     return "hit";
   }
   if(f.stun>0)return;
@@ -212,7 +233,7 @@ export function combat(p,dt,yaw,random=Math.random){
     if(f.timer===0){
       f.mode="recover";f.timer=.57;f.cool=1.16;
       const dot=Math.sin(f.yaw)*(p.x-f.x)+Math.cos(f.yaw)*(p.z-f.z);
-      if(visible&&d<61&&dot>.31*d){p.hurt=.24;return "damage";}
+      if(visible&&d<(f.kind?47:61)&&dot>.31*d){p.hurt=.24;return "damage";}
       return "miss";
     }
     return;
@@ -234,11 +255,11 @@ export function combat(p,dt,yaw,random=Math.random){
     if(!sight(f,goal,17))goal=center(here);
   }
   f.yaw=Math.atan2(goal.x-f.x,goal.z-f.z);
-  if(visible&&d<49){
+  if(visible&&d<(f.kind?36:49)){
     if(!f.cool){f.mode="wind";f.timer=.56;return "wind";}
     return;
   }
-  const step=Math.min(range(f,goal),dt*(visible?63:54));
+  const step=Math.min(range(f,goal),dt*(f.kind==="scorpion"?46:f.kind==="snake"?71:visible?63:54));
   const x=f.x+Math.sin(f.yaw)*step,z=f.z+Math.cos(f.yaw)*step;
   if(clear(x,f.z,p))f.x=x;
   if(clear(f.x,z,p))f.z=z;
@@ -542,6 +563,30 @@ export function create(mobile=false){
   const gear=equipment(scene,camera),jar=pottery(),enemy=adversary(scene);
   scene.add(jar);
   const groundRay=new T.Raycaster(V(),V(0,-1,0),0,25);
+  const critters=new Map();
+  let last=null;
+  function tiny(f,time){
+    if(last)last.visible=false;
+    if(!f?.kind||!f.lit)return;
+    if(!critters.has(f.kind)){
+      const mesh=crawler(f.kind,mobile);critters.set(f.kind,mesh);scene.add(mesh);
+    }
+    const mesh=last=critters.get(f.kind),d=mesh.userData;
+    mesh.visible=true;
+    // Fit only the visible creature to the actual cut floor. Cache samples
+    // while standing. The lower channel's water surface is at zero.
+    if(d.x==null||Math.hypot(d.x-f.x,d.z-f.z)>3||Math.abs(d.yaw-f.yaw)>.42){
+      d.x=f.x;d.z=f.z;d.yaw=f.yaw;
+      const stride=f.kind==="snake"?9:3.5;
+      for(let i=-1;i<=1;i++){
+        const x=f.x+stride*i*Math.sin(f.yaw),z=f.z+stride*i*Math.cos(f.yaw);
+        const base=floor(z);groundRay.ray.origin.set(x,base+12,z);
+        d.heights[i+1]=Math.max(base-1,z>0?0:-Infinity,groundRay.intersectObjects(chunks,false)[0]?.point.y??base);
+      }
+    }
+    mesh.position.set(f.x,d.heights[1]+.16,f.z);mesh.rotation.y=f.yaw;
+    d.motion(f,time);
+  }
   const heights=ledges.map(([x,z])=>{
     groundRay.ray.origin.set(x,14,z);
     return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)-.55;
@@ -550,13 +595,18 @@ export function create(mobile=false){
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
     const climb=p.rope!==null;
     torch.intensity=(climb?3100:5900)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
-    const fighting=active(p)||p.swing>0;
-    gear(p,time,pitch,fighting);
-    torch.position.set(climb?0:fighting?-7:7,climb?6:-2,-15);
+    gear(p,time,pitch,torch.position);
+    const small=p.foe?.kind&&p.foe.lit&&!climb;
+    tiny(small?p.foe:null,time);
+    if(small){
+      // Lower the resting gaze at close range. Looking down manually takes priority.
+      const f=p.foe,dist=range(f,p),front=((f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw))/Math.max(dist,1);
+      pitch-=.55*(1-T.MathUtils.smoothstep(dist,32,102))*T.MathUtils.smoothstep(front,.42,.94)*T.MathUtils.smoothstep(pitch,-.8,-.13);
+    }
     const [jx,jz]=cache(p);
     jar.position.set(jx,heights[p.jar]??1.5,jz);
     jar.visible=!climb&&p.x< -240&&p.z>540;
-    animate(enemy,p.foe,floor(p.foe?.z??0));
+    animate(enemy,!climb&&!p.foe?.kind?p.foe:null,floor(p.foe?.z??0));
     if(climb){
       camera.position.set(0,p.rope+49,27);
       camera.rotation.set(T.MathUtils.clamp(pitch,-1.28,1.28),0,0,"YXZ");

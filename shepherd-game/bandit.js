@@ -92,7 +92,7 @@ function walk(f,goal,travel,ground,wall=false){
   return move;
 }
 
-function track(f,hero,travel,nav,onWall){
+export function track(f,hero,travel,nav,onWall){
   const {net,ground}=nav;
   if(onWall!==f.climb||f.refresh<=0){
     f.refresh=.3;f.climb=onWall;

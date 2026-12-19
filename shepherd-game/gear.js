@@ -1,4 +1,4 @@
-import {grip as wrap,sculpt} from "./shaftArt.js?v=3.9.0";
+import {grip as wrap,sculpt} from "./shaftArt.js?v=3.11.0";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
 const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>T.MathUtils.smoothstep(x,0,1);
@@ -42,11 +42,47 @@ function kinnor(root){
   return {g,strings};
 }
 const tune=[0,2,4,5,4,null,3,2,1,3,5,6,5,null,4,2,0,2,4,6,5,4,3,null,1,3,2,1,0,null,null,null];
+const pitches=[293.665,329.628,349.228,440,493.883,523.251,587.33];
+const beatTime=.355;
+const overtones=[[1,.142,1.84],[2.002,.05,.91],[3.006,.028,.47],[4.01,.012,.19],[6.03,.008,.081]];
+// Pre-mix the same kinnor phrase once. Web Audio can loop it even when
+// model decoding or shader compilation blocks the main thread.
+export function openingHarp(ctx,out){
+  const rate=22050, size=Math.round(rate*tune.length*beatTime);
+  const buffer=ctx.createBuffer(1,size,rate), mix=buffer.getChannelData(0);
+  const notes=new Map();
+  tune.forEach((index,beat)=>{
+    if(index==null)return;
+    let wave=notes.get(index);
+    if(!wave){
+      wave=new Float32Array(Math.ceil(rate*overtones[0][2]));
+      for(const [h,peak,length] of overtones){
+        const step=2*Math.PI*h*pitches[index]/rate, attack=.005*rate;
+        const decay=Math.pow(.00003/peak,1/(length*rate-attack));
+        let gain=peak;
+        for(let i=0;i<length*rate;i++)
+          wave[i]+=Math.sin(step*i)*(i<attack?peak*i/attack:(gain*=decay));
+      }
+      notes.set(index,wave);
+    }
+    const start=Math.round(beat*beatTime*rate);
+    for(let i=0;i<wave.length;i++)mix[(start+i)%size]+=wave[i];
+  });
+  const loop=ctx.createBufferSource(), bus=ctx.createGain();
+  loop.buffer=buffer;loop.loop=true;loop.connect(bus).connect(out);
+  loop.onended=()=>{loop.disconnect();bus.disconnect();};
+  loop.start();
+  return ()=>{
+    const now=ctx.currentTime;
+    bus.gain.setValueAtTime(1,now);
+    bus.gain.linearRampToValueAtTime(0,now+.34);
+    loop.stop(now+.35);
+  };
+}
 function pluck(ctx,bus,index){
   if(!ctx||!bus||ctx.state==="suspended")return;
-  const freq=[293.665,329.628,349.228,440,493.883,523.251,587.33][index];
-  const now=ctx.currentTime;
-  for(const [harmonic,level,length] of [[1,.142,1.84],[2.002,.05,.91],[3.006,.028,.47],[4.01,.012,.19],[6.03,.008,.081]]){
+  const freq=pitches[index],now=ctx.currentTime;
+  for(const [harmonic,level,length] of overtones){
     const osc=ctx.createOscillator(),amp=ctx.createGain();
     osc.frequency.value=freq*harmonic;
     amp.gain.setValueAtTime(0,now);
@@ -156,7 +192,7 @@ export function equipDavid(root,rig,posed,staff,club){
     }
     if(disabled){equipTime=0;staff.visible=false;club.visible=true;club.position.set(25,4,-9);club.rotation.set(0,0,0);return;}
     const lift=smooth((idle-12)/.72);
-    const beat=(idle-12-.82)/.355,j=Math.floor(beat),note=tune[j%tune.length];
+    const beat=(idle-12-.82)/beatTime,j=Math.floor(beat),note=tune[j%tune.length];
     const hit=beat-j;
     if(music){
       g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+(seated?22:16)*lift,9+15*lift);
