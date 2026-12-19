@@ -31,7 +31,7 @@ export function cutStone(size,paved=false){
     const stops=[0],blocks=[];
     for(let k=0;k<n;k++){
       stops.push((k+1===n?1:(k+1+(rng()-.5)*.56)/n));
-      blocks.push({tint:.85+rng()*.27,slope:rng()-.5,split:rng()<.18?rng():-2,
+      blocks.push({tint:.825+rng()*.33,slope:rng()-.5,split:rng()<.18?rng():-2,
         radius:.05+.17*rng(),hammer:rng(),cut:rng()>.5?-1:1});
     }
     beds.push({stops,blocks,shift:rng()});
@@ -50,7 +50,7 @@ export function cutStone(size,paved=false){
     const dy=Math.min(ty,1-ty),r=b.radius;
     const edge=r-Math.hypot(Math.max(0,r-dx),Math.max(0,r-dy))+Math.max(0,Math.min(dx,dy)-r);
     const wear=Math.max(0,-g*.62-c*.64-p*.45-.48);
-    const dist=edge-.068*wear;
+    const dist=edge-.083*wear-.006*(c+p);
     const bevel=sat((dist-.012)/(paved?.066:.095)),joint=sat((dist+.003)/.043);
     const crack=sat(1-Math.abs(tx-b.split-b.slope*(ty-.5)+warp*1.2+.059*mid)*68)*sat(1.35-ty*1.6);
     const pits=sat((.58*p+.7*s+dust*.72-.66)*3.1);
@@ -58,10 +58,10 @@ export function cutStone(size,paved=false){
     const marks=strokes*strokes*sat(2*(c+.6*g+b.hammer-1));
     const rough=.54*mid+.39*g+.32*c+.24*p+.19*s+.23*dust;
     const h=.085*rough-.093*pits-.10*crack-.03*marks;
-    height[i]=bevel*(paved?.164:.28)+h*(paved?.76:1)+joint*.035+.035*b.slope*tx;
+    height[i]=bevel*(paved?.211:.334)+h*(paved?.82:1)+joint*.055+.078*b.slope*(tx-.5)+.052*bevel*b.hammer;
     const value=(.715+.093*broad+.078*rough+.055*mid+.043*dust-.24*pits-.26*crack-.066*marks)*b.tint;
-    bytes[i*4+2]=255*sat(value*(.32+.39*joint+.29*bevel));
-    bytes[i*4+3]=255*sat((paved?.69:.81)+.07*rough+.16*(1-bevel)+.11*pits+.06*b.slope);
+    bytes[i*4+2]=255*sat(value*(.24+.34*joint+.42*bevel)*(.91+.09*sat(dist*6)+.04*joint));
+    bytes[i*4+3]=255*sat((paved?.70:.80)+.09*rough+.19*(1-bevel)+.14*pits+.15*b.slope-.075*(b.hammer-.5));
   }
   for(let y=0,i=0;y<size;y++)for(let x=0;x<size;x++,i++){
     const a=(height[x?i-1:i+size-1]-height[x<size-1?i+1:i-size+1])*size/267;
@@ -246,7 +246,9 @@ export function stoneFinish(mat,mobile,instanced=false){
         }
       #endif
       vec2 detail=texture2D(mineral,vNormalMapUv*vec2(6.6,4.4)).rb;
-      stoneValue*=.84+.32*detail.x;
+      float recess=1.-smoothstep(.14,.59,stoneValue);
+      stoneValue*=(.85+.32*detail.x)*(1.-.20*recess);
+      diffuseColor.rgb*=mix(vec3(1.07,1.,.91),vec3(.93,.97,1.09),smoothstep(.69,.93,slab.a));
       diffuseColor.rgb*=mix(vec3(.93,.9,.87),vec3(1.04,1.07,1.11),detail.y);
       diffuseColor.rgb*=stoneValue*vec3(.935,.908,.88)+vec3(.014,.012,.009);
     `).replace("#include <roughnessmap_fragment>","float roughnessFactor=slab.a;")

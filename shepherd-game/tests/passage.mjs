@@ -55,6 +55,10 @@ function part(start,end){
 const run=new Function("t","assert",`
   const mt={player:new t.Group(),sheep:[],guide:{clear:()=>true}};
   let mount=null,rest=null,citySheepWaitingForPickup=false,message="";
+  let G=false,P=false,N=false;
+  const e=()=>({style:{}}),town={sheepHeight:()=>32},y=false,specialSlingAttack={},combatFeedback={};
+  mt.player.userData.bodyRoot=new t.Group();
+  mt.player.userData.bodyBaseY=0;
   const nightWatch={},pt=30,playerRadius=13,playerInCity=()=>false;
   const te=()=>0,jt=()=>false,eo=m=>message=m,updateRiggedAnimalAnimation=()=>{};
   ${part("function chooseRiders()","function interact()")}
@@ -79,8 +83,15 @@ const run=new Function("t","assert",`
   for(let j=0;j<2699;j++)rideFrame(mt.player,mt.player.position.x,0,1/30,false);
   assert.equal(mount,animal);
   rideFrame(mt.player,mt.player.position.x,0,1/30,false);
-  assert.equal(mount,null);
   assert.equal(message,"양이 지쳤습니다");
+  assert.equal(mount,animal);
+  for(let j=0;j<12;j++)tumbleFrame(mt.player,1/30);
+  assert.equal(mount,null);assert.equal(message,"어이쿠!");
+  assert(mt.player.userData.bodyRoot.position.y>10);
+  for(let j=0;j<15;j++)tumbleFrame(mt.player,1/30);
+  assert(mt.buck.landed && Math.abs(mt.player.userData.bodyRoot.rotation.z)>1.35);
+  for(let j=0;j<36;j++)tumbleFrame(mt.player,1/30);
+  assert(!mt.buck);assert.equal(mt.player.userData.bodyRoot.rotation.z,0);
   assert.equal(animal.userData.rideRest,60);
 `);
 run(T,assert);

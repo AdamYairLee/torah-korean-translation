@@ -1,6 +1,7 @@
-import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.8.0";
-import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.6.0";
-import {streetWear} from "./town.js?v=3.6.0";
+import {canopy,finish} from "./craft.js?v=3.9.0";
+import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.9.0";
+import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
+import {streetWear} from "./town.js?v=3.9.0";
 import * as T from "./three.module.js";
 
 // These tileable textures share one allocation per style and no image downloads.
@@ -72,6 +73,11 @@ function stockCounter(scene,world,mobile) {
     add(new T.CylinderGeometry(3,3,1.6,8),0xf1bc73,x,58,-32);
     add(new T.TorusGeometry(5,.7,4,10),0x633417,x+3,55,-32);
     oval(x,48,-36.8,2.6,3.4,.7,0x369ac5);
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9;
+      box(x+5.6*Math.cos(a),48+8.4*Math.sin(a),-35.1,.57,1.6,.51,0xf3c383,a);
+    }
+    add(new T.TorusGeometry(2.1,.56,4,10).rotateX(Math.PI/2),0x753b21,x,59.4,-32);
   }
   // The label faces the customer on the inside of the wall.
   box(0,48,-32,28,20,11,0x8e4526);
@@ -95,7 +101,11 @@ function stockCounter(scene,world,mobile) {
   const g=new T.BufferGeometry();
   for(const [key,data] of [["position",points],["normal",normals],["color",colors]])
     g.setAttribute(key,new T.Float32BufferAttribute(data,3));
-  const display=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}));
+  const uv=[];
+  for(let j=0;j<points.length;j+=3)uv.push((points[j]+points[j+2]*.4)/23,points[j+1]/18);
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  const display=new T.Mesh(g,finish("leather"));display.receiveShadow=true;
+  display.material.side=T.FrontSide;
   display.name="South gate goods";
   display.position.copy(world.market);
   display.rotation.y=Math.atan2(-world.marketForward.x,-world.marketForward.z);
@@ -105,7 +115,7 @@ function stockCounter(scene,world,mobile) {
 
 // Pack only nearby household fixtures, retaining one draw for each shape.
 function streetDetails(quarter,desktop,groundAt) {
-  const pots=[],stripes=[],local=new T.Object3D();
+  const pots=[],stripes=[],rods=[],local=new T.Object3D();
   const pottery=new T.LatheGeometry([[0,0],[.55,0],[1,.42],[.88,.7],[.5,.86],
     [.5,.92],[.65,.95],[.65,1],[.38,1],[.36,.78],[0,.76]].map(([x,y])=>new T.Vector2(x,y)),desktop?10:7);
   for(const [j,h] of quarter.houses.entries()) {
@@ -125,13 +135,13 @@ function streetDetails(quarter,desktop,groundAt) {
     const shop=h.district==="market" || h.district==="craft";
     add(pots,side*offset,6,null,6,18+(j%4)*3,6,0,[0xaf5533,0xc78850,0x845039][j%3]);
     if(j%4===0) add(pots,-side*offset,6,null,5,17,5,0,0xaa643b);
-    if(!shop && j%3===0)continue;
-    const fabric={market:0x8c6745,craft:0x9c5133,east:0x536667,court:0xb7a179,west:0xa47750}[h.district];
-    const strip=shop?14:11, high=h.sill+(shop?92:88);
-    for(let k=-2;k<=2;k++) {
-      const tint=k%2?0xd4b787:fabric;
-      add(stripes,k*strip,8,high,strip,1.6,20,.25,tint);
-      add(stripes,k*strip,17,high-4.5,strip,4+(k%2?1:0),1.2,0,tint);
+    const tones=[0x8c5237,0xb78146,0x54665f,0x8a442d,0xb4986f,0x806353];
+    const span=Math.min(h.frontage*.69,shop?79:54+5*(j%4)),high=h.sill+(shop?94:92);
+    const reach=shop?27:20+j%4;
+    add(stripes,0,reach*.5,high,span,15,reach,0,tones[Math.abs(j*5+Math.floor(h.x))%6]);
+    for(const s of [-1,1]){
+      add(rods,s*(span*.46),reach*.46,high-6,1.53,reach+4,1.53,1.73,0x83512d);
+      add(rods,s*(span*.46),reach*.38,high-12,1.23,reach,1.23,.94,0x663619);
     }
   }
   function batch(geometry,name,parts) {
@@ -143,13 +153,19 @@ function streetDetails(quarter,desktop,groundAt) {
     quarter.proceduralGroup.add(mesh);
     return {mesh,parts};
   }
-  const groups=[batch(pottery,"Clay jars",pots),batch(new T.BoxGeometry(),"Striped awnings",stripes)];
+  const groups=[batch(pottery,"Clay jars",pots),batch(canopy(),"Striped awnings",stripes),
+    batch(new T.CylinderGeometry(.86,1,1,7),"Pegged awning struts",rods)];
+  for(const {mesh,parts} of groups.slice(1)){
+    const map=finish(parts===rods?"oak":"loom").map;
+    mesh.material=new T.MeshLambertMaterial({map,side:T.DoubleSide,vertexColors:parts===stripes});
+    mesh.receiveShadow=true;mesh.castShadow=desktop;
+  }
   let lastX=Infinity,lastZ=Infinity,quality=-1;
   return (p,tier)=>{
     if(tier===quality && (lastX-p.x)**2+(lastZ-p.z)**2<65**2) return;
     lastX=p.x; lastZ=p.z; quality=tier;
     for(const {mesh,parts} of groups) {
-      const range=(desktop?1250:tier>1?420:tier?600:800)*(parts===pots ? .72 : 1);
+      const range=(desktop?1050:tier>1?350:tier?510:720)*(parts===pots?.72:parts===rods?.51:1);
       mesh.count=0;
       for(const part of parts) {
         if((part.x-p.x)**2+(part.z-p.z)**2>range*range) continue;
@@ -480,6 +496,9 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           vec3 stone=flags.b*mix(vec3(.384,.271,.166),vec3(.514,.403,.277),street.w);
           float ao=texture2D(footprint,plan/vec2(3072.,6144.)+.5).r;
           float patina=texture2D(mineral,plan*.019).r;
+          float inset=smoothstep(.12,.54,flags.b);
+          stone*=mix(vec3(.72,.68,.63),vec3(1.04),inset);
+          stone*=mix(vec3(1.08,1.,.93),vec3(.94,1.,1.11),smoothstep(.64,.93,flags.a));
           stone*=mix(vec3(.84,.75,.66),vec3(1.16,1.17,1.17),patina)*ao;
           diffuseColor.rgb=mix(diffuseColor.rgb,earth*stone,paved);
         }
@@ -492,7 +511,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           vec2 tilt=mix(gradients*(.88+.34*strata),ripple*.4,stream);
           normal=normalize(flatBed+mat3(viewMatrix)*vec3(tilt.x,0.,-tilt.y));
         }
-        vec2 slopes=flags.rg*2.-1.;
+        vec2 slopes=(flags.rg*2.-1.)*(1.1-.15*street.w);
         vec3 bed=normalize(flatBed+mat3(viewMatrix)*vec3(slopes.x,0.,slopes.y)*1.31);
         normal=normalize(mix(normal,bed,paved));
       `).replace("#include <shadowmap_pars_fragment>",softSun)
@@ -721,6 +740,16 @@ function softenSun(scene) {
 export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,footOffset,colliders=[]) {
   const facades=dressBuildings(world,quarter,!mobile);
   const goods=stockCounter(scene,world,mobile);
+  // The diffuse weave and seams remain present at every quality level.
+  // Avoid derivative-based bump sampling on phones and during slow frames.
+  const crafts=[];
+  scene.traverse(o=>{
+    if(!o.material?.bumpMap||o.material.map!==o.material.bumpMap)return;
+    const mat=o.material;
+    if(mobile){mat.bumpMap=null;mat.needsUpdate=true;}
+    else crafts.push([o,mat,new T.MeshLambertMaterial({map:mat.map,vertexColors:mat.vertexColors,side:mat.side})]);
+  });
+  let cheap=false;
   const street=streetDetails(quarter,!mobile,groundAt);
   dressWilderness(world.terrain,mobile,quarter,colliders);
   const water=waterSurfaces(world);
@@ -854,6 +883,13 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     next=sec+(mobile?(tier?0.09:0.05):0);
     const player=world.player,p=player.position;
     facades(night,p,tier,sec);
+    if(cheap!==!!tier){
+      cheap=!!tier;
+      for(const [obj,full,light] of crafts){
+        if(obj.name==="Woven palace standards"||obj.name==="Stitched hide awning")continue;
+        obj.material=cheap?light:full;
+      }
+    }
     goods(p,tier);
     street(p,tier);
     water(sec,p,tier,night);
@@ -887,8 +923,9 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       if (amount<0.02) continue;
       data.flame.getWorldPosition(center);
       const pulse=0.84+0.18*Math.sin(12*sec+data.phase)+0.08*Math.cos(23*sec);
-      put(halos,center.x,center.y,center.z,106,116,0xff822b,pulse*amount*0.65);
-      put(flames,center.x+2*Math.sin(sec*9+data.phase),center.y+3,center.z,28,42*pulse,0xffddad,amount);
+      const size=data.sconce?.52:1;
+      put(halos,center.x,center.y,center.z,106*size,116*size,0xff822b,pulse*amount*0.65);
+      put(flames,center.x+2*Math.sin(sec*9+data.phase),center.y+3,center.z,28*size,42*size*pulse,0xffddad,amount);
     }
     for(const mesh of batches) {
       mesh.visible=mesh.count>0;

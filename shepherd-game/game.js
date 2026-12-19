@@ -1,20 +1,21 @@
-import {fieldMap,splash} from "./field.js?v=3.8.0";
+import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
+import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.8.0";
-import {animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.8.0";
-import * as passage from "./tsinor.js?v=3.8.0";
-import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.3.0";
-import * as town from "./town.js?v=3.6.0";
+import {animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.9.0";
+import * as passage from "./tsinor.js?v=3.9.0";
+import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.9.0";
+import * as town from "./town.js?v=3.9.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.8.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.8.0";
-import * as geo from "./geography.js?v=3.8.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.8.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.9.0";
+import * as geo from "./geography.js?v=3.9.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.9.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.3.0";
+import { createDavidModel } from "./davidModel.js?v=3.9.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -446,7 +447,7 @@ const southernJerusalemUpgrade = {
   detailedGroup: null,
   proceduralGroup: null,
   detailedVisible: false,
-  projectileColliders: new Set(["building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
+  projectileColliders: new Set(["spring-rock","acacia","rough-altar","building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
 };
 const playerRadius = 13;
 const pt = town.human.david / 2,
@@ -1481,6 +1482,8 @@ async function runGameStartup(e) {
                 d = [
                   { name: "남문", x: 0, z: a, rot: 0 },
                   { name: "북문", x: 0, z: -a, rot: 0 },
+                  { name: "서문", x:-1016,z:-120,rot:-Math.PI/2 },
+                  { name: "성전산 동쪽 작은 문", x:980,z:-2097,rot:Math.PI/2,width:138,scale:.61,gap:119 },
                   { name: "동문", x: s, z: -120, rot: Math.PI / 2 },
                 ],
                 p = [];
@@ -1491,7 +1494,7 @@ async function runGameStartup(e) {
                   wallZ = Math.cos(e) * a * o;
                 // Both shoulders enclose the court. Keep the western hill
                 // and the valley floors outside the gates.
-                if (wallX < 0) wallX -= geo.westShoulder(wallZ);
+                if (wallX < 0) wallX -= geo.westShoulder(wallZ)+72*(1-t.MathUtils.smoothstep(Math.abs(wallZ+2600),45,310));
                 if (wallX > 0 && wallZ < -700) {
                   const northBlend = t.MathUtils.smoothstep(-wallZ, 700, 2350),
                     eastBlend = t.MathUtils.smoothstep(wallX, 0, s);
@@ -1506,7 +1509,7 @@ async function runGameStartup(e) {
                 x: o + point.x, z: n + point.z,
               }));
               const u = (t, e) =>
-                d.some((o) => Math.hypot(t - o.x, e - o.z) < 189);
+                d.some((o) => Math.hypot(t - o.x, e - o.z) < (o.gap||189));
               for (let e = 0; e < h; e++) {
                 const s = p[e],
                   a = p[(e + 1) % h],
@@ -1598,7 +1601,7 @@ async function runGameStartup(e) {
                     );
                 }
               }
-              for (const t of d) pe(r, o, n, t.x, t.z, 270, l, 0, t.rot, 1);
+              for (const t of d) pe(r, o, n, t.x, t.z, t.width||270, l, 0, t.rot, t.scale||1);
               (function (e, o, n, s) {
                   // Both terraces open south. The main stair, court and doors
                   // share a clear centreline, with columns on the sides only.
@@ -1612,7 +1615,7 @@ async function runGameStartup(e) {
                     const bottom=Math.min(...samples)-16;
                     const top=Math.max(...samples)+(royal?36:25);
                     site.name=royal?"DavidPalaceProceduralLOD":"Council terrace";
-                    if(royal)mt.davidPalaceProcedural=site;
+                    if(royal){mt.davidPalaceProcedural=site;mt.palaceDeck=top;}
                     e.add(site);
                     function solid(cx,cz,width,length,lo,hi,material){
                       const part=new t.Mesh(new t.BoxGeometry(width,hi-lo,length),material);
@@ -1704,7 +1707,10 @@ async function runGameStartup(e) {
                   solid(-15,-46,44,192,186,58);
                   solid(268,-273,92,38,92);
                   for(let k=0;k<10;k++)solid(94+6.2*k,-52,6.3,54-5*k,103);
-                  for(let k=0;k<5;k++)solid(268,-229+9*k,44,35-k*7,9);
+                  for(const u of [-1,1])for(const v of [-1,1])solid(268+26*u,-273+26*v,7,27,7,42);
+                  solid(-646,0,8,167,1034);
+                  for(const side of [-1,1])solid(0,side*516,1292,166,8);
+                  town.courtEdge(r,d,(x,z,w,h,lo,hi)=>Ot(n+a+x,s+i+z,w,h,0,"temple-wall",d+lo,d+hi),o[1]);
                   r.add(backup);
                   const templeFallbackChildren = [backup];
                   if (
@@ -2064,72 +2070,6 @@ async function runGameStartup(e) {
             stone.castShadow = true;
             slingDisplay.add(stone);
 
-            // Keep a lightweight sling visible while the supplied GLB is
-            // decoded; it is replaced, not duplicated, when loading finishes.
-            const fallbackSling = new t.Group();
-            const cordMaterial = new t.LineBasicMaterial({ color: 0xc9ad78 });
-            const fallbackCord = new t.Line(
-              new t.BufferGeometry().setFromPoints([
-                new t.Vector3(-2.2, 0, 0),
-                new t.Vector3(-4.2, -36, 0),
-                new t.Vector3(0, -42, 0),
-                new t.Vector3(4.2, -36, 0),
-                new t.Vector3(2.2, 0, 0),
-              ]),
-              cordMaterial,
-            );
-            fallbackSling.add(fallbackCord);
-            slingDisplay.add(fallbackSling);
-
-            new GLTFLoader().load(
-              modelAssetPath("./assets/models/david_rotating_sling.glb"),
-              (gltf) => {
-                const slingModel = gltf.scene;
-                slingModel.name = "DavidHistoricalRotatingSlingModel";
-                slingModel.traverse((object) => {
-                  if (!object.isMesh) return;
-                  object.castShadow = true;
-                  object.frustumCulled = false;
-                  const materials = Array.isArray(object.material)
-                    ? object.material
-                    : [object.material];
-                  for (const material of materials) {
-                    if (!material) continue;
-                    material.roughness = Math.max(0.7, material.roughness ?? 0.7);
-                    material.metalness = 0;
-                    material.side = t.DoubleSide;
-                    if (material.map) {
-                      material.map.colorSpace = t.SRGBColorSpace;
-                      material.map.anisotropy = 2;
-                    }
-                  }
-                });
-                slingModel.updateMatrixWorld(true);
-                let box = new t.Box3().setFromObject(slingModel);
-                const size = box.getSize(new t.Vector3());
-                const scale = 42 / Math.max(size.y, size.x, size.z, 0.001);
-                slingModel.scale.setScalar(scale);
-                slingModel.updateMatrixWorld(true);
-                box = new t.Box3().setFromObject(slingModel);
-                const center = box.getCenter(new t.Vector3());
-                // Highest end is the hand grip; the low central recess is the
-                // pouch. This removes the source model's arbitrary origin.
-                slingModel.position.set(-center.x, -box.max.y, -center.z);
-                slingModel.updateMatrixWorld(true);
-                const fittedBox = new t.Box3().setFromObject(slingModel);
-                const pouchCenter = fittedBox.getCenter(new t.Vector3());
-                stone.position.set(
-                  pouchCenter.x,
-                  fittedBox.min.y + Math.min(4.2, fittedBox.getSize(new t.Vector3()).y * 0.07),
-                  pouchCenter.z + 1.2,
-                );
-                slingDisplay.add(slingModel);
-                fallbackSling.visible = false;
-              },
-              undefined,
-              (error) => console.warn("돌팔매 모델 로딩 실패; 대체 모델 유지:", error),
-            );
-
             e.userData.sling = slingSpin;
             e.userData.slingDisplay = slingDisplay;
             e.userData.slingStone=stone;
@@ -2156,6 +2096,13 @@ async function runGameStartup(e) {
   }
   buildGateApproaches();
   plantPalacePalms();
+  sconces(mt);
+  mt.fittings=[i.getObjectByName("Merchant fittings"),mt.sheepShop?.getObjectByName("Sheepfold furnishings"),
+    i.getObjectByName("Cedar gallery rafters"),i.getObjectByName("Cast bronze lamp brackets")].filter(Boolean).map(mesh=>{
+    const origin=mesh.getWorldPosition(new t.Vector3());
+    if(mesh.name==="Cast bronze lamp brackets")origin.set(-45,mt.palaceDeck,-1062);
+    return [mesh,origin];
+  });
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
@@ -2211,7 +2158,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.8.1",
+  Wt = "3.9.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2278,7 +2225,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
+const playerPlatforms = new Set(["spring-rock","civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2323,20 +2270,21 @@ function registerCourt(cx,cz,base){
     collisionRevision++;
   };
   // The east is open. Three outside walls and three rows of pillars.
-  rect(-461,-3,3,897,165);
-  for(const edge of [-451,445])rect(12,edge,947,3,165);
+  const edgeX=u=>(u+461)*1294/946-647,edgeZ=v=>(v+450)*1034/895-517;
+  rect(-646,0,11,1040,208);
+  for(const edge of [-451,445])rect(0,edgeZ(edge),1296,10,208);
   for(const side of [-438,430]) {
-    round(-450,side,8,145);
-    for(let j=0;j<23;j++)round(-412+j*40.18,side,8,145);
+    round(edgeX(-450),edgeZ(side),11,160);
+    for(let j=0;j<23;j++)round(edgeX(-412+j*40.18),edgeZ(side),11,160);
   }
-  for(let j=0;j<15;j++)round(-450,-398+j*40.3,8,145);
-  for(const w of [216,256,308,348,389])round(-450,w,8,145);
+  for(let j=0;j<15;j++)round(edgeX(-450),edgeZ(-398+j*40.3),11,160);
+  for(const w of [216,256,308,348,389])round(edgeX(-450),edgeZ(w),11,160);
   rect(-182,-47,334,265,355);
   rect(-15,-47,44,187,350);
   for(const w of [-128,34])rect(23,w,39,26,297);
   for(const w of [-98,3])round(24,w,8,204);
-  // Eight wheeled stands, the large basin and the altar. Keep the stair
-  // accessible up to the top riser, with an unjumpable exclusion above it.
+  // Eight wheeled stands, the large basin and the altar. Keep the incline
+  // accessible up to the altar, with an unjumpable exclusion above it.
   for(let j=0;j<4;j++){
     rect(-91+47.5*j,-251,32,28,50);
     rect(-101+47.5*j,173,32,28,50);
@@ -2542,14 +2490,14 @@ function stepSupported(p,next){
 function catchLedge(player,dx,dz){
   const p=player.position,d=player.userData,feet=p.y-pt;
   if(d.takeoff==null || d.verticalVelocity< -42 || d.climb ||
-      isInsideTempleCourt(p.x,p.z,20) || !insideCityPerimeter(p.x,p.z))return false;
+      isInsideTempleCourt(p.x,p.z,20) || (!insideCityPerimeter(p.x,p.z)&&Math.hypot(p.x-1220,p.z-760)>245))return false;
   const forward=Math.hypot(dx,dz);
   if(forward<.001)return false;
   const lookX=p.x+dx/forward*24,lookZ=p.z+dz/forward*24;
   const bucket=collisionGrid.get(collisionCellKey(Math.floor(lookX/COLLISION_CELL_SIZE),
     Math.floor(lookZ/COLLISION_CELL_SIZE)));
   for(const c of bucket||[]){
-    if(!["building","wall","palace","government","rampart"].includes(c.type) ||
+    if(!(c.type==="spring-rock"||(["building","wall","palace","government","rampart"].includes(c.type)&&insideCityPerimeter(p.x,p.z))) ||
        !Number.isFinite(c.yMax) || c.yMax-d.takeoff<=66 || c.yMax-d.takeoff>126 ||
        c.yMax-feet>64 || c.yMax-feet<14 || c.yMin>feet+35 ||
        !colliderBlocksHorizontal(c,lookX,lookZ,0))continue;
@@ -3288,9 +3236,8 @@ function initializeCourt(n, s) {
     altarTopY: d + 41.65,
     altarRampXMin: n + a + 246,
     altarRampXMax: n + a + 290,
-    altarRampZMin: s + i - 240,
-    altarRampZMax: s + i - 180,
-    altarRampSteps: 5,
+    altarRampZMin: s + i - 226,
+    altarRampZMax: s + i - 159,
     templeStageXMin: n + a - 349,
     templeStageXMax: n + a + 90,
     templeStageZMin: s + i - 205,
@@ -3349,14 +3296,7 @@ function te(e, o) {
       o >= s.altarRampZMin &&
       o <= s.altarRampZMax;
     if (onAltarRamp) {
-      const localZ = o - (s.altarRampZMax + 180);
-      if (localZ > -185) return courtSurfaceY;
-      if (localZ > -195) return s.courtY + 8.24;
-      if (localZ > -205) return s.courtY + 12.98;
-      if (localZ > -215) return s.courtY + 22.45;
-      if (localZ > -225) return s.courtY + 31.93;
-      if (localZ > -235) return s.courtY + 32.52;
-      return s.altarTopY;
+      return t.MathUtils.lerp(courtSurfaceY,s.altarTopY,(s.altarRampZMax-o)/(s.altarRampZMax-s.altarRampZMin));
     }
 
     // Every other point inside the Temple court uses the exact marble height.
@@ -3957,7 +3897,7 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
     }
   }
   // Outer approach of each city gate. The north gate faces -Z.
-  const sign=a< -2000?-1:1;
+  const sign=!l&&a< -2000?-1:1;
   const mark=new t.Mesh(new t.BoxGeometry(2.5,8,2).rotateZ(.22).rotateX(-.16),ge(0x482714));
   mark.rotation.y=l+(sign<0?Math.PI:0);
   mark.position.set(s+sign*(m*(i/2+1)+w*66.4),g+(v-41*h-g)*2/3+4,
@@ -4000,7 +3940,7 @@ function createSouthernJerusalemUpgrade() {
         const edge=(road.index%2 ? 1 : -1)*Math.max(22,road.width*.5)/Math.max(1,Math.hypot(dx,dz));
         const x = roadStart[0]+amount*dx-dz*edge;
         const z = roadStart[1]+amount*dz+dx*edge;
-        if (amount<.06 || amount>.94 || isInsideTempleCourt(x,z,80) ||
+        if ((Math.abs(x+45)<247&&z>-856&&z< -653)||(Math.abs(x-40)<239&&z>-172&&z<20)||amount<.06 || amount>.94 || isInsideTempleCourt(x,z,80) ||
             (Math.abs(x)<180 && Math.abs(z)>2360)) continue;
         const probe = new t.Vector3(x, te(x, z) + 48, z);
         if (
@@ -6110,7 +6050,7 @@ function addPurchasedFirstTemple(
   const sourceBounds = new t.Box3().setFromObject(model);
   const sourceSize = sourceBounds.getSize(new t.Vector3());
   const sourceCenter = sourceBounds.getCenter(new t.Vector3());
-  // Leave a circulation margin inside the existing 1300 x 1040 court.
+  // Retain the original central scale. The perimeter is refit independently.
   const modelScale = Math.min(
     1180 / Math.max(sourceSize.x, 1),
     930 / Math.max(sourceSize.z, 1),
@@ -6129,6 +6069,18 @@ function addPurchasedFirstTemple(
     -sourceCenter.z * modelScale,
   );
   model.name = "PurchasedFirstTempleOptimized";
+  // The shared template is reused on new game. Never distort its source bounds.
+  model.traverse(o=>{
+    if(!o.isMesh)return;
+    const source=o.geometry,instance=new t.BufferGeometry();
+    // Share the immutable UVs, normals and indices. Only positions and
+    // split draw ranges need to be unique to this placement.
+    for(const [name,attr] of Object.entries(source.attributes))instance.setAttribute(name,attr);
+    instance.setIndex(source.index);
+    for(const group of source.groups)instance.addGroup(group.start,group.count,group.materialIndex);
+    o.geometry=instance;
+  });
+  town.fitCourt(model,courtY);
   separateBasin(model,courtY);
   // Permanently remove the obsolete procedural temple, wall and basin meshes.
   // Removing them (instead of toggling visibility) prevents the old enclosure
@@ -6275,7 +6227,7 @@ function createMountOfOlivesGrove() {
         const kidronCenter = geo.kidron(z);
         // Keep the Kidron floor completely treeless. A few trees begin only on
         // the rising route and western foot of the Mount of Olives.
-        if (x < kidronCenter + 300 || geo.nearCave(x,z,95)) continue;
+        if (x < kidronCenter + 300 || geo.nearCave(x,z,95) || (Math.abs(z+2097)<80&&x<2940)) continue;
         if (he(x, z, 34) > 0.57 || Kt(x, z, 70) || zt(x, z, 80)) continue;
         const zone = Math.min(7, Math.max(0, Math.floor((z + 2920) / 635)));
         const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)*columns/1900)));
@@ -6312,6 +6264,10 @@ function createDistantMountainHorizon() {
   geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
   performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
   mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
+  mt.updateAcacias=desert(i,te,Ot,IS_MOBILE_DEVICE);
+  mt.eastAltar=eastAltar(i,te,Ot,IS_MOBILE_DEVICE);
+
+
   mt.grainFields=buildGrain(i,IS_MOBILE_DEVICE,ee(7829));
 }
 function applyBanditModel(enemy) {
@@ -6674,7 +6630,7 @@ function finishBandits(dt){
   });
 }
 function isKohenPatrolPointClear(x, z) {
-  if (!isInsideTempleCourt(x, z, -95)) return false;
+  if (!isInsideTempleCourt(x, z, -73)) return false;
   // The sanctuary entrance faces east (positive X). Its western side is the
   // rear: keep the priest on the two flanks and the open eastern forecourt.
   if (x < dt.templeStageXMin + 5) return false;
@@ -6684,7 +6640,7 @@ function isKohenPatrolPointClear(x, z) {
     z >= dt.templeStageZMin - 42 &&
     z <= dt.templeStageZMax + 42
   ) return false;
-  return Math.hypot(x - dt.altarX, z - dt.altarZ) > 105 &&
+  return !(Math.abs(x-dt.altarX)<54 && z<dt.altarRampZMax+26 && z>dt.altarZ) && Math.hypot(x - dt.altarX, z - dt.altarZ) > 105 &&
     !npcPositionBlocked(x, z, te(x, z), 24, [4, 30, 58]);
 }
 let kohenPatrolGraph = null;
@@ -6706,7 +6662,7 @@ function buildKohenPatrolGraph(kohen) {
       kohenPatrolGraph.revision === collisionRevision) return kohenPatrolGraph;
   const nodes = [];
   const cells = new Map();
-  const spacing = 100;
+  const spacing = 76;
   const columns = Math.floor((dt.courtXMax - dt.courtXMin - 220) / spacing);
   const rows = Math.floor((dt.courtZMax - dt.courtZMin - 220) / spacing);
   for (let row = 0; row <= rows; row++)
@@ -7073,7 +7029,7 @@ function insideCityPerimeter(x, z) {
   return inside;
 }
 function citizenGroundClear(x, z, margin = 0) {
-  if (isInsideTempleCourt(x, z, 44 + margin) || !insideCityPerimeter(x, z))
+  if (isInsideTempleCourt(x, z, 54 + margin) || !insideCityPerimeter(x, z))
     return false;
   if (indexedCollisionRevision !== collisionRevision) rebuildCollisionIndex();
   // Ground structures always block, even on a slope where the ground could
@@ -7895,6 +7851,7 @@ function Te() {
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
   resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  if(mt.buck)finishBuck(mt.player);
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -8530,7 +8487,7 @@ function clearShaftKeys(){
 window.addEventListener("blur",clearShaftKeys);
 function tunnelDoor(){
   const hero=mt.player;
-  if(!hero?.userData.grounded||hero.userData.climb||mount||G||at.active||specialSlingAttack.active)return -1;
+  if(!hero?.userData.grounded||hero.userData.climb||mount||mt.buck||G||at.active||specialSlingAttack.active)return -1;
   const {x,y,z}=hero.position;
   if(Math.abs(y-te(x,z)-pt)>15)return -1;
   if(Math.hypot(x-ft.x+73,z-ft.z)<80)return 0;
@@ -8739,16 +8696,117 @@ function nearbyMount(){
   }
   return best;
 }
+// The mount stops before the toss. Keep the normal ground controller and
+// store only the two verified footings, never a mid-air save position.
+function buckSound(land){
+  if(!y||!m||!M||v<=0)return;
+  const now=m.currentTime;
+  function note(t,len,a,b,vol,type="sine"){
+    const osc=m.createOscillator(),g=m.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(a,now+t);
+    osc.frequency.exponentialRampToValueAtTime(b,now+t+len);
+    g.gain.setValueAtTime(.0001,now+t);
+    g.gain.linearRampToValueAtTime(vol,now+t+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,now+t+len);
+    osc.connect(g).connect(M);osc.start(now+t);osc.stop(now+t+len+.01);
+  }
+  if(land){
+    note(0,.17,162,44,.36,"triangle");note(.035,.095,88,39,.24);
+    for(const k of [1,2.01]){
+      const osc=m.createOscillator(),g=m.createGain();
+      for(let j=0;j<=56;j++){
+        const t=j/64;
+        osc.frequency.linearRampToValueAtTime(k*(435+Math.sin(38*t-1.5)*265*Math.exp(-4.5*t)+95*t),now+.08+t);
+      }
+      g.gain.setValueAtTime(.0001,now);g.gain.setValueAtTime(.0001,now+.08);
+      g.gain.linearRampToValueAtTime(.24/k,now+.10);
+      g.gain.exponentialRampToValueAtTime(.0001,now+.92);
+      osc.connect(g).connect(M);osc.start(now+.08);osc.stop(now+.96);
+    }
+    return;
+  }
+  // A short voiced exclamation, formed by a pitched glottal source and
+  // changing vowel resonances. No network, speech permission or TTS queue.
+  const src=m.createOscillator();src.type="sawtooth";
+  for(const [t,hz] of [[0,170],[.13,311],[.22,338],[.31,279],[.37,246],[.53,148]])
+    src.frequency.linearRampToValueAtTime(hz,now+t);
+  for(const [row,strength] of [[[610,360,315],.45],[[1100,2290,835],.3],[[2580,3030,2440],.18]]){
+    const filter=m.createBiquadFilter(),g=m.createGain();
+    filter.type="bandpass";filter.Q.value=4.5;
+    for(const [t,i] of [[0,0],[.12,0],[.17,1],[.29,1],[.355,2],[.54,2]])
+      filter.frequency.linearRampToValueAtTime(row[i],now+t);
+    for(const [t,k] of [[0,0],[.032,1],[.13,.89],[.20,1],[.285,0],[.34,0],[.38,.94],[.53,0]])
+      g.gain.linearRampToValueAtTime(k*strength,now+t);
+    src.connect(filter).connect(g).connect(M);
+  }
+  note(.31,.061,2900,960,.085,"triangle");
+  src.start(now);src.stop(now+.54);
+}
+function tumbleFrame(hero,dt){
+  const a=mt.buck;if(!a)return;
+  const h=hero.userData.bodyRoot,b=a.animal;
+  const smooth=t.MathUtils.smoothstep;
+  a.time+=dt;
+  const u=a.time-.34;
+  if(!h||b.userData.hp<=0||!mt.sheep.includes(b)){if(mount===b)leaveMount(true);finishBuck(hero);return;}
+  if(u>=0&&!a.thrown){
+    a.thrown=true;
+    dismount(true);
+    a.end=hero.position.clone();
+    a.side=Math.sign((a.end.x-a.start.x)*Math.cos(a.yaw)-(a.end.z-a.start.z)*Math.sin(a.yaw))||1;
+    eo("어이쿠!");buckSound(false);
+  }
+  const side=a.side||1;
+  const brace=smooth(a.time,0,.2),flick=smooth(a.time,.2,.38),relax=smooth(a.time,.38,.7);
+  const kick=(brace-2.6*flick+1.6*relax);
+  if(a.time<.76){
+    b.rotation.x=side*kick*.31;b.rotation.z=-kick*.19;
+    b.position.y=a.base-3*brace+10*flick-7*relax;
+  }
+  if(!a.thrown){
+    h.rotation.z=side*kick*.24;
+    h.position.y=hero.userData.bodyBaseY+(a.seat-pt-3*brace+10*flick)/hero.scale.y;
+    hero.userData.poseJump?.(0,1,0,true);return;
+  }
+  const flight=t.MathUtils.clamp(u/.53,0,1),up=smooth(u,1.04,1.62);
+  const bounce=Math.sin(Math.PI*t.MathUtils.clamp((u-.53)/.24,0,1));
+  const roll=smooth(u,0,.53)*(1-up);
+  hero.position.lerpVectors(a.start,a.end,flight);
+  hero.position.y=te(hero.position.x,hero.position.z)+pt;
+  h.position.y=hero.userData.bodyBaseY+((a.seat-pt+7)*(1-flight)+170*flight*(1-flight)+6*bounce-4.3*roll)/hero.scale.y;
+  h.rotation.z=-side*roll*(1.48-.22*bounce);
+  h.rotation.x=-.32*Math.sin(roll*Math.PI);
+  if(u<.53)hero.userData.poseFall?.(u+.09);
+  else if(!a.landed){
+    a.landed=true;buckSound(true);
+    combatFeedback.shakeDuration=155;combatFeedback.shakeUntil=performance.now()+155;combatFeedback.shakeStrength=1.9;
+  }
+  if(u>=1.62)finishBuck(hero);
+}
+function finishBuck(hero){
+  if(!mt.buck)return;
+  const {animal,base,end}=mt.buck;
+  animal.rotation.x=animal.rotation.z=0;
+  animal.position.y=base;
+  if(end)hero.position.copy(end);
+  const h=hero.userData.bodyRoot;
+  if(h){h.rotation.x=h.rotation.z=0;h.position.y=hero.userData.bodyBaseY;}
+  mt.buck=null;
+}
 function dismount(tired=false){
   const hero=mt.player;
   if(!mount)return true;
   const p=hero.position;
   for(let i=0;i<(tired?24:12);i++){
-    const angle=hero.rotation.y+Math.PI*(.5+i*7/6);
-    const radius=i<12?45:28;
+    const angle=hero.rotation.y+Math.PI*(.5+(tired?([0,6,1,-1,5,7,2,-2,4,8,3,9][i%12]/6):i*7/6));
+    const radius=i<12?(tired?63:45):28;
     const x=p.x+radius*Math.sin(angle),z=p.z+radius*Math.cos(angle);
     const q=new t.Vector3(x,te(x,z)+pt,z);
     if(Math.abs(q.y-p.y)>16 || !mt.guide.clear(p,q,playerRadius) || jt(q,playerRadius))continue;
+    if(tired&&[.2,.4,.6,.8].some(k=>{
+      const at=p.clone().lerp(q,k),h=te(at.x,at.z)+pt;
+      return Math.abs(h-at.y)>10||jt(at.setY(h),playerRadius);
+    }))continue;
     hero.position.copy(q);hero.userData.lastSafePosition?.copy(q);
     return leaveMount(tired);
   }
@@ -8766,12 +8824,12 @@ function leaveMount(tired){
   if(tired){
     animal.userData.rideTime=0;
     animal.userData.rideRest=60;
-    eo("양이 지쳤습니다");
+    animal.userData.warned=false;
   }
   return true;
 }
 function interact(){
-  if(mt.crossing)return;
+  if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.tunnel){useTunnel();return;}
   if(mount){dismount();return;}
@@ -8791,7 +8849,7 @@ function interact(){
   mt.player.userData.lastSafePosition?.copy(p);
 }
 function updateInteractionPrompt(){
-  const active=!at.active&&!specialSlingAttack.active&&!b&&!G;
+  const active=!mt.buck&&!at.active&&!specialSlingAttack.active&&!b&&!G;
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
@@ -8813,8 +8871,13 @@ function rideFrame(hero,x,z,dt,running){
   data.lastPos.copy(mount.position);
   updateRiggedAnimalAnimation(mount,travel>.04,running?1:.48);
   data.rideTime=(data.rideTime||0)+dt;
-  if(data.rideTime>=90-1e-6)dismount(true);
-  if(!hero.userData.specialSlingPlaying)hero.userData.poseJump?.(0,1,0,true);
+  if(data.rideTime>=88.5&&!data.warned){data.warned=true;eo("양이 지쳤습니다");}
+  if(data.rideTime>=90-1e-6&&!mt.buck&&!specialSlingAttack.active){
+    G=P=N=false;
+    e("#crosshair").style.display=e("#charge").style.display="none";
+    mt.buck={animal:mount,time:0,start:p.clone(),base:p.y-pt+1,yaw:hero.rotation.y,seat:town.sheepHeight(data.modelScale)*.78};
+  }
+  if(!mt.buck&&!hero.userData.specialSlingPlaying)hero.userData.poseJump?.(0,1,0,true);
   if(!data.importedSheepModel)data.legs?.forEach((leg,k)=>{
     leg.rotation.z=travel>.04?Math.sin(data.runPhase+(k===1||k===2?Math.PI:0))*.55:0;
   });
@@ -8948,7 +9011,7 @@ function canTriggerSpecialSlingAttack() {
   return !!(
     player &&
     !at.active &&
-    player.userData.specialSlingReady &&
+    (player.userData.specialSlingReady || forkOwned) &&
     !playerInCity(0)
   );
 }
@@ -9100,7 +9163,7 @@ function createSpecialSlingEnergy() {
   specialSlingAttack.energyGroup = group;
 
   const rightHand = player.userData.importedAvatar?.getObjectByName("R_Hand");
-  if (rightHand) {
+  if (rightHand && !forkOwned) {
     const heldStone = new t.Mesh(
       new t.DodecahedronGeometry(0.034, 1),
       new t.MeshStandardMaterial({
@@ -9149,7 +9212,8 @@ function launchSpecialSlingStone() {
   );
   player.userData.releaseSpecialSlingAnimation?.();
   const origin = new t.Vector3();
-  if (specialSlingAttack.heldStone)
+  if(forkOwned && player.userData.bodyRoot?.userData.forkTip)player.userData.bodyRoot.userData.forkTip.getWorldPosition(origin);
+  else if (specialSlingAttack.heldStone)
     specialSlingAttack.heldStone.getWorldPosition(origin);
   else origin.copy(player.position).add(new t.Vector3(0, 78, 0));
   const direction = hasTarget
@@ -9304,7 +9368,7 @@ function startSpecialSlingAttack(target, charge, aimDirection) {
   direction.y = 0;
   if (direction.lengthSq() > 0.001)
     player.rotation.y = Math.atan2(direction.x, direction.z);
-  player.userData.playSpecialSlingAnimation?.();
+  if(!forkOwned)player.userData.playSpecialSlingAnimation?.();
   createSpecialSlingEnergy();
   e("#specialAttackOverlay")?.classList.add("active");
   showSpecialAttackAnnouncement();
@@ -9599,7 +9663,7 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.tunnel||mt.crossing)return;
+    if(mt.tunnel||mt.crossing||mt.buck)return;
     if (o.target?.closest?.("button, #marketPanel")) return;
     if (o.button===0 && wares.some(w=>w.id===L)) {
       if (document.pointerLockElement===c?.domElement) useSelected();
@@ -9751,7 +9815,7 @@ document.addEventListener(
           r.getWorldDirection(o).normalize();
           const specialTarget = findSpecialSlingAnimalTarget();
           if (
-            !forkOwned && canTriggerSpecialSlingAttack() &&
+            canTriggerSpecialSlingAttack() &&
             ut.slingCharge>=fullCharge &&
             startSpecialSlingAttack(specialTarget, T, o)
           ) {
@@ -9759,9 +9823,7 @@ document.addEventListener(
             $e();
             return;
           }
-          const powerShot=forkOwned && !at.active && !playerInCity(0) && ut.slingCharge===fullCharge;
-          if(powerShot)ut.slingCharge=0;
-          else if(!at.active && !playerInCity(0) && ut.slingCharge<fullCharge){
+          if(!at.active && !playerInCity(0) && ut.slingCharge<fullCharge){
             if(++ut.slingCharge===fullCharge)eo("필살기 준비 완료");
           }
           const n = forkOwned?0:(0.024 + 0.035 * T) * (1 - 0.008 * ut.skill);
@@ -9774,14 +9836,13 @@ document.addEventListener(
             ge(4998203),
           );
           const launch=forkOwned?forkShot(T):null;
-          if(powerShot)s.material=new t.MeshBasicMaterial({color:0x89ecff});
           s.position.copy(launch?.origin||e.clone().addScaledVector(o,20)),
             (s.castShadow = !0),
             (s.userData = {
               velocity: launch?.velocity||o.multiplyScalar(340 + 360 * T),
               fork:forkOwned,
               life: 4,
-              damage: powerShot?250:("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
+              damage: ("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
               previous: s.position.clone(),
             });
           const a = new t.BufferGeometry(),
@@ -9794,7 +9855,7 @@ document.addEventListener(
           const l = new t.Line(
             a,
             new t.LineBasicMaterial({
-              color: powerShot?0x64dfff:16110218,
+              color: 16110218,
               transparent: !0,
               opacity: 0.72,
               depthWrite: !1,
@@ -10091,7 +10152,7 @@ function setupMobileControls() {
   weaponButton?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.tunnel){tunnelStrike();return;}
     // The legacy save id "staff" now selects the rod worn on the left.
     L = "staff";
@@ -10177,7 +10238,7 @@ function setupMobileControls() {
   attackButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || specialSlingAttack.active || attackPointerId !== null) return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
     mobileInput.waitingForSight=true;
@@ -10430,12 +10491,19 @@ function updateAdaptiveRendering(now) {
   // Refresh tree distances separately: a sprint can cover 279 units between
   // the slower resolution and fog checks. Only upload changed instance lists.
   const consistentlySlow=performanceState.slowFrameFor>1.4 || performanceState.mobileThermalTier>0;
-  if((mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
+  if((mt.updateAcacias || mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
     performanceState.nextTreesAt=now+(n?230:155);
     const hot=n && performanceState.mobileThermalTier>=2;
     const near=hot?152:consistentlySlow?182:n?223:252;
     const mid=hot?590:consistentlySlow?710:n?855:1090;
     const far=hot?2750:n?(consistentlySlow?3150:3900):4600;
+    mt.updateAcacias?.(player,consistentlySlow);
+    if(mt.eastAltar)mt.eastAltar.visible=mt.eastAltar.position.distanceToSquared(player)<(hot?860:n?1420:2470)**2;
+    if(mt.fittings)for(const [mesh,origin] of mt.fittings){
+      const distance=origin.distanceToSquared(player);
+      const fixed=mesh.name==="Cast bronze lamp brackets"||mesh.name==="Cedar gallery rafters";
+      mesh.visible=distance<(fixed?1240:hot?330:n?505:825)**2;
+    }
     mt.palacePalms?.userData.updateRange(player,consistentlySlow);
     if(mt.oliveGrove)for(const batch of mt.oliveGrove.children)
       batch.userData.updateTrees(player,near,mid,far);
@@ -10701,7 +10769,7 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
-  const disabled=!!(G||mount||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const disabled=!!(G||mount||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
   const safe=!!d.gearPose&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=safe?idleFor+dt:0;
@@ -10709,7 +10777,7 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,ctx:m,out:M,disabled});
+    idle:idleFor,ctx:m,out:M,disabled,finishTime:forkOwned&&specialSlingAttack.active?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
 }
 
 function _e(o, n) {
@@ -10861,7 +10929,7 @@ function _e(o, n) {
           if(strength<.01) continue;
           const light=mt.torchPool[lightIndex++];
           data.glow.getWorldPosition(light.position);
-          light.intensity=(data.campTorch?410:310)*strength*(.92+.08*Math.sin(13*n+data.phase));
+          light.intensity=(data.sconce?192:data.campTorch?410:310)*strength*(.92+.08*Math.sin(13*n+data.phase));
           if(lightIndex===mt.torchPool.length) break;
         }
         for (const t of mt.cityTorches || []) {
@@ -11108,7 +11176,7 @@ function _e(o, n) {
         ? t.MathUtils.clamp(Math.hypot(forwardInput, strafeInput), 0, 1)
         : 1;
       const hasMovementInput =
-        !o.userData.climb && !specialSlingAttack.active &&
+        !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
         c
           .addScaledVector(a, forwardInput)
           .addScaledVector(i, strafeInput)
@@ -11229,17 +11297,18 @@ function _e(o, n) {
       o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       const inAir=!o.userData.grounded;
-      updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
+      if(!mt.buck)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
-      if(mount)rideFrame(o,startX,startZ,e,running);
+      if(mount&&!mt.buck)rideFrame(o,startX,startZ,e,running);
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (mount ? (town.sheepHeight(mount.userData.modelScale)*.78-pt+mount.userData.bob)/o.scale.y : o.userData.grounded ? -6*Math.sin(Math.PI*(o.userData.landTime||0)/.18) : 5),
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
+      tumbleFrame(o,e);
       poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
@@ -11354,6 +11423,13 @@ function _e(o, n) {
         : z.clone().addScaledVector(y, 520);
       // Only change the presentation camera. Mouse yaw, pitch and the
       // selected camera mode are preserved and return on the first input.
+      if(mt.buck){
+        const a=mt.buck,focus=a.start.clone().lerp(o.position,.55);
+        const eye=focus.clone().add(new t.Vector3(133*Math.sin(a.yaw+.38),51,133*Math.cos(a.yaw+.38)));
+        eye.y=Math.max(eye.y,te(eye.x,eye.z)+14);
+        shortenCameraBoom(focus,eye);
+        if(eye.distanceTo(focus)>40){r.position.copy(eye);b.copy(focus);}
+      }
       if(o.userData.musicTime&&musicView&&!o.userData.inTent){
         const {yaw,pitch}=musicView, reach=80*Math.cos(pitch);
         const focus=o.position.clone().add(new t.Vector3(0,3,0));
@@ -11377,7 +11453,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (!!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -11427,9 +11503,10 @@ function _e(o, n) {
       }
       if (
         (mt.sheep.forEach((s, a) => {
-          if(s===mount)return;
+          if(s===mount||s===mt.buck?.animal)return;
           if(s.userData.rideRest>0)s.userData.rideRest=Math.max(0,s.userData.rideRest-e);
           if(s.userData.rideTime>0)s.userData.rideTime=Math.max(0,s.userData.rideTime-e);
+          if(s.userData.rideTime<88.5)s.userData.warned=false;
           let i = s.userData.target;
           const now = performance.now();
           if(rest){campWalk(s,a,e);return;}
@@ -12749,6 +12826,7 @@ function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
   resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
+  if(mt.buck)finishBuck(mt.player);
   mount=rest=null;
   try {
     const state = saved.state || {};
