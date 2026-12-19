@@ -211,20 +211,22 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   collide(350,1485,116,90,0,"bridge",bottom,top);
   // Courtyard benches, loom supports, worktops and produce boards. Reserve
   // their whole footprint, including the legs, for movement and navigation.
-  function table(x,z,w,d,height,tint){
+  quarter.benches=[];
+  function table(x,z,w,d,height,tint,seat=false){
     const y=terrain(x,z);
+    if(seat)quarter.benches.push({x,z,w,d,top:y+height});
     blocks(wood,x,y+height-2,z,w,4,d,0,tint);
     for(const u of [-1,1])for(const v of [-1,1])
       blocks(wood,x+u*(w/2-3),y+height/2-5,z+v*(d/2-3),4,height+10,4,0,0x69442a);
     collide(x,z,w,d,0,"building",-Infinity,y+height);
   }
-  table(-537,1062,65,18,18,0x8f6746);
-  table(-467,1033,22,58,19,0x996d45);
+  table(-537,1062,65,18,18,0x8f6746,true);
+  table(-467,1033,22,58,19,0x996d45,true);
   table(-410,216,20,69,36,0xa4774c);
   table(420,170,24,64,37,0xa4774c);
   for(const sign of [-1,1])table(sign*116,2525,60,19,36,0x835438);
-  table(-422,1037,20,72,20,0x845235);
-  table(758,948,72,22,21,0x855839);
+  table(-422,1037,20,72,20,0x845235,true);
+  table(758,948,72,22,21,0x855839,true);
   // Stone hood and dark lintelled opening in the eastern water court.
   const h=terrain(783,792);
   const back=terrain(858,792);
@@ -232,14 +234,14 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
   collide(848,792,83,111,0,"building",-Infinity,h+95);
   for(const sign of [-1,1]){
     blocks(stone,789,h+27,792+sign*44,68,126,20,0,0xbda17c);
-    collide(789,792+sign*44,68,20,0,"building",-Infinity,h+90);
+    collide(789,792+sign*44,68,20,0,"spring-rock",-Infinity,h+90);
   }
   blocks(wood,808,h+37,792,6,84,70,0,0x1d1711);
   blocks(lime,788,h+86,792,74,18,114,0,0xe6c999);
   blocks(wood,750,h+78,792,6,10,112,0,0x73502e);
   for(let j=-1;j<=1;j++)blocks(wood,746,h+78,792+j*10,3,8,5,0,0x50c7b7);
   collide(808,792,6,70,0,"building",-Infinity,h+78);
-  collide(788,792,74,114,0,"bridge",h+77,h+95);
+  collide(788,792,74,114,0,"spring-rock",h+77,h+95);
   // Offset low rooms break up long facades and double as steps from a yard.
   quarter.annexes=[];
   for(const [id,side,u,width,depth,rise] of [

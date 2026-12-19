@@ -77,3 +77,16 @@ assert(!staff.visible&&body.getObjectByName("Kinnor").visible);
 assert.equal(new Set(pitches.filter((x,i)=>i%5===0)).size,7);
 step(0);assert(gain.muted && staff.visible);
 console.log("Forward rotation, grip, fork draw, guide, seven pitches and cancellation passed");
+// Both controllers share the same mixer. A seated song must release its
+// sound bus and expose the rod for the next two-handed swing.
+play({idle:14,seated:true,dt:.03,swing:0,ctx,out:{}});
+assert(!staff.visible&&body.getObjectByName("Kinnor").visible);
+const at=time=>{
+  play({idle:0,dt:.03,swing:0,disabled:true,batTime:time,ctx,out:{}});
+  assert(rod.visible&&!staff.visible&&!body.getObjectByName("Kinnor").visible);
+  return new T.Vector3(0,23,0).applyQuaternion(rod.quaternion).add(rod.position);
+};
+const ready=at(-1),contact=at(0),follow=at(.32);
+assert(ready.x>20&&follow.x< -20&&contact.z>ready.z+25&&contact.z>follow.z+25);
+step(0);assert(staff.visible);
+console.log("Seated music, windup, forward contact and follow-through passed");

@@ -1074,3 +1074,12 @@ body.underground.shaftFight #shaftHelp{display:none}
 body.mobile-device.underground.shaftFight #mobileWeaponBtn{display:grid!important;grid-area:jump}
 body.mobile-device.underground.shaftFight #shaftHud{left:33%;max-width:28vw;font-size:11px}
 @media(max-width:680px){body.mobile-device.underground.shaftFight #shaftHud{display:none}}
+
+/* The warning follows the real height of the localized action, including safe areas. */
+#rideWarning{
+  position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:78vw;white-space:normal;pointer-events:none;
+  color:#ffe298;background:#231609e8;border-radius:8px;padding:.32em .8em;
+  text-shadow:0 2px 3px #120b05;font-size:clamp(14px,2.5vh,23px);line-height:1.3
+}
+body:not(.mobile-device) #sheepPrompt.seated{bottom:8%}
