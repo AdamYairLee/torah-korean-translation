@@ -94,13 +94,53 @@ export function equipDavid(root,rig,posed,staff,club){
     aim(a,b,elbow);aim(b,c,axis.multiplyScalar(d).sub(elbow));aim(c,p,hand);
     return local(p);
   }
+  function leg(side,thigh,shin){
+    const a=rig[side+"_Thigh"],b=rig[side+"_Calf"],c=rig[side+"_Foot"],toe=rig[side+"_ToeBase"];
+    if(!a||!b||!c)return;
+    aim(a,b,thigh);aim(b,c,shin);
+    if(toe)aim(c,toe,V(side==="L"?.14:-.14,-.09,1));
+  }
+  // Hold the grip between both palms. Uncoil the shoulders as the raised
+  // knee drops, then carry the barrel past the opposite shoulder.
+  function bat(time){
+    const wind=smooth((time+2.96)/.83),plant=smooth((time+.52)/.39);
+    const hit=smooth((time+.21)/.42),follow=smooth((time-.18)/.49),rest=smooth((time-.69)/.69);
+    const knee=wind*(1-plant),turn=.92*wind-1.94*hit-.14*follow;
+    const spine=rig.Spine01;
+    if(spine){
+      posed.push([spine,spine.quaternion.clone()]);
+      const axis=V(0,1,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
+        .applyQuaternion(spine.parent.getWorldQuaternion(new T.Quaternion()).invert());
+      spine.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,turn*(1-rest)*.64));
+    }
+    leg("R",V(-.16-.26*plant,-1+1.24*knee,.14+1.16*knee),V(-.09,-1,-.22-.49*knee));
+    leg("L",V(.28,-1,.16),V(.03,-1,-.18));
+    const swing=turn*1.35;
+    const hands=V(Math.sin(swing)*28,32+13*knee+13*follow,10+Math.cos(swing)*32);
+    hands.lerp(V(24,19,17),rest);
+    const direction=V(Math.sin(swing*1.55),.11+1.25*knee+1.43*follow,Math.cos(swing*1.55))
+      .normalize().lerp(V(0,.84,.54),rest).normalize();
+    const left=reach("L",hands.clone().addScaledVector(direction,4.4),V(-.31,.09,1));
+    const right=reach("R",hands.clone().addScaledVector(direction,-4.4),V(.31,.09,1));
+    club.quaternion.setFromUnitVectors(up,direction);
+    club.position.copy(left).lerp(right,.5).addScaledVector(direction,13);
+    staff.visible=false;club.visible=true;equipTime=.32;
+  }
   let last=-1,bus,equipTime=0;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false}){
     const music=idle>12&&!disabled;
     g.visible=music;
     if(!music&&bus){bus.gain.setTargetAtTime(0,ctx.currentTime,.022);bus=null;}
     if(!music)last=-1;
     action.visible=finishTime!==null;
+    if(batTime!==null){bat(batTime);return;}
+    if(seated){
+      for(const side of ["L","R"]){
+        const sign=side==="L"?1:-1;
+        leg(side,V(sign*.17,-.12,1),V(sign*.07,-1,-.12));
+        if(!music)reach(side,V(sign*18,16,29),V(-sign*.21,-.32,1));
+      }
+    }
     if(action.visible){
       const u=smooth((finishTime+2.9)/2.5),snap=smooth(finishTime/.095),down=smooth((finishTime-.21)/1.1);
       const grip=reach("L",V(13,26+9*u-35*down,47-20*down),V(0,.15,1));
@@ -119,7 +159,7 @@ export function equipDavid(root,rig,posed,staff,club){
     const beat=(idle-12-.82)/.355,j=Math.floor(beat),note=tune[j%tune.length];
     const hit=beat-j;
     if(music){
-      g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+16*lift,9+15*lift);
+      g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+(seated?22:16)*lift,9+15*lift);
       g.rotation.set(-.16,.45-.71*lift,.38-.46*lift);
       if(j>=0&&j!==last){
         last=j;
@@ -134,8 +174,8 @@ export function equipDavid(root,rig,posed,staff,club){
       reach("R",root.worldToLocal(g.localToWorld(V((pos-3)*2.86,13+2*Math.sin(beat),3.8+3*Math.sin(Math.PI*hit)))),V(.65,-.38,.8));
       reach("L",root.worldToLocal(g.localToWorld(V(12,6,1))),V(-.22,-.5,1));
     }
-    staff.visible=!music;
-    if(!music){
+    staff.visible=!music&&!seated;
+    if(!music&&!seated){
       const stride=moving?Math.sin(phase):0;
       const palm=reach("R",V(-33,31+Math.abs(stride)*4,25+stride*7),V(.05,-.2,1));
       staff.rotation.set((running ? .29 : .09)+.14*stride,0,.045);
@@ -143,8 +183,8 @@ export function equipDavid(root,rig,posed,staff,club){
       const offset=V(-.6,palm.y+58-(moving?6:0),3.6).applyQuaternion(staff.quaternion);
       staff.position.copy(palm).sub(offset);
     }
-    if(music)equipTime=0;
-    const equipped=rod&&!music;
+    if(music||seated)equipTime=0;
+    const equipped=rod&&!music&&!seated;
     equipTime=T.MathUtils.clamp(equipTime+(equipped?(swing>0?dt*2.8:dt):-dt),0,.32);
     const draw=smooth(equipTime/.32);
     const a=1-swing/.36,wind=Math.sin(Math.PI*clamp(a/.36)),strike=Math.sin(Math.PI*clamp((a-.25)/.75));

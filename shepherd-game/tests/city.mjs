@@ -1391,18 +1391,33 @@ for(const [from,to,w] of [[703,895,792],[1210,960,760]]){
   }
   assert(Math.abs(hero.position.x-to)>100);
 }
-for(const [x,w,dx,dz] of [[1220,985,0,-3],[1421,756,-3,0]]){
+for(const [x,w,dx,dz] of [[1220,985,0,-3],[1421,756,-3,0],[654,792,3,0],[654,749,3,0],[784,654,0,3],[787,931,0,-3]]){
   let climbed=0;
   for(let jump=0;jump<38;jump++){
     place(x,w);let caught=false;
     for(let j=0;j<100;j++){
       movePlayerWithSweptCollision(hero,{x:dx,z:dz});
       updatePlayerHeight(hero,1/60,j===jump);caught ||= !!hero.userData.climb;
+      if(caught&&hero.userData.grounded)break;
     }
     const p=hero.position;
     if(caught&&!jt(p,13)&&p.y>te(p.x,p.z)+pt+60)climbed++;
   }
   assert(climbed>=3,"catch the spring ledge");
+}
+// Walk off rock seams diagonally, including the throat overhang.
+for(let x=1030;x<=1350;x+=12)for(let w=666;w<899;w+=12){
+  const y=samplePlayerSurface(x,w,500);
+  if(y<=te(x,w)+5)continue;
+  for(let k=0;k<8;k++){
+    place(x,w);hero.position.y=y+pt;
+    const step={x:6*Math.cos(k*Math.PI/4),z:6*Math.sin(k*Math.PI/4)};
+    for(let j=0;j<23;j++){
+      movePlayerWithSweptCollision(hero,step);updatePlayerHeight(hero,1/30,false);
+      const p=hero.position;
+      if(p.x>1000&&p.x<1380&&p.z>645&&p.z<918)assert(!jt(p,playerRadius),"Spring seam "+[x,w,k,j]);
+    }
+  }
 }
 const ramp=i.getObjectByName("Temple altar incline");
 ramp.updateWorldMatrix(true,true);
@@ -1413,3 +1428,32 @@ for(let w=-225;w<=-160;w++){
 }
 console.log("West and sight gates, sealed Gihon mouths, rock grips and 66 ramp contacts passed");
 `);
+
+// Exercise the active navigation graph at every bench and resume normal schedules.
+run(`
+const hero=mt.player=new t.Group();
+for (const [index,kind] of Object.keys(cityCitizenProfiles).entries())
+  addCityCitizen(kind,index,new t.Mesh(new t.BoxGeometry(.3,1,.3)));
+const grid=getCitizenGrid(),res=mt.cityCitizens;
+assert.equal(southernJerusalemUpgrade.benches.length,4);
+for(const b of southernJerusalemUpgrade.benches){
+ hero.position.set(b.x,b.top+pt,b.z);hero.userData.musicTime=3;
+ mt.seat={seat:b,yaw:b.x===-467?-Math.PI/2:b.w>b.d?0:Math.PI/2};
+ const points=grid.points.filter(p=>p?.district!=null&&Math.hypot(p.x-b.x,p.z-b.z)>218&&Math.hypot(p.x-b.x,p.z-b.z)<282);
+ citizensPlayerWasInsideJerusalem=true;
+ for(const [i,c] of res.entries()){
+  const p=points[Math.floor((i+.5)*points.length/4)]
+  c.position.set(p.x,te(p.x,p.z),p.z);c.userData.entryActive=true
+ }
+ for(let j=0;j<460;j++){
+  updateCityCitizens(.04)
+  for(const c of res)assert(citizenGroundClear(c.position.x,c.position.z))
+ }
+ const audience=res.filter(c=>c.userData.audienceGoal&&c.userData.pathIndex>=c.userData.path.length);
+ assert(audience.length>=1,"No reachable listener at "+b.x);
+ for(const c of audience)assert(c.position.distanceTo(hero.position)<180);
+ console.log("Listeners at bench",b.x,audience.length);
+ mt.seat=null;updateCityCitizens(.04)
+ assert(res.every(c=>!c.userData.listening))
+}
+`)

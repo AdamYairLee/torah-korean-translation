@@ -773,15 +773,24 @@ export function springEnclosure(group,collide,mobile=false){
   rock(-110,110,0,37,31,69,.83,n+6,m+3,.44);
   rock(-85,104,-9,29,28,59,.92,n+6,m,.52);
   solid(-105,0,67,90,137,79);
+  // The brow projects east beyond the arch and over the clear entrance.
+  solid(-66,-4,30,74,125,81);
   // Bond the throat into the eastern city curtain. The sloping grade
   // rises sharply behind the mouth, so embed the stone in the hillside.
   for(let j=0;j<3;j++){
     const u=-173-j*46,top=139+22*j;
     bed(u,top*.43,0,47,top*.59,83);
     for(let k=-1;k<=1;k++)rock(u,top-17,46*k,37,24,34,.93,n,m,.49);
-    solid(u,0,53,134,top);
+    // The raised shoulder at the rear extends into the adjacent course.
+    // Overlap both flanks so there is no open slot along the city curtain.
+    solid(u,0,55,154,top);
+    if(!j){
+      solid(u-10,0,31,150,top+23);
+      solid(u+5,0,22,148,top+12);
+    }
   }
-  solid(-146,2,33,103,93);
+  solid(-146,2,33,103,132);
+  solid(-137,66,21,28,151);
   for(const sign of [-1,1])solid(-118,sign*38,38,22,91);
   // Jagged, tapering throat. The dark bend is recessed behind the trigger.
   const pos=[],idx=[],colors=[],wet=[];

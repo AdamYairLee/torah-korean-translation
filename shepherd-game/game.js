@@ -3,11 +3,11 @@ import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.8.0";
 import {animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.9.0";
 import * as passage from "./tsinor.js?v=3.9.0";
-import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.9.0";
-import * as town from "./town.js?v=3.9.0";
+import {viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.10.0";
+import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.9.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.10.0";
 import * as geo from "./geography.js?v=3.9.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.9.0";
 import * as t from "./three.module.js";
@@ -15,7 +15,7 @@ import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.9.0";
+import { createDavidModel } from "./davidModel.js?v=3.10.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2158,7 +2158,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.9.0",
+  Wt = "3.10.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2200,7 +2200,7 @@ function rebuildCollisionIndex() {
     }
     // The landing query uses one bucket. Include David's clearance even
     // when a rotated roof edge sits just across a cell boundary.
-    if (collider.type==="building" || collider.type==="wall") {
+    if (collider.type==="building" || collider.type==="wall" || collider.type==="spring-rock") {
       halfX+=25;
       halfZ+=25;
     }
@@ -2411,7 +2411,11 @@ function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
         te(candidate.x,candidate.z)>te(current.x,current.z)+.01)return false;
   }
   if (!jt(candidate, clearance)) return !0;
-  const currentOverlap = collisionPenetrationScore(current, clearance);
+  // The first axis of a step may already be over a low course. Compare
+  // both overlaps at the probe height so it cannot "pay" for pushing
+  // the second axis into a different, taller stone before the floor snap.
+  const origin=candidate.y>current.y?{x:current.x,z:current.z,y:candidate.y}:current;
+  const currentOverlap = collisionPenetrationScore(origin, clearance);
   if (currentOverlap <= 0) return !1;
   return (
     collisionPenetrationScore(candidate, clearance) <
@@ -2464,7 +2468,8 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
     }
     if (playerPlatforms.has(collider.type) && collider.yMax > surface &&
         feet + 0.001 >= collider.yMax &&
-        colliderBlocksHorizontal(collider, worldX, worldZ, 0))
+        // Match the swept body at a rock edge, including seams between courses.
+        colliderBlocksHorizontal(collider, worldX, worldZ, collider.type==="spring-rock"?playerRadius:0))
       surface = collider.trough && colliderBlocksHorizontal(collider,worldX,worldZ,-5)
         ? Math.max(surface,collider.yMax-collider.trough.userData.footprint.y+2)
         : collider.yMax;
@@ -2573,9 +2578,9 @@ function updatePlayerHeight(player, delta, jump) {
       const cell=collisionGrid.get(collisionCellKey(Math.floor(position.x/COLLISION_CELL_SIZE),
         Math.floor(position.z/COLLISION_CELL_SIZE)));
       for(const c of cell || []) {
-        if((c.type!=="stairs" && c.type!=="bridge" && c.type!=="cave") || c.yMin<position.y+pt-0.001 ||
+        if((c.type!=="stairs" && c.type!=="bridge" && c.type!=="spring-rock" && c.type!=="cave") || c.yMin<position.y+pt-0.001 ||
            c.yMin>position.y+pt+data.verticalVelocity*delta+1 ||
-           !colliderBlocksHorizontal(c,position.x,position.z,0)) continue;
+           !colliderBlocksHorizontal(c,position.x,position.z,c.type==="spring-rock"?playerRadius:0)) continue;
         data.verticalVelocity=0;
         return;
       }
@@ -6393,7 +6398,7 @@ function Pe(o = "lion") {
     banditFallback = new t.Group(),
     s = {
       lion: {
-        hp: 105,
+        hp: 210,
         speed: 60,
         body: 11631160,
         head: 10117677,
@@ -7539,6 +7544,7 @@ function placeCitizenOnGrid(citizen) {
   }
   citizen.position.set(spawn.x, spawn.y, spawn.z);
   const data = citizen.userData;
+  data.listening=data.audienceGoal=null;
   data.entryRole = "roaming";
   data.lastSafePosition.copy(citizen.position);
   data.progressPosition.copy(citizen.position);
@@ -7675,6 +7681,65 @@ function beginCityBanditEmergency() {
 function endCityBanditEmergency() {
   cityBanditEmergencyActive = false;
 }
+// Each listener reserves one clear point on the existing street grid.
+// Keep the usual movement and crowd checks, including escape priority.
+function listenAtBench(citizen,dt){
+  const data=citizen.userData,seat=mt.seat,grid=getCitizenGrid();
+  if(data.listening!==seat){data.audienceTries=0;data.missedSpot=null;data.blockedPoint=null;}
+  if(data.listening!==seat||data.retryAudience){
+    data.retryAudience=false;
+    data.listening=seat;data.audienceGoal=null;data.audienceBlocked=0;
+    const start=citizenGridStart(grid,citizen.position);
+    if(!start)return false;
+    const taken=mt.cityCitizens.filter(n=>n!==citizen&&n.userData.entryActive&&
+      n.userData.listening===seat&&n.userData.audienceGoal).map(n=>n.userData.audienceGoal);
+    const {x,z}=seat.seat;
+    const aim=seat.yaw;
+    let choice=null,score=Infinity;
+    for(const dist of [79,108,141]){
+      for(const angle of [0,-.65,.65,-1.17,1.17,-1.65,1.65]){
+        const dx=Math.sin(aim+angle),dz=Math.cos(aim+angle);
+        const spot=citizenGridStart(grid,{x:x+dist*dx,z:z+dist*dz});
+        if(!spot||spot===data.missedSpot||taken.some(a=>Math.hypot(a.x-spot.x,a.z-spot.z)<49))continue;
+        const d=Math.hypot(spot.x-x,spot.z-z);
+        if(d<58||d>161||!citizenSegmentClear(spot,{x:x+(spot.x-x)*48/d,z:z+(spot.z-z)*48/d}))continue;
+        const cost=Math.hypot(spot.x-citizen.position.x,spot.z-citizen.position.z)+Math.abs(89-d)+42*Math.abs(angle);
+        if(cost<score){score=cost;choice=spot;}
+      }
+    }
+    if(!choice)return false;
+    const route=citizenPath(grid,citizen,start,choice);
+    if(!route.length)return false;
+    data.path=route;data.pathIndex=0;data.audienceGoal=choice;
+  }
+  if(!data.audienceGoal)return false;
+  let moving=false;
+  const p=citizen.position;
+  let next=data.path[data.pathIndex];
+  while(next&&Math.hypot(next.x-p.x,next.z-p.z)<2)next=data.path[++data.pathIndex];
+  if(next){
+    const dx=next.x-p.x,dz=next.z-p.z;
+    moving=tryMoveCityCitizen(citizen,Math.atan2(dx,dz),Math.min(Math.hypot(dx,dz),dt*data.walkSpeed));
+    data.audienceBlocked=moving?0:data.audienceBlocked+dt;
+    if(data.audienceBlocked>1.3){
+      // Listen here when the approach is crowded but the performer is in view.
+      const dx=seat.seat.x-p.x,dz=seat.seat.z-p.z,d=Math.hypot(dx,dz);
+      if(d>=48&&d<147&&citizenSegmentClear(p,{x:p.x+dx*(1-48/d),z:p.z+dz*(1-48/d)})){
+        data.audienceGoal={x:p.x,z:p.z};data.pathIndex=data.path.length;
+      }else{
+        data.missedSpot=data.audienceGoal;
+        data.retryAudience=++data.audienceTries<=2;
+        data.audienceGoal=null;planCityCitizenRoute(citizen,false);return false;
+      }
+    }
+  }else{
+    const facing=Math.atan2(seat.seat.x-p.x,seat.seat.z-p.z)-citizen.rotation.y;
+    citizen.rotation.y+=Math.atan2(Math.sin(facing),Math.cos(facing))*Math.min(1,dt*7);
+  }
+  p.y=te(p.x,p.z);
+  animateCityCitizen(citizen,moving,false,dt,true);
+  return true;
+}
 function updateCityCitizens(delta) {
   const playerInside = !!mt.player &&
     playerInCity(-55);
@@ -7740,6 +7805,12 @@ function updateCityCitizens(delta) {
     // Separate trigger and release radii prevent rapid toggling at the boundary.
     const threatened=danger<(data.fleeing?820:600);
     const fleeing=threatened || data.attackedFleeFor>0;
+    if(!fleeing&&!data.fleeing&&mt.seat&&mt.player.userData.musicTime>0&&playerDistance<(data.listening?580:480)){
+      if(listenAtBench(citizen,stepDelta))continue;
+    }else if(data.listening){
+      data.listening=null;data.audienceGoal=null;
+      if(!fleeing)planCityCitizenRoute(citizen,false);
+    }
     if(data.fleeing!==fleeing) {
       data.fleeing=fleeing;
       data.startleFor=fleeing ? .38:0;
@@ -7852,6 +7923,7 @@ function Te() {
   nightWatch.nextBleat=0;
   resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   if(mt.buck)finishBuck(mt.player);
+  if(mt.seat)leaveBench();
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -7904,7 +7976,7 @@ function Te() {
       respect: 0,
       invincible: !1,
       skill: 0,
-      slingCharge: 0,
+      slingCharge: 0,clubCharge:0,
       missionDone: !1,
       cheatUsed: !1,
       thirst: 100,
@@ -8212,6 +8284,7 @@ function Re() {
   const signature=[L,forkOwned,bag.water,bag.care,bag.food].join("/");
   if (signature===Re.last) return;
   Re.last=signature;
+  showWeaponCharge();
   const item=wares.find(w=>w.id===L);
   const label=marketText(item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):"몽둥이"));
   e("#beltName").textContent=label+(item?" ×"+bag[L]:"");
@@ -8487,7 +8560,7 @@ function clearShaftKeys(){
 window.addEventListener("blur",clearShaftKeys);
 function tunnelDoor(){
   const hero=mt.player;
-  if(!hero?.userData.grounded||hero.userData.climb||mount||mt.buck||G||at.active||specialSlingAttack.active)return -1;
+  if(!hero?.userData.grounded||hero.userData.climb||mount||mt.buck||mt.seat||G||at.active||specialSlingAttack.active)return -1;
   const {x,y,z}=hero.position;
   if(Math.abs(y-te(x,z)-pt)>15)return -1;
   if(Math.hypot(x-ft.x+73,z-ft.z)<80)return 0;
@@ -8658,6 +8731,7 @@ function tunnelFrame(delta,now){
     passage.drawMap(s,state,B,now/1000);
     const label=passage.action(state);
     const prompt=e("#sheepPrompt");
+    e("#rideWarning").hidden=true;
     prompt.classList.toggle("hidden",!label);
     if(label)hudValue("#sheepPrompt span",label);
     const climb=state.rope!==null;
@@ -8828,11 +8902,50 @@ function leaveMount(tired){
   }
   return true;
 }
+function nearestBench(){
+  const hero=mt.player,d=hero?.userData;
+  if(!d?.grounded||d.climb||d.staffSwing||mount||mt.tunnel||P||G)return null;
+  const p=hero.position;
+  let nearest=null,best=playerRadius+10;
+  for(const seat of southernJerusalemUpgrade.benches||[]){
+    const dx=p.x-seat.x,dz=p.z-seat.z;
+    if(Math.abs(dx)>seat.w/2+best||Math.abs(dz)>seat.d/2+best||
+       Math.abs(p.y-pt-seat.top+19)>11)continue;
+    const gap=Math.hypot(Math.max(0,Math.abs(dx)-seat.w/2),Math.max(0,Math.abs(dz)-seat.d/2));
+    if(gap<=best){best=gap;nearest=seat;}
+  }
+  return nearest;
+}
+function sitOnBench(seat){
+  const hero=mt.player,p=hero.position,d=hero.userData;
+  if(jt(p,playerRadius))return;
+  const across=seat.w>seat.d;
+  const yaw=across?(p.z>=seat.z?0:Math.PI):(p.x>=seat.x?1:-1)*Math.PI/2;
+  mt.seat={seat,yaw,stand:p.clone()};
+  stopIdle();mobileInput.cancelAll?.();
+  for(const code of ["KeyW","KeyS","KeyA","KeyD"])K[code]=false;
+  d.landTime=0;d.airTime=0;d.verticalVelocity=0;d.departure=null;
+  hero.rotation.y=yaw;
+  p.set(seat.x,seat.top+pt,seat.z);
+  N=false;
+}
+function leaveBench(){
+  if(!mt.seat)return;
+  const h=mt.player,d=h.userData;
+  h.position.copy(mt.seat.stand);d.clearFooting=h.position.clone();
+  d.lastSafePosition?.copy(h.position);d.bodyRoot.position.y=d.bodyBaseY;
+  d.musicTime=0;stopIdle();mt.seat=null;
+}
 function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.tunnel){useTunnel();return;}
   if(mount){dismount();return;}
+  if(mt.seat){leaveBench();return;}
+  if(mt.player.userData?.grounded){
+    const seat=nearestBench();
+    if(seat){sitOnBench(seat);return;}
+  }
   if(mt.gihon){
     const door=tunnelDoor();
     if(door>=0){crossPassage(()=>enterTunnel(door));return;}
@@ -8853,10 +8966,14 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
+  const label=active&&!market && (mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   const prompt=e("#sheepPrompt");
+  const tired=e("#rideWarning");
+  const warningOn=!!(mount?.userData.warned&&mount.userData.rideTime>=88.5&&!mt.buck);
+  if(tired.hidden===warningOn)tired.hidden=!warningOn;
   prompt.classList.toggle("hidden",!label);
+  prompt.classList.toggle("seated",!!mt.seat);
   if(label){
     const span=prompt.querySelector("span"),value=marketText(label);
     if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
@@ -9101,7 +9218,7 @@ function createSpecialSlingEnergy() {
   if (!player) return;
   const group = new t.Group();
   group.name = "DavidSpecialSlingBlueEnergy";
-  group.position.y = 68;
+  group.position.y = specialSlingAttack.club?12:68;
   const shell = new t.Mesh(
     new t.SphereGeometry(76, 16, 11),
     new t.MeshBasicMaterial({
@@ -9155,6 +9272,10 @@ function createSpecialSlingEnergy() {
     }),
   );
   particles.name = "SpecialEnergyParticles";
+  if(specialSlingAttack.club){
+    particles.material.size=2.3;particles.material.opacity=.62;
+    shell.material.opacity=.054;ringMaterial.opacity=.39;ringB.material.opacity=.39;
+  }
   group.add(particles);
   const glow = new t.PointLight(0x258dff, 5.4, 390, 1.6);
   glow.name = "SpecialEnergyGlow";
@@ -9163,7 +9284,7 @@ function createSpecialSlingEnergy() {
   specialSlingAttack.energyGroup = group;
 
   const rightHand = player.userData.importedAvatar?.getObjectByName("R_Hand");
-  if (rightHand && !forkOwned) {
+  if (rightHand && !forkOwned && !specialSlingAttack.club) {
     const heldStone = new t.Mesh(
       new t.DodecahedronGeometry(0.034, 1),
       new t.MeshStandardMaterial({
@@ -9305,6 +9426,7 @@ function applySpecialSlingImpact(stone, target) {
 function finishSpecialSlingAttack() {
   if (!specialSlingAttack.active) return;
   specialSlingAttack.active = false;
+  specialSlingAttack.club=false;
   specialSlingAttack.target = null;
   specialSlingAttack.targetLocked = false;
   specialSlingAttack.released = false;
@@ -9319,9 +9441,43 @@ function finishSpecialSlingAttack() {
     r.updateProjectionMatrix();
   }
 }
-function startSpecialSlingAttack(target, charge, aimDirection) {
+function clubEligible(){
+  const d=mt.player?.userData;
+  return !!d?.grounded&&!mount&&!mt.seat&&!d.climb&&!at.active&&!mt.tunnel&&
+    (!playerInCity(0)||mt.enemies.some(b=>b.userData.type==="bandit"&&b.userData.hp>0));
+}
+function clubImpact(player,forward){
+  specialSlingAttack.released=true;
+  const hero=heroFeet();
+  let hit=null;
+  for(const enemy of [...mt.enemies]){
+    const data=enemy.userData;
+    if(data.hp<=0)continue;
+    const offset=enemy.position.clone().sub(player.position);
+    if(Math.abs(offset.y+pt)>50)continue;
+    offset.y=0;
+    if(offset.lengthSq()>183**2||offset.normalize().dot(forward)<-.15)continue;
+    const bandit=data.type==="bandit",foot=bandit?fighter(enemy):enemy.position;
+    if(!banditSight(foot,hero))continue;
+    hit=data.label;
+    Ae(enemy.position.clone().add(new t.Vector3(0,25,0)),"enemy");
+    if(bandit)hurtBandit(enemy,180,true);
+    else {
+      data.hp-=180;
+      if(data.hp<=0)Ue(enemy);
+    }
+  }
+  Ut(190,.18,.08,"triangle",-145);
+  if(hit){
+    kt("staff");triggerCombatFeedback("hit");
+    Object.assign(combatFeedback,{shakeUntil:performance.now()+330,shakeDuration:330,shakeStrength:6});
+    eo(hit+"에게 필살기 명중!");
+  }
+}
+function startSpecialSlingAttack(target, charge, aimDirection,club=false) {
   const player = mt.player;
-  if (!player || !canTriggerSpecialSlingAttack()) return false;
+  if (!player || !(club?clubEligible():canTriggerSpecialSlingAttack())) return false;
+  specialSlingAttack.club=club;
   const validTarget = !!(
     target?.userData.hp > 0 &&
     target.userData.type !== "bandit" &&
@@ -9368,7 +9524,7 @@ function startSpecialSlingAttack(target, charge, aimDirection) {
   direction.y = 0;
   if (direction.lengthSq() > 0.001)
     player.rotation.y = Math.atan2(direction.x, direction.z);
-  if(!forkOwned)player.userData.playSpecialSlingAnimation?.();
+  if(!club&&!forkOwned)player.userData.playSpecialSlingAnimation?.();
   createSpecialSlingEnergy();
   e("#specialAttackOverlay")?.classList.add("active");
   showSpecialAttackAnnouncement();
@@ -9423,6 +9579,20 @@ function updateSpecialSlingAttack(delta, now) {
     if (particles) particles.rotation.y += delta * 2.1;
   }
 
+  if(specialSlingAttack.club){
+    const draw=t.MathUtils.smoothstep(elapsed,0,2000),cut=t.MathUtils.smoothstep(elapsed,2360,3370);
+    const angle=-.82+.29*draw-.64*cut;
+    const focus=player.position.clone().add(new t.Vector3(0,3,0));
+    const boom=142-45*draw+28*cut;
+    const eye=focus.clone().addScaledVector(forward,boom*Math.cos(angle)).addScaledVector(right,boom*Math.sin(angle));
+    eye.y+=18+23*cut;
+    shortenCameraBoom(focus,eye);
+    r.position.lerpVectors(specialSlingAttack.cameraStart,eye,t.MathUtils.smoothstep(elapsed,0,440));
+    r.lookAt(focus);r.fov=48;r.updateProjectionMatrix();r.updateMatrixWorld();
+    if(!specialSlingAttack.released&&elapsed>=specialSlingAttack.releaseAt)clubImpact(player,forward);
+    if(elapsed>=specialSlingAttack.endAt)finishSpecialSlingAttack();
+    return;
+  }
   const frontWideCamera = player.position
     .clone()
     .addScaledVector(forward, 222)
@@ -9663,7 +9833,7 @@ document.addEventListener(
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.tunnel||mt.crossing||mt.buck)return;
+    if(mt.tunnel||mt.crossing||mt.buck||mt.seat)return;
     if (o.target?.closest?.("button, #marketPanel")) return;
     if (o.button===0 && wares.some(w=>w.id===L)) {
       if (document.pointerLockElement===c?.domElement) useSelected();
@@ -9679,6 +9849,10 @@ document.addEventListener(
         ? (function () {
             const o = mt.player;
             if (!o || k > 0) return;
+            if(ut.clubCharge===fullCharge&&clubEligible()&&
+               startSpecialSlingAttack(null,1,new t.Vector3(Math.sin(o.rotation.y),0,Math.cos(o.rotation.y)),true)){
+              ut.clubCharge=0;showWeaponCharge();return;
+            }
             (k = 0.55), (o.userData.staffSwing = 0.36);
             const n = e("#weaponIcon");
             n?.classList.remove("swing"), n?.classList.add("swing");
@@ -9782,6 +9956,10 @@ document.addEventListener(
                 o.userData.urgedSheep
                   ? eo("몽둥이로 양들을 재촉했습니다.")
                   : s && eo("몽둥이로 상대를 밀쳐냈습니다.");
+              if(clubEligible()&&(ut.clubCharge||0)<fullCharge){
+                ut.clubCharge=(ut.clubCharge||0)+1;showWeaponCharge();
+                if(ut.clubCharge===fullCharge)eo("필살기 준비 완료");
+              }
             };
           })()
         : 0 === o.button &&
@@ -10777,7 +10955,9 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,ctx:m,out:M,disabled,finishTime:forkOwned&&specialSlingAttack.active?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
+    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,
+    batTime:specialSlingAttack.active&&specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null,
+    finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
 }
 
 function _e(o, n) {
@@ -11175,8 +11355,10 @@ function _e(o, n) {
       const movementMagnitude = mobileInput.active
         ? t.MathUtils.clamp(Math.hypot(forwardInput, strafeInput), 0, 1)
         : 1;
+      if(mt.seat&&(N||Math.hypot(forwardInput,strafeInput)>.09||
+         mt.enemies.some(enemy=>enemy.userData.hp>0&&enemy.position.distanceToSquared(o.position)<170**2)))leaveBench();
       const hasMovementInput =
-        !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
+        !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
         c
           .addScaledVector(a, forwardInput)
           .addScaledVector(i, strafeInput)
@@ -11297,7 +11479,7 @@ function _e(o, n) {
       o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
       o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
       const inAir=!o.userData.grounded;
-      if(!mt.buck)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
+      if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
@@ -11308,6 +11490,11 @@ function _e(o, n) {
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
+      if(mt.seat){
+        // Lower the pelvis to the cushion while keeping the foot controller on the slab.
+        h.position.y=o.userData.bodyBaseY-21.5/o.scale.y;
+        o.rotation.y=mt.seat.yaw;
+      }
       tumbleFrame(o,e);
       poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
@@ -11430,9 +11617,16 @@ function _e(o, n) {
         shortenCameraBoom(focus,eye);
         if(eye.distanceTo(focus)>40){r.position.copy(eye);b.copy(focus);}
       }
+      if(mt.seat&&!musicView){
+        const yaw=mt.seat.yaw+.56;
+        const focus=o.position.clone().add(new t.Vector3(0,-14,0));
+        const eye=focus.clone().add(new t.Vector3(96*Math.sin(yaw),33,96*Math.cos(yaw)));
+        shortenCameraBoom(focus,eye);
+        r.position.copy(eye);b.copy(focus);
+      }
       if(o.userData.musicTime&&musicView&&!o.userData.inTent){
         const {yaw,pitch}=musicView, reach=80*Math.cos(pitch);
-        const focus=o.position.clone().add(new t.Vector3(0,3,0));
+        const focus=o.position.clone().add(new t.Vector3(0,mt.seat?-14:3,0));
         const eye=focus.clone().add(new t.Vector3(reach*Math.sin(yaw),80*Math.sin(pitch),reach*Math.cos(yaw)));
         eye.y=Math.max(eye.y,te(eye.x,eye.z)+12);
         shortenCameraBoom(focus,eye);
@@ -11453,7 +11647,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (!!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (!!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -12487,14 +12681,17 @@ function hudValue(selector,value){
   node.dataset.rawValue=value;
   node.textContent=marketText(value);
 }
-function $e() {
-  const meter=e("#slingMeter"),level=ut.slingCharge||0;
+function showWeaponCharge(){
+  const meter=e("#slingMeter"),level=(L==="staff"?ut.clubCharge:ut.slingCharge)||0;
   if(meter.dataset.level!==String(level)){
-    meter.dataset.level=level;
+    meter.dataset.level=String(level);
     meter.classList.toggle("ready",level===fullCharge);
     meter.querySelectorAll("i").forEach((bar,k)=>bar.classList.toggle("lit",k<level));
     meter.title=marketText("필살기")+" "+level+"/5";
   }
+}
+function $e() {
+  showWeaponCharge();
   (ut.stones = t.MathUtils.clamp(ut.stones, 0, 25)),
     (ut.respect = t.MathUtils.clamp(ut.respect, 0, 100)),
     (ut.money = t.MathUtils.clamp(ut.money, 0, 1e7)),
@@ -12539,6 +12736,10 @@ function $e() {
 }
 let to;
 function eo(t) {
+  if(t==="양이 지쳤습니다"&&mount){
+    e("#rideWarning").textContent=marketText(t);
+    return;
+  }
   const localized = window.ShepherdI18n?.tr?.(t) || t;
   (e("#notice").innerText = localized),
     clearTimeout(to),
@@ -12654,6 +12855,7 @@ function clearStoredGameSave() {
   refreshContinueAvailability();
 }
 function buildSaveRecord() {
+  const standing=mt.seat?.stand??mt.player.position;
   const state = {
     hp: ut.hp,
     stones: ut.stones,
@@ -12662,7 +12864,7 @@ function buildSaveRecord() {
     respect: ut.respect,
     invincible: !!ut.invincible,
     skill: ut.skill,
-    slingCharge: ut.slingCharge,
+    slingCharge: ut.slingCharge,clubCharge:ut.clubCharge||0,
     missionDone: !!ut.missionDone,
     cheatUsed: !!ut.cheatUsed,
     thirst: ut.thirst,
@@ -12684,10 +12886,10 @@ function buildSaveRecord() {
     missionCycle: $,
     goal: { x: Z.x, z: Z.z },
     player: {
-      x: mt.player.position.x,
-      z: mt.player.position.z,
+      x: standing.x,
+      z: standing.z,
       rotationY: mt.player.rotation.y,
-      floor: mt.player.userData.grounded ? mt.player.position.y - pt : null,
+      floor: mt.player.userData.grounded ? standing.y - pt : null,
     },
     sheep: mt.sheep.map((sheep) => ({
       x: sheep.position.x,
@@ -12827,6 +13029,7 @@ function no() {
   if (!saved) return refreshContinueAvailability(), !1;
   resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight");
   if(mt.buck)finishBuck(mt.player);
+  if(mt.seat)leaveBench();
   mount=rest=null;
   try {
     const state = saved.state || {};
@@ -12838,6 +13041,7 @@ function no() {
     ut.money = t.MathUtils.clamp(savedNumber(state.money, 0), 0, 1e7);
     ut.respect = t.MathUtils.clamp(savedNumber(state.respect, 0), 0, 100);
     ut.invincible = !!state.invincible;
+    ut.clubCharge=Math.floor(t.MathUtils.clamp(savedNumber(state.clubCharge,0),0,fullCharge));
     ut.slingCharge = Math.floor(t.MathUtils.clamp(savedNumber(state.slingCharge,0),0,fullCharge));
     ut.skill = t.MathUtils.clamp(savedNumber(state.skill, 0), 0, 50);
     // Reward saves already point to the next destination. On reload there
