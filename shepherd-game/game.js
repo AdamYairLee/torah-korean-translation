@@ -1,4 +1,7 @@
-import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.13.2";
+import {closet} from "./attire.js?v=3.15.0";
+import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.15.0";
+import {boutique,tr as loomText} from "./boutique.js?v=3.15.0";
+import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.15.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
@@ -18,7 +21,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.14.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.15.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1133,6 +1136,10 @@ function scheduleDeferredMobileAssetWarmup() {
 
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 function playView(){
+  if(mt.insideLoom){
+    const room=mt.fitting?.active?mt.fitting:mt.loomRoom;
+    return [room.scene,room.camera];
+  }
   return mt.tunnel?[mt.tunnelWorld.scene,mt.tunnelWorld.camera]:[i,r];
 }
 async function presentFrame(){
@@ -2145,7 +2152,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.14.0",
+  Wt = "3.15.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3903,6 +3910,7 @@ function createSouthernJerusalemUpgrade() {
   const group = new t.Group();
   group.name = "JerusalemProceduralSurfaceResidentialLayer";
   town.buildQuarter(t,group,southernJerusalemUpgrade,geo.footing,te,Ot,eastSteps);
+  mt.loomHouse=southernJerusalemUpgrade.houses.find(h=>h.district==="east"&&h.z<1600&&h.x>350);
   southernJerusalemUpgrade.proceduralGroup = group;
 
   // City torches are created before this residential layer. Revalidate them
@@ -7755,7 +7763,7 @@ function hitCityCitizen(citizen) {
   return true;
 }
 function Te() {
-  bag=readBag();forkOwned=false;stopIdle();
+  bag=readBag();forkOwned=forkPurchased=false;mt.wardrobe=closet();stopIdle();
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
@@ -7956,7 +7964,8 @@ function salePrice(base){
   return ut.respect>90?base*9/10:base;
 }
 const stock=[...wares,{id:"fork",name:"Y자형 나무 돌팔매",price:30,effect:"기존 돌팔매 교체 · 예상 궤적 표시"}];
-let forkOwned=false;
+// One equipped sling. Purchasing the fork unlocks both directions permanently.
+let forkOwned=false,forkPurchased=false;
 const belt = ["sling","staff",...wares.map(item=>item.id)];
 function readBag(source) {
   return Object.fromEntries(wares.map(({id})=>[id,
@@ -7964,13 +7973,16 @@ function readBag(source) {
 }
 let bag = readBag(), marketOpen = false, selectedWare = 0;
 function trade(item) {
-  if(item.id==="fork" && forkOwned)return "이미 교체했습니다.";
+  if(item.id==="fork" && forkPurchased){
+    forkOwned=!forkOwned;selectBelt("sling");
+    return forkOwned?"Y자형 나무 돌팔매로 교체했습니다.":"회전식 돌팔매로 교체했습니다.";
+  }
   const cost=salePrice(item.price);
   if (ut.money < cost) return "셰켈이 부족합니다.";
   if (bag[item.id]>=999) return "가방이 가득 찼습니다.";
   ut.money -= cost;
   if(item.id==="fork"){
-    forkOwned=true;
+    forkPurchased=forkOwned=true;
     selectBelt("sling");
     return "Y자형 나무 돌팔매로 교체했습니다.";
   }
@@ -8021,12 +8033,20 @@ function showMarket(index,message="") {
   e("#marketDiscount").hidden=!(ut.respect>90);
   e("#marketMoney").textContent=ut.money+" "+marketText("셰켈");
   e("#marketMessage").textContent=marketText(message);
+  const switching=stock[selectedWare].id==="fork"&&forkPurchased;
+  e("#confirmPurchase").textContent=marketText(switching?"무료 교체":"구매");
+  e("#marketPanel").querySelector(".marketKeys").textContent=marketText(switching?"↑ ↓ 선택 · Enter 무료 교체 · Esc 닫기":"↑ ↓ 선택 · Enter 구매 · Esc 닫기");
   stock.forEach(({id,name,price,effect},j)=>{
     const row=e("#buy-"+id);
+    if(id==="fork"){
+      if(forkOwned)name="회전식 돌팔매";
+      if(forkPurchased)effect="구매한 두 방식 간 무료 교체";
+      row.querySelector("img").src="assets/ui/weapon-"+(forkOwned?"sling":"fork")+".svg";
+    }
     row.setAttribute("aria-pressed",String(j===selectedWare));
     row.querySelector("strong").textContent=marketText(name)+(id==="fork"?"":" ×"+bag[id]);
     row.querySelector("small").textContent=marketText(effect);
-    row.querySelector("b").textContent=id==="fork"&&forkOwned?marketText("교체 완료"):salePrice(price)+" "+marketText("셰켈");
+    row.querySelector("b").textContent=id==="fork"&&forkPurchased?marketText("무료 교체"):salePrice(price)+" "+marketText("셰켈");
     if (j===selectedWare) row.focus({preventScroll:true});
   });
 }
@@ -8052,9 +8072,11 @@ function closeMarket() {
 }
 function buySelected() {
   if (!marketOpen||!nearMarket()) return;
+  const wasFork=forkOwned;
   showMarket(selectedWare,trade(stock[selectedWare]));
   Re();
   $e();
+  if(wasFork!==forkOwned)oo(true);
 }
 function useSelected() {
   if (!S||b||specialSlingAttack.active||!wares.some(w=>w.id===L)) return;
@@ -8397,6 +8419,102 @@ function createSheepShop() {
   shop.userData = { sheepShop:true, price:100 };
   i.add(shop); mt.sheepShop=shop; return shop;
 }
+// The room has its own walkable coordinates. Keep David and the flock at
+// the outer doorstep so saving, leaving and reloading agree on the return.
+function loomNearby(){
+  const p=mt.player;
+  if(!p||mt.tunnel||mount||mt.seat||!p.userData.grounded||p.userData.climb||G||at.active)return false;
+  const h=mt.loomHouse;if(!h)return false;
+  const dx=p.position.x-h.doorX,dz=p.position.z-h.doorZ;
+  return dx>0&&dx<56&&Math.abs(dz)<36&&Math.abs(p.position.y-pt-h.sill)<20;
+}
+function streetArrow(){
+  const h=mt.loomHouse,p=mt.player?.position;
+  if(!h||!p)return;
+  const near=p.x>h.doorX-3&&Math.abs(p.x-h.doorX)<198&&Math.abs(p.z-h.doorZ)<190&&Math.abs(p.y-pt-h.sill)<80;
+  if(!near){if(mt.shopMark)mt.shopMark.visible=false;return;}
+  if(!mt.shopMark){
+    mt.shopMark=doorArrow();i.add(mt.shopMark);
+    mt.shopMark.rotation.y=h.doorDirection;
+  }
+  mt.shopMark.visible=true;
+  mt.shopMark.position.set(h.doorX+12,h.sill+101+3*Math.sin(performance.now()*.0026),h.doorZ);
+}
+function resetLoom(){
+  mt.fitting?.close();
+  mt.insideLoom=null;
+  if(mt.shopMark)mt.shopMark.visible=false;
+  document.body.classList.remove("insideLoom","dressing");
+}
+function enterLoom(){
+  // Start fetching on interaction. Build static geometry under the opaque
+  // part of the fade and retain only one room across repeated visits.
+  const seller=mt.loomRoom?.ready?null:loadCityBoy1Model().catch(()=>loadCityBoyModel()).catch(()=>loadCityGirl1Model()).catch(()=>null);
+  crossPassage(()=>{
+    const room=mt.loomRoom??=workshop(IS_MOBILE_DEVICE);
+    seller?.then(template=>{if(template)room.place(template);});
+    mt.insideLoom={yaw:B,pitch:I,stride:0};
+    B=Math.PI;I=-.09;
+    mt.loomRoom.camera.position.set(0,55,76);
+    document.body.classList.add("insideLoom");
+    if(mt.shopMark)mt.shopMark.visible=false;
+    tunnelControls();
+  });
+}
+function loomAction(){
+  const p=mt.loomRoom.camera.position;
+  if(Math.hypot(p.x-loomExit.x,p.z-loomExit.z)<31)return "exit";
+  if(Math.hypot(p.x-counter.x,p.z-counter.z)<54)return "talk";
+  return "";
+}
+function useLoom(){
+  const action=loomAction();
+  if(action==="exit"){
+    crossPassage(()=>{
+      B=mt.insideLoom.yaw;I=mt.insideLoom.pitch;
+      resetLoom();tunnelControls();$e();
+    });
+  }else if(action==="talk"){
+    if(!mt.player.userData.importedAvatar||!mt.loomRoom.ready)return;
+    tunnelControls();
+    if(!mt.fitting){
+      mt.fitting=boutique({screen:e("#fittingCanvas"),mobile:IS_MOBILE_DEVICE,wallet:ut,
+        price:salePrice,save:()=>{$e();oo(true);},sound:()=>y&&v>0?[m,M]:[],
+        leave:()=>{
+          document.body.classList.remove("dressing");
+          tunnelControls();$e();
+          if(!IS_MOBILE_DEVICE)c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+        }});
+    }
+    document.exitPointerLock?.();
+    document.body.classList.add("dressing");
+    e("#fittingCanvas").setAttribute("aria-label",loomText("title"));
+    mt.fitting.open(mt.player,mt.wardrobe??=closet(),i);
+  }
+}
+function loomFrame(dt,now){
+  const room=mt.loomRoom,cam=room.camera,p=cam.position;
+  if(mt.fitting?.active){
+    mt.fitting.frame(dt,innerWidth,innerHeight,now);return;
+  }
+  const joy=mobileInput.active?mobileInput.targetMagnitude:0;
+  const f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)+mobileInput.targetForward*joy;
+  const side=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+mobileInput.targetStrafe*joy;
+  const speed=dt*75/Math.max(1,Math.hypot(f,side));
+  const oldX=p.x,oldZ=p.z;
+  walkRoom(p,(Math.sin(B)*f-Math.cos(B)*side)*speed,(Math.cos(B)*f+Math.sin(B)*side)*speed);
+  const step=mt.insideLoom;
+  step.stride+=Math.hypot(p.x-oldX,p.z-oldZ);
+  if(step.stride>26){step.stride%=26;if(y&&v>0)footstep(m,M,"stone",false);}
+  if(cam.aspect!==r.aspect){cam.aspect=r.aspect;cam.updateProjectionMatrix();}
+  cam.rotation.set(t.MathUtils.clamp(I,-1.1,.98),B-Math.PI,0,"YXZ");
+  room.animate(now);
+  room.arrow.visible=p.z>0&&Math.abs(p.x)<83;
+  const action=loomAction(),prompt=e("#sheepPrompt");
+  prompt.classList.toggle("hidden",!action||!!mt.crossing);
+  if(action)hudValue("#sheepPrompt span",loomText(action==="talk"&&(!mt.player.userData.importedAvatar||!room.ready)?"wait":action));
+}
+
 function clearShaftKeys(){
   if(mt.tunnel)for(const key of ["KeyW","KeyS","KeyA","KeyD","ShiftLeft","ShiftRight","Space"])K[key]=false;
 }
@@ -8428,6 +8546,7 @@ function tunnelControls(){
   mt.mapNext=0;
 }
 function resetPassage(){
+  resetLoom();
   mt.crossing=null;
   resetFade(mt.tunnelWorld?.enemy);
   e("#passageFade").style.opacity="0";
@@ -8801,7 +8920,9 @@ function leaveBench(){
 function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
+  if(mt.insideLoom){if(!mt.fitting?.active)useLoom();return;}
   if(mt.tunnel){useTunnel();return;}
+  if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   if(mount){dismount();return;}
   if(mt.seat){leaveBench();return;}
   if(mt.player.userData?.grounded){
@@ -8824,11 +8945,12 @@ function interact(){
   mt.player.userData.lastSafePosition?.copy(p);
 }
 function updateInteractionPrompt(){
+  streetArrow();
   const active=!mt.buck&&!at.active&&!specialSlingAttack.active&&!b&&!G;
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
+  const label=active&&!market && (loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9547,6 +9669,15 @@ for(const type of ["pointerup","click"])
       if(!t.repeat) closeKeyGuide();
       return;
     }
+    if(mt.insideLoom&&S&&!b){
+      t.preventDefault();
+      if(mt.fitting?.active){
+        if(!t.repeat)mt.fitting.keypress(t.code);
+      }else if(t.code==="KeyF"){if(!t.repeat)interact();}
+      else if(t.code==="Escape"){if(!t.repeat)Ie();}
+      else if(/^(Key[WASD]|Arrow(Left|Up|Down|Right))$/.test(t.code))K[t.code]=true;
+      return;
+    }
     if(mt.tunnel&&S&&!b){
       if(t.code==="Space"){
         K[t.code]=true;t.preventDefault();return;
@@ -9667,7 +9798,7 @@ for(const type of ["pointerup","click"])
   }),
   document.addEventListener("keyup", (t) => (K[t.code] = !1)),
   document.addEventListener("mousemove", (e) => {
-    if (musicView) return;
+    if (musicView||mt.fitting?.active) return;
     document.pointerLockElement !== c?.domElement ||
       b ||
       specialSlingAttack.active ||
@@ -9692,14 +9823,14 @@ for(const type of ["pointerup","click"])
     // look. Explicit Escape still opens the real pause menu.
   }),
   window.addEventListener("focus", () => {
-    !n && S && !b && c?.domElement.requestPointerLock?.().catch?.(() => {});
+    !n && S && !b && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
   }),
   a.addEventListener("mouseenter", () => {
-    !n && S && !b && c?.domElement.requestPointerLock?.().catch?.(() => {});
+    !n && S && !b && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.crossing||mt.buck||mt.seat||o.target?.closest?.("button, #marketPanel"))return;
+    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||o.target?.closest?.("button, #marketPanel"))return;
     if(mt.tunnel){
       if(o.button===0&&!IS_MOBILE_DEVICE)tunnelStrike();
       return;
@@ -10310,7 +10441,7 @@ function setupMobileControls() {
     if(musicView){orbitMusic(dx,dy,E);return;}
     idleFor=0;
     B-=dx*E;
-    if(mt.tunnel)I=t.MathUtils.clamp(I-dy*E*.68,-1.3,1.1);
+    if(mt.tunnel||mt.insideLoom)I=t.MathUtils.clamp(I-dy*E*.68,-1.3,1.1);
     else if(F[A].firstPerson)mobileInput.eyePitch=t.MathUtils.clamp(mobileInput.eyePitch-dy*E*.68,-1.3,1.1);
     else mobileInput.height=t.MathUtils.clamp(mobileInput.height+dy*.94,55,330);
   });
@@ -10829,6 +10960,7 @@ function poseEquipment(hero,dt,moving,running){
 
 function _e(o, n) {
   if(mt.crossing&&passageFade(o))return;
+  if(mt.insideLoom){loomFrame(o,n);return;}
   windTime.value=n;
   const frameNow = n * 1000;
   if(mt.tunnel){tunnelFrame(o,frameNow);return;}
@@ -12583,9 +12715,9 @@ function Qe(stamp) {
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   _e(Math.min(.05,rawDelta),now/1e3);
-  cullResidents();
+  if(!mt.insideLoom)cullResidents();
   c.render(...playView());
-  displayGreeting();
+  if(!mt.insideLoom)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
   updateMobileThermalBudget(
@@ -12610,6 +12742,7 @@ function showWeaponCharge(){
   }
 }
 function $e() {
+  if(mt.wardrobe?.override&&ut.money<500000)mt.wardrobe.override=false;
   showWeaponCharge();
   (ut.stones = t.MathUtils.clamp(ut.stones, 0, 25)),
     (ut.respect = t.MathUtils.clamp(ut.respect, 0, 100)),
@@ -12625,7 +12758,7 @@ function $e() {
             ? "ko-KR"
             : "en-US",
       ) + " 셰켈"),
-    mt.player?.userData.setFinery?.(ut.money>=500000),
+    mt.player?.userData.setFinery?.(ut.money>=500000&&!mt.wardrobe?.override),
     Re();
 }
 let to;
@@ -12774,9 +12907,10 @@ function buildSaveRecord() {
     underground:mt.tunnel?{...mt.tunnel,yaw:B,pitch:I}:null,
     lastJar:mt.lastJar??-1,
     supplies: {...bag},
+    wardrobe: mt.wardrobe, forkPurchased,
     slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
-    view: { yaw: B, pitch: I },
+    view: { yaw: mt.insideLoom?.yaw??B, pitch: mt.insideLoom?.pitch??I },
     missionCycle: $,
     goal: { x: Z.x, z: Z.z },
     player: {
@@ -12950,6 +13084,10 @@ function no() {
     ut.flockLost = !1;
     bag = readBag(saved.supplies);
     forkOwned=saved.slingType==="fork";
+    forkPurchased=forkOwned||saved.forkPurchased===true;
+    mt.wardrobe=closet(saved.wardrobe);
+    mt.wardrobe.override=saved.wardrobe?.override===true&&ut.money>=500000;
+    mt.player.userData.changeClothes?.(mt.wardrobe.worn);
     L = belt.includes(saved.weapon) ? saved.weapon : "sling";
     A=Number.isInteger(saved.cameraMode)?t.MathUtils.clamp(saved.cameraMode,0,3):(IS_MOBILE_DEVICE?3:0);
     if(IS_MOBILE_DEVICE)mobileInput.height=A===3?245:F[A].height;
