@@ -1,3 +1,5 @@
+import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
+import {polishEdges} from "./edges.js?v=3.13.0";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.11.0";
@@ -9,13 +11,13 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.10.0";
 import * as geo from "./geography.js?v=3.9.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.9.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.13.0";
 import * as t from "./three.module.js";
 import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.12.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1993,42 +1995,10 @@ async function runGameStartup(e) {
                   (e.userData.campTreeRadius = 18);
                 const d = new t.Group();
                 d.position.set(126, 0, -64);
-                const p = new t.Mesh(
-                  new t.CylinderGeometry(4.5, 6.2, 92, 8),
-                  ge(5912867),
-                );
-                (p.position.y = 46), (p.castShadow = !0), d.add(p);
-                const u = new t.Mesh(
-                  new t.CylinderGeometry(13, 8, 10, 10),
-                  ge(3878178),
-                );
-                (u.position.y = 94), d.add(u);
-                const m = new t.Mesh(
-                  new t.ConeGeometry(10, 30, 9),
-                  new t.MeshBasicMaterial({
-                    color: 16742946,
-                    transparent: !0,
-                    opacity: 0,
-                    depthWrite: !1,
-                  }),
-                );
-                (m.position.y = 115), d.add(m);
-                const f = new t.Object3D();
-                (f.position.y = 110),
-                  (f.castShadow = !1),
-                  d.add(f),
-                  (d.userData = {
-                    flame: m,
-                    glow: f,
-                    phase: Math.random() * Math.PI * 2,
-                    campTorch: !0,
-                  }),
-                  e.add(d),
-                  mt.cityTorches.push(d);
-                const w = new t.Mesh(
-                  new t.ConeGeometry(8, 22, 7),
-                  ge(13859388),
-                );
+                lamp(d,true);
+                e.add(d);
+                mt.cityTorches.push(d);
+                const w=oilJar();
                 w.position.set(160, 11, -35), e.add(w);
                 e.userData.groundAnchors = [[d,0],[w,11]];
                 if (a) e.userData.groundAnchors.push([a,0]);
@@ -2164,7 +2134,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.12.0",
+  Wt = "3.13.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3998,23 +3968,8 @@ function fe(e, o, n, s, a, i = 0) {
     return null;
   const c = te(worldX, worldZ) + i;
   r.position.set(s, c, a);
-  const l = new t.Mesh(new t.CylinderGeometry(4.2, 5.6, 92, 9), ge(5978659));
-  (l.position.y = 46), (l.castShadow = !0), r.add(l);
-  const h = new t.Mesh(new t.CylinderGeometry(12, 7, 10, 10), ge(4010022));
-  (h.position.y = 94), r.add(h);
-  const d = new t.MeshBasicMaterial({
-      color: 16743204,
-      transparent: !0,
-      opacity: 0,
-      depthWrite: !1,
-    }),
-    p = new t.Mesh(new t.ConeGeometry(9, 27, 9), d);
-  (p.position.y = 112), r.add(p);
-  const u = new t.Object3D();
+  lamp(r);
   return (
-    (u.position.y = 108),
-    r.add(u),
-    (r.userData = { flame: p, glow: u, phase: Math.random() * Math.PI * 2 }),
     e.add(r),
     mt.cityTorches.push(r),
     r
@@ -9966,27 +9921,7 @@ for(const type of ["pointerup","click"])
         });
       const o = (function () {
         ae();
-        const e = new t.Group(),
-          o =
-            (ze(e, 4, 5, 115, [0, 55, 0], 6242344, 7),
-            new t.Mesh(
-              new t.CircleGeometry(58, 24),
-              new t.MeshToonMaterial({ color: 14270606, side: t.DoubleSide }),
-            ));
-        o.position.set(0, 108, 0),
-          e.add(o),
-          [
-            [43, 8273711],
-            [29, 14798749],
-            [15, 9252393],
-          ].forEach(([o, n], s) => {
-            const a = new t.Mesh(
-              new t.RingGeometry(s ? 0 : o - 8, o, 24),
-              new t.MeshBasicMaterial({ color: n, side: t.DoubleSide }),
-            );
-            a.position.set(0, 108, 0.7 + 0.15 * s),
-              e.add(a);
-          });
+        const e=strawButt();
         const n = Math.atan2(
             mt.player.position.x - Z.x,
             mt.player.position.z - Z.z,
@@ -11023,7 +10958,7 @@ function _e(o, n) {
           t.userData.campTorch ||
           t.userData.distanceSq <= lightingPerformance.torchVisualDistance ** 2;
           (t.userData.flame.material.opacity = o * (0.78 + 0.18 * e)),
-          (t.userData.flame.scale.y = 0.88 + 0.18 * e),
+          t.userData.setDetail?.(t.userData.distanceSq < (IS_MOBILE_DEVICE?380:620)**2),
           (t.visible = o > 0.025 && showVisual);
         }
       }
@@ -11039,9 +10974,6 @@ function _e(o, n) {
         t.userData.glow.getWorldPosition(mt.handLight.position);
         mt.handLight.intensity=490*o*e;
         (t.userData.glow.intensity = 490 * o * e),
-          (t.userData.flame.visible = !mt.updateAtmosphere),
-          (t.userData.flame.material.opacity = o * (0.84 + 0.12 * e)),
-          (t.userData.flame.scale.y = 0.92 + 0.18 * e),
           (t.visible = o > 0.02 && t.parent.visible && !G);
       }
       if (mt.templeNightLight) {
@@ -12595,6 +12527,8 @@ function Qe(stamp) {
   _e(Math.min(.05,rawDelta),now/1e3);
   cullResidents();
   c.render(...playView());
+  if(n && !mt.tunnel && !G && mt.player?.visible)
+    polishEdges(c,r,mt.player,performanceState);
   displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
@@ -12635,32 +12569,7 @@ function $e() {
             ? "ko-KR"
             : "en-US",
       ) + " 셰켈"),
-    (function () {
-      const e = mt.player;
-      if (!e) return;
-      let o = e.userData.wealthRobe;
-      if (!o) {
-        o = new t.Group();
-        const n = ge(5973087),
-          s = (ge(4069183), ge(13081147)),
-          a = new t.Mesh(new t.CylinderGeometry(30, 35, 104, 18, 6), n);
-        (a.scale.z = 0.72), (a.position.y = -10), (a.castShadow = !0), o.add(a);
-        const i = new t.Mesh(new t.TorusGeometry(17, 3.2, 7, 24), s);
-        (i.rotation.x = Math.PI / 2), (i.position.y = 38), o.add(i);
-        const r = new t.Mesh(new t.TorusGeometry(34, 2.6, 7, 24), s);
-        (r.rotation.x = Math.PI / 2),
-          (r.scale.z = 0.72),
-          (r.position.y = -62),
-          o.add(r);
-        const c = new t.Mesh(new t.BoxGeometry(5, 96, 2.4), s);
-        c.position.set(0, -12, 25),
-          o.add(c),
-          (o.visible = !1),
-          e.add(o),
-          (e.userData.wealthRobe = o);
-      }
-      o.visible = ut.money >= 5e5;
-    })(),
+    mt.player?.userData.setFinery?.(ut.money>=500000),
     Re();
 }
 let to;
