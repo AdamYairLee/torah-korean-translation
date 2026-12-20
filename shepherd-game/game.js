@@ -6,7 +6,7 @@ import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.11.0";
 import * as passage from "./tsinor.js?v=3.12.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.13.1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.14.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
@@ -18,7 +18,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.2";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.14.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2145,7 +2145,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.13.3",
+  Wt = "3.14.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
