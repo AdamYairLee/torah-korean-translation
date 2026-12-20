@@ -1,5 +1,6 @@
+import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.9.0";
+import * as geo from "./geography.js?v=3.17.0";
 import {parchment,roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
@@ -27,7 +28,9 @@ function atlas(quarter,stairs,route){
     c.strokeStyle=color;c.lineWidth=width;c.stroke();
   }
   c.strokeStyle="#705332a8";c.lineWidth=17;
-  c.strokeRect(-geo.HALF,-geo.HALF,geo.HALF*2,geo.HALF*2);
+  // Leave the eastern approach open on the same scale as the river atlas.
+  c.beginPath();c.moveTo(geo.HALF,-geo.HALF);c.lineTo(-geo.HALF,-geo.HALF);
+  c.lineTo(-geo.HALF,geo.HALF);c.lineTo(geo.HALF,geo.HALF);c.stroke();
   geo.drawMap(c,p=>p,1/ratio);
   for(const [a,b] of geo.cropRuns){
     for(const side of [68,114,160]){
@@ -68,10 +71,15 @@ function project(p,hero,yaw){
 export function fieldMap(quarter,stairs,route){
   const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
   const side=scale*2*geo.HALF;
+  let east;
   return (c,mt,yaw,goal)=>{
     const hero=mt.player.position;
     c.save();c.drawImage(sheet,0,0,180,232);c.translate(90,116);
     c.save();c.rotate(yaw+Math.PI);
+    if(hero.x>1350){
+      east??=rift.chart();
+      c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
+    }
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
     c.restore();
     // A north-independent garment, contained inside the house footprint.

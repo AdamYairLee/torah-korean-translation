@@ -1,3 +1,5 @@
+import * as rift from "./rift.js?v=3.17.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.17.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -5,23 +7,23 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash} from "./field.js?v=3.16.0";
+import {fieldMap,splash} from "./field.js?v=3.17.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.16.1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.17.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.13.2";
-import * as geo from "./geography.js?v=3.9.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.13.3";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.17.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.17.0";
+import * as geo from "./geography.js?v=3.17.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.17.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.16.1";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.17.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1198,14 +1200,18 @@ async function revealPlayableGame(loadingScreen, loadingBar, loadingPercent, loa
 function updateJerusalemBuildingLOD() {
   const detailed = southernJerusalemUpgrade.detailedGroup;
   const procedural = southernJerusalemUpgrade.proceduralGroup;
-  // Stable rollback: the lightweight instanced city and procedural palace are
-  // the only active building layers at every distance. This prevents an empty
-  // near-LOD group from hiding the city when the player approaches Jerusalem.
+  // The new eastern basin puts the city well behind several ridges.
+  // Keep its collision and simulation active but skip the costly model draws.
+  const nearCity=(mt.player?.position.x??0)<7950;
+  if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
+  if(!IS_MOBILE_DEVICE)for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon,mt.siloam]){
+    if(obj)obj.visible=nearCity;
+  }
   southernJerusalemUpgrade.detailedVisible = false;
   if (detailed) detailed.visible = false;
-  if (procedural) procedural.visible = true;
+  if (procedural) procedural.visible = nearCity;
   if (mt.davidPalaceDetailed) mt.davidPalaceDetailed.visible = false;
-  if (mt.davidPalaceProcedural) mt.davidPalaceProcedural.visible = true;
+  if (mt.davidPalaceProcedural) mt.davidPalaceProcedural.visible = nearCity;
 }
 
 function At(e) {
@@ -1276,7 +1282,7 @@ async function runGameStartup(e) {
             58,
             innerWidth / innerHeight,
             0.75,
-            20000,
+            36500,
           )),
           (c = new t.WebGLRenderer({
             antialias: !1,
@@ -1333,7 +1339,7 @@ async function runGameStartup(e) {
             p = o;
             const n = new t.Mesh(e, o);
             // Never overwrite distant ridges with a late sky draw on a 16-bit depth buffer.
-            n.renderOrder = -100;
+            n.renderOrder = -100;n.frustumCulled=false;
             i.add(n);
             // A single GPU draw call supplies the whole star field.  Per-star
             // reveal thresholds let dusk uncover stars gradually without
@@ -2100,6 +2106,7 @@ async function runGameStartup(e) {
   if (southernJerusalemUpgrade.proceduralGroup)
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
+  mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
   mt.landTiles=geo.tileGround(mt.terrain);
   mt.guide=createGuide(isSheepBlockedAt);
   mt.guide.build();
@@ -2152,7 +2159,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.16.1",
+  Wt = "3.17.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2302,7 +2309,7 @@ function courtWarning(){
   setTimeout(()=>panel.classList.add("hidden"),1900);
 }
 function jt(t, e = 18) {
-  if (Math.abs(t.x) > 3720 || Math.abs(t.z) > 3720) return !0;
+  if (rift.outside(t.x,t.z)) return !0;
   indexedCollisionRevision !== collisionRevision && rebuildCollisionIndex();
   collisionQueryStamp++;
   const testCollider = (collider) => {
@@ -2949,7 +2956,7 @@ function Yt(t, e, o = 0) {
 // The navigation grid tests the same ground-height collision volume as
 // David. Keep away from the map edge, cave ceilings and steep cliff lips.
 function predatorBlocked(p,pad){
-  return Math.abs(p.x)>3720-pad || Math.abs(p.z)>3720-pad ||
+  return rift.outside(p.x,p.z,pad)||rift.saline(p.x,p.z)||rift.depth(p.x,p.z)>4 ||
     Yt(p.x,p.z,-70) || geo.passage(p.x,p.z)!=null ||
     jt({x:p.x,z:p.z,y:p.y-5+pt},pad) || he(p.x,p.z,18)>.82;
 }
@@ -3016,7 +3023,7 @@ function pursueWildAnimal(animal,target,delta,now){
 }
 function isSheepBlockedAt(point, clearance = 24) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return !0;
-  if (jt(point, clearance)) return !0;
+  if (rift.depth(point.x,point.z)>7||jt(point, clearance)) return !0;
   // Sheep never enter Jerusalem. This also prevents a sheep from being
   // squeezed into a wall segment while trying to follow a player through a gate.
   if (Yt(point.x, point.z, 72 + clearance)) return !0;
@@ -3075,8 +3082,7 @@ function _t(e, o, forSheep = false) {
   for (const [e, o] of n)
     if (
       !(
-        Math.abs(e) > 3720 ||
-        Math.abs(o) > 3720 ||
+        rift.outside(e,o) ||
         he(e, o) > 0.68 ||
         (forSheep && isSheepBlockedAt({x:e,z:o},30)) ||
         (!forSheep && forbiddenApproach({x:e,z:o})) ||
@@ -3096,7 +3102,7 @@ function Jt(t, e, savedFloor) {
   player.userData.departure = player.userData.clearFooting = null;
   player.userData.grounded = true;
   player.userData.verticalVelocity = 0;
-  if (Number.isFinite(savedFloor) && Math.abs(t) <= 3720 && Math.abs(e) <= 3720) {
+  if (Number.isFinite(savedFloor) && !rift.outside(t,e)) {
     // Recover an old save on a lower wall ledge under the rebuilt turn.
     // Verify the old support before moving anyone, including near gate arches.
     for(const {course} of mt.gateFlights||[]){
@@ -5371,7 +5377,7 @@ function footSurface(p){
   const {x,z}=p;
   const spring=Math.hypot(x-geo.spring.x,z-geo.spring.z);
   const dx=Math.abs(x-geo.pool.x),dz=Math.abs(z-geo.pool.z);
-  if(geo.waterAt(x,z)||spring<=58 || (dx<152 && dz<112))return "water";
+  if(rift.depth(x,z)>0||geo.waterAt(x,z)||spring<=58 || (dx<152 && dz<112))return "water";
   if(spring<145 || (dx<175 && dz<135))return "stone";
   if(geo.cropAt(x,z) || pasture(x,z,null,true).grass)return "grass";
   return he(x,z,34)>.46?"rock":"sand";
@@ -7770,6 +7776,7 @@ function Te() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
+  endFloat();mt.saltWarning=false;
   mount=rest=null;
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
@@ -8917,6 +8924,18 @@ function leaveBench(){
   d.lastSafePosition?.copy(h.position);d.bodyRoot.position.y=d.bodyBaseY;
   d.musicTime=0;stopIdle();mt.seat=null;
 }
+function canFloat(){
+  const h=mt.player,p=h?.position;
+  return !!p&&!G&&!mount&&!mt.buck&&!mt.tunnel&&!mt.insideLoom&&!mt.seat&&
+    p.z>580&&h.userData.grounded&&!h.userData.climb&&rift.depth(p.x,p.z)>=21;
+}
+function endFloat(){
+  if(!mt.float)return;
+  const h=mt.player,d=h.userData;
+  d.restoreFallPose?.();
+  d.bodyRoot.position.y=d.bodyBaseY;d.bodyRoot.rotation.set(0,0,0);
+  mt.float=null;d.wasFollowing=false;
+}
 function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
@@ -8924,6 +8943,12 @@ function interact(){
   if(mt.tunnel){useTunnel();return;}
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   if(mount){dismount();return;}
+  if(mt.float){mt.float.leave=true;return;}
+  if(canFloat()){
+    stopIdle();
+    mt.float={progress:0,time:0,yaw:mt.player.rotation.y,heading:B};
+    return;
+  }
   if(mt.seat){leaveBench();return;}
   if(mt.player.userData?.grounded){
     const seat=nearestBench();
@@ -8950,7 +8975,7 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
+  const label=active&&!market && (mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9429,7 +9454,7 @@ function finishSpecialSlingAttack() {
 }
 function clubEligible(){
   const d=mt.player?.userData;
-  return !!d?.grounded&&!mount&&!mt.seat&&!d.climb&&!at.active&&!mt.tunnel&&
+  return !!d?.grounded&&!mount&&!mt.seat&&!mt.float&&!d.climb&&!at.active&&!mt.tunnel&&
     (!playerInCity(0)||mt.enemies.some(b=>b.userData.type==="bandit"&&b.userData.hp>0));
 }
 function clubImpact(player,forward){
@@ -9669,6 +9694,7 @@ for(const type of ["pointerup","click"])
       if(!t.repeat) closeKeyGuide();
       return;
     }
+    if(mt.float&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
     if(mt.insideLoom&&S&&!b){
       t.preventDefault();
       if(mt.fitting?.active){
@@ -9830,7 +9856,7 @@ for(const type of ["pointerup","click"])
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
-    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||o.target?.closest?.("button, #marketPanel"))return;
+    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||o.target?.closest?.("button, #marketPanel"))return;
     if(mt.tunnel){
       if(o.button===0&&!IS_MOBILE_DEVICE)tunnelStrike();
       return;
@@ -10310,7 +10336,7 @@ function setupMobileControls() {
   weaponButton?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || mt.float || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.tunnel){tunnelStrike();return;}
     // The legacy save id "staff" now selects the rod worn on the left.
     L = "staff";
@@ -10396,7 +10422,7 @@ function setupMobileControls() {
   attackButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || mt.float || specialSlingAttack.active || attackPointerId !== null) return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
     mobileInput.waitingForSight=true;
@@ -10945,15 +10971,15 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
-  const disabled=!!(G||mount||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
-  const safe=!!d.gearPose&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
+  const disabled=!!(G||mount||mt.float||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const safe=!!d.gearPose&&!rift.depth(hero.position.x,hero.position.z)&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=safe?idleFor+dt:0;
   d.musicTime=idleFor>12?idleFor-12:0;
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,
+    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,afloat:mt.float?.progress||0,
     batTime:specialSlingAttack.active&&specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null,
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
 }
@@ -11137,7 +11163,7 @@ function _e(o, n) {
             0.12 * Math.sin(15 * n + t.userData.phase) +
             0.06 * Math.sin(31 * n),
           shelter=caveDepth(mt.player.position),
-          o = Math.max(0.78*evening,z,shelter)*(1+1.18*shelter);
+          o = mt.float?0:Math.max(0.78*evening,z,shelter)*(1+1.18*shelter);
         mt.handLight.distance=510-170*shelter;
         t.userData.glow.getWorldPosition(mt.handLight.position);
         mt.handLight.intensity=490*o*e;
@@ -11353,8 +11379,17 @@ function _e(o, n) {
         : 1;
       if(mt.seat&&(N||Math.hypot(forwardInput,strafeInput)>.09||
          mt.enemies.some(enemy=>enemy.userData.hp>0&&enemy.position.distanceToSquared(o.position)<170**2)))leaveBench();
+      if(mt.float){
+        const w=mt.float;w.time+=e;
+        if(N||Math.hypot(forwardInput,strafeInput)>.09||G)w.leave=true;
+        const before=w.progress;
+        w.progress=t.MathUtils.clamp(before+(w.leave?-1.7:1.17)*e,0,1);
+        if(before<.57&&w.progress>=.57)mt.east.splash(o.position.x,o.position.z,true);
+        if(w.leave&&!w.progress)endFloat();
+        N=false;
+      }
       const hasMovementInput =
-        !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
+        !mt.float && !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
         c
           .addScaledVector(a, forwardInput)
           .addScaledVector(i, strafeInput)
@@ -11371,7 +11406,7 @@ function _e(o, n) {
         if (IS_MOBILE_DEVICE) mobileInput.desiredWorldHeading = r;
         const moveSpeed =
             (mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
-            (G ? 0.55 : 1) *
+            (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
           moveStep = c.clone().multiplyScalar(moveSpeed * e);
         movePlayerWithSweptCollision(o, moveStep);
@@ -11472,11 +11507,12 @@ function _e(o, n) {
           templeRecoveryArmed = !0;
         }
       }
-      o.position.x = t.MathUtils.clamp(o.position.x, -3720, 3720);
-      o.position.z = t.MathUtils.clamp(o.position.z, -3720, 3720);
+      rift.confine(o.position);
       const inAir=!o.userData.grounded;
       if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
+      mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
+      damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
@@ -11492,6 +11528,13 @@ function _e(o, n) {
         o.rotation.y=mt.seat.yaw;
       }
       tumbleFrame(o,e);
+      if(mt.float){
+        const w=mt.float,u=t.MathUtils.smoothstep(w.progress,0,1);
+        o.rotation.y=w.yaw;
+        h.rotation.set(-1.35*u,.016*Math.sin(w.time*1.3)*u,.048*Math.sin(w.time*1.82)*u);
+        const rise=rift.level-o.position.y-1.95+.93*Math.sin(2.35*w.time);
+        h.position.y=t.MathUtils.lerp(o.userData.bodyBaseY,rise/o.scale.y,u);
+      }
       poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
@@ -11636,6 +11679,15 @@ function _e(o, n) {
           r.position.copy(eye);b.copy(focus);
         }
       }
+      if(mt.float){
+        const w=mt.float,angle=w.yaw+1.03+B-w.heading;
+        const focus=new t.Vector3(o.position.x,rift.level+1,o.position.z);
+        const eye=focus.clone().add(new t.Vector3(77*Math.sin(angle),46,77*Math.cos(angle)));
+        eye.y=Math.max(eye.y,te(eye.x,eye.z)+18);
+        const f=t.MathUtils.smoothstep(w.progress,0,.92);
+        const aim=b.sub(r.position).normalize().multiplyScalar(90);
+        r.position.lerp(eye,f);b.copy(r.position).add(aim).lerp(focus,f);
+      }
       if (
         (r.lookAt(b),
         (() => {
@@ -11649,7 +11701,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (!!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (!!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -11873,6 +11925,10 @@ function _e(o, n) {
               n.position.z - spread + spread * data.terrain.cohesion * Math.cos(t),
             );
           }
+          if(n.position.x>14600&&rift.depth(i.x,i.z)>2){
+            const bank=rift.banks(i.z);
+            i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
+          }
           if(data.fear<=.18 || K.KeyZ || mobileFlockRush) {
             i=mt.guide.steer(s,i,n.position,now,K.KeyZ || data.recallUntil>now);
           }
@@ -11883,7 +11939,7 @@ function _e(o, n) {
             d = (s.userData.recallUntil || 0) > performance.now();
           const flockRunning = !!K.KeyZ || mobileFlockRush;
           if (h > 18) {
-            const o = data.terrain.pace*slopePace(s.position,c,l,h)*(
+            const o = (n.position.x>3800&&playerDistance>350&&!flockRunning?3.9:1)*data.terrain.pace*slopePace(s.position,c,l,h)*(
               flockRunning
                 ? 310
                 : (s.userData.fear || 0) > 0.18
@@ -12032,13 +12088,14 @@ function _e(o, n) {
     (function (t) {
       j > 0 && (j -= t);
       const inside=playerInCity(-80);
+      const coast=rift.saline(mt.player.position.x,mt.player.position.z);
       for (const t of mt.enemies)
-        inside &&
+        (inside||coast||rift.saline(t.position.x,t.position.z)) &&
           "bandit" !== t.userData.type &&
           ((t.userData.hp = 0), Ge(t), i.remove(t));
       finishBandits(t);
       const onWall=inside&&aboveCityWall(mt.player.position);
-      const safe=inside && !onWall && protectedQuarter(mt.player.position.x,mt.player.position.z);
+      const safe=coast||inside && !onWall && protectedQuarter(mt.player.position.x,mt.player.position.z);
       if(safe && H){H=false;je("");}
       // Keep wilderness encounters unchanged. City time accrues 20% slower.
       if(!mt.enemies.length && !Number.isFinite(O))O=Oe(true);
@@ -12444,7 +12501,7 @@ function _e(o, n) {
             (e) => Math.hypot(t.position.x - e.x, t.position.z - e.z) < e.r,
           ),
         );
-      if (s || i || mt.sheep.some(s=>Math.hypot(s.position.x-Z.x,s.position.z-Z.z)<295))
+      if (!rift.saline(n.x,n.z) && (s || i || mt.sheep.some(s=>Math.hypot(s.position.x-Z.x,s.position.z-Z.z)<295)))
         return (
           (ut.thirst = 100),
           (ut.lowThirstWarned = !1),
@@ -12462,8 +12519,11 @@ function _e(o, n) {
             ))
           )
         );
+      const atSalt=rift.saline(mt.player.position.x,mt.player.position.z);
+      if(atSalt&&!mt.saltWarning&&mt.sheep.length)eo("사해 근처에서는 양들이 더 빨리 목말라합니다. 물을 먹여 주세요.");
+      mt.saltWarning=atSalt;
       i || (ut.gihonNoticeShown = !1),
-        (ut.thirst = t.MathUtils.clamp(ut.thirst - o * (100 / 720) * (mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
+        (ut.thirst = t.MathUtils.clamp(ut.thirst - o * (100 / 720) * (atSalt?4.5:mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
       const r = e("#thirstHud"),
         c = e("#thirstBar"),
         l = e("#thirstValue");
@@ -13058,6 +13118,7 @@ function no() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
+  endFloat();mt.saltWarning=false;
   mount=rest=null;
   try {
     const state = saved.state || {};

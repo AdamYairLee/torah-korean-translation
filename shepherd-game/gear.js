@@ -89,7 +89,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     q.premultiply(new T.Quaternion().setFromUnitVectors(current,target));
   }
   // Two link IK. Use a lateral elbow pole so neither arm folds through the chest.
-  function reach(side,target,forward,contact=palms[side]){
+  function reach(side,target,forward,contact=palms[side],relax=false){
     const a=rig[side+"_Upperarm"],b=rig[side+"_Forearm"],c=rig[side+"_Hand"],p=contact;
     if(!a||!b||!c||!p)return target;
     const base=local(a),u=local(b).distanceTo(base),v=local(c).distanceTo(local(b));
@@ -97,7 +97,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     const axis=target.clone().sub(hand).sub(base);
     const d=T.MathUtils.clamp(axis.length(),Math.abs(u-v)+.01,u+v-.01);
     axis.normalize();
-    const pole=V(side==="L"?1:-1,-1,-.68);
+    const pole=V(side==="L"?1:-1,relax?.5:-1,relax?.44:-.68);
     pole.addScaledVector(axis,-axis.dot(pole)).normalize();
     const along=(u*u-v*v+d*d)/(2*d);
     const elbow=pole.multiplyScalar(Math.sqrt(Math.max(0,u*u-along*along))).addScaledVector(axis,along);
@@ -140,7 +140,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   const target=V(),pluckDirection=V(),brace=V(),holdDirection=V();
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,afloat=0}){
     const music=idle>12&&!disabled;
     g.visible=music;
     if(!music){
@@ -148,6 +148,19 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       if(idle>8&&!disabled&&out)musicPlayer.warm(ctx);
     }
     action.visible=finishTime!==null;
+    if(afloat>0){
+      staff.visible=club.visible=action.visible=false;
+      const u=smooth(afloat);
+      for(const side of ["L","R"]){
+        const sign=side==="L"?1:-1;
+        const head=rig.Head?local(rig.Head):V(0,55,3);
+        const rest=V(sign*26,13,7);
+        const goal=rest.lerp(head.add(V(sign*10,10,-12)),u);
+        reach(side,goal,V(-sign*.67,.68,-.35),palms[side],true);
+        leg(side,V(sign*.13,-1,(side==="L"?.53:.42)*u),V(sign*.055,-1,.05*u));
+      }
+      return;
+    }
     if(batTime!==null){bat(batTime);return;}
     if(seated){
       for(const side of ["L","R"]){
