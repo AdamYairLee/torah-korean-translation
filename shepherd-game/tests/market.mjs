@@ -19,7 +19,7 @@ for(const lang of ["he","en","ko"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
-  for(const key of ["샬롬, 다비드!","존중 할인 10%","남문 상점 · 존중 할인 10%","양 구매 · 90셰켈 · 존중 할인 10%","양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.","양 한 마리를 90셰켈에 샀습니다. 현재 24마리","13.5 셰켈"]){
+  for(const key of ["회전식 돌팔매로 교체했습니다.","무료 교체","구매한 두 방식 간 무료 교체","↑ ↓ 선택 · Enter 무료 교체 · Esc 닫기","샬롬, 다비드!","존중 할인 10%","남문 상점 · 존중 할인 10%","양 구매 · 90셰켈 · 존중 할인 10%","양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.","양 한 마리를 90셰켈에 샀습니다. 현재 24마리","13.5 셰켈"]){
     const localized=tr(key);
     if(lang!=="ko")assert(!/[가-힣]/.test(localized),localized);
     if(key.includes("24"))assert(localized.includes("90")&&localized.includes("24"));
@@ -41,7 +41,7 @@ for(const lang of ["he","en","ko"]) {
     const pt=33,mt={player:{position:pos(90)},market:pos(0),marketForward:pos(1),sheep:[]};
     const fullCharge=5;
     const ut={money:30,hp:80,thirst:37,slingCharge:2,clubCharge:4}, IS_MOBILE_DEVICE=false;
-    const resetMobileMovement=()=>{},eo=()=>{},$e=()=>{};
+    let writes=0;const oo=()=>writes++,resetMobileMovement=()=>{},eo=()=>{},$e=()=>{};
     const setTimeout=()=>0;
     ${part("function showWeaponCharge()", "function $e()")}
     ${part("const wares =", "function triggerCombatFeedback")}
@@ -67,7 +67,8 @@ for(const lang of ["he","en","ko"]) {
     press("Enter");assert.equal(ut.money,0);
     assert(!forkOwned);
     ut.money=65;press("Enter");assert(forkOwned&&ut.money===35&&L==="sling");
-    press("Enter");assert.equal(ut.money,35);
+    press("Enter");assert.equal(ut.money,35);assert(!forkOwned&&forkPurchased);
+    press("Enter");assert.equal(ut.money,35);assert(forkOwned&&forkPurchased);assert.equal(writes,3);
     assert.deepEqual(belt,["sling","staff","water","care","food"]);
     assert.deepEqual(bag,{food:1,water:1,care:1});
     assert.deepEqual(readBag(JSON.parse(JSON.stringify(bag))),bag);
@@ -88,7 +89,7 @@ for(const lang of ["he","en","ko"]) {
     ut.hp=20;e("#pack-food").onclick();assert.equal(ut.hp,50);assert.equal(bag.food,1);
     for(const score of [80,81,90,91,100,90]){
       const discount=score>90;
-      ut.respect=score;ut.money=100;forkOwned=false;bag=readBag();
+      ut.respect=score;ut.money=100;forkPurchased=forkOwned=false;bag=readBag();
       showMarket(0);
       assert.equal(e("#marketDiscount").hidden,!discount);
       for(const item of stock){
@@ -143,7 +144,7 @@ console.log("Whole watch, sheep loss and late arrival rewards passed");
 const mouse=part('document.addEventListener("mousemove",','  a.addEventListener("click",');
 const orbit=part("      const d = F[A],\n        mobileFocusedAim", "        (() => {\n          const remaining = combatFeedback.shakeUntil");
 new Function("t","assert",`
-  let B=0,I=0,E=.006,callback,musicView=null;
+  let B=0,I=0,E=.006,callback,musicView=null,mt={};
   const c={domElement:{}},b=false,specialSlingAttack={},document={
     pointerLockElement:c.domElement,addEventListener:(type,fn)=>{callback=fn;}
   };

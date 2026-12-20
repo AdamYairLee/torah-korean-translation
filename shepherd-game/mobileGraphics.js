@@ -58,8 +58,8 @@ export function mobileDavid(mesh){
       mat=source.clone();
       mat.roughnessMap=null;mat.metalnessMap=null;mat.metalness=0;
       mat.precision="highp";
-      if(source.name==="Indigo mantle · woven gold"){
-        mat.customProgramCacheKey=()=>"mobile-linen-314";
+      if(source.name==="Indigo mantle · woven gold"||source.name==="David · loom"){
+        mat.customProgramCacheKey=()=>"mobile-linen-315-"+source.name;
         mat.onBeforeCompile=s=>{
           source.onBeforeCompile(s);
           s.vertexShader="attribute vec3 restPoint;\n"+s.vertexShader.replace("cloth=(position+","cloth=(restPoint+");

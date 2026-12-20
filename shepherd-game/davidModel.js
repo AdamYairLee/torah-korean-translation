@@ -1,5 +1,5 @@
-import {mobileDavid} from "./mobileGraphics.js?v=3.13.2";
-import {festiveLinen} from "./artisan.js?v=3.13.0";
+import {mobileDavid} from "./mobileGraphics.js?v=3.15.0";
+import {fabric,millinery,wares,special} from "./attire.js?v=3.15.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.
 // Use the baked folds without sharpening every pore or turning skin metallic.
@@ -59,17 +59,22 @@ export function createDavidModel({
   const outer = material(0xeee7d7);
   const outerShade = material(0xded4bf);
   // Keep belt, fringes and sandals on the exact same rig, including when seated.
-  let festive=false;
+  let festive=false,wear=[0,0,0],headwear,preview=null;
   const wardrobe=[];
   function dress(){
-    outer.color.setHex(festive?0x424580:0xeee7d7);
-    outerShade.color.setHex(festive?0xc99746:0xded4bf);
-    for(const piece of wardrobe)
-      piece.mesh.material=festive?(piece.dyed??=festiveLinen(piece.mesh)):piece.plain;
+    const look=preview||[wear[0],festive?special:wear[1],wear[2]];
+    headwear?.(look[0]);
+    outer.color.setHex(wares[1][look[1]].tint);
+    outerShade.color.setHex(look[1]===special?0xc99746:0xded4bf);
+    tunic.color.setHex(wares[2][look[2]].tint);
+    for(const piece of wardrobe)piece.mesh.material=fabric(piece,look);
   }
   player.userData.setFinery=enabled=>{
     if(enabled===festive)return;
     festive=enabled;dress();
+  };
+  player.userData.changeClothes=(items,trial=null)=>{
+    wear=items;preview=trial;dress();
   };
   const belt = material(0x65401f);
   const hair = material(0x7e2d16);
@@ -778,6 +783,8 @@ export function createDavidModel({
       bodyRoot.add(importedRoot);
       rig={};
       importedModel.traverse(node=>{if(node.isBone)rig[node.name]=node;});
+      if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
+      dress();
       player.userData.importedAvatar = importedRoot;
       player.userData.importedAvatarBaseY = importedRoot.position.y;
 
