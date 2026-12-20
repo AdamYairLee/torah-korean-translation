@@ -1,5 +1,5 @@
 import * as watering from "./wells.js?v=3.18.0";
-import {bindAtlas} from "./atlas.js?v=3.18.0";
+import {bindAtlas} from "./atlas.js?v=3.18.1";
 import * as rift from "./rift.js?v=3.17.0";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.18.0";
 import {closet} from "./attire.js?v=3.16.0";
@@ -9,7 +9,7 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash} from "./field.js?v=3.18.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.18.1";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
@@ -528,7 +528,7 @@ function Dt(t) {
 }
 mt.wellSeed=Math.floor(Math.random()*4294967296);
 mt.wells=watering.sites(mt.wellSeed);
-const worldAtlas=bindAtlas(mt,()=>performanceState.nextMinimapAt=0);
+const worldAtlas=bindAtlas(mt,()=>performanceState.nextMinimapAt=0,previewCity);
 const CAMP_SUCCESS_AD_CHANCE = 0.33;
 async function requestMobileInterstitial(placement) {
   if (!n) return false;
