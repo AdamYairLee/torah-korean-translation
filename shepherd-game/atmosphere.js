@@ -826,6 +826,21 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       uvFire.x+=.098*uvFire.y*sin(uvFire.y*8.-burn+firePhase);
       diffuseColor*=texture2D(map,uvFire);`);
   };
+  if(mobile){
+    // A billboard crossing the eye can cover the entire phone. Limit its
+    // projected size every frame, including between torch pool updates.
+    for(const mesh of [flames,halos]){
+      const mat=mesh.material,prepare=mat.onBeforeCompile;
+      mat.customProgramCacheKey=()=>"mobile-near-"+mesh.name;
+      mat.onBeforeCompile=(shader,renderer)=>{
+        prepare.call(mat,shader,renderer);
+        shader.vertexShader=shader.vertexShader.replace("#include <project_vertex>",`
+          float eyeDepth=-(modelViewMatrix*instanceMatrix[3]).z;
+          transformed.xy*=smoothstep(38.,93.,eyeDepth);
+          #include <project_vertex>`);
+      };
+    }
+  }
   const plume=altarPlume(scene,world.altarFire,mobile);
   if(!mobile) softenSun(scene);
   const batches=[shadows,halos,flames];
@@ -881,6 +896,20 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     }
   }
   const nearTorches=[],byDistance=(a,b)=>a.userData.distanceSq-b.userData.distanceSq;
+  function clearLens(camera){
+    // The street torch is a fixed prop. Hide only its solid holder when
+    // the chase camera passes through it. Keep local lighting unchanged.
+    if(mobile)for(const torch of nearTorches){
+      const data=torch.userData;
+      if(data.sconce || !torch.visible)continue;
+      const holder=torch.children[0];
+      if(!holder?.isMesh)continue;
+      data.flame.getWorldPosition(center);
+      const q=camera.position,dx=q.x-center.x,dz=q.z-center.z;
+      holder.visible=q.y>center.y+38 || q.y<center.y-135 ||
+        dx*dx+dz*dz>(holder.visible?42:50)**2;
+    }
+  }
   let next=0,lastTier=-1,lit=false;
   return function update(sec,camera,night,tier) {
     burn.value=(sec*9.2)%(Math.PI*2);
@@ -891,6 +920,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     const hand=world.staffNightLight;
     const active=!!(hand?.visible && hand.userData.glow.intensity>0);
     if(sec<next && active===lit && tier===lastTier) {
+      clearLens(camera);
       // Keep the small hand layer locked to the moving staff between
       // lower-frequency updates of city torches and ground effects.
       if(active) {
@@ -949,6 +979,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     for(const torch of world.cityTorches) {
       if(torch.visible && (torch.userData.distanceSq??0)<=range*range) visibleTorches.push(torch);
     }
+    clearLens(camera);
     if(visibleTorches.length>1)visibleTorches.sort(byDistance);
     for(const torch of visibleTorches) {
       if(flames.count===flames.instanceMatrix.count)break;
