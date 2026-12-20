@@ -1,3 +1,4 @@
+import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.13.2";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
@@ -9,15 +10,15 @@ import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.13.1";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.13.1";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.13.2";
 import * as geo from "./geography.js?v=3.9.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.13.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.13.2";
 import * as t from "./three.module.js";
-import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
+import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.1";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.2";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -74,6 +75,10 @@ const e = (t) => document.querySelector(t),
   })();
 document.body.classList.toggle("mobile-device", n);
 const IS_MOBILE_DEVICE = n;
+function cloneSkinnedModel(source){
+  const model=cloneRig(source);
+  return IS_MOBILE_DEVICE ? mobileActors(model) : model;
+}
 const MOBILE_MODEL_ASSETS = new Set([
   "animals/sheep_rigged_game.glb",
   "animals/lion_rigged_game.glb",
@@ -295,7 +300,9 @@ function targetPixelRatio(slow = false, onOliveMount = false, insideCity = false
   if (onOliveMount || insideCity) pixelBudget *= 0.93;
   if (slow) pixelBudget *= 0.9;
   const budgetRatio = Math.sqrt(pixelBudget / cssPixels);
-  return Math.min(dpr, 1.08, Math.max(0.42, budgetRatio));
+  // Fit the existing pixel budget on high-DPR phones as well as tablets.
+  const cap = performanceState.mobileThermalTier >= 2 ? 1.06 : performanceState.mobileThermalTier ? 1.12 : 1.2;
+  return Math.min(dpr,cap,Math.max(.42,budgetRatio));
 }
 let D = "",
   S = !1,
@@ -1318,7 +1325,8 @@ async function runGameStartup(e) {
               });
             p = o;
             const n = new t.Mesh(e, o);
-            n.renderOrder = IS_MOBILE_DEVICE ? 5 : -100;
+            // Never overwrite distant ridges with a late sky draw on a 16-bit depth buffer.
+            n.renderOrder = -100;
             i.add(n);
             // A single GPU draw call supplies the whole star field.  Per-star
             // reveal thresholds let dusk uncover stars gradually without
@@ -1560,8 +1568,10 @@ async function runGameStartup(e) {
                   (I.rotation.y = T),
                   (I.castShadow = !0),
                   (I.receiveShadow = !0),
-                  r.add(I);
-                const E = new t.Mesh(new t.BoxGeometry(x + 14, B, 95), l);
+                  // The plinth and cap overlap the full wall by half a
+                  // unit. A single full-height shell avoids depth fighting.
+                  !IS_MOBILE_DEVICE && r.add(I);
+                const E = new t.Mesh(new t.BoxGeometry(x + 14, B, IS_MOBILE_DEVICE?96:95), l);
                 E.position.set(M, C + B / 2, y),
                   (E.rotation.y = T),
                   (E.castShadow = !0),
@@ -1572,7 +1582,7 @@ async function runGameStartup(e) {
                   (V.position.set(M, k - 8, y),
                   (V.rotation.y = T),
                   (V.receiveShadow = !0),
-                  r.add(V),
+                  !IS_MOBILE_DEVICE && r.add(V),
                   de(
                     r,
                     x,
@@ -2135,7 +2145,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.13.1",
+  Wt = "3.13.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4340,6 +4350,8 @@ function batchJerusalemStaticGeometry(root,wilderness=false) {
       batch.receiveShadow = bucket.receiveShadow;
       batch.frustumCulled = true;
       batch.userData.cityStaticBatch = true;
+      if(IS_MOBILE_DEVICE && bucket.material.userData.quarried)
+        batch.userData.perimeter=true;
       batch.userData.distanceHidden = false;
       const sphere = merged.boundingSphere;
       batch.userData.batchCenterX = sphere?.center.x || 0;
@@ -6032,12 +6044,17 @@ function createMountOfOlivesGrove() {
       mt.olivePositions=zones.flat();
       const grove = new t.Group();
       grove.name = "MountOfOlivesGrove";
-      breeze(source.material,"olive");
-      const distant=new t.MeshLambertMaterial({map:source.material.map,side:t.DoubleSide});
-      breeze(distant,"olive");
-      const levels=[[source.geometry,source.material],
-        [oliveLod(source.geometry,n?12:19),distant],
-        [oliveLod(source.geometry,n?6:7),distant]];
+      let levels;
+      if(n){
+        levels=oliveLevels(source.geometry);
+        breeze(levels[0][1],"olive");
+      }else{
+        breeze(source.material,"olive");
+        const distant=new t.MeshLambertMaterial({map:source.material.map,side:t.DoubleSide});
+        breeze(distant,"olive");
+        levels=[[source.geometry,source.material],
+          [oliveLod(source.geometry,19),distant],[oliveLod(source.geometry,7),distant]];
+      }
       for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
       i.add(grove);
       mt.oliveGrove = grove;
@@ -10502,7 +10519,7 @@ function updateAdaptiveRendering(now) {
   // the slower resolution and fog checks. Only upload changed instance lists.
   const consistentlySlow=performanceState.slowFrameFor>1.4 || performanceState.mobileThermalTier>0;
   if((mt.updateAcacias || mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
-    performanceState.nextTreesAt=now+(n?230:155);
+    performanceState.nextTreesAt=now+(n?(player.x>1150?95:230):155);
     const hot=n && performanceState.mobileThermalTier>=2;
     const near=n?(hot?105:consistentlySlow?130:168):consistentlySlow?182:252;
     const mid=n?(hot?410:consistentlySlow?515:655):consistentlySlow?710:1090;
@@ -10526,7 +10543,7 @@ function updateAdaptiveRendering(now) {
     // and collision grid are independent of these objects' visibility.
     for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon]){
       if(!obj)continue;
-      const range=(obj===mt.goalSite?2150:1900)+(obj.visible?160:0);
+      const range=(obj===mt.goalSite?2150:obj===mt.gihon?2840:1900)+(obj.visible?160:0);
       obj.visible=(obj.position.x-player.x)**2+(obj.position.z-player.z)**2<range*range;
     }
   }
@@ -10597,9 +10614,11 @@ function updateAdaptiveRendering(now) {
     if (!batch?.parent) continue;
     const dx = player.x - batch.userData.batchCenterX;
     const dz = player.z - batch.userData.batchCenterZ;
-    const radius = Math.min(520, batch.userData.batchRadius || 0);
+    const radius = Math.min(n ? 970 : 520, batch.userData.batchRadius || 0);
+    const shell=n && batch.userData.perimeter;
+    const range=shell?Math.max(3100,cityBatchRange):cityBatchRange;
     const distanceHidden =
-      dx * dx + dz * dz > (cityBatchRange + radius) ** 2;
+      dx * dx + dz * dz > (range + radius + (n&&!batch.userData.distanceHidden?120:0)) ** 2;
     batch.userData.distanceHidden = distanceHidden;
     if (!batch.userData.cameraHidden) batch.visible = !distanceHidden;
   }
@@ -11447,6 +11466,13 @@ function _e(o, n) {
         mobileFollowView && !o.userData.inTent && o.userData.wasFollowing &&
           r.position.distanceToSquared(D)<600**2 ? r.position.lerp(D,f) : r.position.copy(D);
       const follow=mobileFollowView && !o.userData.inTent;
+      if(IS_MOBILE_DEVICE){
+        // Increase depth precision along the valley. First-person gear
+        // and close cinematic cameras still need the original near plane.
+        const near=follow && !specialSlingAttack.active && !mt.buck && !mt.seat &&
+          !musicView && r.position.distanceToSquared(o.position)>55*55 ? 10 : .75;
+        if(r.near!==near){r.near=near;r.updateProjectionMatrix();}
+      }
       o.userData.wasFollowing=follow&&!musicView&&!mt.seat&&!mt.buck&&!specialSlingAttack.active;
       if(follow&&!specialSlingAttack.active)shortenCameraBoom(z,r.position);
       const b=follow
