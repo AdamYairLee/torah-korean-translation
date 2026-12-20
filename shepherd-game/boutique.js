@@ -1,5 +1,5 @@
 import * as T from "./three.module.js";
-import {names,wares,special,change} from "./attire.js?v=3.15.0";
+import {names,wares,special,change} from "./attire.js?v=3.16.0";
 export const text={
  enter:["옷 공방 들어가기","Enter the weaver’s workshop","כניסה לבית האריגה"],
  exit:["골목으로 나가기","Return to the lane","יציאה לסמטה"],
@@ -14,6 +14,8 @@ export const text={
  reward:["50만 셰켈 보상","500,000 shekel reward","פרס של 500,000 שקלים"],
  free:["무료","Free","חינם"],help:["좌우로 밀어 선택","Swipe to browse","החליקו לבחירה"],
  spin:["다비드를 끌어 회전","Drag David to turn","גררו את דוד לסיבוב"],
+ suit:["흰 셔츠 · 검은 넥타이 · 구두","White shirt · Black tie · Dress shoes","חולצה לבנה · עניבה שחורה · נעליים"],
+ silver:["은실 꽃무늬 · 긴 흰 양말 · 구두","Silver brocade · High white socks · Shoes","רקמה כסופה · גרביים לבנים גבוהים · נעליים"],
  ready:["옷을 고르세요","Choose a garment","בחרו בגד"],
  wait:["공방을 준비하고 있습니다","Preparing the workshop","מכינים את בית האריגה"]
 };
@@ -85,9 +87,11 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
  const active=()=>items?choice:cat;
  const count=()=>items?wares[cat].length-(cat===1&&wallet.money<500000?1:0):3;
  const equipped=i=>i===1&&wallet.money>=500000&&!stock.override?special:stock.worn[i];
+ const showing=()=>choice===equipped(cat)&&!(cat===1&&stock.worn[2]>=7);
  const worn=()=>[equipped(0),equipped(1),equipped(2)];
  function fit(){
    const look=worn();if(items)look[cat]=choice;
+   if(items&&cat===1&&look[2]>=7)look[2]=0;
    owner.userData.changeClothes(stock.worn,look);
    model.visible=items;
    dirty=true;
@@ -118,7 +122,7 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
  function select(){
    if(joy>0||!owner)return;
    if(!items){items=true;choice=equipped(cat);spin=1;angle=0;fit();return;}
-   if(choice===equipped(cat))return;
+   if(showing())return;
    let result;
    if(cat===1&&choice===special){
      if(wallet.money<500000)return;
@@ -130,6 +134,7 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
    flash=result;life=1.25;
    if(result!=="poor"){
      if(result==="bought"){joy=.86;cheer(...sound());}
+     if(cat===1&&stock.worn[2]>=7)stock.worn[2]=0;
      save();
    }
    fit();
@@ -217,9 +222,10 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
      hit(x,center,Math.max(42,w*.075),gap*1.32,()=>scroll(dir));
    }
    hit(cx,center,w*.335,gap*.9,()=>items?null:select());
-   const current=items&&choice===equipped(cat),owned=items&&((stock.owned[cat]&(1<<choice))||cat===1&&choice===special);
+   const current=items&&showing(),owned=items&&((stock.owned[cat]&(1<<choice))||cat===1&&choice===special);
    const status=flash?tr(flash==="bought"?"worn":flash):items?(cat===1&&choice===special?tr("reward"):current?tr("on"):owned?tr("free"):price(wares[cat][choice].price)+" "+tr("money")):tr("ready");
-   word(status,cx,h*.669,unit*1.11,flash==="poor"?"#ffa790":gold);
+   if(items&&cat===2&&choice>=7)word(tr(choice===7?"suit":"silver"),cx,h*.617,unit*.82,ivory,w*.39);
+   word(status,cx,h*.679,unit*1.11,flash==="poor"?"#ffa790":gold);
    const action=items?(current?"on":owned?"wear":"buy"):"pick";
    panel(cx,h*.796,w*.339,h*.106,current?"#46392a":"#ecc38a","#ffdab4");
    word((mobile?"":"Enter  ·  ")+tr(action),cx,h*.796,unit*1.1,current?ivory:"#2a1a10",w*.31,true);

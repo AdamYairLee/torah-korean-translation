@@ -74,6 +74,21 @@ export function fieldMap(quarter,stairs,route){
     c.save();c.rotate(yaw+Math.PI);
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
     c.restore();
+    // A north-independent garment, contained inside the house footprint.
+    if(mt.loomHouse){
+      const [x,y]=project(mt.loomHouse,hero,yaw);
+      if(Math.abs(x)<85&&Math.abs(y)<108){
+        c.save();c.translate(x,y);
+        const k=Math.min(1,scale*Math.min(mt.loomHouse.width,mt.loomHouse.depth)/9.4);
+        c.scale(k,k);c.lineWidth=.95;c.lineJoin="round";c.strokeStyle="#192b42";
+        c.beginPath();c.moveTo(-3.55,-3.9);c.lineTo(-1.35,-4);c.quadraticCurveTo(0,-.2,1.35,-4);
+        c.lineTo(3.55,-3.9);c.lineTo(3.55,2.6);c.lineTo(-3.55,2.6);c.closePath();
+        c.fillStyle="#fffbed";c.fill();c.stroke();
+        c.fillStyle="#23538e";c.fillRect(-3.3,.1,6.6,1.05);
+        for(const u of [-3,-2,2,3])c.fillRect(u-.38,2.6,.76,1.65);
+        c.restore();
+      }
+    }
     function mark(p,r,color,edge="#452713"){
       const [x,y]=project(p,hero,yaw);
       if(Math.abs(x)>86||Math.abs(y)>106)return;
