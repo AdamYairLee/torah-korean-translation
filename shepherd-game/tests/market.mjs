@@ -19,6 +19,11 @@ for(const lang of ["he","en","ko"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
+  for(const key of ["샬롬, 다비드!","존중 할인 10%","남문 상점 · 존중 할인 10%","양 구매 · 90셰켈 · 존중 할인 10%","양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.","양 한 마리를 90셰켈에 샀습니다. 현재 24마리","13.5 셰켈"]){
+    const localized=tr(key);
+    if(lang!=="ko")assert(!/[가-힣]/.test(localized),localized);
+    if(key.includes("24"))assert(localized.includes("90")&&localized.includes("24"));
+  }
   const nodes=new Map();
   function e(key) {
     if(!nodes.has(key)){
@@ -81,6 +86,20 @@ for(const lang of ["he","en","ko"]) {
     e("#marketPrompt").onclick();e("#buy-food").onclick();ut.money=10;
     e("#confirmPurchase").onclick();e("#marketBack").onclick();
     ut.hp=20;e("#pack-food").onclick();assert.equal(ut.hp,50);assert.equal(bag.food,1);
+    for(const score of [80,81,90,91,100,90]){
+      const discount=score>90;
+      ut.respect=score;ut.money=100;forkOwned=false;bag=readBag();
+      showMarket(0);
+      assert.equal(e("#marketDiscount").hidden,!discount);
+      for(const item of stock){
+        const cost=discount?item.price*.9:item.price;
+        assert.equal(salePrice(item.price),cost);
+        const before=ut.money;trade(item);
+        assert.equal(ut.money,before-cost);
+      }
+      assert.equal(ut.money,discount?46:40);
+    }
+    ut.money=4.5;ut.respect=91;trade(stock[0]);assert.equal(ut.money,0);
   `);
   run(e,document,win,T,assert);
   new Function("t","assert","translate",`
@@ -90,6 +109,7 @@ for(const lang of ["he","en","ko"]) {
     const eo=text=>message=translate(text);
     const findJerusalemSheepHoldSlot=()=>({x:0,z:0});
     function Se(){const a=new t.Group();a.userData.lastPos=new t.Vector3();mt.sheep.push(a);return a;}
+    ${part("function salePrice(","const stock=")}
     ${part("function tryBuySheep", "function updateRockRespawns")}
     mt.player.position.set(0,33,-92);assert(!nearSheepPen()&&!tryBuySheep());
     mt.player.position.set(0,33,110);assert(nearSheepPen());
@@ -98,6 +118,9 @@ for(const lang of ["he","en","ko"]) {
     assert.equal(message,translate("양은 최대 30마리까지 살 수 있습니다."));
     ut.money=0;assert(tryBuySheep());assert(message.includes("30"));
     mt.sheep.push(null);assert(tryBuySheep());assert.equal(mt.sheep.length,31);
+    mt.sheep.length=20;ut.respect=90;ut.money=90;assert(tryBuySheep());assert.equal(ut.money,90);
+    ut.respect=91;assert(tryBuySheep());assert.equal(ut.money,0);
+    assert.equal(mt.sheep.length,21);assert(message.includes("90")&&message.includes("21"));
   `)(T,assert,tr);
   console.log(lang,"inventory, trade, usage, recovery caps, key cycling, touch actions passed");
 }

@@ -1,3 +1,23 @@
+import {mergeGeometries} from "./BufferGeometryUtils.js";
+// Positions and normals were smoothed in bind space in both sets of GLBs.
+// Use the baked folds without sharpening every pore or turning skin metallic.
+export function finishHuman(model,mobile){
+  model.traverse(part=>{
+    if(!part.isMesh)return;
+    for(const mat of Array.isArray(part.material)?part.material:[part.material]){
+      if(!mat?.isMeshStandardMaterial)continue;
+      mat.flatShading=false;
+      mat.roughness=Math.max(.84,mat.roughness);
+      mat.metalness=mat.metalnessMap ? .44 : 0;
+      if(mat.normalMap){
+        const k=mobile ? .26 : .34;
+        mat.normalScale.set(k,Math.sign(mat.normalScale.y)*k);
+      }
+      if(mat.map)mat.map.anisotropy=mobile?1:2;
+    }
+  });
+  return model;
+}
 import {equipDavid} from "./gear.js?v=3.11.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
@@ -108,13 +128,12 @@ export function createDavidModel({
       root.add(foot);
       const joint=bone.getWorldPosition(new T.Vector3()).applyMatrix4(inverse);
       foot.position.set(joint.x,-58,joint.z);
-      const pad=(x,y,z,w,h,d)=>{
-        const part=new T.Mesh(new T.SphereGeometry(1,10,7),skin);
-        part.position.set(x,y,z);part.scale.set(w,h,d);foot.add(part);
-      };
+      const pads=[];
+      const pad=(x,y,z,w,h,d)=>pads.push(new T.SphereGeometry(1,10,7).scale(w,h,d).translate(x,y,z));
       pad(-side,4,3,6.6,4.25,11.1);
       pad(-side*1.8,9,-.3,5.8,7.8,6);
       for(let k=0;k<5;k++)pad(side*(k*2.55-5.7),2.3,13.4-k*.58,1.68-.1*k,2.1,3.45);
+      foot.add(new T.Mesh(mergeGeometries(pads),new T.MeshStandardMaterial({color:skin.color,roughness:.86})));
       bone.attach(foot);
       bareParts.push(foot);
     }
@@ -668,7 +687,7 @@ export function createDavidModel({
   // 로드에 실패하면 위 절차형 캐릭터가 그대로 안전한 대체 모델로 남는다.
   const fallbackChildren = [...bodyRoot.children];
   new GLTFLoader().load(
-    davidAssetPath("./assets/models/david_animated_optimized.glb"),
+    davidAssetPath("./assets/models/david_animated_optimized.glb")+"?v=3.12.0",
     (gltf) => {
       const importedRoot = new T.Group();
       importedRoot.name = "DavidAnimatedRoot";
@@ -719,6 +738,7 @@ export function createDavidModel({
         }
       });
 
+      finishHuman(importedModel,document.body.classList.contains("mobile-device"));
       separateSandals(importedModel,importedRoot);
       // 지팡이와 몽둥이는 유지하고 절차형 몸체만 교체한다.
       fallbackChildren.forEach((child) => {

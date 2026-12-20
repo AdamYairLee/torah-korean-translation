@@ -17,6 +17,12 @@
       : null;
 
   const he = {
+    "샬롬, 다비드!":"שלום, דוד!",
+    "존중 할인 10%":"הנחת כבוד של 10%",
+    "남문 상점 · 존중 할인 10%":"חנות שער הדרום · הנחת כבוד של 10%",
+    "양 구매 · 90셰켈 · 존중 할인 10%":"קניית כבשה · 90 שקלים · הנחת כבוד של 10%",
+    "양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.":"מחיר כבשה אחת הוא 90 שקלים. אין לך מספיק שקלים.",
+    "남문 상점에서 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.":"החלפת הקלע ברוגטקה בחנות שער הדרום מציגה את מסלול האבן בזמן הכוונה.",
     "뱀":"נחש",
     "전갈":"עקרב",
     "좌클릭":"לחיצה שמאלית",
@@ -193,6 +199,12 @@
   };
 
   const en = {
+    "샬롬, 다비드!":"Shalom, David!",
+    "존중 할인 10%":"10% respect discount",
+    "남문 상점 · 존중 할인 10%":"South Gate shop · 10% respect discount",
+    "양 구매 · 90셰켈 · 존중 할인 10%":"Buy sheep · 90 shekels · 10% respect discount",
+    "양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.":"One sheep costs 90 shekels. You do not have enough.",
+    "남문 상점에서 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.":"Trade your sling for the Y-shaped slingshot at the South Gate shop to see the trajectory while aiming.",
     "뱀":"Snake",
     "전갈":"Scorpion",
     "좌클릭":"Left click",
@@ -448,7 +460,7 @@
   }
 
   const hePatterns = [
-    [/^양 한 마리를 100셰켈에 샀습니다\. 현재 ([\d,]+)마리$/, 'קנית כבשה אחת במחיר 100 שקלים. כעת יש בצאן $1 כבשים.'],
+    [/^양 한 마리를 (100|90)셰켈에 샀습니다\. 현재 ([\d,]+)마리$/, 'קנית כבשה אחת במחיר $1 שקלים. כעת יש בצאן $2 כבשים.'],
     [/^맹수가 양 한 마리를 공격했습니다\. 남은 양 ([\d,]+)마리$/, 'חיית טרף תקפה כבשה. נותרו $1 כבשים.'],
     [/^늑대 한 마리를 물리쳤습니다\. (.+)$/, function (_all, reward) { return 'הבסת זאב אחד. ' + dynamicTerm(reward); }],
     [/^늑대 떼를 모두 물리쳤습니다\. 존중 \+10 · (.+)$/, function (_all, reward) { return 'הבסת את כל להקת הזאבים. כבוד +10 · ' + dynamicTerm(reward); }],
@@ -457,7 +469,7 @@
     [/^\+15 셰켈$/, '15+ שקלים'],
     [/^돌\s*([\d,]+)(\/25)?$/, 'אבנים $1$2'],
     [/^존중\s*([\d,]+)(\/100)?$/, 'כבוד $1$2'],
-    [/^([\d,]+)\s*셰켈$/, '$1 שקלים'],
+    [/^([\d,.]+)\s*셰켈$/, '$1 שקלים'],
     [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25)$/, 'כבוד +$1 · $2+ שקלים'],
     [/^(.+)에게 필살기 명중!$/, function (_all, target) { return 'פגיעת המהלך המיוחד ' + hitTarget(target) + '!'; }],
     [/^(.+) 명중!$/, function (_all, target) { return 'פגיעה ' + hitTarget(target) + '!'; }],
@@ -465,7 +477,7 @@
   ];
 
   const enPatterns = [
-    [/^양 한 마리를 100셰켈에 샀습니다\. 현재 ([\d,]+)마리$/, 'Bought one sheep for 100 shekels. Flock: $1 sheep.'],
+    [/^양 한 마리를 (100|90)셰켈에 샀습니다\. 현재 ([\d,]+)마리$/, 'Bought one sheep for $1 shekels. Flock: $2 sheep.'],
     [/^맹수가 양 한 마리를 공격했습니다\. 남은 양 ([\d,]+)마리$/, 'A predator attacked one sheep. Sheep remaining: $1.'],
     [/^늑대 한 마리를 물리쳤습니다\. (.+)$/, function (_all, reward) { return 'Defeated one wolf. ' + dynamicTerm(reward); }],
     [/^늑대 떼를 모두 물리쳤습니다\. 존중 \+10 · (.+)$/, function (_all, reward) { return 'Defeated the wolf pack. Respect +10 · ' + dynamicTerm(reward); }],
@@ -474,7 +486,7 @@
     [/^\+15 셰켈$/, '+15 shekels'],
     [/^돌\s*([\d,]+)(\/25)?$/, 'Stones $1$2'],
     [/^존중\s*([\d,]+)(\/100)?$/, 'Respect $1$2'],
-    [/^([\d,]+)\s*셰켈$/, '$1 shekels'],
+    [/^([\d,.]+)\s*셰켈$/, '$1 shekels'],
     [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25)$/, 'Respect +$1 · Shekels +$2'],
     [/^(.+)에게 필살기 명중!$/, function (_all, target) { return 'Special attack hit the ' + hitTarget(target).toLowerCase() + '!'; }],
     [/^(.+) 명중!$/, function (_all, target) { return 'Hit the ' + hitTarget(target).toLowerCase() + '!'; }],
