@@ -1,15 +1,15 @@
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
-import {polishEdges} from "./edges.js?v=3.13.0";
+import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.11.0";
 import * as passage from "./tsinor.js?v=3.12.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.11.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.13.1";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.10.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.13.1";
 import * as geo from "./geography.js?v=3.9.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.13.0";
 import * as t from "./three.module.js";
@@ -17,7 +17,7 @@ import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.13.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -821,6 +821,7 @@ function Vt(t) {
     ));
 }
 function pauseAllGameAudio() {
+  stopIdle();
   const audioTracks = [
     Lt.wind,
     Lt.birds,
@@ -2134,7 +2135,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.13.0",
+  Wt = "3.13.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -7737,7 +7738,7 @@ function hitCityCitizen(citizen) {
   return true;
 }
 function Te() {
-  bag=readBag();forkOwned=false;idleFor=0;
+  bag=readBag();forkOwned=false;stopIdle();
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
@@ -10503,9 +10504,9 @@ function updateAdaptiveRendering(now) {
   if((mt.updateAcacias || mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
     performanceState.nextTreesAt=now+(n?230:155);
     const hot=n && performanceState.mobileThermalTier>=2;
-    const near=hot?152:consistentlySlow?182:n?223:252;
-    const mid=hot?590:consistentlySlow?710:n?855:1090;
-    const far=hot?2750:n?(consistentlySlow?3150:3900):4600;
+    const near=n?(hot?105:consistentlySlow?130:168):consistentlySlow?182:252;
+    const mid=n?(hot?410:consistentlySlow?515:655):consistentlySlow?710:1090;
+    const far=n?(hot?2300:consistentlySlow?2700:3150):4600;
     mt.updateAcacias?.(player,consistentlySlow);
     if(mt.eastAltar)mt.eastAltar.visible=mt.eastAltar.position.distanceToSquared(player)<(hot?860:n?1420:2470)**2;
     if(mt.fittings)for(const [mesh,origin] of mt.fittings){
@@ -10515,15 +10516,29 @@ function updateAdaptiveRendering(now) {
     }
     mt.palacePalms?.userData.updateRange(player,consistentlySlow);
     if(mt.oliveGrove)for(const batch of mt.oliveGrove.children)
-      batch.userData.updateTrees(player,near,mid,far);
+      batch.userData.updateTrees(player,near,mid,far,
+        n && mt.player.visible && !G && !F[A].firstPerson ? r.position : null);
   }
   if (now < performanceState.nextAdaptiveQualityAt) return;
   performanceState.nextAdaptiveQualityAt = now + 900;
+  if(n){
+    // Only the visual roots sleep. The guide, sheep simulation, interactions
+    // and collision grid are independent of these objects' visibility.
+    for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon]){
+      if(!obj)continue;
+      const range=(obj===mt.goalSite?2150:1900)+(obj.visible?160:0);
+      obj.visible=(obj.position.x-player.x)**2+(obj.position.z-player.z)**2<range*range;
+    }
+  }
   mt.gihon?.userData.detail?.(consistentlySlow,now);
   const onOliveMount = player.x > 1050 && player.x < 3300;
   const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;
-  const targetRatio = targetPixelRatio(consistentlySlow, onOliveMount, insideCity);
+  // Reallocating the phone's drawing buffer on a district boundary (or
+  // while pressure crosses a threshold) can stall the whole frame. Let
+  // the hysteretic thermal tiers own buffer resizes, independent of location.
+  const targetRatio = n ? targetPixelRatio(false,false,false)
+    : targetPixelRatio(consistentlySlow,onOliveMount,insideCity);
   if (Math.abs(targetRatio - performanceState.currentPixelRatio) > 0.01) {
     performanceState.currentPixelRatio = targetRatio;
     c.setPixelRatio(targetRatio);
@@ -10760,9 +10775,11 @@ function orbitMusic(dx,dy,sensitivity){
   musicView.pitch=t.MathUtils.clamp(musicView.pitch+dy*sensitivity*.68,-.16,1.22);
 }
 function stopIdle(){
+  mt.player?.userData.bodyRoot?.userData.stopHarp?.();
   idleFor=0;
   musicView=null;
 }
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopIdle();});
 for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   window.addEventListener(key,ev=>{
     if(key==="mousemove"){
@@ -11416,7 +11433,7 @@ function _e(o, n) {
           o.userData.inTent=true;
         }else o.userData.inTent=false;
       }else o.userData.inTent=false;
-      if (!v && !specialSlingAttack.active) shortenCameraBoom(z,D);
+      if (!v && !mobileFollowView && !specialSlingAttack.active) shortenCameraBoom(z,D);
       D.y=Math.max(D.y,te(D.x,D.z)+18),
         [o.position.x, o.position.y, o.position.z, D.x, D.y, D.z].every(
           Number.isFinite,
@@ -11427,15 +11444,14 @@ function _e(o, n) {
           D.set(o.position.x, o.position.y + V, o.position.z + R)),
         // Desktop orbit shares this frame's heading with WASD. Keep the
         // spring for zoom/FOV and mobile follow, never for pointer yaw.
-        mobileFollowView && !o.userData.inTent ? r.position.lerp(D,f) : r.position.copy(D);
-      if (mobileFollowView && !specialSlingAttack.active) shortenCameraBoom(z,r.position);
-      const b = mobileFollowView && !o.userData.inTent
-        ? new t.Vector3(
-            o.position.x + Math.sin(B) * (mobileFocusedAim ? 330 : 150),
-            o.position.y + (mobileFocusedAim ? 26 : 17),
-            o.position.z + Math.cos(B) * (mobileFocusedAim ? 330 : 150),
-          )
-        : z.clone().addScaledVector(y, 520);
+        mobileFollowView && !o.userData.inTent && o.userData.wasFollowing &&
+          r.position.distanceToSquared(D)<600**2 ? r.position.lerp(D,f) : r.position.copy(D);
+      const follow=mobileFollowView && !o.userData.inTent;
+      o.userData.wasFollowing=follow&&!musicView&&!mt.seat&&!mt.buck&&!specialSlingAttack.active;
+      if(follow&&!specialSlingAttack.active)shortenCameraBoom(z,r.position);
+      const b=follow
+        ? frameDavid(r,o,z,B,shortenCameraBoom,mount?(h.position.y-o.userData.bodyBaseY)*o.scale.y:0)
+        : z.clone().addScaledVector(y,520);
       // Only change the presentation camera. Mouse yaw, pitch and the
       // selected camera mode are preserved and return on the first input.
       if(mt.buck){
@@ -12469,6 +12485,8 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
     1000 / performanceState.mobileTargetFps;
   if (previousTier !== performanceState.mobileThermalTier){
     performanceState.deadlineRatio=1;
+    if(performanceState.lastDisplayAt!=null)
+      performanceState.nextDisplayAt=performanceState.lastDisplayAt+performanceState.mobileFrameInterval;
     performanceState.nextAdaptiveQualityAt=0;
   }
 }
@@ -12477,16 +12495,29 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
 function frameDue(clock,stamp,interval){
   const due=clock.nextDisplayAt??stamp;
   if(stamp<due-1)return false;
-  clock.nextDisplayAt=(stamp-due>=interval?stamp:due)+interval;
+  // A late callback must not be followed by a rapid catch-up frame.
+  clock.nextDisplayAt=(stamp-due>interval*.49?stamp:due)+interval;
   return true;
 }
 // Cull using the actor, not a skinned mesh's rest pose. Never hide the
 // gameplay object itself (sight, collision and AI still work behind David).
 const pedestrianFrustum=new t.Frustum(),viewProjection=new t.Matrix4(),actorSphere=new t.Sphere();
 function cullResidents(){
-  if(mt.tunnel||!mt.cityCitizens.length)return;
+  if(mt.tunnel||(!n&&!mt.cityCitizens.length))return;
   r.updateMatrixWorld();
   pedestrianFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse));
+  if(n){
+    for(const sheep of mt.sheep){
+      const data=sheep.userData,model=data.importedSheepModel;
+      if(!model)continue;
+      actorSphere.center.copy(sheep.position);
+      actorSphere.center.y+=22;
+      actorSphere.radius=63;
+      const max=performanceState.mobileThermalTier>=2?1050:1250;
+      model.visible=sheep===mount || (mt.player.position.distanceToSquared(sheep.position)<max*max &&
+        pedestrianFrustum.intersectsSphere(actorSphere));
+    }
+  }
   for(const person of mt.cityCitizens){
     const d=person.userData;
     if(!person.visible||!d.importedModel)continue;
@@ -12513,6 +12544,7 @@ function displayGreeting(){
 }
 function Qe(stamp) {
   if (!S || b || document.visibilityState === "hidden") {
+    if(idleFor>0)stopIdle();
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
     return;
   }
@@ -12527,8 +12559,6 @@ function Qe(stamp) {
   _e(Math.min(.05,rawDelta),now/1e3);
   cullResidents();
   c.render(...playView());
-  if(n && !mt.tunnel && !G && mt.player?.visible)
-    polishEdges(c,r,mt.player,performanceState);
   displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;

@@ -1,3 +1,4 @@
+import {mergeGeometries} from "./BufferGeometryUtils.js";
 import {grip as wrap,sculpt} from "./shaftArt.js?v=3.11.0";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
@@ -38,6 +39,21 @@ function kinnor(root){
     strings.push(stick(g,0xffe5af,.22,V(i*2.35,4,5),V(i*3.42,28,2)));
     stick(g,brass,.6,V(i*3.42,26,2),V(i*3.42,31,2));
   }
+  // Shell, arms and tuning pins move together. Only the strings need
+  // separate materials for their audio-synchronised highlights.
+  const frame=[];
+  for(const piece of [...g.children]){
+    if(strings.includes(piece))continue;
+    piece.updateMatrix();
+    const geo=piece.geometry.applyMatrix4(piece.matrix);
+    const rgb=new Float32Array(geo.attributes.position.count*3);
+    for(let k=0;k<rgb.length;k+=3)piece.material.color.toArray(rgb,k);
+    geo.setAttribute("color",new T.BufferAttribute(rgb,3));
+    frame.push(geo);
+    g.remove(piece);piece.material.dispose();
+  }
+  g.add(new T.Mesh(mergeGeometries(frame),new T.MeshStandardMaterial({vertexColors:true,roughness:.7})));
+  for(const geom of frame)geom.dispose();
   g.visible=false;
   return {g,strings};
 }
@@ -47,7 +63,9 @@ const beatTime=.355;
 const overtones=[[1,.142,1.84],[2.002,.05,.91],[3.006,.028,.47],[4.01,.012,.19],[6.03,.008,.081]];
 // Pre-mix the same kinnor phrase once. Web Audio can loop it even when
 // model decoding or shader compilation blocks the main thread.
-export function openingHarp(ctx,out){
+const phrases=new WeakMap();
+function harpPhrase(ctx){
+  if(phrases.has(ctx))return phrases.get(ctx);
   const rate=22050, size=Math.round(rate*tune.length*beatTime);
   const buffer=ctx.createBuffer(1,size,rate), mix=buffer.getChannelData(0);
   const notes=new Map();
@@ -68,28 +86,34 @@ export function openingHarp(ctx,out){
     const start=Math.round(beat*beatTime*rate);
     for(let i=0;i<wave.length;i++)mix[(start+i)%size]+=wave[i];
   });
-  const loop=ctx.createBufferSource(), bus=ctx.createGain();
+  phrases.set(ctx,buffer);
+  return buffer;
+}
+// One pre-mixed phrase on the Web Audio timeline. A blocked animation frame
+// can skip a hand pose, but it cannot skip, double or delay a pluck.
+function playHarp(ctx,out,delay,release){
+  const buffer=harpPhrase(ctx),loop=ctx.createBufferSource(),bus=ctx.createGain();
   loop.buffer=buffer;loop.loop=true;loop.connect(bus).connect(out);
   loop.onended=()=>{loop.disconnect();bus.disconnect();};
-  loop.start();
-  return ()=>{
+  const start=ctx.currentTime+delay;
+  loop.start(start);
+  let ended=false;
+  return {ctx,start,stop(){
+    if(ended)return;
+    ended=true;
     const now=ctx.currentTime;
+    if(now<start || ctx.state==="suspended" || ctx.state==="interrupted"){
+      bus.gain.setValueAtTime(0,now);
+      loop.stop(now);
+      return;
+    }
     bus.gain.setValueAtTime(1,now);
-    bus.gain.linearRampToValueAtTime(0,now+.34);
-    loop.stop(now+.35);
-  };
+    bus.gain.linearRampToValueAtTime(0,now+release);
+    loop.stop(now+release+.01);
+  }};
 }
-function pluck(ctx,bus,index){
-  if(!ctx||!bus||ctx.state==="suspended")return;
-  const freq=pitches[index],now=ctx.currentTime;
-  for(const [harmonic,level,length] of overtones){
-    const osc=ctx.createOscillator(),amp=ctx.createGain();
-    osc.frequency.value=freq*harmonic;
-    amp.gain.setValueAtTime(0,now);
-    amp.gain.linearRampToValueAtTime(level,now+.005);
-    amp.gain.exponentialRampToValueAtTime(.00003,now+length);
-    osc.connect(amp).connect(bus);osc.start(now);osc.stop(now+length+.01);
-  }
+export function openingHarp(ctx,out){
+  return playHarp(ctx,out,0,.34).stop;
 }
 export function equipDavid(root,rig,posed,staff,club){
   const {g,strings}=kinnor(root);
@@ -162,12 +186,15 @@ export function equipDavid(root,rig,posed,staff,club){
     club.position.copy(left).lerp(right,.5).addScaledVector(direction,13);
     staff.visible=false;club.visible=true;equipTime=.32;
   }
-  let last=-1,bus,equipTime=0;
+  let song=null,equipTime=0;
+  function silence(){song?.stop();song=null;}
+  root.userData.stopHarp=silence;
   return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false}){
     const music=idle>12&&!disabled;
     g.visible=music;
-    if(!music&&bus){bus.gain.setTargetAtTime(0,ctx.currentTime,.022);bus=null;}
-    if(!music)last=-1;
+    if(!music || (song && song.ctx!==ctx))silence();
+    else if(!song && ctx && out && ctx.state!=="closed")
+      song=playHarp(ctx,out,Math.max(0,12.82-idle),.055);
     action.visible=finishTime!==null;
     if(batTime!==null){bat(batTime);return;}
     if(seated){
@@ -192,18 +219,12 @@ export function equipDavid(root,rig,posed,staff,club){
     }
     if(disabled){equipTime=0;staff.visible=false;club.visible=true;club.position.set(25,4,-9);club.rotation.set(0,0,0);return;}
     const lift=smooth((idle-12)/.72);
-    const beat=(idle-12-.82)/beatTime,j=Math.floor(beat),note=tune[j%tune.length];
+    const elapsed=song ? song.ctx.currentTime-song.start : idle-12.82;
+    const beat=elapsed/beatTime,j=Math.floor(beat),note=tune[j%tune.length];
     const hit=beat-j;
     if(music){
       g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+(seated?22:16)*lift,9+15*lift);
       g.rotation.set(-.16,.45-.71*lift,.38-.46*lift);
-      if(j>=0&&j!==last){
-        last=j;
-        if(note!=null && ctx && out){
-          if(!bus){bus=ctx.createGain();bus.connect(out);}
-          pluck(ctx,bus,note);
-        }
-      }
       strings.forEach((s,i)=>s.material.emissive.setHex(i===note&&hit<.39?0xa95210:0));
       const next=tune[(j+1)%tune.length]??2;
       const pos=T.MathUtils.lerp(note??2,next,smooth((hit-.26)/.74));

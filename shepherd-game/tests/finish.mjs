@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as T from "../three.module.js";
 import {lamp,oilJar,strawButt,festiveLinen} from "../artisan.js";
-import {polishEdges} from "../edges.js";
+import {frameDavid} from "../follow.js";
 const asset=p=>readFileSync(new URL("../"+p,import.meta.url));
 function finite(m){
   m.traverse(c=>{
@@ -61,16 +61,25 @@ const m=festiveLinen(body),shader={vertexShader:"#include <begin_vertex>",fragme
 m.onBeforeCompile(shader);
 assert(shader.vertexShader.includes("cloth=")&&shader.fragmentShader.includes("braid"));
 assert.notEqual(m,body.material);
-let copies=0;
-const r={autoClear:true,info:{autoReset:true},getDrawingBufferSize:v=>v.set(720,380),
- copyFramebufferToTexture(tex,p){copies++;assert(p.x>=0&&p.y>=0&&tex.image.width*tex.image.height<=65536);},
- render(){assert(!this.autoClear&&!this.info.autoReset);}};
-const cam=new T.PerspectiveCamera(60,1,.1,500);
-body.position.z=-60;
-assert(polishEdges(r,cam,body,{}));assert(r.autoClear&&r.info.autoReset);
-for(const budget of [{mobileThermalTier:1},{mobileThermalPressure:2},{mobileRenderCostMs:24},{slowFrameFor:1}])
-  assert(!polishEdges(r,cam,body,budget));
-body.position.x=200;
-assert(!polishEdges(r,cam,body,{}));
-assert.equal(copies,1);
-console.log("Finite lamp LOD and jar, aligned target, mobile equipment, wardrobe threshold and edge filter passed",total);
+assert(!src.includes("polishEdges") && !src.includes("copyFramebufferToTexture"));
+const hero=new T.Group();
+const pivot=new T.Vector3(0,21,0);
+for(const aspect of [1.33,1.78,2.16,2.4]){
+  const camera=new T.PerspectiveCamera(59,aspect,.75,20000);
+  for(const d of [78,156,245])for(const h of [55,75,96,115,230,245,330]){
+    for(const yaw of [-3,-1,0,.5,2.6])for(const wall of [true,false]){
+      camera.position.set(-d*Math.sin(yaw),h,-d*Math.cos(yaw));
+      const clip=(origin,eye)=>{
+        if(wall && eye.distanceTo(origin)>25 && eye.y<82)eye.lerp(origin,.89);
+      };
+      clip(pivot,camera.position);
+      camera.lookAt(frameDavid(camera,hero,pivot,yaw,clip));
+      camera.updateMatrixWorld();
+      for(const y of [-30,0,30]){
+        const p=new T.Vector3(0,y,0).project(camera);
+        assert(Math.abs(p.y)<.94&&Math.abs(p.x)<.99&&Math.abs(p.z)<1);
+      }
+    }
+  }
+}
+console.log("Finite lamp LOD and jar, aligned target, mobile gear, wardrobe and 840 camera configurations passed",total);
