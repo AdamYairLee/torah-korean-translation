@@ -1,4 +1,4 @@
-import {formalWardrobe} from "./formal.js?v=3.16.0";
+import {formalWardrobe} from "./formal.js?v=3.16.1";
 import {mobileDavid} from "./mobileGraphics.js?v=3.16.0";
 import {fabric,millinery,wares,special} from "./attire.js?v=3.16.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -21,7 +21,7 @@ export function finishHuman(model,mobile){
   });
   return model;
 }
-import {equipDavid} from "./gear.js?v=3.14.0";
+import {equipDavid} from "./gear.js?v=3.16.1";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([
@@ -63,6 +63,7 @@ export function createDavidModel({
   let festive=false,wear=[0,0,0],headwear,preview=null;
   const wardrobe=[];
   let activeLook=wear,tailoring;
+  player.userData.currentAttire=()=>activeLook;
   function updateLayers(){
     const [hat,,outfit]=activeLook,bare=!!player.userData.barefoot;
     for(const draw of draws)draw(hat,outfit>=7,bare);

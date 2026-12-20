@@ -1,7 +1,7 @@
 import {recital,harpMotion} from "./kinnor.js?v=3.14.0";
 export {openingHarp} from "./kinnor.js?v=3.14.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {grip as wrap,sculpt} from "./shaftArt.js?v=3.11.0";
+import {grip as wrap,sculpt,sleeves} from "./shaftArt.js?v=3.16.1";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
 const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>T.MathUtils.smoothstep(x,0,1);
@@ -213,9 +213,9 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
 
 // Camera-space hands. Distances are in world units. Both bands share one
 // moving pouch, while the left wrist stays locked to the fork handle.
-function handRig(group,sign,size=.5){
-  const hold=wrap(group,sign);
-  return (at,edge)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*17,-12,17):V(sign*edge*.99,-12,-14),size);
+function handRig(wardrobe,group,sign,size=.5){
+  const hold=wrap(group,sign,wardrobe);
+  return (at,edge)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*22,-8.5,13):V(sign*edge*.99,-12,-14),size);
 }
 // Tapered fork with inner grain, bound tips and a hide-wrapped handle.
 function yoke(fork){
@@ -261,10 +261,11 @@ function braid(spin){
 export function forkMuzzle(cam){
   return V(0,-.54*30*Math.tan(cam.fov*Math.PI/360),-30);
 }
-export function viewHands(root,grip,spin,stone){
+export function viewHands(root,grip,spin,stone,small=false){
+  const wardrobe=sleeves(small);
   const old=new T.Group(),fork=new T.Group();
   root.add(old,fork);old.add(grip);
-  const right=handRig(old,1,.49),brace=handRig(fork,-1,.49),pull=handRig(fork,1,.415);
+  const right=handRig(wardrobe,old,1,.49),brace=handRig(wardrobe,fork,-1,.49),pull=handRig(wardrobe,fork,1,.415);
   const {frame,ends}=yoke(fork);
   braid(spin);
   const pouch=bead(fork,hide,0,0,0,1.55,.84,.55);
@@ -272,12 +273,13 @@ export function viewHands(root,grip,spin,stone){
   for(const [,band] of ends)band.name="Band";
   const shot=bead(fork,0x898681,0,0,0,.85,.82,.81);
   const rod=new T.Group(),head=new T.Group();root.add(rod);rod.add(head);
-  const holdRod=handRig(rod,-1);
+  const holdRod=handRig(wardrobe,rod,-1);
   stick(head,wood,1,V(0,-3,0),V(0,12,0),1.8);
   bead(head,honey,0,12,0,1.78,1.9,1.78);
   const axis=V(-.84,0,.54).normalize();
   let phase=0,release=1,draw=0,wasPulling=false,castFrom=0,castTo=0;
-  return (dt,cam,isFork,charging,power,loaded,eyeRod,swing)=>{
+  return (dt,cam,isFork,charging,power,loaded,eyeRod,swing,look)=>{
+    wardrobe.dress(look);
     const half=30*Math.tan(cam.fov*Math.PI/360),edge=Math.min(18,half*cam.aspect*.87);
     rod.visible=eyeRod;old.visible=!isFork&&!eyeRod;fork.visible=isFork&&!eyeRod;
     if(eyeRod){
