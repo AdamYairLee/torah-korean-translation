@@ -1,3 +1,4 @@
+import {festiveLinen} from "./artisan.js?v=3.13.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.
 // Use the baked folds without sharpening every pore or turning skin metallic.
@@ -22,8 +23,6 @@ import {equipDavid} from "./gear.js?v=3.11.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([
-  "david_staff_game.glb",
-  "david_waist_club_game.glb",
   "david_animated_optimized.glb",
 ]);
 function davidAssetPath(path) {
@@ -58,6 +57,19 @@ export function createDavidModel({
   const tunic = material(0xc8a06c);
   const outer = material(0xeee7d7);
   const outerShade = material(0xded4bf);
+  // Keep belt, fringes and sandals on the exact same rig, including when seated.
+  let festive=false;
+  const wardrobe=[];
+  function dress(){
+    outer.color.setHex(festive?0x424580:0xeee7d7);
+    outerShade.color.setHex(festive?0xc99746:0xded4bf);
+    for(const piece of wardrobe)
+      piece.mesh.material=festive?(piece.dyed??=festiveLinen(piece.mesh)):piece.plain;
+  }
+  player.userData.setFinery=enabled=>{
+    if(enabled===festive)return;
+    festive=enabled;dress();
+  };
   const belt = material(0x65401f);
   const hair = material(0x7e2d16);
   const hairDark = material(0x57200f);
@@ -573,15 +585,6 @@ export function createDavidModel({
   const torch = new T.Group();
   torch.name = "DavidStaffTopFlame";
   torch.position.set(0, staffLocalLength + 0.5, 0);
-  const flameMaterial = new T.MeshBasicMaterial({
-    color: 0xff6a22,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  });
-  const flame = new T.Mesh(new T.ConeGeometry(8.5, 28, 9), flameMaterial);
-  flame.position.y = 18;
-  torch.add(flame);
   // Anchor only. The scene keeps the actual light alive even when the
   // staff is hidden, so dusk does not change the lighting shader.
   const glow = new T.Object3D();
@@ -589,7 +592,6 @@ export function createDavidModel({
   glow.position.y = 16;
   torch.add(glow);
   torch.userData = {
-    flame,
     glow,
     phase: Math.PI * 2 * Math.random(),
   };
@@ -605,7 +607,10 @@ export function createDavidModel({
     alignBottom,
   ) => {
     new GLTFLoader().load(
-      davidAssetPath(path),
+      // The compact equipment retains the baked wood normals and pivots.
+      document.body.classList.contains("mobile-device")
+        ? path.replace("/models/","/models/mobile/").replace("_game.glb","_313.glb")
+        : path.replace("/models/","/models/mobile/"),
       (equipmentGltf) => {
         const equipmentModel = equipmentGltf.scene;
         equipmentModel.rotation.set(0, 0, rotationZ);
@@ -740,6 +745,11 @@ export function createDavidModel({
 
       finishHuman(importedModel,document.body.classList.contains("mobile-device"));
       separateSandals(importedModel,importedRoot);
+      importedModel.traverse(mesh=>{
+        if(mesh.isSkinnedMesh && mesh.material.isMeshStandardMaterial)
+          wardrobe.push({mesh,plain:mesh.material});
+      });
+      dress();
       // 지팡이와 몽둥이는 유지하고 절차형 몸체만 교체한다.
       fallbackChildren.forEach((child) => {
         child.visible =

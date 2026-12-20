@@ -1,3 +1,4 @@
+import {lamp} from "../artisan.js";
 import * as raider from "../bandit.js";
 import * as town from "../town.js";
 import * as geo from "../geography.js";
@@ -15,7 +16,7 @@ function part(start, end) {
   return source.slice(a, b);
 }
 const setup = [
-  "const {town,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
+  "const {lamp,town,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure}=systems;",
   "const datePalmModelTemplate={},getBakedInstancingSource=()=>({geometry:new t.CylinderGeometry(.2,.2,.9,8).translate(0,.45,0),material:new t.MeshLambertMaterial()});",
   'let mount=null,rest=null,dt=null, citizensPlayerWasInsideJerusalem=false, cityBanditEmergencyActive=false;',
   'const houseModelTemplates=null,i=new t.Scene(),z=[],nightWatch={active:false,camp:new t.Vector3()},performanceState={cityCitizenAccumulator:0},IS_MOBILE_DEVICE=seed===9,routeChoice={};',
@@ -49,7 +50,7 @@ function run(test, seed=42) {
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
-const systems={raider,town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
+const systems={lamp,raider,town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
 run(`
 ${part("function caveDepth(", "function updateDavidEvents(")}
 const {pasture}=systems;

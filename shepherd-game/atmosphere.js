@@ -756,11 +756,19 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
   const dummy=new T.Object3D(), center=new T.Vector3(), normal=new T.Vector3();
   const up=new T.Vector3(0,0,1);
   const soft=texture(64,(x,y)=>[1,1,1,Math.max(0,1-Math.hypot(x-0.5,y-0.5)*2)**2]);
-  const flame=texture(64,(x,y)=>{
-    const dx=x-0.5-0.085*y*Math.sin(8*y);
-    const v=Math.max(0,1-Math.abs(dx)/(0.34*(1-y)+0.004));
-    return [1,0.12+0.83*v,0.025+v**4*0.64,
-      Math.min(1,10*y,3*(1-y),2*v)];
+  // Three irregular lobes and a hot core in one mipmapped sprite. The UV
+  // distortion runs in the shared fire batch even between lighting updates.
+  const flame=texture(128,(x,y,random)=>{
+    const wick=(offset,height,width,bend)=>{
+      const h=y/height;
+      if(h>=1)return 0;
+      const dx=x-.5-offset-bend*h*h+.035*Math.sin(h*9+offset*18);
+      const radius=width*Math.pow(1-h,.78)*(.68+.44*Math.sin(h*4));
+      return Math.max(0,1-dx*dx/(radius*radius+.00001))*Math.min(1,y*16,(1-h)*4);
+    };
+    const v=Math.max(wick(.015,.99,.266,.14),wick(-.18,.69,.123,-.105),wick(.18,.54,.15,.185));
+    const body=Math.min(1,v*(1.32-.81*y)+.055*(random()-.5));
+    return [1,.035+.77*body**2.15,.004+.37*body**5,Math.min(1,v*1.7)];
   });
   function batch(name,limit,map,additive=false) {
     const mesh=new T.InstancedMesh(new T.PlaneGeometry(),
@@ -801,6 +809,17 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
   shadows.setColorAt(0,new T.Color(0xffffff));
   const halos=batch("Torch glow",mobile?10:22,soft,true);
   const flames=batch("Fire",mobile?16:32,flame,true);
+  const burn={value:0};
+  flames.material.onBeforeCompile=shader=>{
+    shader.uniforms.burn=burn;
+    shader.vertexShader="varying float firePhase;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>","#include <begin_vertex>\nfirePhase=dot(instanceMatrix[3].xz,vec2(.04,.073));");
+    shader.fragmentShader="varying float firePhase; uniform float burn;\n"+shader.fragmentShader.replace(
+      "#include <map_fragment>",`
+      vec2 uvFire=vMapUv;
+      uvFire.x+=.098*uvFire.y*sin(uvFire.y*8.-burn+firePhase);
+      diffuseColor*=texture2D(map,uvFire);`);
+  };
   const plume=altarPlume(scene,world.altarFire,mobile);
   if(!mobile) softenSun(scene);
   const batches=[shadows,halos,flames];
@@ -855,8 +874,10 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       }
     }
   }
+  const nearTorches=[],byDistance=(a,b)=>a.userData.distanceSq-b.userData.distanceSq;
   let next=0,lastTier=-1,lit=false;
   return function update(sec,camera,night,tier) {
+    burn.value=(sec*9.2)%(Math.PI*2);
     const daylight=1-night,dusk=world.dusk??0;
     world.terrain.userData.haze.set(.05+.48*daylight+.24*dusk,.062+.56*daylight+.042*dusk,.12+.59*daylight-.085*dusk);
     updateDust(sec,camera,night);
@@ -916,8 +937,15 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       put(halos,fire.x,fire.y+19,fire.z,146,125,0xff7628,0.65);
     }
     const range=tier?500:mobile?850:1250;
+    // Reserve the capped batch for close lights first, even at a gate.
+    const visibleTorches=nearTorches;
+    visibleTorches.length=0;
     for(const torch of world.cityTorches) {
-      if(!torch.visible || torch.userData.distanceSq>range*range) continue;
+      if(torch.visible && (torch.userData.distanceSq??0)<=range*range) visibleTorches.push(torch);
+    }
+    if(visibleTorches.length>1)visibleTorches.sort(byDistance);
+    for(const torch of visibleTorches) {
+      if(flames.count===flames.instanceMatrix.count)break;
       const data=torch.userData;
       const amount=data.flame.material.opacity;
       if (amount<0.02) continue;
@@ -925,7 +953,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       const pulse=0.84+0.18*Math.sin(12*sec+data.phase)+0.08*Math.cos(23*sec);
       const size=data.sconce?.52:1;
       put(halos,center.x,center.y,center.z,106*size,116*size,0xff822b,pulse*amount*0.65);
-      put(flames,center.x+2*Math.sin(sec*9+data.phase),center.y+3,center.z,28*size,42*size*pulse,0xffddad,amount);
+      put(flames,center.x+2*Math.sin(sec*9+data.phase),center.y+size*(19*pulse-15),center.z,33*size,38*size*pulse,0xffb873,amount);
     }
     for(const mesh of batches) {
       mesh.visible=mesh.count>0;

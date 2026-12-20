@@ -1091,3 +1091,29 @@ body.mobile-device.underground #mobileWeaponBtn .torchAction{display:block!impor
 body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:auto 1fr;width:clamp(120px,26vw,200px)}
 #greeting{position:absolute;pointer-events:none;transform:translate(-50%,-100%);border:1px solid #efd99c8a;border-radius:12px;background:#211708d9;color:#fff3c8;padding:5px 11px;white-space:nowrap;font-size:clamp(12px,1.7vh,17px)}
 #marketDiscount{margin:4px 0 7px;text-align:center;color:#325025;font-size:clamp(12px,2.2vh,17px);font-weight:bold}
+
+/* Pre-rendered views of the playable skin. No extra live WebGL context. */
+#davidCard .portrait-turn{transform:translate(-432px,-540px)}
+@keyframes davidTurn{
+  0%,100%{transform:translate(-432px,-540px)}
+  5%{transform:translate(-864px,-540px)}
+  10%{transform:translate(0,-1080px)}
+  15%{transform:translate(-432px,-1080px)}
+  20%,26%{transform:translate(-864px,-1080px)}
+  31%{transform:translate(-432px,-1080px)}
+  36%{transform:translate(0,-1080px)}
+  41%{transform:translate(-864px,-540px)}
+  46%{transform:translate(-432px,-540px)}
+  51%{transform:translate(0,-540px)}
+  56%{transform:translate(-864px,0)}
+  61%{transform:translate(-432px,0)}
+  66%,72%{transform:translate(0,0)}
+  77%{transform:translate(-432px,0)}
+  82%{transform:translate(-864px,0)}
+  87%{transform:translate(0,-540px)}
+  92%{transform:translate(-432px,-540px)}
+}
+@media (prefers-reduced-motion:no-preference){
+  #characterScreen.active .portrait-turn{animation:davidTurn 2.2s steps(1,end) 1}
+  #characterScreen.active #davidCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:infinite}
+}
