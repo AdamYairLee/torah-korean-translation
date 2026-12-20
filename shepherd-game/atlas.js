@@ -33,7 +33,7 @@ function terrain(){
  }
  g.putImageData(a,0,0);return bmp;
 }
-export function bindAtlas(mt,changed){
+export function bindAtlas(mt,changed,previewCity){
  const by=id=>document.getElementById(id),box=by('worldPanel'),map=by('worldChart'),settings=by('settingsPanel');
  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&!R.outside(p.x,p.z);
  let titlePin=false;
@@ -48,11 +48,8 @@ export function bindAtlas(mt,changed){
   const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=1.6;c.strokeStyle='#fff2c1';c.stroke()};
   const u=Math.max(.65,Math.min(1.25,w/885));
   c.fillStyle='#ecd097';c.fillRect(0,0,w,h);c.drawImage(relief??=terrain(),0,0,w,h);
+  if(!mt.cityChart&&previewCity)mt.cityChart=previewCity();
   if(mt.cityChart)c.drawImage(mt.cityChart,0,0,X(3800),Y(3800));
-  else{
-   c.fillStyle='#d0a96d';c.strokeStyle='#785439';c.lineWidth=2;
-   c.fillRect(X(-980),Y(-3000),X(980)-X(-980),Y(3000)-Y(-3000));c.strokeRect(X(-980),Y(-3000),X(980)-X(-980),Y(3000)-Y(-3000));
-  }
   c.strokeStyle='#754221';c.lineWidth=2*u;c.setLineDash([4*u,4*u]);c.beginPath();
   for(const [x,z] of trail)c.lineTo(X(x),Y(z));c.stroke();c.setLineDash([]);
   for(const a of mt.wells||[])well(c,X(a.x),Y(a.z),6*u);
@@ -69,11 +66,19 @@ export function bindAtlas(mt,changed){
   label('유대 광야',10700,840,24);label('아자젤 산',peak.x,peak.z+845,17);
   label('야르덴 강',18400,-2090,17);label('사해',18950,6150,21);
   const ox=w*.139,oy=h*.724;
-  c.save();c.translate(ox,oy);c.scale(u,u);
+  c.save();c.translate(ox,oy);c.scale(Math.min(u,w/910),Math.min(u,w/910));
+  c.strokeStyle='#9562388c';
+  for(const radius of [43,50,53]){
+    c.beginPath();c.arc(0,0,radius,0,TAU);c.lineWidth=radius===50?1.45:.7;c.stroke();
+  }
+  for(let j=0;j<48;j++){
+    c.beginPath();c.moveTo(0,49);c.lineTo(0,j%6?46:40);
+    c.lineWidth=j%6?.7:1.3;c.stroke();c.rotate(TAU/48);
+  }
   for(let j=0;j<8;j++){
     c.beginPath();c.moveTo(-5,0);c.lineTo(0,j%2?-21:-37);c.lineTo(5,0);c.fillStyle=j?'#896337':'#ac3824';c.fill();c.rotate(TAU/8);
   }
-  c.fillStyle='#51391c';c.font='bold 15px serif';c.fillText('N',0,-47);c.restore();
+  c.fillStyle='#51391c';c.font='bold 15px serif';c.fillText('N',0,-66);c.restore();
   if(mt.player){
    const p=mt.tunnel?.outside||mt.player.position;
    if(valid(p))dot(X(p.x),Y(p.z),6*u,'#113861');

@@ -1173,3 +1173,7 @@ html[dir="rtl"] #titleScreen .title-actions{align-self:flex-start}
  #titleScreen .title-wrap .subtitle{font-size:clamp(10px,3vh,14px);margin-bottom:2vh}
  #titleScreen .title-wrap .title-actions button,body.mobile-device #titleScreen .title-wrap .title-actions button{height:9vh;min-height:27px;font-size:clamp(12px,3.7vh,17px)}
 }
+
+/* Legible title when a browser has disabled WebGL. */
+#titleScreen .title-wrap:not(.title-3d) .stone-title{background:none;color:#ffebbb;text-shadow:0 2px #b07a3f,0 4px #84511e,0 7px 12px #170d06cf;letter-spacing:-.035em}
+#titleScreen .title-bg:not(:has(canvas)){background-image:linear-gradient(90deg,#0d0c0bcd,transparent 66%),url("assets/ui/dawn.webp")}
