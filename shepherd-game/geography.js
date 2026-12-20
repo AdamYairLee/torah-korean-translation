@@ -1,3 +1,4 @@
+import * as rift from "./rift.js?v=3.17.0";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:
@@ -33,6 +34,7 @@ function channels(x,z){
   return [abs(x-kidron(z)),tyro,hinnom(x,z)];
 }
 export function district(x,z) {
+  if(x>=HALF)return rift.district(x,z);
   if(nearCave(x,z,64)) return "실완 동굴";
   if(Math.hypot(x-spring.x,z-spring.z)<240) return "기혼 샘";
   if(Math.hypot(x-pool.x,z-pool.z)<275) return "쉴로악흐";
@@ -165,6 +167,7 @@ const spacing=2*HALF/CELLS;
 for(let j=0;j<=CELLS;j++) for(let i=0;i<=CELLS;i++)
   field[j*stride+i]=elevation(i*spacing-HALF,j*spacing-HALF);
 export function ground(x,z){
+  if(x>HALF)return rift.floor(x,z);
   const a=clamp((x+HALF)/spacing,0,CELLS),b=clamp((z+HALF)/spacing,0,CELLS);
   const i=Math.min(CELLS-1,Math.floor(a)),j=Math.min(CELLS-1,Math.floor(b));
   const u=a-i,v=b-j,m=j*stride+i;
@@ -228,14 +231,14 @@ export function seatCluster(group,terrain) {
   }
 }
 
-// The river widens into the northern basin of the Dead Sea. Both banks share
-// vertices with the water edge. Distances and vertical sightlines are compressed.
-export function banks(z) {
-  const lake=s(z,2700,4460);
-  const mid=5450+175*sin(z*.0021)+60*sin(z*.006)+lake*185;
-  const width=76+lake*(910+130*sin(z*.003));
-  return {left:mid-width,right:mid+width,level:-132-76*s(z,-3600,2900)};
+// South of the old SE corner, continue the western buttress.
+function slopeEnd(z){
+ if(z<=HALF)return ground(HALF,z);
+ const d=z-HALF;
+ return mix(ground(HALF,HALF),215+135*sin(d*.002)+96*noise(z*.002,11,0),s(d,0,1260));
 }
+rift.setRim(slopeEnd);
+export const banks=rift.banks;
 // Share exact rim coordinates. Keep the fine grid near the player, zip
 // successively coarser rows together further out, without T junctions.
 export const rimShade=`
@@ -269,10 +272,9 @@ export function buildVista(terrain,mobile=false) {
       else indices.push(u,w,v);
     }
   }
-  const rim=Array.from({length:CELLS+1},(_,j)=>j*spacing-HALF);
   const extension=[48,115,204,313,440,580,730,890,1060,1240,1430,1640,1870,
     2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7500].map(v=>HALF+v);
-  const depth=[...extension.map(x=>-x).reverse(),...rim,...extension];
+
   function highlands(x,z) {
     const d=Math.max(-x,abs(z))-HALF;
     const north=s(-z,3100,5300),south=s(z,3100,5300);
@@ -283,7 +285,7 @@ export function buildVista(terrain,mobile=false) {
     const far=295+411*s(d,0,5700)+110*north-248*east+
       254*fold+91*spur+204*rain-139*bell(rain*6)+
       124*sin(.003*d+2.1*fold+1.8*spur)+37*noise(x*.009,2,z*.007);
-    const y=mix(ground(x,z),far,s(d,0,1190));
+    const y=x===HALF&&z>HALF?slopeEnd(z):mix(ground(x,z),far,s(d,0,1190));
     const tint=north>.5?0x989678:south>.5?0xc7a075:0xb5a17e;
     return point(x,z,y,tint,.95+.13*fold+.17*spur-.16*bell(rain*7));
   }
@@ -305,34 +307,51 @@ export function buildVista(terrain,mobile=false) {
       stitch(last,row);last=row;
     }
   }
-  let last;
-  for(const z of depth) {
-    const {left,right,level}=banks(z);
-    const row=[highlands(HALF,z)],start=positions[positions.length-2];
-    const bend=noise(z*.003,33,2);
-    for(let j=1;j<=13;j++) {
-      const f=j/13, x=mix(HALF,left-26,f);
-      const lobe=noise(x*.002,z*.002,6),cut=abs(noise(x*.0022,z*.0034+.41*lobe,4));
-      const abrasion=54*lobe+37*noise(x*.006,z*.009,0)+36*cut-41*bell(6*cut);
-      const y=mix(start,level+5,f)+abrasion*sin(Math.PI*f);
-      row.push(point(x,z,y,0xd9b790,.94+.17*lobe-.27*bell(7*cut)));
+  // Low-resolution continuation beyond the streamed area, including
+  // every vertex shared with the Mount of Olives. Never draw it nearby.
+  // Carry the exact tile edge at every level. Four-way decimation on
+  // edges would expose a blue crack against steep, backlit ridges.
+  const ids=new Map();
+  function distant(i,j){
+    const k=i+601*j;
+    if(ids.has(k))return ids.get(k);
+    const x=HALF+i*rift.unit,z=j*rift.unit-HALF,y=rift.vertex(i,j);
+    const id=point(x,z,Math.max(y,rift.level),y<rift.level?0x50868c:0xc59873,1,-1);
+    ids.set(k,id);return id;
+  }
+  for(let i=0;i<rift.nx;i+=8)for(let j=0;j<rift.nz;j+=8){
+    const a=distant(i,j),b=distant(i,j+8),c=distant(i+8,j+8),d=distant(i+8,j);
+    if(i%40&&j%40&&i%40!==32&&j%40!==32){indices.push(a,b,d,b,c,d);continue;}
+    const loop=[a],center=distant(i+4,j+4);
+    if(i%40===0)for(let k=1;k<8;k++)loop.push(distant(i,j+k));
+    loop.push(b);
+    if(j%40===32)for(let k=1;k<8;k++)loop.push(distant(i+k,j+8));
+    loop.push(c);
+    if(i%40===32)for(let k=7;k>0;k--)loop.push(distant(i+8,j+k));
+    loop.push(d);
+    if(j%40===0)for(let k=7;k>0;k--)loop.push(distant(i+k,j));
+    loop.forEach((v,k)=>indices.push(center,v,loop[(k+1)%loop.length]));
+  }
+  // The eastern view is now playable. Stitch three belts of off-map
+  // highlands to the full-resolution outer rows and retain the old west.
+  for(const side of [-1,1,0]){
+    let last;
+    for(const [i,d] of [0,115,313,580,890,1430,2130,3060,4240,5800,7500].entries()){
+      const count=side?rift.nx:rift.nz;
+      const n=i===0?count:i<4?count/4:count/10;
+      const row=Array.from({length:n+1},(_,j)=>{
+        const a=j/n;
+        const x=side?HALF+a*19000+(2*a-1)*d:22800+d;
+        const z=side?3800+side*(7600+d):-HALF+a*15200+(2*a-1)*d;
+        const base=rift.floor(x,z);
+        const fold=noise(x*.00083,z*.0013,3),rib=noise(x*.004,z*.003,9);
+        const cut=abs(noise(x*.001+fold*.35,z*.0014,13));
+        let y=mix(base,520+500*fold+170*rib-360*bell(cut*6),s(d,0,4600));
+        if(side<0)y=mix(y,rift.level+46+rib*45,s(x,15000,17700)*(1-s(x,19300,22400))*(1-s(d,0,2800))*s(d,0,540));
+        return point(x,z,y,x>20000?0xad8479:0xb79570,1+.19*fold+.12*rib);
+      });
+      stitch(last,row);last=row;
     }
-    const salt=s(z,2650,4110);
-    row.push(point(left,z,level,salt>.4?0xe6dac2:0x959760,1,.01),
-      point(left+14,z,level,0x74bcbb,1,1),
-      point(mix(left,right,.48),z,level,0x307b90,1,.99),
-      point(right-14,z,level,0x5aa9a8,1,1),
-      point(right,z,level,salt>.4?0xdac9ad:0x929656,1,.01));
-    for(let j=0;j<=19;j++){
-      const f=j/19,x=mix(right+27,11300,f);
-      const g=noise(x*.00091,z*.00141,5),w=noise(x*.0024,z*.0053,41);
-      const gully=abs(noise(f*5.1,z*.0018+.34*bend+.17*w,8));
-      const ridge=s(f+.054*bend+.048*g,.052,.41);
-      const y=mix(level+6,623+217*s(f,.4,1)+120*g,ridge)+
-        (106*w+76*g+115*gully-168*bell(5*gully)+65*sin(x*.006+g*4))*s(f,0,.19);
-      row.push(point(x,z,y,f>.46?0x9a7d78:0xbc8a6a,1+.16*g+.17*w-.24*bell(5*gully)));
-    }
-    stitch(last,row);last=row;
   }
   const g=new T.BufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute(positions,3));
@@ -424,6 +443,18 @@ export function buildVista(terrain,mobile=false) {
           #include <opaque_fragment>`);
     };
   }
+  const shade=mat.onBeforeCompile;
+
+  mat.onBeforeCompile=q=>{
+    shade(q);
+    q.fragmentShader=q.fragmentShader.replace("#include <opaque_fragment>",`
+      float distEast=length(cameraPosition-hill);
+      float hazeEast=smoothstep(3800.,4800.,hill.x);
+      vec3 horizon=mix(vec3(.018,.03,.062),vec3(.43,.49,.58),air.x);
+      horizon=mix(horizon,vec3(.59,.32,.21),air.y*.54);
+      outgoingLight=mix(outgoingLight,horizon,hazeEast*(.29+.33*smoothstep(6400.,16500.,distEast)));
+      #include <opaque_fragment>`);
+  };
   mesh.renderOrder=4;
   mesh.name="Judean hills, Samaria, Bethlehem, Jordan valley and Dead Sea";
   if(!terrain)return mesh;
@@ -433,17 +464,49 @@ export function buildVista(terrain,mobile=false) {
   belts.name=mesh.name;belts.userData.air=air;
   for(let i=0;i<indices.length;i+=3){
     const a=indices[i]*3,x=positions[a],z=positions[a+2];
-    const key=Math.floor((Math.atan2(z,x)+Math.PI)*6/Math.PI)%12;
+    const cell=water[indices[i]]<0;
+    const tileX=cell?Math.floor(((positions[a]+positions[indices[i+1]*3]+positions[indices[i+2]*3])/3-3800)/1266.6666667):0;
+    const tileZ=cell?Math.floor(((positions[a+2]+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])/3+3800)/1266.6666667):0;
+    const key=cell?1000+tileX+tileZ*15:x>=3800?100+Math.floor((x-3800)/5600)*9+Math.floor((z+12000)/5400):Math.floor((Math.atan2(z,x)+Math.PI)*6/Math.PI)%12;
     if(!zones.has(key))zones.set(key,[]);
     zones.get(key).push(indices[i],indices[i+1],indices[i+2]);
   }
-  for(const section of zones.values()){
+  // Batch the far tiles into nine sectors. Repack indices only for a
+  // sector whose membership changed when crossing a streaming threshold.
+  const groups=Array.from({length:9},()=>[]);
+  for(const [key,section] of zones)if(key>=1000){
+    const id=key-1000;
+    groups[Math.floor(id/60)*3+Math.floor(id%15/5)].push({id,section});
+    zones.delete(key);
+  }
+  const batches=[];
+  groups.forEach((members,j)=>zones.set(1000+j,members.flatMap(m=>m.section)));
+  terrain.userData.rangeEast=live=>{
+    for(const b of batches){
+      let mask=0;
+      for(let i=0;i<b.list.length;i++)if(live.has(b.list[i].id))mask|=1<<i;
+      if(mask===b.mask)continue;
+      b.mask=mask;
+      let n=0;
+      for(let i=0;i<b.list.length;i++)if(!(mask&(1<<i))){
+        const part=b.list[i].section;
+        b.geometry.index.array.set(part,n);n+=part.length;
+      }
+      b.geometry.setDrawRange(0,n);
+      b.geometry.index.needsUpdate=true;
+    }
+  };
+  for(const [key,section] of zones){
     const shape=new T.BufferGeometry(),box=new T.Box3(),point=new T.Vector3();
     for(const [name,attr] of Object.entries(g.attributes))shape.setAttribute(name,attr);
     for(const id of section)box.expandByPoint(point.fromBufferAttribute(g.attributes.position,id));
     shape.setIndex(section);shape.boundingBox=box;shape.boundingSphere=box.getBoundingSphere(new T.Sphere());
     const sector=new T.Mesh(shape,mat);
     sector.renderOrder=4;belts.add(sector);
+    if(key>=1000){
+      shape.index.setUsage(T.DynamicDrawUsage);
+      batches.push({list:groups[key-1000],geometry:shape,mask:0});
+    }
   }
   return belts;
 }

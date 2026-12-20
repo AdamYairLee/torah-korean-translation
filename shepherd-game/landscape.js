@@ -2,7 +2,7 @@ import {market,finish as craftFinish,gallery,standards} from "./craft.js?v=3.9.0
 import {localLights,softSun} from "./masonry.js?v=3.9.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.9.0";
+import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.17.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {

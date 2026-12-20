@@ -1,4 +1,5 @@
-import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.9.0";
+import * as rift from "./rift.js?v=3.17.0";
+import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.17.0";
 
 const step=64, size=115, mid=57, count=size*size;
 const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;
@@ -68,6 +69,9 @@ export function createGuide(blocked){
     data.replan=now+290+data.phase%1*90;
     const far=distance(player,p)>220;
     if(!far && !recall && !data.stuckTime) return goal;
+    // Outside the city graph use the local collision sweep instead of
+    // treating eastern coordinates as row indices in Jerusalem.
+    if(p.x>3680||goal.x>3680)return goal;
     if(clear(p,goal,20))return goal;
     flood(player,now);
     const center=key(p.x,p.z);
@@ -102,6 +106,7 @@ export function createGuide(blocked){
     if(closed(a.x,a.z,17) || closed(b.x,b.z,17))return null;
     const goal={x:b.x,z:b.z};
     if(clear(a,b,18))return [goal];
+    if(a.x>3680||b.x>3680)return null;
     const start=connector(a),end=connector(b);
     if(start<0 || end<0)return null;
     parent.fill(-1);
@@ -132,6 +137,7 @@ export function gather(index,count){
   return {x:radius*Math.sin(angle),z:radius*Math.cos(angle)};
 }
 export function pasture(x,z,trees,day){
+  if(x>=3800)return {pace:1,cohesion:.86,grass:false,thirst:rift.saline(x,z)?4.5:day?1.3:1};
   const lane=Math.abs(z)>2930 && Math.abs(x-road(z))<105;
   const valley=Math.min(Math.abs(x-kidron(z)),Math.abs(x-central(z)))<165;
   const grass=(x< -1570 && x> -2850 && z<1850 && z> -1800) ||

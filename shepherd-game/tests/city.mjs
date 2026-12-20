@@ -1,3 +1,4 @@
+import * as rift from "../rift.js?v=3.17.0";
 import {lamp} from "../artisan.js";
 import * as raider from "../bandit.js";
 import * as town from "../town.js";
@@ -44,8 +45,8 @@ const setup = [
   'createSouthernJerusalemUpgrade(); buildGateApproaches(); plantPalacePalms();',
 ].join("\n");
 function run(test, seed=42) {
-  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo","systems", setup + "\n" + test)(
-    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries,geo,systems);
+  return new Function("t","Math","assert","seed","installAtmosphere","mergeGeometries","geo","systems","rift", setup + "\n" + test)(
+    THREE, Object.create(Math), assert, seed,installAtmosphere,mergeGeometries,geo,systems,rift);
 }
 import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
@@ -831,6 +832,13 @@ walk(-1000,3100);walk(-2000,2500);walk(-2250,450);walk(-3280,450);
 walk(-2240,450);walk(-1320,450);walk(-1320,1870);
 from(850,-120);walk(1500,-120);walk(1500,760);walk(1380,760);walk(1380,610);walk(1220,610);walk(1220,760);walk(1220,610);
 walk(1500,610);walk(2590,0);walk(2670,-800);
+walk(4700,-800);
+for(let x=4800;x<16400;x+=100)walk(x,rift.wadi(x));
+walk(15800,-1600);walk(geo.banks(-1600).left+130,-1600);
+walk(15300,-1600);walk(15300,4750);walk(geo.banks(4750).left+154,4750);
+walk(15100,4750);walk(15100,10550);walk(18800,10550);
+walk(15100,10550);walk(15100,0);walk(2670,-800);
+console.log("Round trip through the dry wadi, river, salt shore and southern tip passed");
 for(const [x,z,key] of [[-3280,450,"히놈 골짜기"],[-1320,450,"티로포이온 골짜기"],
  [1400,-120,"키드론 골짜기"],[-2250,450,"서쪽 언덕"],[2670,-800,"올리브산"]]) {
  assert(!insideCityPerimeter(x,z));assert.equal(geo.district(x,z),key);
@@ -887,18 +895,18 @@ for(let j=0;j<500;j++){
 for(const w of [-2200,0,4500,5300]) {
   const {left,right,level}=geo.banks(w);
   const target=new t.Vector3((left+right)/2,level,w);
-  let seen=[];
-  for(const p of mt.rampartRoute.filter((p,j)=>p.x>400 && j%12===0)){
-    const eye=p.clone();eye.y+=68;
-    ray.far=eye.distanceTo(target)-2;
-    ray.set(eye,dir.copy(target).sub(eye).normalize());
-    if(ray.intersectObjects(root.children).length || ray.intersectObject(panorama).length) continue;
-    let blocked=false;
-    for(let k=10;k<2200;k+=16) {
-      ray.ray.at(k,v);
-      if(jt({x:v.x,y:v.y+pt,z:v.z},0)) {blocked=true;break;}
+  // The former panorama was visible above the city wall. The new
+  // basin lies far below the crest, so check the last approach ridge and
+  // the real playable triangles instead of looking through Mount Olives.
+  const seen=[];
+  for(let x=left-1500;x<left-225;x+=100){
+    const y=geo.ground(x,w)+68;
+    let open=true;
+    for(let u=x;u<target.x;u+=8){
+      const line=y+(level-y)*(u-x)/(target.x-x);
+      if(geo.ground(u,w)>line){open=false;break;}
     }
-    if(!blocked)seen.push([Math.round(p.x),Math.round(p.z),Math.round(p.y)]);
+    if(open)seen.push(x);
   }
   assert(seen.length>0,"Water obscured at z="+w);
 }
@@ -1187,6 +1195,13 @@ for(let j=0;j<720;j++){
 }
 assert.equal(action,"attack");
 assert(detour>190);
+for(const w of [1500,4830,8200,9900]){
+  const bank=geo.banks(w).left;
+  for(const x of [bank-750,bank-70,bank+60]){
+    put(target,x,w);
+    assert.equal(wildSpawn(target,0),null);
+  }
+}
 let spawns=0;
 for(const [x,w] of [[3700,3700],[3700,-3700],[-3700,3700],[-3700,-3700],
   [0,3300],[-1080,120],[2000,200],[-2300,-300]]){
@@ -1196,7 +1211,7 @@ for(const [x,w] of [[3700,3700],[3700,-3700],[-3700,3700],[-3700,-3700],
     if(!spawn)continue;
     spawns++;
     const {p,path}=spawn;
-    assert(Math.abs(p.x)<=3688 && Math.abs(p.z)<=3688);
+    assert(!rift.outside(p.x,p.z,32)&&!rift.saline(p.x,p.z));
     assert(!insideCityPerimeter(p.x,p.z) && !mt.huntGuide.closed(p.x,p.z,31));
     let from=p;
     for(const to of path){
