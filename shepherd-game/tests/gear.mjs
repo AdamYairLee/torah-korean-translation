@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import * as T from "../three.module.js";
 import {viewHands,makeGuide,equipDavid,forkMuzzle,openingHarp} from "../gear.js";
+import {songs,recital,harpMotion,phrase} from "../kinnor.js";
 const group=()=>new T.Group();
 const root=group(),grip=group(),spin=group(),stone=group();
 root.name="View";grip.add(spin);spin.add(stone);stone.position.y=-42;
@@ -66,7 +67,7 @@ for(const speed of [390,512,745]){
   }
 }
 guide(cam,null);assert(!scene.children[0].visible);
-// A single loop must keep its beat through long rendering gaps. Check
+// A pre-mixed piece must keep its beat through long rendering gaps. Check
 // the seven string highlights against the audio clock, not the game clock.
 const loops=[],buffers=[];
 const ctx={currentTime:0,state:"running",createGain:()=>({connect(){},disconnect(){},
@@ -81,7 +82,7 @@ const ctx={currentTime:0,state:"running",createGain:()=>({connect(){},disconnect
       stop(s){this.stopAt=s;}};
     loops.push(node);return node;
   }};
-const body=group(),staff=group(),rod=group(),play=equipDavid(body,{},[],staff,rod);
+const body=group(),staff=group(),rod=group(),play=equipDavid(body,{},[],staff,rod,()=>0);
 const step=idle=>play({idle,dt:1/30,swing:0,ctx,out:{},phase:0});
 const harp=body.getObjectByName("Kinnor");
 step(11.9);assert(staff.visible&&!harp.visible);
@@ -91,16 +92,22 @@ assert(loops[0].loop && loops[0].buffer.duration===11.36);
 const strings=harp.children.filter(m=>m.material.color.getHex()===0xffe5af);
 assert.equal(strings.length,7);
 const melody=[0,2,4,5,4,null,3,2,1,3,5,6,5,null,4,2,0,2,4,6,5,4,3,null,1,3,2,1,0,null,null,null];
-for(const j of [...melody.keys(),32,35,45,61,94,95,96,173,226,240]){
+for(const j of melody.keys()){
   ctx.currentTime=loops[0].startAt+j*.355+.021;
   step(13+j*.023);
   const glowing=strings.findIndex(s=>s.material.emissive.getHex()!==0);
   assert.equal(glowing,melody[j%32]??-1);
 }
-assert.equal(loops.length,1);step(0);assert(staff.visible);
-assert(Math.abs(loops[0].stopAt-ctx.currentTime-.065)<1e-6);
-step(12.04);body.userData.stopHarp();assert.equal(loops[1].stopAt,ctx.currentTime);
-assert.equal(buffers.length,1);
+assert.equal(loops.length,2);
+assert.equal(loops[0].stopAt,loops[1].startAt);
+assert(Math.abs(loops[1].startAt-loops[0].startAt-11.36)<1e-7);
+ctx.currentTime=loops[1].startAt+.02;
+step(14);
+assert.equal(strings.findIndex(s=>s.material.emissive.getHex()),songs[5].events[0].string);
+step(0);assert(staff.visible);
+assert(Math.abs(loops[1].stopAt-ctx.currentTime-.065)<1e-6);
+step(12.04);body.userData.stopHarp();assert.equal(loops.at(-1).stopAt,ctx.currentTime);
+assert.equal(buffers.length,3);
 console.log("Game and audio clocks decoupled through stalls, rests, loop boundaries and cancellation");
 // Both controllers share the same mixer. A seated song must release its
 // sound bus and expose the rod for the next two-handed swing.
@@ -113,7 +120,7 @@ const at=time=>{
 };
 const ready=at(-1),contact=at(0),follow=at(.32);
 assert(ready.x>20&&follow.x< -20&&contact.z>ready.z+25&&contact.z>follow.z+25);
-step(0);assert(staff.visible);assert(loops[2].stopAt>ctx.currentTime);
+step(0);assert(staff.visible);assert(loops.at(-1).stopAt>ctx.currentTime);
 console.log("Seated music, windup, forward contact and follow-through passed");
 // Title music is driven by the audio clock, independent of render frames.
 {
@@ -128,4 +135,70 @@ console.log("Seated music, windup, forward contact and follow-through passed");
   assert(mix.some(x=>Math.abs(x)>.08)&&mix.every(x=>Math.abs(x)<1));
   stop();assert.equal(fade,7.34);assert(Math.abs(stopped-7.35)<1e-6);
   loop.onended();
+}
+
+// Exercise every note in three shuffled sets with a deliberately irregular
+// render clock. The scheduler must not rely on the accumulated frame count.
+{
+  let seed=873;
+  const player=recital(()=>((seed=seed*16807%2147483647)/2147483647));
+  const out={},pose={},seen=new Set();
+  const tick=now=>{ctx.currentTime=now;return player.play(ctx,out,15)};
+  let now=70,last=null;
+  assert.equal(songs.length,6);
+  for(let i=0;i<18;i++){
+    const song=tick(now),piece=song.piece;
+    assert(!seen.has(piece)&&piece!==last);
+    seen.add(piece);last=piece;
+    if(seen.size===6)seen.clear();
+    const source=loops.at(-1);
+    assert.equal(source.buffer.duration,piece.duration);
+    assert.equal(source.startAt,now);
+    const samples=source.buffer.getChannelData(0);
+    assert(samples.every(x=>Math.abs(x)<1));
+    for(const event of piece.events){
+      const at=now+event.time;
+      const motion=harpMotion(tick(at),pose);
+      assert.equal(motion.lit,event.string);
+      assert.equal(motion.index,event.string);
+      assert.equal(motion.z,0);
+      assert(samples.subarray(event.sample,event.sample+512).some(x=>Math.abs(x)>.04));
+      assert.equal(harpMotion(tick(at+.104),pose).lit,-1);
+    }
+    tick(now+piece.duration-.12);
+    now=source.stopAt;
+    assert(Math.abs(now-source.startAt-piece.duration)<1e-7);
+    assert.equal(loops.at(-1).startAt,now);
+  }
+  // Cancel both the active loop and its pre-scheduled replacement.
+  const pending=loops.at(-1);
+  player.stop();
+  assert.equal(pending.stopAt,ctx.currentTime);
+  assert(loops.at(-2).stopAt<pending.startAt);
+  const resumed=tick(now+1);
+  assert.equal(loops.at(-1).buffer,pending.buffer);
+  assert.equal(harpMotion(tick(resumed.start+resumed.piece.duration*4+.012),pose).lit,resumed.piece.events[0].string);
+  player.stop();
+  const silent=player.play(null,null,12.3);
+  assert.equal(harpMotion(silent,pose).lit,-1);
+  const before=buffers.length;
+  const first=phrase(ctx,songs[0]);
+  phrase(ctx,songs[1]);assert.equal(first,phrase(ctx,songs[0]));
+  phrase(ctx,songs[2]);assert.notEqual(first,phrase(ctx,songs[0]));
+  assert(buffers.length-before<=4);
+  console.log("Six scores, rests, shuffled transitions, missed frames and interrupted queues passed");
+}
+// Warm-up reserves a song but never plays or discards it before lift-off.
+{
+  const player=recital(()=>.999),count=loops.length;
+  for(let i=0;i<64;i++)player.warm(ctx);
+  assert.equal(loops.length,count);
+  const song=player.play(ctx,{},12.01);
+  player.stop();
+  assert.equal(loops.at(-1).stopAt,ctx.currentTime);
+  assert.equal(player.play(ctx,{},13).piece,song.piece);
+  const samples=loops.at(-1).buffer.getChannelData(0);
+  const reference=phrase({...ctx},song.piece).getChannelData(0);
+  assert.deepEqual(samples,reference);
+  player.stop();
 }

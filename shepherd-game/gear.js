@@ -1,3 +1,5 @@
+import {recital,harpMotion} from "./kinnor.js?v=3.14.0";
+export {openingHarp} from "./kinnor.js?v=3.14.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 import {grip as wrap,sculpt} from "./shaftArt.js?v=3.11.0";
 import * as T from "./three.module.js";
@@ -57,65 +59,7 @@ function kinnor(root){
   g.visible=false;
   return {g,strings};
 }
-const tune=[0,2,4,5,4,null,3,2,1,3,5,6,5,null,4,2,0,2,4,6,5,4,3,null,1,3,2,1,0,null,null,null];
-const pitches=[293.665,329.628,349.228,440,493.883,523.251,587.33];
-const beatTime=.355;
-const overtones=[[1,.142,1.84],[2.002,.05,.91],[3.006,.028,.47],[4.01,.012,.19],[6.03,.008,.081]];
-// Pre-mix the same kinnor phrase once. Web Audio can loop it even when
-// model decoding or shader compilation blocks the main thread.
-const phrases=new WeakMap();
-function harpPhrase(ctx){
-  if(phrases.has(ctx))return phrases.get(ctx);
-  const rate=22050, size=Math.round(rate*tune.length*beatTime);
-  const buffer=ctx.createBuffer(1,size,rate), mix=buffer.getChannelData(0);
-  const notes=new Map();
-  tune.forEach((index,beat)=>{
-    if(index==null)return;
-    let wave=notes.get(index);
-    if(!wave){
-      wave=new Float32Array(Math.ceil(rate*overtones[0][2]));
-      for(const [h,peak,length] of overtones){
-        const step=2*Math.PI*h*pitches[index]/rate, attack=.005*rate;
-        const decay=Math.pow(.00003/peak,1/(length*rate-attack));
-        let gain=peak;
-        for(let i=0;i<length*rate;i++)
-          wave[i]+=Math.sin(step*i)*(i<attack?peak*i/attack:(gain*=decay));
-      }
-      notes.set(index,wave);
-    }
-    const start=Math.round(beat*beatTime*rate);
-    for(let i=0;i<wave.length;i++)mix[(start+i)%size]+=wave[i];
-  });
-  phrases.set(ctx,buffer);
-  return buffer;
-}
-// One pre-mixed phrase on the Web Audio timeline. A blocked animation frame
-// can skip a hand pose, but it cannot skip, double or delay a pluck.
-function playHarp(ctx,out,delay,release){
-  const buffer=harpPhrase(ctx),loop=ctx.createBufferSource(),bus=ctx.createGain();
-  loop.buffer=buffer;loop.loop=true;loop.connect(bus).connect(out);
-  loop.onended=()=>{loop.disconnect();bus.disconnect();};
-  const start=ctx.currentTime+delay;
-  loop.start(start);
-  let ended=false;
-  return {ctx,start,stop(){
-    if(ended)return;
-    ended=true;
-    const now=ctx.currentTime;
-    if(now<start || ctx.state==="suspended" || ctx.state==="interrupted"){
-      bus.gain.setValueAtTime(0,now);
-      loop.stop(now);
-      return;
-    }
-    bus.gain.setValueAtTime(1,now);
-    bus.gain.linearRampToValueAtTime(0,now+release);
-    loop.stop(now+release+.01);
-  }};
-}
-export function openingHarp(ctx,out){
-  return playHarp(ctx,out,0,.34).stop;
-}
-export function equipDavid(root,rig,posed,staff,club){
+export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   const {g,strings}=kinnor(root);
   const action=new T.Group();root.add(action);action.visible=false;
   const fork=yoke(action),tip=new T.Object3D();fork.frame.add(tip);root.userData.forkTip=tip;
@@ -130,6 +74,12 @@ export function equipDavid(root,rig,posed,staff,club){
     palm.position.copy(side==="L"?V(-.00021,.05403,-.00243):V(.01103,.06191,-.0006));
     palms[side]=palm;
   }
+  // Distal vertices of the right hand on both David meshes, in wrist
+  // coordinates. Aim the actual contact point, not the middle of the palm.
+  const tipR=new T.Object3D();
+  tipR.name="R_Pluck";
+  tipR.position.set(.007,.104,-.0023);
+  rig.R_Hand?.add(tipR);
   function aim(joint,end,direction){
     const q=joint.quaternion;
     posed.push([joint,q.clone()]);
@@ -139,8 +89,8 @@ export function equipDavid(root,rig,posed,staff,club){
     q.premultiply(new T.Quaternion().setFromUnitVectors(current,target));
   }
   // Two link IK. Use a lateral elbow pole so neither arm folds through the chest.
-  function reach(side,target,forward){
-    const a=rig[side+"_Upperarm"],b=rig[side+"_Forearm"],c=rig[side+"_Hand"],p=palms[side];
+  function reach(side,target,forward,contact=palms[side]){
+    const a=rig[side+"_Upperarm"],b=rig[side+"_Forearm"],c=rig[side+"_Hand"],p=contact;
     if(!a||!b||!c||!p)return target;
     const base=local(a),u=local(b).distanceTo(base),v=local(c).distanceTo(local(b));
     const hand=forward.normalize().multiplyScalar(local(c).distanceTo(local(p)));
@@ -186,15 +136,17 @@ export function equipDavid(root,rig,posed,staff,club){
     club.position.copy(left).lerp(right,.5).addScaledVector(direction,13);
     staff.visible=false;club.visible=true;equipTime=.32;
   }
-  let song=null,equipTime=0;
-  function silence(){song?.stop();song=null;}
-  root.userData.stopHarp=silence;
+  const musicPlayer=recital(random),motion={};
+  const target=V(),pluckDirection=V(),brace=V(),holdDirection=V();
+  let equipTime=0,lit=-1;
+  root.userData.stopHarp=musicPlayer.stop;
   return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false}){
     const music=idle>12&&!disabled;
     g.visible=music;
-    if(!music || (song && song.ctx!==ctx))silence();
-    else if(!song && ctx && out && ctx.state!=="closed")
-      song=playHarp(ctx,out,Math.max(0,12.82-idle),.055);
+    if(!music){
+      musicPlayer.stop();
+      if(idle>8&&!disabled&&out)musicPlayer.warm(ctx);
+    }
     action.visible=finishTime!==null;
     if(batTime!==null){bat(batTime);return;}
     if(seated){
@@ -219,17 +171,24 @@ export function equipDavid(root,rig,posed,staff,club){
     }
     if(disabled){equipTime=0;staff.visible=false;club.visible=true;club.position.set(25,4,-9);club.rotation.set(0,0,0);return;}
     const lift=smooth((idle-12)/.72);
-    const elapsed=song ? song.ctx.currentTime-song.start : idle-12.82;
-    const beat=elapsed/beatTime,j=Math.floor(beat),note=tune[j%tune.length];
-    const hit=beat-j;
     if(music){
+      const song=musicPlayer.play(ctx,out,idle);
+      harpMotion(song,motion);
       g.scale.setScalar(.15+.85*lift);g.position.set(14-11*lift,1+(seated?22:16)*lift,9+15*lift);
       g.rotation.set(-.16,.45-.71*lift,.38-.46*lift);
-      strings.forEach((s,i)=>s.material.emissive.setHex(i===note&&hit<.39?0xa95210:0));
-      const next=tune[(j+1)%tune.length]??2;
-      const pos=T.MathUtils.lerp(note??2,next,smooth((hit-.26)/.74));
-      reach("R",root.worldToLocal(g.localToWorld(V((pos-3)*2.86,13+2*Math.sin(beat),3.8+3*Math.sin(Math.PI*hit)))),V(.65,-.38,.8));
-      reach("L",root.worldToLocal(g.localToWorld(V(12,6,1))),V(-.22,-.5,1));
+      if(lit!==motion.lit){
+        if(lit>=0)strings[lit].material.emissive.setHex(0);
+        lit=motion.lit;
+        if(lit>=0)strings[lit].material.emissive.setHex(0xa95210);
+      }
+      // Interpolate between the actual bridge and tuning pin coordinates.
+      // The harp is a direct child of the pose root, so no world round trip.
+      const h=(motion.y-4)/24;
+      g.updateMatrix();
+      target.set((motion.index-3)*(2.35+1.07*h),motion.y,5-3*h+motion.z).applyMatrix4(g.matrix);
+      pluckDirection.set(.86,-.21,-.39).applyQuaternion(g.quaternion);
+      reach("R",target,pluckDirection,tipR);
+      reach("L",brace.set(12,6,1).applyMatrix4(g.matrix),holdDirection.set(-.22,-.5,1));
     }
     staff.visible=!music&&!seated;
     if(!music&&!seated){

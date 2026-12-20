@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.13.3";
+const CACHE_VERSION = "protect-the-flock-v3.14.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -50,6 +50,7 @@ const SHELL_FILES = [
   "./assets/ui/market-food-v25.svg",
   "./assets/ui/weapon-sling.svg",
   "./gear.js",
+  "./kinnor.js",
   "./assets/ui/weapon-rod.svg",
   "./assets/ui/weapon-fork.svg"
 ];
