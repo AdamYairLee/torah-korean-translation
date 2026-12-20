@@ -666,7 +666,7 @@ body.title-settings-open #gameScreen{
   height:var(--app-height);
   background:transparent;
 }
-body.title-settings-open #gameScreen>:not(#settingsPanel):not(#keyGuidePanel){display:none!important}
+body.title-settings-open #gameScreen>:not(#settingsPanel):not(#keyGuidePanel):not(#worldPanel){display:none!important}
 body.title-settings-open #settingsPanel,
 body.title-settings-open #keyGuidePanel{pointer-events:auto}
 
@@ -1116,4 +1116,60 @@ body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:aut
 @media (prefers-reduced-motion:no-preference){
   #characterScreen.active .portrait-turn{animation:davidTurn 2.2s steps(1,end) 1}
   #characterScreen.active #davidCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:infinite}
+}
+
+#worldPanel,#penMenu{z-index:13100;pointer-events:auto;background:rgba(15,11,8,.83)}
+.atlasFrame{width:min(94vw,calc((100dvh - 106px)*1.75),1220px);color:#f9ebca;box-shadow:0 10px 36px #0009;border:1px solid #b89757;box-sizing:content-box;background:#34271c}
+.atlasFrame header,.atlasFrame footer{display:flex;align-items:center;justify-content:space-between;padding:7px 14px;gap:8px}
+.atlasFrame header b{font-size:20px}
+.atlasFrame button{color:#ffedc5;background:#5f4629;border:1px solid #b9945b;padding:6px 16px;cursor:pointer}
+.atlasFrame footer{justify-content:center;gap:4vw;font-size:14px}
+.atlasFrame footer span:before{display:inline-block;content:'';width:.65em;height:.65em;margin-inline-end:.45em;border-radius:50%;background:#113861;border:2px solid #fff2c1}
+.atlasFrame footer span:nth-child(2):before{background:#097e90}
+.atlasFrame footer span:nth-child(3):before{background:#ba351d;border-bottom-right-radius:0;transform:rotate(45deg)}
+.atlasFrame footer span:last-child:before{border:0;border-top:2px dashed #f2d499;width:1.4em;border-radius:0;height:.2em}
+#worldChart{display:block;background:#ecd097;width:100%;aspect-ratio:7/4;height:auto;cursor:crosshair;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#penMenu button[hidden]{display:none}
+#penMenu .stone-panel{max-width:min(450px,95vw);min-width:min(300px,90vw)}
+#penMenu h2{margin:4px 0 8px}
+#penMenu button{min-width:88%;margin:8px auto}
+#penMenu button:is(:focus,:hover){outline:2px solid #ffe9af;background:#784422}
+#settingsPanel .settings-panel{max-height:96dvh;overflow-y:auto}
+@media(max-height:540px){
+ .atlasFrame{width:min(94vw,calc((100dvh - 71px)*1.75))}
+ .atlasFrame header,.atlasFrame footer{padding:4px 9px;font-size:clamp(10px,2.9vh,14px);gap:6px}
+ .atlasFrame footer{gap:2.7vw}.atlasFrame header b{font-size:14px}.atlasFrame button{padding:5px 10px}
+ #penMenu .stone-panel{padding:8px 14px;font-size:14px}
+ #penMenu button{padding:8px 14px}
+}
+#titleScreen .title-bg{background:#322715 url("assets/ui/dawn.webp") 62% 50%/cover no-repeat;inset:0}
+#titleScreen .title-bg:before,#titleScreen .title-bg:after{display:none}
+#titleScreen .title-bg canvas{display:block;height:100%;width:100%;pointer-events:none}
+body #titleScreen .title-wrap, body.mobile-device #titleScreen .title-wrap{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;width:48vw;max-width:850px;max-height:100%;margin:auto auto auto 4.5vw;text-align:start;border:0;background:none;box-shadow:none;padding:3vh 0;backdrop-filter:none}
+#titleScreen .title-copy{width:100%;text-align:start}
+body #titleScreen .stone-title{margin:0;width:100%;height:min(11vw,16vh);font-size:5vw;display:flex;align-items:center;white-space:nowrap;justify-content:flex-start}
+#titleScreen .title-3d .stone-title{opacity:0}
+#titleScreen .alpha-badge{position:fixed;inset:auto 2vw 1.6vh auto;font-size:clamp(10px,1.5vh,15px);color:#fff0ca;border:0;background:#1c130fa6}
+#titleScreen .title-wrap .subtitle{margin:0 0 2.6vh;font-size:clamp(13px,1.35vw,23px);color:#f1dcae;letter-spacing:.03em;text-shadow:0 2px 4px #000}
+#titleScreen .alpha-note{display:none}
+#titleScreen .title-actions{align-items:stretch;width:min(32vw,365px);gap:1.05vh}
+#titleScreen .title-wrap .title-actions button,body.mobile-device #titleScreen .title-wrap .title-actions button{
+ width:100%;padding:0 2.2vw;min-width:0;color:#f7e9c8;height:clamp(32px,6.4vh,62px);line-height:1.12;margin:0;
+ border:1px solid #c2985c96;border-inline-start:3px solid #a17b49;border-radius:2px;background:linear-gradient(110deg,#251910ed,#382817b8);text-align:start;font-weight:bold;font-size:clamp(14px,2.18vh,23px);text-shadow:0 1px 3px #000;transition:background .15s,color .15s
+}
+#titleScreen .title-actions button.primary{background:linear-gradient(110deg,#ac652c,#713516ec)!important}
+#titleScreen .title-actions button:not(:disabled):is(:hover,:focus){outline:1px solid #ffe1a0;outline-offset:1px;color:#fff8de;background:#8f5928}
+#titleScreen .title-actions button:disabled{opacity:.63}
+#titleScreen .title-site-links{display:flex;align-items:flex-start;flex-direction:column;gap:4px;margin:1.15vh 0 0;font-size:clamp(10px,1.7vh,16px);text-shadow:0 2px 4px #000}
+#titleScreen .rights{position:relative;text-align:start;margin:2.5vh 0 0;color:#e6d4b4;font-size:clamp(9px,1.32vh,13px);text-shadow:0 2px 3px #000}
+html[dir="rtl"] #titleScreen .title-wrap{margin: auto auto auto 4.5vw;align-items:flex-end}
+html[dir="rtl"] #titleScreen .title-actions{align-self:flex-start}
+@media(max-height:550px){
+ body.mobile-device #titleScreen .title-wrap,body #titleScreen .title-wrap{padding:0;width:47vw;margin-left:4vw!important}
+ #titleScreen .title-actions{width:31vw}
+ #titleScreen .title-site-links{flex-direction:row;align-items:center;gap:10px;width:44vw;margin-top:1vh}
+ #titleScreen .title-site-links a{font-size:10px}
+ #titleScreen .rights{margin:1vh 0 0;line-height:1.2}
+ #titleScreen .title-wrap .subtitle{font-size:clamp(10px,3vh,14px);margin-bottom:2vh}
+ #titleScreen .title-wrap .title-actions button,body.mobile-device #titleScreen .title-wrap .title-actions button{height:9vh;min-height:27px;font-size:clamp(12px,3.7vh,17px)}
 }

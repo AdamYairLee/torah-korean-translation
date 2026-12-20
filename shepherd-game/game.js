@@ -1,5 +1,7 @@
+import * as watering from "./wells.js?v=3.18.0";
+import {bindAtlas} from "./atlas.js?v=3.18.0";
 import * as rift from "./rift.js?v=3.17.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.17.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.18.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -7,7 +9,7 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash} from "./field.js?v=3.17.0";
+import {fieldMap,splash} from "./field.js?v=3.18.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
@@ -171,7 +173,8 @@ function updateOrientationGate() {
     pauseAllGameAudio();
   } else if (pausedForPortrait && n && S && !distributionAdPauseActive &&
              e("#pause")?.classList.contains("hidden") &&
-             e("#quitConfirm")?.classList.contains("hidden")) {
+             e("#quitConfirm")?.classList.contains("hidden") &&
+             ["#worldPanel","#settingsPanel","#penMenu","#keyGuidePanel","#marketPanel"].every(id=>e(id)?.classList.contains("hidden"))) {
     pausedForPortrait=false;
     b = false;
     Bt();
@@ -523,6 +526,9 @@ function zt(t, e, o = 0) {
 function Dt(t) {
   o.forEach((e) => e.classList.toggle("active", e.id === t));
 }
+mt.wellSeed=Math.floor(Math.random()*4294967296);
+mt.wells=watering.sites(mt.wellSeed);
+const worldAtlas=bindAtlas(mt,()=>performanceState.nextMinimapAt=0);
 const CAMP_SUCCESS_AD_CHANCE = 0.33;
 async function requestMobileInterstitial(placement) {
   if (!n) return false;
@@ -1202,7 +1208,8 @@ function updateJerusalemBuildingLOD() {
   const procedural = southernJerusalemUpgrade.proceduralGroup;
   // The new eastern basin puts the city well behind several ridges.
   // Keep its collision and simulation active but skip the costly model draws.
-  const nearCity=(mt.player?.position.x??0)<7950;
+  const eye=mt.player?.position;
+  const nearCity=!eye||eye.x<3800||Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-3000))<(IS_MOBILE_DEVICE?5650:7300);
   if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
   if(!IS_MOBILE_DEVICE)for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon,mt.siloam]){
     if(obj)obj.visible=nearCity;
@@ -2124,7 +2131,7 @@ async function runGameStartup(e) {
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
   mt.riverSteps=splash(i,IS_MOBILE_DEVICE);
-  mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points);
+  mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points,mt);
   setLoadingStage(94, "graphics");
   await paintFrame();
   await finishStartupWarmup(
@@ -3200,6 +3207,7 @@ function plantPalacePalms(){
 }
 function regionAt(p,inside){
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
+  if(!inside&&p.x>7800&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
   if(!inside)return geo.district(p.x,p.z);
   if(Math.hypot(Math.max(0,Math.abs(p.x+45)-386),Math.max(0,Math.abs(p.z+1062.5)-235))<115)
     return "다비드 왕가의 궁전";
@@ -3708,6 +3716,7 @@ function campWalk(s,index,dt){
   });
 }
 function campTick(dt){
+  if(mt.boarded)return;
   if(!mt.goalSite||!mt.sheep.length||!mt.guide)return;
   const p=mt.player.position;
   const gap=q=>Math.hypot(q.x-Z.x,q.z-Z.z);
@@ -7776,8 +7785,9 @@ function Te() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
-  endFloat();mt.saltWarning=false;
+  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
   mount=rest=null;
+  if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
   [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
@@ -7903,6 +7913,7 @@ function Te() {
     [1750, -900],
     [1820, -1040],
   ].forEach((t, e) => be(s[e % 4], t[0], t[1])),
+    watering.install(mt,i,z,mt.wellSeed),collisionRevision++,
     createSheepShop(),
     createSouthGateGuard(),
     $e(),
@@ -8298,6 +8309,7 @@ function parkSheepAtJerusalemHold(sheep, index) {
   sheep.userData.lastPos.copy(sheep.position);
 }
 function releaseForCall() {
+  if(mt.boarded)return;
   if (!citySheepWaitingForPickup || playerInCity(0) || nightWatch.active) return;
   citySheepWaitingForPickup=false;
   for(const sheep of mt.sheep){
@@ -8308,6 +8320,7 @@ function releaseForCall() {
   }
 }
 function updateJerusalemSheepHold() {
+  if(mt.boarded)return;
   const player = mt.player;
   if (!player) return;
   const insideJerusalem = playerInCity(-55);
@@ -8958,7 +8971,7 @@ function interact(){
     const door=tunnelDoor();
     if(door>=0){crossPassage(()=>enterTunnel(door));return;}
   }
-  if(tryBuySheep())return;
+  if(mt.sheepShop && nearSheepPen()){penOptions();return;}
   if(nearMarket()){openMarket();return;}
   const sheep=nearbyMount();
   if(!sheep)return;
@@ -8975,7 +8988,7 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
+  const label=active&&!market && (mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(mt.boarded?"양 떼 찾기 · 무료":"양 상점"):nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9010,7 +9023,56 @@ function rideFrame(hero,x,z,dt,running){
   });
 }
 
+function penOptions(){
+ if(!nearSheepPen()||mount||b||!S)return;
+ mobileInput.cancelAll?.();resetMobileMovement();
+ for(const key of Object.keys(K))K[key]=false;
+ ct=N=mobileInput.running=false;
+ b=true;
+ document.exitPointerLock?.();
+ e("#sheepPrompt").classList.add("hidden");
+ e("#penMenu").classList.remove("hidden");
+ showPen();
+ e(mt.boarded?"#boardFlock":"#buyOne").focus();
+}
+function showPen(){
+ const buy=e("#buyOne"),board=e("#boardFlock");
+ buy.hidden=!!mt.boarded;
+ buy.textContent=marketText(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈");
+ board.textContent=marketText(mt.boarded?"양 떼 찾기 · 무료":"양 떼 모두 맡기기 · 150셰켈");
+ e("#penMoney").textContent=ut.money+" "+marketText("셰켈")+"   ·   "+marketText("양 떼")+" "+mt.sheep.length;
+ e("#penInfo").textContent=marketText(mt.boarded?"남문 양 상점에서 양 떼를 돌보고 있습니다.":"맡긴 양은 물을 마시며 안전하게 기다립니다.");
+}
+function closePen(){
+ e("#penMenu").classList.add("hidden");b=false;
+ if(!IS_MOBILE_DEVICE)c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+}
+function shelter(){
+ mt.boarded=citySheepWaitingForPickup=true;rest=null;ut.thirst=100;
+ for(const s of mt.sheep){
+  Object.assign(s.userData,{jerusalemHoldSlot:null,feeding:null,safeHold:true,cityGateHold:true,hop:null,fear:0,recallUntil:0});
+ }
+ mt.sheep.forEach(parkSheepAtJerusalemHold);
+}
+function penDeal(board){
+ if(e("#penMenu").classList.contains("hidden")||!nearSheepPen()||!b)return;
+ if(board){
+  if(mt.boarded){
+   mt.boarded=false;releaseForCall();kt("sheep");eo("양 떼를 찾았습니다.");
+  }else{
+   if(nightWatch.active){e("#penInfo").textContent=marketText("야간 경비를 마친 뒤 맡길 수 있습니다.");return;}
+   if(ut.money<150){e("#penInfo").textContent=marketText("셰켈이 부족합니다.");return;}
+   ut.money-=150;shelter();eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");
+  }
+  $e();closePen();oo(true);
+ }else if(!mt.boarded){tryBuySheep();closePen();}
+}
+e("#buyOne").onclick=()=>penDeal(false);
+e("#boardFlock").onclick=()=>penDeal(true);
+e("#penExit").onclick=closePen;
+
 function tryBuySheep() {
+  if(mt.boarded)return false;
   if(!nearSheepPen() || at.active || specialSlingAttack.active)return false;
   if (mt.sheep.length>=30) {
     eo("양은 최대 30마리까지 살 수 있습니다.");
@@ -9685,6 +9747,18 @@ for(const type of ["pointerup","click"])
   ),
   document.addEventListener("keydown", (t) => {
     if(mt.crossing)return;
+    if(!e("#worldPanel").classList.contains("hidden")){
+      t.preventDefault();if(!t.repeat&&["Escape","Enter","Space"].includes(t.code))e("#closeWorld").onclick();return;
+    }
+    if(!e("#penMenu").classList.contains("hidden")){
+      t.preventDefault();if(t.repeat)return;
+      const items=["#buyOne","#boardFlock","#penExit"].map(id=>e(id)).filter(v=>!v.hidden);
+      const idx=Math.max(0,items.indexOf(document.activeElement));
+      if(t.code==="Escape"||t.code==="KeyF")closePen();
+      else if(t.code==="Enter"||t.code==="Space")items[idx].onclick();
+      else if(t.code==="Tab"||t.code.startsWith("Arrow"))items[(idx+items.length+(t.shiftKey||["ArrowUp","ArrowLeft"].includes(t.code)?-1:1))%items.length].focus();
+      return;
+    }
     if (distributionAdPauseActive || e("#quitSaveBtn").disabled) {
       t.preventDefault();
       return;
@@ -9788,6 +9862,7 @@ for(const type of ["pointerup","click"])
           (N = !0),
         "KeyZ" === t.code && S && !b && !t.repeat)
       ) {
+        if(mt.boarded){eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");return;}
         releaseForCall();
         const t = performance.now();
         mt.sheep.forEach((e, o) => {
@@ -10354,6 +10429,7 @@ function setupMobileControls() {
     if (!player) return;
     const now = performance.now();
     releaseForCall();
+    if(mt.boarded){eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");return;}
     const callableSheep = mt.sheep.filter((sheep) => !sheep.userData.safeHold);
     callableSheep.forEach((sheep, index) => {
       const angle = (index / Math.max(1, callableSheep.length)) * Math.PI * 2;
@@ -11078,7 +11154,7 @@ function _e(o, n) {
       const s = ut.worldTime,
         a = Ze(s);
       if (s<0.64) nightWatch.warned=false;
-      if (s>=0.735 && s<0.78 && !nightWatch.warned && !at.active) {
+      if (!mt.boarded&&s>=0.735 && s<0.78 && !nightWatch.warned && !at.active) {
         nightWatch.warned=true;
         eo("해가 지기 전에 양 떼를 모아 야영지로 향하세요.");
       }
@@ -11732,6 +11808,8 @@ function _e(o, n) {
       const n = mt.player;
       const night = Ze(ut.worldTime).name==="밤";
       if(mt.guideDirty) {mt.guide.build();mt.huntGuide?.build();mt.guideDirty=false;}
+      const waterStop=mt.wellGroup&&watering.source(mt,n.position,IS_MOBILE_DEVICE);
+      if(mt.boarded)return;
       const spread = night ? 78 : 110;
       const activePredators = mt.enemies.filter(
         (enemy) => enemy.userData.hp > 0 && enemy.userData.type !== "bandit",
@@ -11820,7 +11898,7 @@ function _e(o, n) {
             let separationX = other.position.x - s.position.x;
             let separationZ = other.position.z - s.position.z;
             let separationDistance = Math.hypot(separationX, separationZ);
-            const minimumSpacing = 64;
+            const minimumSpacing = waterStop?44:64;
             if (separationDistance >= minimumSpacing) continue;
             if (separationDistance < 0.001) {
               const angle = (a * 2.399963 + otherIndex * 0.71) % (Math.PI * 2);
@@ -11925,7 +12003,11 @@ function _e(o, n) {
               n.position.z - spread + spread * data.terrain.cohesion * Math.cos(t),
             );
           }
-          if(n.position.x>14600&&rift.depth(i.x,i.z)>2){
+          const stop=!K.KeyZ&&!mobileFlockRush&&(data.fear||0)<=.18&&!(data.urgeUntil>now)?waterStop:null;
+          const sip=stop&&watering.forage(stop,s,a,mt.sheep.length,frameNow*.001);
+          if(!stop&&data.feeding)data.feeding=null;
+          if(sip)i=sip;
+          if(!sip&&n.position.x>14600&&rift.depth(i.x,i.z)>2){
             const bank=rift.banks(i.z);
             i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
           }
@@ -12030,6 +12112,10 @@ function _e(o, n) {
               data.hp=Math.min(100,data.hp+.25*e);
           }
           const p = h > 18;
+          if(!p&&data.feeding==="water"&&stop&&
+            (stop.river ? rift.shore(s.position.x,s.position.z)<41&&s.position.z<510 :
+             Math.hypot(s.position.x-stop.x,s.position.z-stop.z)<77))
+            mt.sipTime=frameNow;
           updateRiggedAnimalAnimation(
             s,
             p,
@@ -12067,6 +12153,7 @@ function _e(o, n) {
             ? Math.abs(Math.sin(2 * (s.userData.runPhase || 0))) *
               (flockRunning ? 2.45 : d ? 2.1 : 1.15)
             : 0;
+          if(!p&&data.feeding)s.rotation.z=t.MathUtils.lerp(s.rotation.z,-.16,Math.min(1,6*e));
           s.position.y = te(s.position.x, s.position.z) + 1 + u;
         }),
         mt.sheep.some(
@@ -12501,6 +12588,9 @@ function _e(o, n) {
             (e) => Math.hypot(t.position.x - e.x, t.position.z - e.z) < e.r,
           ),
         );
+      if(mt.boarded){e("#thirstHud").classList.remove("show");return;}
+      const drinking=mt.sipTime!=null&&frameNow-mt.sipTime<230&&!rift.saline(n.x,n.z);
+      if(drinking)ut.thirst=Math.min(100,ut.thirst+o*10);
       if (!rift.saline(n.x,n.z) && (s || i || mt.sheep.some(s=>Math.hypot(s.position.x-Z.x,s.position.z-Z.z)<295)))
         return (
           (ut.thirst = 100),
@@ -12523,7 +12613,7 @@ function _e(o, n) {
       if(atSalt&&!mt.saltWarning&&mt.sheep.length)eo("사해 근처에서는 양들이 더 빨리 목말라합니다. 물을 먹여 주세요.");
       mt.saltWarning=atSalt;
       i || (ut.gihonNoticeShown = !1),
-        (ut.thirst = t.MathUtils.clamp(ut.thirst - o * (100 / 720) * (atSalt?4.5:mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
+        (ut.thirst = t.MathUtils.clamp(ut.thirst - (drinking?0:o) * (100 / 720) * (atSalt?4.5:mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
       const r = e("#thirstHud"),
         c = e("#thirstBar"),
         l = e("#thirstValue");
@@ -12987,6 +13077,7 @@ function buildSaveRecord() {
       hp: Number.isFinite(sheep.userData.hp) ? sheep.userData.hp : 100,
     })),
     flock: {
+      wellSeed:mt.wellSeed,pin:mt.pin??null,boarded:!!mt.boarded,
       waitingForPickup: citySheepWaitingForPickup,
       playerWasInsideJerusalem,
       nightWatch: {
@@ -13118,7 +13209,7 @@ function no() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
-  endFloat();mt.saltWarning=false;
+  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
   mount=rest=null;
   try {
     const state = saved.state || {};
@@ -13181,6 +13272,10 @@ function no() {
     nightWatch.startedAt = 0;
     nightWatch.lastPhase = "";
     nightWatch.sheepLocked = false;
+    if(Number.isInteger(saved.flock?.wellSeed)){
+      watering.install(mt,i,z,saved.flock.wellSeed);collisionRevision++;
+    }
+    if(!worldAtlas.keepTitle())mt.pin=worldAtlas.valid(saved.flock?.pin)?saved.flock.pin:null;
     restoreSavedSheep(saved.sheep, placedPlayer);
     chooseRiders();
     if (saved.flock && typeof saved.flock === "object") {
@@ -13202,6 +13297,7 @@ function no() {
           : Ze(ut.worldTime).name;
         nightWatch.sheepLocked = true;
         startRest();
+      } else if (saved.flock.boarded===true) {shelter();
       } else if (citySheepWaitingForPickup) {
         mt.sheep.forEach((sheep, index) =>
           parkSheepAtJerusalemHold(sheep, index),

@@ -183,6 +183,11 @@ function details(a,b,mobile,material){
    for(const side of [-1,1]){
      const x=(side===1?edge.right:edge.left)+side*(2+rand()**2*92);
      if(x<rim+a*span||x>=rim+(a+1)*span)continue;
+     if(z<510&&rand()<(mobile?.36:.62)){
+       // Short grazing tufts inland of the reeds, in the existing tile batch.
+       const gx=x+side*(26+rand()*94);
+       if(gx>=rim+a*span&&gx<rim+(a+1)*span)reeds(gx,z,6+rand()*7,true);
+     }
      if(z<635){if(rand()>.23+.21*sin(z*.027))reeds(x,z,17+rand()*32,true);}
      else shard(x,z,3+rand()*9,.25+rand()*2.35,0xfff9ec);
    }

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <title>Protect the Flock · v3.17.0</title>
+    <title>Protect the Flock · v3.18.0</title>
     <meta
       name="description"
       content="A cross-device 3D shepherd adventure set in ancient Jerusalem and the Judean wilderness."
@@ -18,10 +18,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Protect the Flock" />
-    <link rel="manifest" href="manifest.webmanifest?v=3.17.0" />
+    <link rel="manifest" href="manifest.webmanifest?v=3.18.0" />
     <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
-    <link rel="stylesheet" href="game.css?v=3.17.0" />
+    <link rel="stylesheet" href="game.css?v=3.18.0" />
     <style>
     .insideLoom #hud,.insideLoom #mobileView,.insideLoom #pocket,.insideLoom .mobile-action-cluster,.dressing #mobileControls,.dressing #sheepPrompt{display:none!important}
     #fittingCanvas{position:absolute;inset:0;z-index:19;width:100%;height:100%;touch-action:none;cursor:pointer;direction:ltr}
@@ -66,7 +66,7 @@
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양떼를 지켜라</h1>
-          <p class="alpha-badge">v3.17.0</p>
+          <p class="alpha-badge">v3.18.0</p>
           <p class="subtitle">고대 예루샬라임과 유대 광야의 3D 양치기 모험</p>
           <p class="alpha-note">
             <span>양 떼를 이끌고 물과 안전한 야영지를 찾으십시오.</span><br /><span>야생 동물과 성 안의 위험으로부터 양 떼를 지키십시오.</span>
@@ -277,6 +277,21 @@
           <p id="quitSaveStatus" role="status" aria-live="polite"></p>
         </div>
       </div>
+      <div id="worldPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="atlasTitle">
+        <section class="atlasFrame">
+          <header><b id="atlasTitle">전체 맵</b><span id="atlasHint"></span><button id="closeWorld">닫기</button></header>
+          <canvas id="worldChart" aria-label="전체 맵"></canvas>
+          <footer><span>내 위치</span><span>우물</span><span>목적지 핀</span><span>아자젤 산길</span></footer>
+        </section>
+      </div>
+      <div id="penMenu" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="penTitle">
+        <div class="stone-panel">
+          <h2 id="penTitle">양 상점</h2><b id="penMoney"></b>
+          <p id="penInfo" role="status"></p>
+          <button id="buyOne"></button><button id="boardFlock"></button>
+          <button id="penExit">닫기</button>
+        </div>
+      </div>
       <div id="settingsPanel" class="overlay hidden" aria-label="설정 메뉴">
         <div class="stone-panel settings-panel">
           <h2>설정</h2>
@@ -312,6 +327,7 @@
             <input type="range" id="stickRange" min="10" max="100" value="45" step="1">
             <p>낮추면 조금만 밀었을 때 더 천천히 걷습니다.</p>
           </div>
+          <button id="openWorld">전체 맵</button>
           <button id="keyGuideBtn">키 소개</button>
           <button id="settingsCloseBtn" class="primary">확인</button>
         </div>
@@ -333,7 +349,7 @@
               <p>화면을 밀어 둘러보세요. 하프 연주 중에는 탭하면 연주가 끝납니다.</p>
               <p>벤치 바로 옆에서 앉기 버튼을 탭하세요. 앉은 뒤 같은 버튼으로 일어납니다.</p>
               <p>몽둥이와 돌팔매는 각각 5칸을 채우면 다음 공격이 필살기가 됩니다.</p>
-              <p>양이나 상점에 다가가면 탑승, 내리기 또는 구매 버튼이 나타납니다.</p>
+              <p>양 가까이에서 탑승과 내리기 버튼을 누르세요. 남문 양 상점에서는 양을 구매하거나 맡길 수 있습니다.</p>
               <p><img src="assets/ui/weapon-fork.svg" alt="">남문 상점에서 기존 돌팔매를 Y자형으로 교체하면 조준할 때 예상 궤적이 보입니다.</p>
               <p>Y형을 구매하면 남문 상점에서 두 돌팔매를 무료로 바꿀 수 있습니다.</p>
               <p>동쪽 다리 옆 옷 공방에서 입장과 대화 버튼을 누르세요. 밀어서 옷을 고르고 구매나 무료 착용을 누르세요.</p>
@@ -352,7 +368,7 @@
             <p><strong>R</strong><span>돌 줍기</span></p>
             <p><strong>Q</strong><span>장비와 물품 왼쪽 전환</span></p>
             <p><strong>E</strong><span>장비와 물품 오른쪽 전환</span></p>
-            <p><strong>F</strong><span>상점 열기 · 양 구매 · 양 타기와 내리기</span></p>
+            <p><strong>F</strong><span>상점 열기 · 양 구매와 맡기기 · 타기와 내리기</span></p>
             <p><strong>F</strong><span>벤치에 앉기 · 일어나기</span></p>
             <p><strong>Ctrl / 좌클릭</strong><span>물품 사용</span></p>
             <p><strong>Enter</strong><span>치트 콘솔</span></p>
@@ -404,9 +420,10 @@
       <p id="loadingStatus" class="loading-status">게임을 준비하고 있습니다…</p>
     </div>
     <div id="passageFade" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;background:#090706;opacity:0;z-index:2147483647"></div>
-    <script src="i18n.js?v=3.17.0"></script>
+    <script src="i18n.js?v=3.18.0"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
-    <script src="install-pwa.js?v=3.17.0" defer></script>
-    <script type="module" src="game.js?v=3.17.0"></script>
+    <script src="install-pwa.js?v=3.18.0" defer></script>
+    <script type="module" src="dawn.js?v=3.18.0"></script>
+    <script type="module" src="game.js?v=3.18.0"></script>
   </body>
 </html>

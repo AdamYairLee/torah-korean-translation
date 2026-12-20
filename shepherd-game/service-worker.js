@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.17.0";
+const CACHE_VERSION = "protect-the-flock-v3.18.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -21,7 +21,7 @@ const SHELL_FILES = [
   "./shaftArt.js",
   "./bandit.js",
   "./waystone.js",
-  "./field.js",
+  "./field.js", "./wells.js", "./atlas.js", "./dawn.js", "./assets/ui/dawn.webp",
   "./limestone.js",
   "./geography.js",
   "./rift.js",

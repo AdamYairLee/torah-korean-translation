@@ -1,3 +1,4 @@
+import {pin,well} from "./atlas.js?v=3.18.0";
 import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
 import * as geo from "./geography.js?v=3.17.0";
@@ -68,9 +69,10 @@ function project(p,hero,yaw){
   const x=(p.x-hero.x)*scale,z=(p.z-hero.z)*scale;
   return [z*Math.sin(yaw)-x*Math.cos(yaw),-x*Math.sin(yaw)-z*Math.cos(yaw)];
 }
-export function fieldMap(quarter,stairs,route){
+export function fieldMap(quarter,stairs,route,state){
   const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
   const side=scale*2*geo.HALF;
+  if(state)state.cityChart=map;
   let east;
   return (c,mt,yaw,goal)=>{
     const hero=mt.player.position;
@@ -109,6 +111,7 @@ export function fieldMap(quarter,stairs,route){
       c.fillStyle="#53351f";c.beginPath();c.arc(x,y,4,Math.PI,2*Math.PI);c.fill();
     }
     for(const p of geo.markers)mark(p,3.6,"#c17537");
+    for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<84&&Math.abs(b)<104)well(c,a,b,5.1);}
     for(const sheep of mt.sheep)mark(sheep.position,2.2,"#fffae2","#694b30");
     for(const enemy of mt.enemies)if(enemy.userData.hp>0)mark(enemy.position,3.5,"#d5321f","#61160d");
     const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/73,Math.abs(dy)/94);
@@ -119,7 +122,13 @@ export function fieldMap(quarter,stairs,route){
     c.lineWidth=5;c.strokeStyle="#774917";c.stroke();c.lineWidth=2.7;c.strokeStyle="#ffe761";c.stroke();c.restore();
     c.beginPath();c.moveTo(0,-12);c.lineTo(-6,7);c.lineTo(0,4);c.lineTo(6,7);
     c.closePath();c.lineWidth=2;c.strokeStyle="#fff4d3";c.stroke();c.fillStyle="#183754";c.fill();
-    c.translate(x>42&&y< -62?-64:64,-86);
+    let compassX=x>42&&y< -62?-64:64;
+    if(mt.pin){
+      const [a,b]=project(mt.pin,hero,yaw),edge=Math.max(1,Math.abs(a)/80,Math.abs(b)/89);
+      if(Math.abs(a/edge-compassX)<24&&b/edge< -58)compassX=-compassX;
+      pin(c,a/edge,b/edge,.92);
+    }
+    c.translate(compassX,-86);
     c.fillStyle="#f7e5b8e0";c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();
     c.strokeStyle="#78542c";c.lineWidth=.9;c.stroke();
     c.rotate(yaw+Math.PI);c.fillStyle="#9d311b";c.beginPath();c.moveTo(0,-10);c.lineTo(3,2);c.lineTo(-3,2);c.fill();
