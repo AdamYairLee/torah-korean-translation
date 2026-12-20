@@ -642,7 +642,12 @@ export function create(mobile=false){
       bounce.position.set(7,H+54,-37);bounce.intensity=1350+day*6900;
     }
   }
-  return {scene,camera,pose,enemy};
+  function inWater(p){
+    if(p.z<=0)return false;
+    groundRay.ray.origin.set(p.x,12,p.z);
+    return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)<0;
+  }
+  return {scene,camera,pose,enemy,inWater};
 }
 // Cartography follows the same centre lines as walking and pursuit.
 // Cache static relief. Only the player, sound source and rope marker change.

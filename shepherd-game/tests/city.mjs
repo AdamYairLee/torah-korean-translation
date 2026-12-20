@@ -50,11 +50,10 @@ import {createGuide,gather,pasture,slopePace} from "../flock.js";
 import {flockLevel} from "../soundscape.js";
 import {buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure} from "../landscape.js";
 const systems={raider,town,createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure};
-assert(!source.includes("footstep("));
-assert(!readFileSync(new URL("../soundscape.js",import.meta.url),"utf8").includes("footstep"));
 run(`
 ${part("function caveDepth(", "function updateDavidEvents(")}
 const {pasture}=systems;
+const m={},M={},y=true,v=1,steps=[],footstep=(a,b,s,q)=>steps.push([s,q]);
 const hero=mt.player=new t.Group();
 let p=hero.position;
 
@@ -82,6 +81,13 @@ assert.equal(dust,0);
 hero.userData.grounded=true;
 for(let j=0;j<13;j++)davidStride(hero,p.x-10,p.z,true,true,.04);
 assert.equal(dust,2);
+assert.deepEqual(steps,[["sand",false],["sand",true],["sand",true]]);
+p.set(560,te(560,-1900)+pt,-1900);
+for(let j=0;j<12;j++)davidStride(hero,p.x-5,p.z,true,false,.04);
+assert.deepEqual(steps.at(-1),["bare",false]);
+mount={};
+for(let j=0;j<12;j++)davidStride(hero,p.x-5,p.z,true,false,.04);
+assert.equal(steps.length,4);mount=null;
 assert.equal(regionAt({x:620,z:-1300},true),"성전산");
 assert.equal(regionAt({x:-45,z:-800},true),"다비드 왕가의 궁전");
 assert.equal(regionAt({x:0,z:-690},true),"다비드의 도시");
@@ -108,7 +114,7 @@ const roof=o=>Math.max(...z.filter(c=>c.type==="building" &&
   colliderBlocksHorizontal(o,c.x,c.z,0)).map(c=>c.yMax));
 assert(roof(hall)-hall.yMax<roof(palace)-palace.yMax);
 assert(roof(hall)<roof(palace));
-console.log("Palms, palace, region, cave depth, silent running dust and actual displacement passed");
+console.log("Palms, palace, region, cave depth, step timing, dust and actual displacement passed");
 `);
 run(`
 const {createGuide,gather,pasture,slopePace,flockLevel,buildCaves,buildGrain,dressPen}=systems;
@@ -514,7 +520,7 @@ console.log("Minimap and thirst display passed");
 run(`
 const player=mt.player=new t.Group();
 const route=mt.rampartRoute;
-assert.equal(mt.gateFlights.length,3);
+assert.equal(mt.gateFlights.length,4);
 assert(route.length>1000);
 const oldCrown=z.find(c=>c.type==="lintel" && c.z===3000);
 Jt(oldCrown.x,oldCrown.z,oldCrown.yMax);
@@ -592,7 +598,7 @@ for(const fps of [24,30,60,120]) {
     }
   }
 }
-console.log("Full circuit, both directions, all three flights at 24/30/60/120 Hz passed");
+console.log("Full circuit, both directions, all four flights at 24/30/60/120 Hz passed");
 `);
 run(`
 const david=mt.player=new t.Group();
@@ -1044,7 +1050,7 @@ for(const c of z){
  }
 }
 assert(tested>0);
-console.log("Recovered three gate saves. Real roof approaches climbed:",tested);
+console.log("Recovered gate saves. Real roof approaches climbed:",tested);
 `)
 run(`
 const actor=mt.player=new t.Group();
@@ -1355,11 +1361,11 @@ for(const {side,course} of mt.gateFlights){
   }
   assert(climbed&&attack,side+" wall pursuit");
   const street={x:origin.x,z:origin.z,y:te(origin.x,origin.z)};
-  for(let k=0;k<1250&&raider.distance(street,f)>65;k++)
+  for(let k=0;k<1250&&(f.node||raider.distance(street,f)>65);k++)
     raider.pursue(f,street,1/30,nav,false,null);
   assert(!f.node&&raider.distance(street,f)<66,side+" return to street");
 }
-console.log("Bandits climbed, attacked and descended on all three flights");
+console.log("Bandits climbed, attacked and descended on all four flights");
 `);
 
 // Walk through both new lintels in either direction. Check the continuous
@@ -1491,4 +1497,21 @@ for(const p of targets){
   }
   assert(max<10);assert(raider.distance(guard.position,home)<1);
 }
+`);
+
+run(`
+const player=mt.player=new t.Group(),person=new t.Group();
+const grid=getCitizenGrid();
+const p=grid.points.find(p=>p?.district!=null&&citizenSegmentClear(p,{x:p.x+72,z:p.z}));
+person.position.set(p.x,te(p.x,p.z),p.z);
+player.position.set(p.x+72,te(p.x+72,p.z)+pt,p.z);
+const d=person.userData={poseEntries:[],walkPhase:0,animationAccumulator:0};
+const greet=(score,danger=false)=>{ut.respect=score;return welcomeDavid(person,72,.05,danger)};
+assert(!greet(80));assert(!greet(81,true));
+assert(greet(81));assert.equal(mt.greeter,person);assert(d.hello>0);
+assert(!greet(80));assert(!greet(100));
+d.helloWait=mt.helloWait=0;mt.greeter=null;
+mt.southGateGuard={userData:{alerted:true}};assert(!greet(100));
+mt.southGateGuard=null;player.position.y+=100;assert(!greet(100));
+console.log("Greeting boundary, cooldown, pursuit and elevation passed");
 `);

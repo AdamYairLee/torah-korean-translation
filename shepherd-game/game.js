@@ -2,10 +2,10 @@ import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash} from "./field.js?v=3.9.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.11.0";
-import * as passage from "./tsinor.js?v=3.11.0";
+import * as passage from "./tsinor.js?v=3.12.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.11.0";
 import * as town from "./town.js?v=3.10.0";
-import {flockLevel,streets} from "./soundscape.js?v=3.3.0";
+import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.10.0";
 import * as geo from "./geography.js?v=3.9.0";
@@ -15,7 +15,7 @@ import { clone as cloneSkinnedModel } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel } from "./davidModel.js?v=3.11.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.12.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -793,6 +793,7 @@ function Rt() {
     (M = m.createGain()),
     (M.gain.value = y ? v : 0),
     M.connect(m.destination);
+  loadSteps(m);
   const e = 2 * m.sampleRate,
     o = m.createBuffer(1, e, m.sampleRate),
     n = o.getChannelData(0);
@@ -2163,7 +2164,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.11.0",
+  Wt = "3.12.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4094,7 +4095,7 @@ function buildGateApproaches() {
   }
   grade();
   // Leave a level pad at each right-angle turn onto the wall.
-  for(const [x,w] of [[354,2907],[480,-2938],[949,-489],[-225,-2885]]) {
+  for(const [x,w] of [[354,2907],[480,-2938],[949,-489],[-969,-948],[-225,-2885]]) {
     const pad=ring.filter(p=>Math.hypot(p.x-x,p.z-w)<84);
     const height=Math.max(...pad.map(p=>p.y));
     for(const p of pad) p.y=height;
@@ -4133,11 +4134,11 @@ function buildGateApproaches() {
   // first treads reach the street. Upper slabs are clear underneath.
   mt.gateFlights=[];
   for(const [side,from,to] of [
-    ["south",617,354],["north",954,480],["east",-911,-489],
+    ["south",617,354],["north",954,480],["east",-911,-489],["west",-519,-948],
   ]) {
     const strip=walls.filter(c=>side==="south"?c.z>2400 && c.x>0:
-      side==="north"?c.z<-2300 && c.x>0:c.x>900 && c.z<0);
-    const coord=c=>side==="east"?c.z:c.x;
+      side==="north"?c.z<-2300 && c.x>0:side==="west"?c.x< -900 && c.z<0:c.x>900 && c.z<0);
+    const coord=c=>side==="east"||side==="west"?c.z:c.x;
     const index=v=>strip.findIndex(c=>Math.round(coord(c))===v);
     const section=strip.slice(Math.min(index(from),index(to)),Math.max(index(from),index(to))+1);
     if(index(from)>index(to)) section.reverse();
@@ -5074,9 +5075,9 @@ function loadBanditModel() {
   if (banditModelPromise) return banditModelPromise;
   banditModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/bandit_rigged_game.glb"),
+      modelAssetPath("./assets/models/bandit_rigged_game.glb")+"?v=3.12.0",
       (gltf) => {
-        const scene = prepareImportedAnimalModel(gltf.scene);
+        const scene = finishHuman(prepareImportedAnimalModel(gltf.scene),n);
         scene.animations = gltf.animations || [];
         fitSword(scene);
         banditModelTemplate = scene;
@@ -5097,7 +5098,7 @@ function loadKohenModel() {
   if (kohenModelPromise) return kohenModelPromise;
   kohenModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/kohen_rigged_game.glb"),
+      modelAssetPath("./assets/models/kohen_rigged_game.glb")+"?v=3.12.0",
       (gltf) => {
         const scene = gltf.scene;
         scene.animations = (gltf.animations || []).map((clip) => {
@@ -5143,7 +5144,7 @@ function loadKohenModel() {
             }
           });
         });
-        kohenModelTemplate = scene;
+        kohenModelTemplate = finishHuman(scene,n);
         resolve(scene);
       },
       undefined,
@@ -5161,7 +5162,7 @@ function loadSouthGateGuardModel() {
   if (guardModelPromise) return guardModelPromise;
   guardModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/south_gate_guard.glb"),
+      modelAssetPath("./assets/models/south_gate_guard.glb")+"?v=3.12.0",
       (gltf) => {
         const scene = gltf.scene;
         scene.traverse((part) => {
@@ -5186,7 +5187,7 @@ function loadSouthGateGuardModel() {
             }
           });
         });
-        guardModelTemplate = scene;
+        guardModelTemplate = finishHuman(scene,n);
         resolve(scene);
       },
       undefined,
@@ -5402,15 +5403,16 @@ function footSurface(p){
 function davidStride(player,x,z,moving,running,dt){
   const d=player.userData,p=player.position;
   const travel=Math.hypot(p.x-x,p.z-z);
-  if(!running || !moving || !d.grounded || travel<.001 || travel>310*dt+2){
+  if(!moving || mount || mt.buck || mt.seat || d.climb || !d.grounded || travel<.001 || travel>310*dt+2){
     d.stride=0;return;
   }
-  if(travel<=185*dt){d.stride=0;return;}
-  d.stride=(d.stride||0)+travel/65;
+  const quick=running && travel>185*dt;
+  d.stride=(d.stride||0)+travel/(quick?65:51);
   if(d.stride<1)return;
   d.stride%=1;
   const surface=footSurface(p);
-  if(surface==="sand")mt.kickDust?.(p.x,p.y-pt,p.z);
+  if(y&&v>0)footstep(m,M,surface,quick);
+  if(quick&&surface==="sand")mt.kickDust?.(p.x,p.y-pt,p.z);
 }
 function updateDavidEvents(player,delta){
   const d=player.userData,p=player.position;
@@ -5680,7 +5682,7 @@ function updateSouthGateGuard(delta){
     data.sightCheckFor-=delta;
     if(data.sightCheckFor<=0){
       data.sightCheckFor=.15;
-      data.cachedHasSight=ut.respect<=70&&raider.distance(at,player.position)<760&&hasClearNpcSight(guard,player);
+      data.cachedHasSight=ut.respect<=70&&raider.distance(at,player.position)<(ut.respect<=30?760:495)&&hasClearNpcSight(guard,player);
     }
     guard.rotation.y=data.facingOffset+(data.cachedHasSight?
       Math.atan2(player.position.x-at.x,player.position.z-at.z):0);
@@ -6766,14 +6768,14 @@ function prepareCityCitizenTemplate(scene) {
       material.needsUpdate = true;
     }
   });
-  return scene;
+  return finishHuman(scene,n);
 }
 function loadCityBoyModel() {
   if (cityBoyModelTemplate) return Promise.resolve(cityBoyModelTemplate);
   if (cityBoyModelPromise) return cityBoyModelPromise;
   cityBoyModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/city_boy_rigged_game.glb"),
+      modelAssetPath("./assets/models/city_boy_rigged_game.glb")+"?v=3.12.0",
       (gltf) => {
         cityBoyModelTemplate = prepareCityCitizenTemplate(gltf.scene);
         resolve(cityBoyModelTemplate);
@@ -6792,7 +6794,7 @@ function loadCityBoy1Model() {
   if (cityBoy1ModelPromise) return cityBoy1ModelPromise;
   cityBoy1ModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/city_boy1_walk_game.glb"),
+      modelAssetPath("./assets/models/city_boy1_walk_game.glb")+"?v=3.12.0",
       (gltf) => {
         cityBoy1ModelTemplate = prepareCityCitizenTemplate(gltf.scene);
         cityBoy1ModelTemplate.animations = gltf.animations || [];
@@ -6812,7 +6814,7 @@ function loadCityGirlModel() {
   if (cityGirlModelPromise) return cityGirlModelPromise;
   cityGirlModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/city_girl2_walk_game.glb"),
+      modelAssetPath("./assets/models/city_girl2_walk_game.glb")+"?v=3.12.0",
       (gltf) => {
         cityGirlModelTemplate = prepareCityCitizenTemplate(gltf.scene);
         cityGirlModelTemplate.animations = gltf.animations || [];
@@ -6832,7 +6834,7 @@ function loadCityGirl1Model() {
   if (cityGirl1ModelPromise) return cityGirl1ModelPromise;
   cityGirl1ModelPromise = new Promise((resolve, reject) => {
     new GLTFLoader().load(
-      modelAssetPath("./assets/models/city_girl1_rigged_game.glb"),
+      modelAssetPath("./assets/models/city_girl1_rigged_game.glb")+"?v=3.12.0",
       (gltf) => {
         cityGirl1ModelTemplate = prepareCityCitizenTemplate(gltf.scene);
         resolve(cityGirl1ModelTemplate);
@@ -7176,6 +7178,14 @@ function animateCityCitizen(citizen, moving, fleeing, delta, visible) {
   const shock=Math.sin(Math.PI*Math.min(1,(data.startleFor||0)/.38));
   if(rig) {
     const bend=(name,amount)=>rig[name]?.bone.rotateX(amount);
+    if(data.hello>0){
+      const u=1-data.hello/1.85;
+      const lift=Math.sin(Math.PI*u)**2;
+      bend("Spine01",-.17*lift);
+      bend("R_Upperarm",1.09*lift);
+      bend("R_Forearm",1.3*lift);
+      rig.R_Forearm?.bone.rotateZ(.26*lift*Math.sin(u*Math.PI*5));
+    }
     if(!data.walkMixer) {
       bend("L_Thigh",stride*(running ? .55:.36));
       bend("R_Thigh",-stride*(running ? .55:.36));
@@ -7568,6 +7578,29 @@ function listenAtBench(citizen,dt){
   animateCityCitizen(citizen,moving,false,dt,true);
   return true;
 }
+// Keep the greeting separate from alerts and interaction prompts. Only a
+// nearby, unobstructed pedestrian may stop, and emergencies take precedence.
+function welcomeDavid(citizen,distance,dt,unsafe){
+  const d=citizen.userData,p=mt.player.position,q=citizen.position;
+  d.helloWait=Math.max(0,(d.helloWait||0)-dt);
+  if(!(ut.respect>80)||unsafe||mt.seat||mt.southGateGuard?.userData.alerted||
+    Math.abs(p.y-pt-q.y)>31||distance>182){
+    d.hello=0;return false;
+  }
+  if(!d.hello){
+    if(distance>129||distance<32||d.helloWait||mt.helloWait||mt.greeter)return false;
+    if(!citizenSegmentClear(q,p))return false;
+    d.hello=1.85;d.helloWait=38;mt.helloWait=6;
+    d.progressCheckFor=2.8;
+  }
+  d.hello=Math.max(0,d.hello-dt);
+  if(!d.hello)return false;
+  mt.greeter=citizen;
+  const turn=Math.atan2(p.x-q.x,p.z-q.z)-citizen.rotation.y;
+  citizen.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*8);
+  animateCityCitizen(citizen,false,false,dt,true);
+  return true;
+}
 function updateCityCitizens(delta) {
   const playerInside = !!mt.player &&
     playerInCity(-55);
@@ -7582,8 +7615,9 @@ function updateCityCitizens(delta) {
   citizensPlayerWasInsideJerusalem = playerInside;
   if (cityCitizenSchedulePhase && playerNearCity) updateCityCitizenSchedule();
   if (!playerNearCity) {
+    mt.greeter=null;
     mt.cityCitizens.forEach((citizen) => {
-      citizen.visible = false;
+      citizen.visible = false;citizen.userData.hello=0;
     });
     performanceState.cityCitizenAccumulator = 0;
     return;
@@ -7604,7 +7638,9 @@ function updateCityCitizens(delta) {
       : 1 / 30
     : 1 / 10;
   if (performanceState.cityCitizenAccumulator < citizenInterval) return;
+  mt.greeter=null;
   const stepDelta = Math.min(0.13, performanceState.cityCitizenAccumulator);
+  mt.helloWait=Math.max(0,(mt.helloWait||0)-stepDelta);
   performanceState.cityCitizenAccumulator = 0;
   for (const citizen of mt.cityCitizens) {
     if (!citizen.parent || !citizen.userData.entryActive) {
@@ -7633,6 +7669,7 @@ function updateCityCitizens(delta) {
     // Separate trigger and release radii prevent rapid toggling at the boundary.
     const threatened=danger<(data.fleeing?820:600);
     const fleeing=threatened || data.attackedFleeFor>0;
+    if(welcomeDavid(citizen,playerDistance,stepDelta,!playerInside||banditActive||fleeing||data.fleeing))continue;
     if(!fleeing&&!data.fleeing&&mt.seat&&mt.player.userData.musicTime>0&&playerDistance<(data.listening?580:480)){
       if(listenAtBench(citizen,stepDelta))continue;
     }else if(data.listening){
@@ -7749,7 +7786,7 @@ function Te() {
   nightWatch.perfect=false;
   nightWatch.warned=false;
   nightWatch.nextBleat=0;
-  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
+  mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mount=rest=null;
@@ -7942,6 +7979,9 @@ const wares = [
   {id:"care", name:"양 치료용품", price:15, effect:"가까운 양 한 마리 체력 +50"},
   {id:"food", name:"비상 식량", price:10, effect:"다비드 체력 +30"},
 ];
+function salePrice(base){
+  return ut.respect>90?base*9/10:base;
+}
 const stock=[...wares,{id:"fork",name:"Y자형 나무 돌팔매",price:30,effect:"기존 돌팔매 교체 · 예상 궤적 표시"}];
 let forkOwned=false;
 const belt = ["sling","staff",...wares.map(item=>item.id)];
@@ -7952,9 +7992,10 @@ function readBag(source) {
 let bag = readBag(), marketOpen = false, selectedWare = 0;
 function trade(item) {
   if(item.id==="fork" && forkOwned)return "이미 교체했습니다.";
-  if (ut.money < item.price) return "셰켈이 부족합니다.";
+  const cost=salePrice(item.price);
+  if (ut.money < cost) return "셰켈이 부족합니다.";
   if (bag[item.id]>=999) return "가방이 가득 찼습니다.";
-  ut.money -= item.price;
+  ut.money -= cost;
   if(item.id==="fork"){
     forkOwned=true;
     selectBelt("sling");
@@ -8004,6 +8045,7 @@ function nearMarket() {
 }
 function showMarket(index,message="") {
   selectedWare=(index+stock.length)%stock.length;
+  e("#marketDiscount").hidden=!(ut.respect>90);
   e("#marketMoney").textContent=ut.money+" "+marketText("셰켈");
   e("#marketMessage").textContent=marketText(message);
   stock.forEach(({id,name,price,effect},j)=>{
@@ -8011,7 +8053,7 @@ function showMarket(index,message="") {
     row.setAttribute("aria-pressed",String(j===selectedWare));
     row.querySelector("strong").textContent=marketText(name)+(id==="fork"?"":" ×"+bag[id]);
     row.querySelector("small").textContent=marketText(effect);
-    row.querySelector("b").textContent=id==="fork"&&forkOwned?marketText("교체 완료"):price+" "+marketText("셰켈");
+    row.querySelector("b").textContent=id==="fork"&&forkOwned?marketText("교체 완료"):salePrice(price)+" "+marketText("셰켈");
     if (j===selectedWare) row.focus({preventScroll:true});
   });
 }
@@ -8449,7 +8491,8 @@ function enterTunnel(source,saved=null){
   mt.player.userData.gearPose?.({dt:0,disabled:true,ctx:m,idle:0,swing:0,phase:0});
   for(const sound of [Lt.wind,Lt.birds,Lt.night,...Lt.sheep])sound.pause();
   currentSheepBleatAudio?.pause();
-  mt.drip=0;
+  mt.drip=null;
+  mt.caveStride=0;
   if(!saved)eo("찌노르 · 예루샬라임의 비밀 통로");
 }
 function useTunnel(){
@@ -8557,7 +8600,15 @@ function tunnelFrame(delta,now){
   const state=mt.tunnel;
   const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.targetForward*mobileInput.targetMagnitude;
   const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
-  const end=passage.advance(state,delta,forward,right,B,K.Space||mobileInput.running);
+  const fast=K.Space||mobileInput.running;
+  const x=state.x,z=state.z;
+  const end=passage.advance(state,delta,forward,right,B,fast);
+  const moved=Math.hypot(state.x-x,state.z-z);
+  if(end||state.rope!==null||moved<.001)mt.caveStride=0;
+  else if((mt.caveStride+=moved/(fast?32:29))>=1){
+    mt.caveStride%=1;
+    if(y&&v>0)footstep(m,M,mt.tunnelWorld.inWater(state)?"rill":"shaft",fast);
+  }
   if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
   shaftDuel(state,delta);
   if(b)return;
@@ -8576,9 +8627,10 @@ function tunnelFrame(delta,now){
     hudValue("#shaftHelp",climb?(IS_MOBILE_DEVICE?"조이스틱 위로 오르기 · 아래로 내려가기":"W 오르기 · S 내려가기"):
       (IS_MOBILE_DEVICE?"달리기 길게 누르기 · 횃불 버튼으로 공격":"Space 달리기 · 좌클릭 횃불 휘두르기"));
   }
-  if(now>mt.drip){
-    mt.drip=now+1800+Math.random()*2700;
-    if(y&&m&&m.state==="running")Ut(700,.13,.032,"sine",1030);
+  if(mt.drip==null)mt.drip=now+3500+Math.random()*4700;
+  if(now>=mt.drip){
+    mt.drip=now+6000+Math.random()*8500;
+    if(y&&v>0&&!mt.duelActive&&state.foe?.mode!=="warning")drip(m,M);
   }
   if(now>=performanceState.nextAutoSaveAt){
     performanceState.nextAutoSaveAt=now+45000;oo(true);
@@ -8803,8 +8855,9 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"양 구매 · 100셰켈":nearbyMount()?"양 타기":"");
+  const label=active&&!market && (mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈"):nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
+  if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
   const tired=e("#rideWarning");
   const warningOn=!!(mount?.userData.warned&&mount.userData.rideTime>=88.5&&!mt.buck);
@@ -8843,15 +8896,16 @@ function tryBuySheep() {
     eo("양은 최대 30마리까지 살 수 있습니다.");
     return true;
   }
-  if (ut.money < 100) { eo("양 한 마리는 100셰켈입니다. 셰켈이 부족합니다."); return true; }
+  const cost=salePrice(100);
+  if (ut.money < cost) { eo("양 한 마리는 "+cost+"셰켈입니다. 셰켈이 부족합니다."); return true; }
   const slot=findJerusalemSheepHoldSlot(mt.sheep.length,true);
   if(!slot) {eo("양 대기장에 빈자리가 없습니다.");return true;}
   const sheep=Se(mt.sheep.length);
   sheep.position.set(slot.x,te(slot.x,slot.z)+1,slot.z);
   sheep.userData.lastPos.copy(sheep.position);
-  ut.money-=100;
+  ut.money-=cost;
   sheep.userData.recallUntil = performance.now()+15000;
-  eo("양 한 마리를 100셰켈에 샀습니다. 현재 " + mt.sheep.length + "마리");
+  eo("양 한 마리를 "+cost+"셰켈에 샀습니다. 현재 " + mt.sheep.length + "마리");
   $e();
   return true;
 }
@@ -12494,6 +12548,37 @@ function frameDue(clock,stamp,interval){
   clock.nextDisplayAt=(stamp-due>=interval?stamp:due)+interval;
   return true;
 }
+// Cull using the actor, not a skinned mesh's rest pose. Never hide the
+// gameplay object itself (sight, collision and AI still work behind David).
+const pedestrianFrustum=new t.Frustum(),viewProjection=new t.Matrix4(),actorSphere=new t.Sphere();
+function cullResidents(){
+  if(mt.tunnel||!mt.cityCitizens.length)return;
+  r.updateMatrixWorld();
+  pedestrianFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse));
+  for(const person of mt.cityCitizens){
+    const d=person.userData;
+    if(!person.visible||!d.importedModel)continue;
+    actorSphere.center.copy(person.position);actorSphere.center.y+=d.bodyHeight*.51;
+    actorSphere.radius=d.bodyHeight*.9;
+    d.importedModel.visible=pedestrianFrustum.intersectsSphere(actorSphere);
+  }
+}
+const greetingPoint=new t.Vector3();
+function displayGreeting(){
+  const who=mt.greeter,label=e("#greeting");
+  if(!who?.visible||!who.parent||mt.tunnel||mt.crossing||ut.respect<=80||mt.southGateGuard?.userData.alerted){
+    if(!label.hidden)label.hidden=true;
+    return;
+  }
+  const q=greetingPoint.copy(who.position);
+  q.y+=who.userData.bodyHeight+9;
+  q.project(r);
+  label.hidden=q.z>1||q.z< -1||Math.abs(q.x)>.78||Math.abs(q.y)>.83;
+  if(!label.hidden){
+    label.style.left=(50+50*q.x)+"%";
+    label.style.top=(50-50*q.y)+"%";
+  }
+}
 function Qe(stamp) {
   if (!S || b || document.visibilityState === "hidden") {
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
@@ -12508,7 +12593,9 @@ function Qe(stamp) {
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   _e(Math.min(.05,rawDelta),now/1e3);
+  cullResidents();
   c.render(...playView());
+  displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
   updateMobileThermalBudget(
@@ -12869,7 +12956,7 @@ function savedNumber(value, fallback) {
 function no() {
   const saved = readStoredGameSave();
   if (!saved) return refreshContinueAvailability(), !1;
-  resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
+  mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mount=rest=null;

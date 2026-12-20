@@ -1089,3 +1089,5 @@ body.mobile-device.underground #mobileWeaponBtn .torchAction{display:block!impor
 .underground.shaftFight #shaftVitals{grid-template-columns:auto minmax(41px,1fr) auto;width:clamp(208px,23vw,310px)}
 #shaftVitals kbd{max-width:88px;white-space:normal;text-align:center}
 body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:auto 1fr;width:clamp(120px,26vw,200px)}
+#greeting{position:absolute;pointer-events:none;transform:translate(-50%,-100%);border:1px solid #efd99c8a;border-radius:12px;background:#211708d9;color:#fff3c8;padding:5px 11px;white-space:nowrap;font-size:clamp(12px,1.7vh,17px)}
+#marketDiscount{margin:4px 0 7px;text-align:center;color:#325025;font-size:clamp(12px,2.2vh,17px);font-weight:bold}
