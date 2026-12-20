@@ -38,6 +38,7 @@ export function mobileDavid(mesh){
   }
   const geom=new T.BufferGeometry();
   geom.setIndex(g.index);
+  if(g.attributes.color)geom.setAttribute("color",g.attributes.color);
   const dynamic=()=>new T.BufferAttribute(new Float32Array(3*n),3).setUsage(T.DynamicDrawUsage);
   const p=dynamic(),dir=dynamic();
   geom.setAttribute("position",p);geom.setAttribute("normal",dir);
@@ -56,7 +57,7 @@ export function mobileDavid(mesh){
     let mat=materials.get(source);
     if(!mat){
       mat=source.clone();
-      mat.roughnessMap=null;mat.metalnessMap=null;mat.metalness=0;
+      if(!source.userData.formal){mat.roughnessMap=null;mat.metalnessMap=null;mat.metalness=0;}
       mat.precision="highp";
       if(source.name==="Indigo mantle · woven gold"||source.name==="David · loom"){
         mat.customProgramCacheKey=()=>"mobile-linen-315-"+source.name;

@@ -26,7 +26,9 @@ export const wares=[
  row(50,0xb1b6bf,"진주 회색","Pearl grey","אפור פנינה"),
  row(80,0xb78569,"부드러운 밤색","Soft chestnut","חום ערמון"),
  row(80,0xf2d882,"밀짚 노랑","Straw yellow","צהוב קש"),
- row(50,0x494451,"먹빛 검정","Soft charcoal","שחור פחם")]
+ row(50,0x494451,"먹빛 검정","Soft charcoal","שחור פחם"),
+ row(120,0x252735,"검은 정장 세트","Black suit set","חליפה שחורה"),
+ row(120,0xacaebb,"은빛 베키셰 세트","Silver bekishe set","בעקיטשע כסופה")]
 ];
 export const special=5;
 export function closet(saved){
@@ -72,9 +74,6 @@ function tailor(piece){
      float foil=0.;
      float pale=fabric.b/max(.03,fabric.r);
      float dye=smoothstep(.46,.64,pale)*smoothstep(.075,.24,fabric.g)*(1.-smoothstep(.124,.142,x));
-     if(dyes.x>.5 && y>.815 && fabric.g>.066 && pale>.19){
-       diffuseColor.rgb=mix(fabric,vec3(.118,.028,.009)*(.55+fabric.r),smoothstep(.815,.843,y));
-     }
      if(dyes.y>.5 && y>.287 && y<.716 && x<.148){
        float hem=y-.346-.92*x*x;
        float seam=min(abs(hem-.025),abs(y-.558));
@@ -107,7 +106,7 @@ function tailor(piece){
  piece.state=state;return m;
 }
 export function fabric(piece,[hat,coat,tunic]){
- if(!hat&&!coat&&!tunic)return piece.plain;
+ if(!coat&&!tunic)return piece.plain;
  const material=piece.tailored??=tailor(piece),u=piece.state;
  u.dyes.value.set(hat,coat,tunic);
  u.mantle.value.setHex(wares[1][coat].tint);
@@ -134,10 +133,17 @@ function makeHat(id,small){
    g.computeVertexNormals();add(g,c);
  }
  // Leave the original hairline exposed and carry the curl pattern around the cap.
+ add(new T.SphereGeometry(1,small?16:24,12).scale(21.2,17.8,17.1).translate(.2,78,-5.5),0x63200e);
+ for(let i=0;i<17;i++){
+   const a=1.28+i*(tau-2.56)/16;
+   const wave=Math.cos(a),y=74.5+5.3*wave+1.3*Math.sin(i*7.8);
+   add(new T.SphereGeometry(1,small?6:8,small?4:6).scale(5,7.3,4.8).rotateZ(.37*Math.cos(i*5))
+     .translate(19.3*Math.sin(a),y,19.6*wave-1),[0x752710,0x78290f,0x66200e][i%3]);
+ }
  for(let i=0;i<24;i++){
    const a=i*tau/24;
    const geom=new T.SphereGeometry(1,small?6:9,small?4:6).scale(4.2,5.6+1.1*Math.sin(i*17),4.4);
-   geom.rotateZ(.34*Math.sin(3*i));geom.translate(20.4*Math.sin(a),85.2+2.6*Math.cos(a)+Math.sin(i*78),20.5*Math.cos(a));
+   geom.rotateZ(.34*Math.sin(3*i));geom.translate(20.4*Math.sin(a),84.3+.2*Math.cos(a)+Math.sin(i*78),20.5*Math.cos(a));
    add(geom,[0x76270f,0x892d12,0x68200d,0x9d3817][i%4]);
  }
  if(id===4||id===6){

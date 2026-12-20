@@ -1,5 +1,6 @@
-import {mobileDavid} from "./mobileGraphics.js?v=3.15.0";
-import {fabric,millinery,wares,special} from "./attire.js?v=3.15.0";
+import {formalWardrobe} from "./formal.js?v=3.16.0";
+import {mobileDavid} from "./mobileGraphics.js?v=3.16.0";
+import {fabric,millinery,wares,special} from "./attire.js?v=3.16.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.
 // Use the baked folds without sharpening every pore or turning skin metallic.
@@ -61,13 +62,19 @@ export function createDavidModel({
   // Keep belt, fringes and sandals on the exact same rig, including when seated.
   let festive=false,wear=[0,0,0],headwear,preview=null;
   const wardrobe=[];
+  let activeLook=wear,tailoring;
+  function updateLayers(){
+    const [hat,,outfit]=activeLook,bare=!!player.userData.barefoot;
+    for(const draw of draws)draw(hat,outfit>=7,bare);
+    tailoring?.wear(outfit,bare);
+  }
   function dress(){
     const look=preview||[wear[0],festive?special:wear[1],wear[2]];
-    headwear?.(look[0]);
+    activeLook=look;headwear?.(look[0]);updateLayers();
     outer.color.setHex(wares[1][look[1]].tint);
     outerShade.color.setHex(look[1]===special?0xc99746:0xded4bf);
     tunic.color.setHex(wares[2][look[2]].tint);
-    for(const piece of wardrobe)piece.mesh.material=fabric(piece,look);
+    for(const piece of wardrobe)piece.mesh.material=look[2]>=7?piece.plain:fabric(piece,look);
   }
   player.userData.setFinery=enabled=>{
     if(enabled===festive)return;
@@ -113,10 +120,10 @@ export function createDavidModel({
     player.userData.barefoot=bare;
     for(const item of footwear)item.visible=!bare;
     for(const item of bareParts)item.visible=bare;
-    for(const [g,bodyCount,allCount] of draws)g.setDrawRange(0,bare?bodyCount:allCount);
+    if(headwear)updateLayers();
   };
-  // Put the shoe triangles last in the original skinned mesh. Draw just
-  // the body indoors. No per-frame clipping or texture swaps.
+  // Partition both GLBs in neutral bind space once. A contiguous draw
+  // interval selects just the visible parts, including mobile CPU skinning.
   function separateSandals(model,root){
     const left=model.getObjectByName("L_Foot"),right=model.getObjectByName("R_Foot");
     if(!left || !right)return;
@@ -125,19 +132,27 @@ export function createDavidModel({
     model.traverse(mesh=>{
       if(!mesh.isSkinnedMesh)return;
       const g=mesh.geometry,base=g.index?.array,v=new T.Vector3();
-      const body=[],shoes=[],low=new Uint8Array(g.attributes.position.count);
+      const original=[],shoes=[],face=[],wrap=[],p=g.attributes.position;
       const transform=inverse.clone().multiply(mesh.matrixWorld);
-      for(let j=0;j<low.length;j++){
-        mesh.getVertexPosition(j,v).applyMatrix4(transform);
-        low[j]=v.y < -46.5;
-      }
-      for(let j=0;j<(base?.length??low.length);j+=3){
+      const rest=new Float32Array(p.count*3);
+      for(let j=0;j<p.count;j++)v.fromBufferAttribute(p,j).applyMatrix4(transform).toArray(rest,j*3);
+      for(let j=0;j<(base?.length??p.count);j+=3){
         const a=base?.[j]??j,b=base?.[j+1]??j+1,c=base?.[j+2]??j+2;
-        (low[a]+low[b]+low[c]>=2?shoes:body).push(a,b,c);
+        const x=Math.abs(rest[3*a]+rest[3*b]+rest[3*c])/3;
+        const y=(rest[3*a+1]+rest[3*b+1]+rest[3*c+1])/3;
+        const z=(rest[3*a+2]+rest[3*b+2]+rest[3*c+2])/3;
+        const group=y < -46.5?shoes:y>74+T.MathUtils.clamp(z*.49,-9,6.9)?wrap:
+          y>59.4||(x>32&&y<16.2&&y>0)?face:original;
+        group.push(a,b,c);
       }
       if(!shoes.length)return;
-      g.setIndex(body.concat(shoes));
-      draws.push([g,body.length,g.index.count]);
+      g.setIndex(shoes.concat(original,face,wrap));
+      const feet=shoes.length,neck=feet+original.length,cap=neck+face.length;
+      draws.push((hat,formal,bare)=>{
+        const start=formal?neck:bare?feet:0;
+        g.setDrawRange(start,(hat?cap:g.index.count)-start);
+      });
+      tailoring=formalWardrobe(mesh,transform,document.body.classList.contains("mobile-device"));
     });
     if(!draws.length)return;
     for(const [side,bone] of [[1,left],[-1,right]]){
@@ -758,7 +773,6 @@ export function createDavidModel({
         if(mesh.isSkinnedMesh && mesh.material.isMeshStandardMaterial)
           wardrobe.push({mesh,plain:mesh.material});
       });
-      dress();
       if(document.body.classList.contains("mobile-device")){
         // Three calls the scene hook after updating all bones and before
         // uploading dynamic attributes. Never upload a hidden first-person pose.
@@ -766,8 +780,10 @@ export function createDavidModel({
           if(!wardrobe.length)throw Error("Missing mobile David mesh");
           const poses=wardrobe.map(piece=>mobileDavid(piece.mesh));
           scene.onBeforeRender=()=>{
-            if(player.visible && player.parent && importedRoot.visible)
+            if(player.visible && player.parent && importedRoot.visible){
               for(const update of poses)update();
+              tailoring?.update();
+            }
           };
         } catch(error) {
           console.warn("Keeping the built-in shepherd",error);
