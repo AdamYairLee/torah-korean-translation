@@ -66,17 +66,42 @@ for(const speed of [390,512,745]){
   }
 }
 guide(cam,null);assert(!scene.children[0].visible);
-const pitches=[],gain={setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){this.muted=true;}};
-const ctx={currentTime:0,createGain:()=>({gain,connect(){}}),
-  createOscillator:()=>({frequency:{},connect(node){return node},start(){pitches.push(this.frequency.value)},stop(){}})};
+// A single loop must keep its beat through long rendering gaps. Check
+// the seven string highlights against the audio clock, not the game clock.
+const loops=[],buffers=[];
+const ctx={currentTime:0,state:"running",createGain:()=>({connect(){},disconnect(){},
+  gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
+  createBuffer(ch,n,rate){
+    const samples=new Float32Array(n);
+    buffers.push(samples);
+    return {duration:n/rate,getChannelData:()=>samples};
+  },
+  createBufferSource(){
+    const node={connect:g=>g,disconnect(){},start(s){this.startAt=s;},
+      stop(s){this.stopAt=s;}};
+    loops.push(node);return node;
+  }};
 const body=group(),staff=group(),rod=group(),play=equipDavid(body,{},[],staff,rod);
-const step=idle=>play({idle,dt:1/60,swing:0,ctx,out:{},phase:0});
-step(11.9);assert(staff.visible&&!body.getObjectByName("Kinnor").visible);
-for(let i=0;i<740;i++){ctx.currentTime=i/60;step(12+ctx.currentTime);}
-assert(!staff.visible&&body.getObjectByName("Kinnor").visible);
-assert.equal(new Set(pitches.filter((x,i)=>i%5===0)).size,7);
-step(0);assert(gain.muted && staff.visible);
-console.log("Forward rotation, grip, fork draw, guide, seven pitches and cancellation passed");
+const step=idle=>play({idle,dt:1/30,swing:0,ctx,out:{},phase:0});
+const harp=body.getObjectByName("Kinnor");
+step(11.9);assert(staff.visible&&!harp.visible);
+step(12.02);assert(!staff.visible&&harp.visible);
+assert(Math.abs(loops[0].startAt-.8)<1e-6);
+assert(loops[0].loop && loops[0].buffer.duration===11.36);
+const strings=harp.children.filter(m=>m.material.color.getHex()===0xffe5af);
+assert.equal(strings.length,7);
+const melody=[0,2,4,5,4,null,3,2,1,3,5,6,5,null,4,2,0,2,4,6,5,4,3,null,1,3,2,1,0,null,null,null];
+for(const j of [...melody.keys(),32,35,45,61,94,95,96,173,226,240]){
+  ctx.currentTime=loops[0].startAt+j*.355+.021;
+  step(13+j*.023);
+  const glowing=strings.findIndex(s=>s.material.emissive.getHex()!==0);
+  assert.equal(glowing,melody[j%32]??-1);
+}
+assert.equal(loops.length,1);step(0);assert(staff.visible);
+assert(Math.abs(loops[0].stopAt-ctx.currentTime-.065)<1e-6);
+step(12.04);body.userData.stopHarp();assert.equal(loops[1].stopAt,ctx.currentTime);
+assert.equal(buffers.length,1);
+console.log("Game and audio clocks decoupled through stalls, rests, loop boundaries and cancellation");
 // Both controllers share the same mixer. A seated song must release its
 // sound bus and expose the rod for the next two-handed swing.
 play({idle:14,seated:true,dt:.03,swing:0,ctx,out:{}});
@@ -88,7 +113,7 @@ const at=time=>{
 };
 const ready=at(-1),contact=at(0),follow=at(.32);
 assert(ready.x>20&&follow.x< -20&&contact.z>ready.z+25&&contact.z>follow.z+25);
-step(0);assert(staff.visible);
+step(0);assert(staff.visible);assert(loops[2].stopAt>ctx.currentTime);
 console.log("Seated music, windup, forward contact and follow-through passed");
 // Title music is driven by the audio clock, independent of render frames.
 {
@@ -101,6 +126,6 @@ console.log("Seated music, windup, forward contact and follow-through passed");
     gain:{setValueAtTime(){},linearRampToValueAtTime(x,at){assert.equal(x,0);fade=at;}}})},{});
   assert.equal(started,1);assert(loop.loop);
   assert(mix.some(x=>Math.abs(x)>.08)&&mix.every(x=>Math.abs(x)<1));
-  stop();assert.equal(fade,7.34);assert.equal(stopped,7.35);
+  stop();assert.equal(fade,7.34);assert(Math.abs(stopped-7.35)<1e-6);
   loop.onended();
 }

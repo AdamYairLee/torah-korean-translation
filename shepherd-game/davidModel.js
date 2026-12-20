@@ -19,7 +19,7 @@ export function finishHuman(model,mobile){
   });
   return model;
 }
-import {equipDavid} from "./gear.js?v=3.11.0";
+import {equipDavid} from "./gear.js?v=3.13.1";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([
@@ -720,6 +720,9 @@ export function createDavidModel({
 
       importedModel.traverse((object) => {
         if (!object.isMesh) return;
+        // The only player avatar is already hidden explicitly for first
+        // person. A bind-pose sphere is unsafe for an animated skinned mesh.
+        if(object.isSkinnedMesh)object.frustumCulled=false;
         object.castShadow = true;
         object.receiveShadow = true;
         const materials = Array.isArray(object.material)

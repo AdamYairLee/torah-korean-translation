@@ -608,11 +608,22 @@ export function oliveBatch(trees,levels,groundAt){
     return dummy.matrix.clone();
   });
   const previous=new Int8Array(trees.length).fill(-1);
-  batch.userData.updateTrees=(p,near,mid,far)=>{
+  // Skip an olive only when its crown is between the follow camera
+  // and the shepherd. Retain its world placement and collision data.
+  batch.userData.updateTrees=(p,near,mid,far,eye=null)=>{
+    const vx=eye?eye.x-p.x:0,vy=eye?eye.y-p.y:0,vz=eye?eye.z-p.z:0;
+    const ray2=vx*vx+vy*vy+vz*vz;
     let changed=false;
     for(let j=0;j<trees.length;j++){
       const tree=trees[j],d=(p.x-tree.x)**2+(p.z-tree.z)**2,last=previous[j];
-      const level=d<(near+(last===0?70:0))**2?0:
+      let excluded=false;
+      if(ray2>1 && d<500*500){
+        const x=tree.x-p.x,y=matrices[j].elements[13]+tree.scale*.63-p.y,z=tree.z-p.z;
+        const f=Math.min(1,(x*vx+y*vy+z*vz)/ray2);
+        const radius=tree.scale*(last===4?.43:.37);
+        excluded=f>0 && (x-vx*f)**2+(y-vy*f)**2+(z-vz*f)**2<radius*radius;
+      }
+      const level=excluded?4:d<(near+(last===0?70:0))**2?0:
         d<(mid+(last===1?110:0))**2?1:d<far*far?2:3;
       if(last!==level){previous[j]=level;changed=true;}
     }
