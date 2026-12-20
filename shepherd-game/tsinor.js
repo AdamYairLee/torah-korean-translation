@@ -1,5 +1,5 @@
 import {health,hurt,fallDirection} from "./bandit.js?v=3.11.0";
-import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.11.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.16.1";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -560,7 +560,7 @@ export function create(mobile=false){
   scene.add(bounce);
   const outside=new T.PointLight(0xffedcb,0,395,1.72);
   scene.add(outside);
-  const gear=equipment(scene,camera),jar=pottery(),enemy=adversary(scene);
+  const gear=equipment(scene,camera,mobile),jar=pottery(),enemy=adversary(scene);
   scene.add(jar);
   const groundRay=new T.Raycaster(V(),V(0,-1,0),0,25);
   const critters=new Map();
@@ -591,11 +591,11 @@ export function create(mobile=false){
     groundRay.ray.origin.set(x,14,z);
     return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)-.55;
   });
-  function pose(p,yaw,pitch,aspect,time,day=1){
+  function pose(p,yaw,pitch,aspect,time,day=1,look){
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
     const climb=p.rope!==null;
     torch.intensity=(climb?3100:5900)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
-    gear(p,time,pitch,torch.position);
+    gear(p,time,pitch,torch.position,look);
     const small=p.foe?.kind&&p.foe.lit&&!climb;
     tiny(small?p.foe:null,time);
     if(small){

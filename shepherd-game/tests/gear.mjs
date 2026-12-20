@@ -1,6 +1,8 @@
 // node tests/gear.mjs -- project the real view rigs and exercise the music
 // clock without WebGL, a browser or a sound device.
 import assert from "node:assert/strict";
+import {equipment} from "../shaftArt.js";
+import {wares} from "../attire.js";
 import * as T from "../three.module.js";
 import {viewHands,makeGuide,equipDavid,forkMuzzle,openingHarp} from "../gear.js";
 import {songs,recital,harpMotion,phrase} from "../kinnor.js";
@@ -202,3 +204,47 @@ console.log("Seated music, windup, forward contact and follow-through passed");
   assert.deepEqual(samples,reference);
   player.stop();
 }
+
+// Every first-person pose follows the worn clothes. The colour buffer stays
+// shared across hands, and switching from brocade back to linen clears maps.
+for(const mobile of [false,true]){
+  const view=group(),handle=group(),spool=group(),rock=group(),cave=group();
+  handle.add(spool);spool.add(rock);
+  const eye=new T.PerspectiveCamera(55,mobile?2.16:16/9,.1,2000);
+  cave.add(eye);
+  const move=viewHands(view,handle,spool,rock,mobile);
+  const hold=equipment(cave,eye,mobile),light=new T.Vector3();
+  const signatures=new Set();
+  function inspect(parent,count,silver){
+    const arms=[];
+    parent.traverseVisible(m=>{if(m.name==="DavidSleeve")arms.push(m)});
+    assert.equal(arms.length,count);
+    for(const m of arms){
+      assert.equal(m.geometry,arms[0].geometry);
+      assert.equal(!!m.material.map,silver);
+      assert.equal(!!m.material.normalMap,silver);
+      if(silver)assert.equal(m.material.map.image.width,mobile?128:256);
+    }
+    return arms[0];
+  }
+  for(const inner of [...wares[2].keys(),0])for(const outer of wares[1].keys()){
+    const look=[0,outer,inner],silver=inner===8;
+    move(.033,eye,false,true,.65,true,false,0,look);
+    const arm=inspect(view,1,silver),ink=arm.geometry.attributes.color;
+    const version=ink.version;
+    signatures.add(ink.array.slice(-18*3*4).join());
+    move(.033,eye,true,true,.85,true,false,0,[3,outer,inner]);
+    assert.equal(inspect(view,2,silver).geometry,arm.geometry);
+    move(.033,eye,false,false,0,true,true,.25,look);
+    assert.equal(inspect(view,1,silver).geometry,arm.geometry);
+    assert.equal(ink.version,version);
+    for(const [rope,swing] of [[null,0],[null,.38],[132,0]]){
+      hold({step:0,rope,swing},1,.2,light,look);
+      const sleeve=inspect(cave,rope===null?1:2,silver);
+      assert.deepEqual(sleeve.geometry.attributes.color.array,ink.array);
+      assert.equal(sleeve.material.map,arm.material.map);
+    }
+  }
+  assert.equal(signatures.size,7*wares[1].length+2);
+}
+console.log("Desktop and mobile sleeves match in both slings, club, torch and rope poses");

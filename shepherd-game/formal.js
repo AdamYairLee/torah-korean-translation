@@ -3,7 +3,9 @@ import {mobileDavid} from "./mobileGraphics.js?v=3.16.0";
 
 // One tile, generated on first fitting. Twining leaves and a rosette pick
 // up highlights independently of the ground threads. UV (0,0) is plain silk.
-function brocade(small){
+const bolts=[];
+export function brocade(small=false){
+ if(bolts[+small])return bolts[+small];
  const n=small?128:256,size=n*n,albedo=new Uint8Array(4*size),bump=new Uint8Array(4*size);
  const height=new Float32Array(size);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -28,7 +30,7 @@ function brocade(small){
    m.generateMipmaps=true;m.magFilter=T.LinearFilter;m.minFilter=T.LinearMipmapLinearFilter;m.needsUpdate=true;return m;
  }
  const map=tile(albedo);map.colorSpace=T.SRGBColorSpace;
- return {map,normalMap:tile(bump),normalScale:new T.Vector2(.52,.52),metalnessMap:map,metalness:.43};
+ return bolts[+small]={map,normalMap:tile(bump),normalScale:new T.Vector2(.52,.52),metalnessMap:map,metalness:.43};
 }
 
 // Cut in the neutral space of the player rig, then convert to the GLB's

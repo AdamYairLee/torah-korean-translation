@@ -7,9 +7,9 @@ import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash} from "./field.js?v=3.16.0";
 import * as raider from "./bandit.js?v=3.11.0";
-import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.11.0";
-import * as passage from "./tsinor.js?v=3.12.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.14.0";
+import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
+import * as passage from "./tsinor.js?v=3.16.1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.16.1";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.9.0";
@@ -21,7 +21,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.16.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.16.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2067,7 +2067,7 @@ async function runGameStartup(e) {
             e.userData.sling = slingSpin;
             e.userData.slingDisplay = slingDisplay;
             e.userData.slingStone=stone;
-            e.userData.pose=viewHands(e,grip,slingSpin,stone);
+            e.userData.pose=viewHands(e,grip,slingSpin,stone,IS_MOBILE_DEVICE);
             mt.arc=makeGuide(i);
             e.visible=false;
             r.add(e);mt.aimRig=e;
@@ -2152,7 +2152,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.16.0",
+  Wt = "3.16.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8704,7 +8704,7 @@ function tunnelFrame(delta,now){
   if(end){B=end==="top"?Math.PI:0;I=-.09;tunnelControls();}
   shaftDuel(state,delta);
   if(b)return;
-  mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000,mt.tunnelWorld.daylight);
+  mt.tunnelWorld.pose(state,B,I,r.aspect,now/1000,mt.tunnelWorld.daylight,mt.player.userData.currentAttire());
   if(now>=mt.mapNext){
     mt.mapNext=now+95;
     passage.drawMap(s,state,B,now/1000);
@@ -11655,7 +11655,7 @@ function _e(o, n) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
         mt.aimRig.visible=G||eyeRod;
         if(G)mobileInput.waitingForSight=false;
-        if(mt.aimRig.visible)mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing);
+        if(mt.aimRig.visible)mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing,o.userData.currentAttire());
         if(G&&forkOwned&&ut.stones>0)drawForkGuide(P?T:0);
         else mt.arc(r,null);
       }

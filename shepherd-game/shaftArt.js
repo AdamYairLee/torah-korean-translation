@@ -1,3 +1,5 @@
+import {brocade} from "./formal.js?v=3.16.1";
+import {wares,special} from "./attire.js?v=3.16.0";
 import {fallTime} from "./bandit.js?v=3.11.0";
 // Close-range first person props. Static details share one indexed draw per part.
 import * as T from "./three.module.js";
@@ -30,7 +32,7 @@ export function sculpt(){
     const m=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.73}));
     return m;
   }
-  return {add,oval,band,lathe,finish};
+  return {add,oval,band,lathe,finish,geometry:()=>mergeGeometries(parts)};
 }
 const skin=0xb77047,light=0xc07c53,hide=0x4b2417,gold=0xbc8145;
 function palm(){
@@ -53,18 +55,91 @@ function palm(){
   oval(-1,2.46,3.68,.83,.65,.22,0xe4ab86,.24);
   return finish();
 }
-function arm(){
-  const {lathe,band,finish}=sculpt();
-  lathe([[0,-.6],[2.04,-.5],[2.37,2],[2.66,7],[3.35,16],[4.5,28],[4.7,37],[0,38]],skin);
-  lathe([[2.37,2],[2.76,2.3],[2.96,7.1],[2.73,7.35]],hide);
-  for(const y of [2.6,6.76])band(2.76+(y-2.6)*.037,y,.19,gold);
-  for(let j=0;j<4;j++)band(2.79+.04*j,3.2+.83*j,.11,0x7e4427,.08);
-  lathe([[3.35,15],[4.48,15.3],[4.84,16.6],[4.55,17.4],[5.65,26],[5.85,38]],0xf0d6ac);
-  band(4.72,16.4,.16,0x947046);
-  return finish();
+// The two camera rigs have different lighting but share a single cut per
+// rig. Dress only on changes, never bake cloth colours into the hand.
+function sleeveCut(formal,small){
+  const {lathe,band,geometry:buildWrist}=sculpt();
+  lathe([[0,-.6],[2.04,-.5],[2.37,2],[2.56,formal?3:7.6],[0,formal?3.1:7.7]],skin);
+  if(!formal){
+    lathe([[2.37,2],[2.76,2.3],[2.96,7.1],[2.73,7.35]],hide);
+    for(const y of [2.6,6.76])band(2.76+(y-2.6)*.037,y,.19,gold);
+    for(let j=0;j<4;j++)band(2.79+.04*j,3.2+.83*j,.11,0x7e4427,.08);
+  }else{
+    lathe([[2.1,1.25],[2.68,1.28],[2.8,1.55],[2.91,3.9],[2.4,4]],0xfff9ed);
+    band(2.77,1.64,.073,0xd1cabe);
+  }
+  const start=formal?3.2:4.72,r=formal?3.16:3.38;
+  const rows=[[r-.69,0,.52],[r-.15,.06,.8],[r,.26,1],[r+.06,.53,1],
+    [r+.08,.71,.7],[r+.12,.86,.94],[r+.14,1.38,1],[r+.17,1.58,.73],
+    [r+.2,1.74,.93],[r+.24,2.85,1],[r+.14,3.14,.68],[r+.18,3.46,.83],
+    [r+.5,4.6,1],[r+.36,5.25,.72],[r+.54,6.4,.97],[4.46,10,.92],[5.16,17,1],[5.81,38-start,.89]];
+  const cloth=new T.LatheGeometry(rows.map(([radius,y])=>new T.Vector2(radius,y+start)),small?20:32);
+  const {position:p,uv}=cloth.attributes,shade=new Float32Array(p.count),color=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
+  for(let i=0;i<p.count;i++){
+    const j=i%rows.length,[,y,k]=rows[j],u=uv.getX(i),a=u*Math.PI*2;
+    const fold=Math.sin(7*a+y*.28)+.48*Math.sin(11*a-y*.16);
+    const ripple=fold*(y<3.45?.008:.028);
+    p.setXYZ(i,p.getX(i)*(1+ripple),p.getY(i)+.075*Math.sin(a*3+y*.12),p.getZ(i)*(1+ripple));
+    shade[i]=k*(1+.056*fold);
+    uv.setXY(i,u*4,y/6.5);
+  }
+  cloth.computeVertexNormals();cloth.setAttribute("color",color);
+  const wrist=buildWrist();
+  if(!formal)wrist.scale(1,.65,1);
+  wrist.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(wrist.attributes.position.count*2),2));
+  const geometry=mergeGeometries([wrist,cloth]),offset=wrist.attributes.position.count;
+  const colors=geometry.attributes.color,c=new T.Color();
+  function tint(inner,outer){
+    const base=inner===7?0x242633:inner===8?0xc7ccdb:wares[2][inner].tint;
+    const trim=outer===special?0xf6bc54:0xe6e5db;
+    for(let i=0;i<p.count;i++){
+      const j=i%rows.length;
+      let hex=base;
+      if(!formal&&outer){
+        if(j>=3&&j<=10)hex=wares[1][outer].tint;
+        if(j===4||j===9||(j===6&&Math.floor(i/rows.length)%2===0))hex=trim;
+      }else if(inner===7&&j>=4&&j<=6)hex=0x383947;
+      c.setHex(hex).multiplyScalar(shade[i]);
+      colors.setXYZ(offset+i,c.r,c.g,c.b);
+    }
+    colors.needsUpdate=true;
+  }
+  return {geometry,tint};
 }
-export function grip(root,side){
-  const hand=palm(),limb=arm();
+export function sleeves(small=false){
+  const cuts=[],arms=[];
+  let key=-1;
+  function attach(){
+    const linen=cuts[0]??=sleeveCut(false,small);
+    const plain=new T.MeshStandardMaterial({vertexColors:true,roughness:.73});
+    const mesh=new T.Mesh(linen.geometry,plain);mesh.name="DavidSleeve";
+    arms.push({mesh,plain});return mesh;
+  }
+  function dress(look){
+    const inner=look?.[2]??0,formal=inner>=7,outer=formal?0:look?.[1]??0;
+    const next=inner*8+outer;
+    if(key===next)return;
+    key=next;
+    const cut=cuts[+formal]??=sleeveCut(formal,small);
+    cut.tint(inner,outer);
+    for(const arm of arms){
+      const {mesh,plain}=arm;
+      if(inner===8&&!arm.silver){
+        const silver=plain.clone();
+        // Preserve the torch's near-field light correction on the new material.
+        silver.onBeforeCompile=plain.onBeforeCompile;
+        silver.customProgramCacheKey=plain.customProgramCacheKey;
+        Object.assign(silver,brocade(small));silver.roughness=.5;
+        arm.silver=silver;
+      }
+      mesh.geometry=cut.geometry;
+      mesh.material=inner===8?arm.silver:plain;
+    }
+  }
+  return {attach,dress};
+}
+export function grip(root,side,wardrobe){
+  const hand=palm(),limb=wardrobe.attach();
   hand.scale.x=side;root.add(hand,limb);
   const axis=v();
   return (x,y,z,elbow,scale,opening=0)=>{
@@ -123,13 +198,14 @@ function flame(){
   const mesh=new T.Mesh(new T.PlaneGeometry(15,15),mat);
   mesh.position.set(0,15.82,2.38);return mesh;
 }
-export function equipment(scene,camera){
+export function equipment(scene,camera,small=false){
+  const wardrobe=sleeves(small);
   const climbing=new T.Group(),lamp=new T.Group();
   scene.add(climbing);camera.add(lamp);
-  const holds=[grip(climbing,-1),grip(climbing,1)],elbow=v();
+  const holds=[grip(climbing,-1,wardrobe),grip(climbing,1,wardrobe)],elbow=v();
   const stick=torchHandle(),fire=flame();
   lamp.add(stick,fire);
-  const holding=grip(lamp,1),armEnd=v();
+  const holding=grip(lamp,1,wardrobe),armEnd=v();
   // Keep props in front of close walls without detaching them from their hands.
   for(const item of [lamp,climbing]){
     if(item!==climbing)item.scale.setScalar(.36);
@@ -152,7 +228,8 @@ export function equipment(scene,camera){
       };
     }});
   }
-  return (p,time,pitch,light)=>{
+  return (p,time,pitch,light,look)=>{
+    wardrobe.dress(look);
     const climb=p.rope!=null;
     climbing.visible=climb;lamp.visible=!climb;
     if(climb){
@@ -175,12 +252,12 @@ export function equipment(scene,camera){
     const beat=p.swing>0?.61-p.swing:0;
     const sweep=smooth(beat,.105,.316),wind=smooth(beat,0,.105)-sweep;
     const cross=sweep-smooth(beat,.34,.61),reach=Math.sin(Math.PI*sweep);
-    lamp.position.set((16.3*edge+.4*Math.cos(t)+1.9*wind-21*cross)*.36,
-      (-12.2+bob+3*wind+6*reach+2*cross)*.36,-8.9+wind-3.1*reach);
+    lamp.position.set((15.3*edge+.4*Math.cos(t)+1.9*wind-21*cross)*.36,
+      (-10.5+bob+3*wind+6*reach+2*cross)*.36,-8.9+wind-3.1*reach);
     lamp.rotation.set(.41*wind-.95*reach-.48*cross,-.47*cross,
       .14+.038*Math.sin(t)-.49*wind+1.07*cross,"YXZ");
     // The elbow stays at the right edge of the screen as the wrist rotates.
-    armEnd.set(10,-10,-2).sub(lamp.position).applyQuaternion(lamp.quaternion.clone().invert()).divideScalar(.36);
+    armEnd.set(12,-7.35,-4.7).sub(lamp.position).applyQuaternion(lamp.quaternion.clone().invert()).divideScalar(.36);
     holding(0,0,0,armEnd,.52);
     fire.quaternion.copy(lamp.quaternion).invert();
     fire.rotation.z-=.39*reach;
