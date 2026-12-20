@@ -514,7 +514,7 @@ export function breeze(material,kind){
           :kind==="hide"?"transformed.y+=flex*(gust+.24*sin(site.x*.16-windTime*4.));"
           :kind==="grass"?"transformed.xz+=vec2(1.14,.55)*gust*flex;": "transformed.xz+=vec2(3.65,1.48)*gust*flex;"}
         #include <project_vertex>`);
-    if(kind==="grain"||kind==="grass"){
+    if(kind==="grain"||kind==="grass"||material.userData.oliveSprays){
       // The stems are small compared with light falloff. Evaluate the
       // existing scene lights at the rooted and swaying ends of each tuft.
       shader.vertexShader="varying vec3 stemLight;\n"+shader.vertexShader
@@ -619,9 +619,12 @@ export function oliveBatch(trees,levels,groundAt){
       let excluded=false;
       if(ray2>1 && d<500*500){
         const x=tree.x-p.x,y=matrices[j].elements[13]+tree.scale*.63-p.y,z=tree.z-p.z;
-        const f=Math.min(1,(x*vx+y*vy+z*vz)/ray2);
-        const radius=tree.scale*(last===4?.43:.37);
-        excluded=f>0 && (x-vx*f)**2+(y-vy*f)**2+(z-vz*f)**2<radius*radius;
+        // Cover the actor's shoulders and head, not just the pivot ray.
+        // The extra margin when already hidden avoids flickering at the edge.
+        const f=Math.max(0,Math.min(1,(x*vx+y*vy+z*vz)/ray2));
+        const radius=tree.scale*(last===4?.55:.49)+16*(1-f);
+        excluded=(x*vx+z*vz>=0 || d<36*36) &&
+          (x-vx*f)**2+(y-vy*f)**2+(z-vz*f)**2<radius*radius;
       }
       const level=excluded?4:d<(near+(last===0?70:0))**2?0:
         d<(mid+(last===1?110:0))**2?1:d<far*far?2:3;
@@ -882,7 +885,10 @@ export function springEnclosure(group,collide,mobile=false){
     if(slow)recoverAt=now+8000;
     mesh.material=now<recoverAt?reduced:mat;
   };
-  lod.addLevel(mesh,0);lod.addLevel(distant,mobile?740:1120,.13);
+  // Retain the weathered shell at the Kidron approach. In the far
+  // pass keep mineral variation, dampness and contact shading on the core.
+  if(mobile)distant.material=reduced;
+  lod.addLevel(mesh,0);lod.addLevel(distant,mobile?1090:1120,.13);
   group.add(lod);
   const poolGeometry=new T.CircleGeometry(60,84),p=poolGeometry.attributes.position;
   for(let k=1;k<p.count;k++){

@@ -1,3 +1,4 @@
+import {mobileDavid} from "./mobileGraphics.js?v=3.13.2";
 import {festiveLinen} from "./artisan.js?v=3.13.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.
@@ -753,6 +754,22 @@ export function createDavidModel({
           wardrobe.push({mesh,plain:mesh.material});
       });
       dress();
+      if(document.body.classList.contains("mobile-device")){
+        // Three calls the scene hook after updating all bones and before
+        // uploading dynamic attributes. Never upload a hidden first-person pose.
+        try {
+          if(!wardrobe.length)throw Error("Missing mobile David mesh");
+          const poses=wardrobe.map(piece=>mobileDavid(piece.mesh));
+          scene.onBeforeRender=()=>{
+            if(player.visible && player.parent && importedRoot.visible)
+              for(const update of poses)update();
+          };
+        } catch(error) {
+          console.warn("Keeping the built-in shepherd",error);
+          wardrobe.length=0;
+          return;
+        }
+      }
       // 지팡이와 몽둥이는 유지하고 절차형 몸체만 교체한다.
       fallbackChildren.forEach((child) => {
         child.visible =

@@ -430,7 +430,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
   }
   color.needsUpdate=true;
   ground.geometry.setAttribute("drain",new T.BufferAttribute(drain,2));
-  ground.material.map.anisotropy=mobile?1:2;
+  ground.material.map.anisotropy=2;
   ground.material.normalMap.anisotropy=1;
   // Reuse the rock normal map at a finer scale. No extra terrain pass or
   // extra sampler on mobile.
@@ -462,14 +462,20 @@ function dressWilderness(ground,mobile,quarter,colliders) {
         vec3 earth=diffuseColor.rgb;
         float stream=0.,mud=0.,strata=0.;
         vec2 ripple=vec2(0.);
+        ${mobile?`// Take derivatives before the paving and stream branches.
+          vec2 gravelUV=(plan+bedInfo.z*vec2(.16,.38))*.0038184;
+          vec2 gravelX=dFdx(gravelUV),gravelY=dFdy(gravelUV);
+          vec2 pavingX=dFdx(street.xy),pavingY=dFdy(street.xy);
+          vec2 slopeX=dFdx(vNormalMapUv),slopeY=dFdy(vNormalMapUv);
+          vec2 fieldX=dFdx(plan),fieldY=dFdy(plan);`:""}
         if(paved<1.){
-          vec2 uv=(plan+bedInfo.z*vec2(.16,.38))*.00258;
           ${mobile?`
-          vec3 gravel=texture2D(map,uv*1.48).rgb;
+          vec3 gravel=textureGrad(map,gravelUV,gravelX,gravelY).rgb;
           vec3 fines=gravel;
           strata=smoothstep(.036,.33,bedInfo.w);
           diffuseColor.rgb*=(.045+1.07*gravel.r)*vec3(1.03,.99,.89);
-          `:`          vec3 gravel=texture2D(map,uv).rgb;
+          `:`          vec2 uv=(plan+bedInfo.z*vec2(.16,.38))*.00258;
+          vec3 gravel=texture2D(map,uv).rgb;
           vec3 fines=texture2D(map,mat2(.0063,.0081,-.0081,.0063)*plan+gravel.r*.024).rgb;
           float vein=sin(bedInfo.z*.22+.018*plan.x+gravel.r*9.+fines.r);
           strata=smoothstep(.036,.33,bedInfo.w);
@@ -485,17 +491,17 @@ function dressWilderness(ground,mobile,quarter,colliders) {
             float width=bedInfo.y*(11.+2.*sin(plan.y*.121)+5.*fines.r);
             mud=1.-smoothstep(width,width+23.,edge);
             stream=1.-smoothstep(width-1.3,width+1.6,edge);
-            ripple=texture2D(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w).rb-.5;
-            ripple+=.55*(texture2D(mineral,plan.yx*.058-vec2(.17,.02)*air.w).rb-.5);
+            ripple=${mobile?"textureGrad(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w,fieldX*vec2(.022,.032),fieldY*vec2(.022,.032))":"texture2D(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w)"}.rb-.5;
+            ripple+=.55*(${mobile?"textureGrad(mineral,plan.yx*.058-vec2(.17,.02)*air.w,fieldX.yx*.058,fieldY.yx*.058)":"texture2D(mineral,plan.yx*.058-vec2(.17,.02)*air.w)"}.rb-.5);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.63,.49),mud);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.53+fines.r+.27*ripple.y),stream);
           }
         }
         if(paved>0.){
-          flags=texture2D(paving,street.xy);
+          flags=${mobile?"textureGrad(paving,street.xy,pavingX,pavingY)":"texture2D(paving,street.xy)"};
           vec3 stone=flags.b*mix(vec3(.384,.271,.166),vec3(.514,.403,.277),street.w);
-          float ao=texture2D(footprint,plan/vec2(3072.,6144.)+.5).r;
-          float patina=texture2D(mineral,plan*.019).r;
+          float ao=${mobile?"textureLod(footprint,plan/vec2(3072.,6144.)+.5,0.)":"texture2D(footprint,plan/vec2(3072.,6144.)+.5)"}.r;
+          float patina=${mobile?"textureGrad(mineral,plan*.019,fieldX*.019,fieldY*.019)":"texture2D(mineral,plan*.019)"}.r;
           float inset=smoothstep(.12,.54,flags.b);
           stone*=mix(vec3(.72,.68,.63),vec3(1.04),inset);
           stone*=mix(vec3(1.08,1.,.93),vec3(.94,1.,1.11),smoothstep(.64,.93,flags.a));
@@ -507,7 +513,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
       `).replace("#include <normal_fragment_maps>",`
         vec3 flatBed=normal;
         if(paved<1.){
-          vec2 gradients=texture2D(normalMap,vNormalMapUv).rg*2.-1.;
+          vec2 gradients=${mobile?"textureGrad(normalMap,vNormalMapUv,slopeX,slopeY)":"texture2D(normalMap,vNormalMapUv)"}.rg*2.-1.;
           vec2 tilt=mix(gradients*(.88+.34*strata),ripple*.4,stream);
           normal=normalize(flatBed+mat3(viewMatrix)*vec3(tilt.x,0.,-tilt.y));
         }
@@ -523,7 +529,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
         }
         float edgeFade=smoothstep(3450.,3800.,max(abs(plan.x),abs(plan.y)));
         if(edgeFade>0.)outgoingLight=mix(outgoingLight,
-          edgeRock(earth*vColor.rgb,texture2D(map,plan*.0035).r,length(vViewPosition)),edgeFade);
+          edgeRock(earth*vColor.rgb,${mobile?"textureGrad(map,plan*.0035,fieldX*.0035,fieldY*.0035)":"texture2D(map,plan*.0035)"}.r,length(vViewPosition)),edgeFade);
         #include <opaque_fragment>`).replace("#include <fog_fragment>",`
         vec3 beforeFog=gl_FragColor.rgb;
         #include <fog_fragment>
