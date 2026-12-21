@@ -1209,7 +1209,7 @@ function updateJerusalemBuildingLOD() {
   // The new eastern basin puts the city well behind several ridges.
   // Keep its collision and simulation active but skip the costly model draws.
   const eye=mt.player?.position;
-  const nearCity=!eye||eye.x<3800||Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-3000))<(IS_MOBILE_DEVICE?5650:7300);
+  const nearCity=!eye||Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-3000))<(IS_MOBILE_DEVICE?3750:4700);
   if(mt.citySilhouette&&eye){
     const d=Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-2900));
     const distant=d>(IS_MOBILE_DEVICE?2900:3700);
@@ -4105,7 +4105,7 @@ function buildGateApproaches() {
   for(let j=0;j<count;j+=4){
     const p=at(j),y=te(p.x,p.z);
     const a=coords.length/3;
-    coords.push(p.x,Math.min(y-95,p.y-185),p.z,p.x,p.y-6,p.z);
+    coords.push(p.x,Math.min(y-195,p.y-495),p.z,p.x,p.y-6,p.z);
     const k=.76+.09*Math.cos(j*.045);
     shades.push(.19,.135,.092,k,k*.81,k*.56);
     if(a)faces.push(a-2,a-1,a,a,a-1,a+1);
@@ -4121,7 +4121,7 @@ function buildGateApproaches() {
     shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",`
       vec3 orig=gl_FragColor.rgb;
       #include <fog_fragment>
-      gl_FragColor.rgb=mix(orig,gl_FragColor.rgb,.54);
+      gl_FragColor.rgb=mix(orig,gl_FragColor.rgb,.61);
     `);
   };
   mt.citySilhouette=new t.Mesh(veil,rampartMat);
