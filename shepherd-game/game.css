@@ -1221,3 +1221,12 @@ body #titleScreen .stone-title{height:min(11vw,21vh)}
  #gameLoading .loading-track{width:76vw}
  #gameLoading .loading-status{max-width:88vw}
 }
+
+#penMenu .stone-panel{max-height:94vh;max-height:94dvh;overflow-y:auto}
+#penMenu button:not([hidden]){display:block;width:100%;line-height:1.2}
+@media(max-height:510px){
+ #penMenu .stone-panel{width:min(470px,94vw);padding:8px 16px}
+ #penMenu h2{font-size:19px;margin:0 0 3px}
+ #penInfo{margin:5px 0;font-size:13px}
+ #penMenu button{margin:4px auto;padding:6px 10px;font-size:14px;min-height:35px}
+}

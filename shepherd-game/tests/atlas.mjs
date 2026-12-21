@@ -12,7 +12,7 @@ const src=read("game.js"),html=read("index.html");
 for(const lang of ["he","ko","en"]){
  const win={};
  vm.runInNewContext(read("i18n.js"),{window:win,document:{addEventListener(){}},location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
- for(const k of ["양 상점","양 떼 찾기 · 무료","양 떼 모두 맡기기 · 150셰켈","아자젤 산","야르덴 강","예루샬라임","유대 광야","전체 맵","우물","내 위치","목적지 핀","아자젤 산길","양 떼를 찾았습니다.","지도를 탭하여 핀 설정 · 다시 탭하여 해제","우클릭으로 핀 설정 · 어디서든 다시 우클릭하면 해제"]){
+ for(const k of ["가축 상점","낙타 타기","낙타에서 내리기","낙타 구매 · 500셰켈","낙타 찾기 · 무료","양 떼 찾기 · 무료","양 떼 모두 맡기기 · 150셰켈","아자젤 산","야르덴 강","예루샬라임","유대 광야","전체 맵","우물","내 위치","목적지 핀","아자젤 산길","양 떼를 찾았습니다.","지도를 탭하여 핀 설정 · 다시 탭하여 해제","우클릭으로 핀 설정 · 어디서든 다시 우클릭하면 해제"]){
   const label=win.ShepherdI18n.tr(k);
   assert(label && (lang==="ko"?label===k:!/[가-힣]/.test(label)),lang+" "+k);
  }

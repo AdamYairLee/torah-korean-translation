@@ -140,7 +140,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   const target=V(),pluckDirection=V(),brace=V(),holdDirection=V();
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,afloat=0}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,afloat=0}){
     const music=idle>12&&!disabled;
     g.visible=music;
     if(!music){
@@ -162,6 +162,15 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       return;
     }
     if(batTime!==null){bat(batTime);return;}
+    if(ridingCamel){
+      staff.visible=false;club.visible=true;equipTime=0;
+      for(const side of ["L","R"]){
+        const sign=side==="L"?1:-1;
+        leg(side,V(sign*1.1,-.48,.82),V(sign*.08,-1,-.34));
+        reach(side,V(sign*12,13,29),V(-sign*.24,-.29,1));
+      }
+      return;
+    }
     if(seated){
       for(const side of ["L","R"]){
         const sign=side==="L"?1:-1;

@@ -1,7 +1,8 @@
+import {CamelRig} from "./CamelRig.js?v=3.20.0";
 import * as watering from "./wells.js?v=3.19.0";
-import {bindAtlas} from "./atlas.js?v=3.19.0";
-import * as rift from "./rift.js?v=3.17.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.19.0";
+import {bindAtlas} from "./atlas.js?v=3.20.0";
+import * as rift from "./travel.js?v=3.20.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.20.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -9,15 +10,15 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.19.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.20.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.17.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.20.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.19.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.19.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.20.0";
 import * as geo from "./geography.js?v=3.19.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.19.0";
 import * as t from "./three.module.js";
@@ -25,7 +26,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.17.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.20.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2175,7 +2176,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.19.1",
+  Wt = "3.20.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2416,7 +2417,14 @@ function collisionPenetrationScore(point, clearance = 18) {
   return score;
 }
 function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
-  if(mount && isSheepBlockedAt({x:candidate.x,y:te(candidate.x,candidate.z)+1,z:candidate.z},18))return false;
+  if(mount&&mt.camel===mount){
+    const x=candidate.x,z=candidate.z;
+    if(rift.depth(x,z)>10||jt(candidate,23)||Yt(x,z,58))return false;
+    for(const k of [-24,32]){
+      const px=x+k*Math.sin(mt.player.rotation.y),pz=z+k*Math.cos(mt.player.rotation.y);
+      if(jt({x:px,y:candidate.y,z:pz},16)||rift.depth(px,pz)>11)return false;
+    }
+  }else if(mount && isSheepBlockedAt({x:candidate.x,y:te(candidate.x,candidate.z)+1,z:candidate.z},18))return false;
   if(isInsideTempleCourt(candidate.x,candidate.z)){
     clearance=Math.max(17,clearance);
     if(forbiddenApproach(candidate) && !forbiddenApproach(current)){
@@ -7836,6 +7844,7 @@ function Te() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
+  stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
@@ -8390,7 +8399,7 @@ function updateJerusalemSheepHold() {
     mt.sheep.forEach((sheep) => {
       sheep.userData.jerusalemHoldSlot = null;
     });
-    eo("양들은 남문 밖 양 상점 곁의 안전한 대기장에서 기다립니다.");
+    eo("양들은 남문 밖 가축 상점 곁의 안전한 대기장에서 기다립니다.");
   }
   playerWasInsideJerusalem = insideJerusalem;
 
@@ -8460,7 +8469,7 @@ function createSheepShop() {
   const shop = new t.Group();
   shop.position.copy(mt.penSite);
   shop.rotation.y=Math.PI; // The open side and sign face the wilderness (+Z).
-  dressPen(shop);
+  dressPen(shop,marketText("가축 상점"));
   // Replace the temporary white marker with two small copies of the supplied
   // sheep graphic. Geometry and materials are shared with the flock model.
   loadSheepModel().then((template) => {
@@ -8694,7 +8703,7 @@ function useTunnel(){
       r.position.copy(hero.position);
       r.position.y+=22;
       updateJerusalemSheepHold();
-      if(!result&&citySheepWaitingForPickup)eo("양들은 남문 밖 양 상점 곁의 안전한 대기장에서 기다립니다.");
+      if(!result&&citySheepWaitingForPickup)eo("양들은 남문 밖 가축 상점 곁의 안전한 대기장에서 기다립니다.");
       else if(result===p.source||!result)eo(result?"성 안쪽 출구":"기혼 샘 입구");
       Bt();
     });
@@ -8924,9 +8933,95 @@ function finishBuck(hero){
   if(h){h.rotation.x=h.rotation.z=0;h.position.y=hero.userData.bodyBaseY;}
   mt.buck=null;
 }
+// The pen holds ownership for the current save. A rig is only resident
+// while awaiting pickup outside the shop or while it carries the player.
+function isCamel(){return !!mount&&mount===mt.camel}
+function nearbyCamel(){
+ const a=mt.camel,p=mt.player;
+ if(!a||mount||!p?.userData.grounded||p.userData.climb||G||at.active||mt.buck||mt.seat)return false;
+ return Math.hypot(a.position.x-p.position.x,a.position.z-p.position.z)<82&&
+   Math.abs(a.position.y+pt-p.position.y)<27;
+}
+function stableCamel(notify=true){
+ const a=mt.camel;
+ if(!a)return;
+ if(mount===a){
+   mount=null;
+   const d=mt.player.userData;
+   d.bodyRoot.position.set(0,d.bodyBaseY,0);d.bodyRoot.rotation.set(0,0,0);
+   d.restoreFallPose?.();d.cameraFloor=undefined;d.wasFollowing=false;
+ }
+ a.removeFromParent();a.dispose();mt.camel=null;
+ if(notify)eo("낙타를 남문 가축 상점에 맡겼습니다. 무료로 다시 찾을 수 있습니다.");
+}
+function camelAt(x,z,yaw){
+ const a=new CamelRig({mobile:IS_MOBILE_DEVICE});
+ a.scale.setScalar(town.metre);a.position.set(x,te(x,z),z);a.rotation.y=yaw;
+ a.onFootfall=(id,x,y,z,run)=>{
+   if(run>.48&&!rift.depth(x,z)&&!geo.waterAt(x,z))mt.kickDust?.(x,y,z);
+ };
+ a.updateProceduralGait(0,0,0,te);
+ i.add(a);mt.camel=a;return a;
+}
+function bringCamel(){
+ if(!b||!S||mount||mt.camel||!nearSheepPen()||e("#penMenu").classList.contains("hidden"))return;
+ const cost=mt.camelOwned?0:salePrice(500);
+ if(ut.money<cost){e("#penInfo").textContent=marketText("낙타를 살 셰켈이 부족합니다.");return;}
+ const p=mt.player.position,shop=mt.penSite;
+ // Select a level, open spot within one interaction's reach.
+ let best=null;
+ for(const radius of [58,72,100,130])for(let j=0;j<16;j++){
+   const angle=j*Math.PI/8,x=p.x+Math.sin(angle)*radius,z=p.z+Math.cos(angle)*radius;
+   const y=te(x,z),dz=z-shop.z;
+   if(dz<78||Math.abs(y+pt-p.y)>19||rift.depth(x,z)>0||jt({x,z,y:y+pt},30))continue;
+   if([-43,0,54].some(dx=>Math.abs(te(x+dx,z)-y)>13||jt({x:x+dx,y:y+pt,z},19)))continue;
+   if(Math.abs(x-p.x)<52&&Math.abs(z-p.z)<35)continue;
+   const cost=radius+Math.abs(x-p.x)*.66+Math.abs(y+pt-p.y)*2+Math.max(0,154-dz)*.7;
+   if(!best||cost<best.cost)best={x,z,cost};
+ }
+ if(!best){e("#penInfo").textContent=marketText("상점 앞의 넓은 곳으로 이동해 주세요.");return;}
+ camelAt(best.x,best.z,0);
+ ut.money-=cost;mt.camelOwned=true;
+ closePen();$e();kt("sheep");
+ if(cost)oo(true);
+ eo(cost?"낙타를 구입했습니다. 낙타 곁에서 타세요.":"낙타를 찾았습니다. 타지 않으면 자동으로 맡겨집니다.");
+}
+function boardCamel(){
+ const a=mt.camel,p=mt.player;
+ if(!nearbyCamel())return;
+ stopIdle();mount=a;a.resetContacts();N=false;
+ const yaw=a.rotation.y+Math.PI/2;
+ p.rotation.y=yaw;p.position.copy(a.position);p.position.y+=pt;
+ p.userData.lastSafePosition.copy(p.position);p.userData.cameraFloor=undefined;
+ a.lastYaw=yaw;
+ eo("내리면 낙타가 가축 상점에 자동으로 맡겨집니다.");
+}
+function camelFrame(hero,x,z,dt){
+ const a=mt.camel,p=hero.position;
+ if(!isCamel()){
+   if(Math.hypot(p.x-a.position.x,p.z-a.position.z)>255||mount||mt.insideLoom||mt.tunnel){
+     stableCamel();return;
+   }
+   a.setHeadLookAt(.19*Math.sin(a.clock*.82),.06*Math.cos(a.clock*.7));
+   a.updateProceduralGait(0,0,dt,te);return;
+ }
+ const diff=hero.rotation.y-a.lastYaw;
+ const turn=Math.atan2(Math.sin(diff),Math.cos(diff))/Math.max(.001,dt);
+ a.lastYaw=hero.rotation.y;
+ a.position.set(p.x,p.y-pt,p.z);a.rotation.y=hero.rotation.y-Math.PI/2;
+ a.setHeadLookAt(.05*Math.sin(a.clock*.7),0);
+ a.updateProceduralGait(Math.hypot(p.x-x,p.z-z)/(town.metre*Math.max(dt,.001)),turn,dt,te);
+ const d=hero.userData,body=d.bodyRoot;
+ const seat=hero.worldToLocal(a.saddleSocket.getWorldPosition(a.seatAt??=new t.Vector3()));
+ body.position.copy(seat);body.position.y+=2;
+ body.rotation.set(-a.body.rotation.z*.66+.1*a.gallop,a.chest.rotation.y,a.body.rotation.x*.75);
+ if(!d.specialSlingPlaying)d.poseJump?.(0,1,0,true);
+}
+
 function dismount(tired=false){
   const hero=mt.player;
   if(!mount)return true;
+  if(isCamel()){stableCamel();return true;}
   const p=hero.position;
   for(let i=0;i<(tired?24:12);i++){
     const angle=hero.rotation.y+Math.PI*(.5+(tired?([0,6,1,-1,5,7,2,-2,4,8,3,9][i%12]/6):i*7/6));
@@ -9013,6 +9108,7 @@ function interact(){
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   if(mount){dismount();return;}
   if(mt.float){mt.float.leave=true;return;}
+  if(mt.camel&&nearbyCamel()){boardCamel();return;}
   if(canFloat()){
     stopIdle();
     mt.float={progress:0,time:0,yaw:mt.player.rotation.y,heading:B};
@@ -9044,7 +9140,7 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?(mt.boarded?"양 떼 찾기 · 무료":"양 상점"):nearbyMount()?"양 타기":"");
+  const label=active&&!market && (isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9093,11 +9189,14 @@ function penOptions(){
 }
 function showPen(){
  const buy=e("#buyOne"),board=e("#boardFlock");
+ const camel=e("#buyCamel");
+ camel.hidden=!!mt.camel;
+ camel.textContent=marketText(mt.camelOwned?"낙타 찾기 · 무료":ut.respect>90?"낙타 구매 · 450셰켈 · 존중 할인 10%":"낙타 구매 · 500셰켈");
  buy.hidden=!!mt.boarded;
  buy.textContent=marketText(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈");
  board.textContent=marketText(mt.boarded?"양 떼 찾기 · 무료":"양 떼 모두 맡기기 · 150셰켈");
  e("#penMoney").textContent=ut.money+" "+marketText("셰켈")+"   ·   "+marketText("양 떼")+" "+mt.sheep.length;
- e("#penInfo").textContent=marketText(mt.boarded?"남문 양 상점에서 양 떼를 돌보고 있습니다.":"맡긴 양은 물을 마시며 안전하게 기다립니다.");
+ e("#penInfo").textContent=marketText(mt.boarded?"남문 가축 상점에서 양 떼를 돌보고 있습니다.":"맡긴 양은 물을 마시며 안전하게 기다립니다.");
 }
 function closePen(){
  e("#penMenu").classList.add("hidden");b=false;
@@ -9118,12 +9217,13 @@ function penDeal(board){
   }else{
    if(nightWatch.active){e("#penInfo").textContent=marketText("야간 경비를 마친 뒤 맡길 수 있습니다.");return;}
    if(ut.money<150){e("#penInfo").textContent=marketText("셰켈이 부족합니다.");return;}
-   ut.money-=150;shelter();eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");
+   ut.money-=150;shelter();eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");
   }
   $e();closePen();oo(true);
  }else if(!mt.boarded){tryBuySheep();closePen();}
 }
 e("#buyOne").onclick=()=>penDeal(false);
+e("#buyCamel").onclick=bringCamel;
 e("#boardFlock").onclick=()=>penDeal(true);
 e("#penExit").onclick=closePen;
 
@@ -9809,7 +9909,7 @@ for(const type of ["pointerup","click"])
     }
     if(!e("#penMenu").classList.contains("hidden")){
       t.preventDefault();if(t.repeat)return;
-      const items=["#buyOne","#boardFlock","#penExit"].map(id=>e(id)).filter(v=>!v.hidden);
+      const items=["#buyOne","#buyCamel","#boardFlock","#penExit"].map(id=>e(id)).filter(v=>!v.hidden);
       const idx=Math.max(0,items.indexOf(document.activeElement));
       if(t.code==="Escape"||t.code==="KeyF")closePen();
       else if(t.code==="Enter"||t.code==="Space")items[idx].onclick();
@@ -9919,7 +10019,7 @@ for(const type of ["pointerup","click"])
           (N = !0),
         "KeyZ" === t.code && S && !b && !t.repeat)
       ) {
-        if(mt.boarded){eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");return;}
+        if(mt.boarded){eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
         releaseForCall();
         const t = performance.now();
         mt.sheep.forEach((e, o) => {
@@ -10486,7 +10586,7 @@ function setupMobileControls() {
     if (!player) return;
     const now = performance.now();
     releaseForCall();
-    if(mt.boarded){eo("남문 양 상점에서 양 떼를 돌보고 있습니다.");return;}
+    if(mt.boarded){eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
     const callableSheep = mt.sheep.filter((sheep) => !sheep.userData.safeHold);
     callableSheep.forEach((sheep, index) => {
       const angle = (index / Math.max(1, callableSheep.length)) * Math.PI * 2;
@@ -11112,12 +11212,13 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,afloat:mt.float?.progress||0,
+    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),afloat:mt.float?.progress||0,
     batTime:specialSlingAttack.active&&specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null,
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
 }
 
 function _e(o, n) {
+  if(mt.camel&&!isCamel()&&(mt.insideLoom||mt.tunnel))stableCamel();
   if(mt.crossing&&passageFade(o))return;
   if(mt.insideLoom){loomFrame(o,n);return;}
   windTime.value=n;
@@ -11538,7 +11639,7 @@ function _e(o, n) {
         const r = Math.atan2(c.x, c.z);
         if (IS_MOBILE_DEVICE) mobileInput.desiredWorldHeading = r;
         const moveSpeed =
-            (mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
+            (isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
             (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
           moveStep = c.clone().multiplyScalar(moveSpeed * e);
@@ -11650,9 +11751,12 @@ function _e(o, n) {
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
+      if(mt.camel)camelFrame(o,startX,startZ,e);
+      if(!isCamel()){
       if(mount&&!mt.buck)rideFrame(o,startX,startZ,e,running);
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (mount ? (town.sheepHeight(mount.userData.modelScale)*.78-pt+mount.userData.bob)/o.scale.y : o.userData.grounded ? -6*Math.sin(Math.PI*(o.userData.landTime||0)/.18) : 5),
         Math.min(1, (o.userData.grounded ? 12 : 10) * e));
+      }
       if (!o.userData.grounded)
         h.rotation.x = t.MathUtils.lerp(h.rotation.x, -0.1, Math.min(1, 8 * e));
       if(mt.seat){
@@ -11728,7 +11832,7 @@ function _e(o, n) {
         v = !mobileFollowView && !G && F[A].firstPerson,
         z = new t.Vector3(
           o.position.x,
-          o.position.y + (v ? 24 : G ? 19 : 21),
+          o.position.y + (isCamel()? (G?81:66):v ? 24 : G ? 19 : 21),
           o.position.z,
         ).add(g);
       // Smooth only small vertical footstep changes in third person.
@@ -11795,6 +11899,14 @@ function _e(o, n) {
         shortenCameraBoom(focus,eye);
         if(eye.distanceTo(focus)>40){r.position.copy(eye);b.copy(focus);}
       }
+      if(isCamel()&&!G&&!specialSlingAttack.active){
+        const dist=IS_MOBILE_DEVICE?216:198;
+        const pitch=IS_MOBILE_DEVICE?.25:t.MathUtils.clamp(-I+.16,-.06,.98);
+        b.set(o.position.x,o.position.y+49,o.position.z);
+        r.position.set(b.x-Math.sin(B)*dist*Math.cos(pitch),b.y+Math.sin(pitch)*dist+17,b.z-Math.cos(B)*dist*Math.cos(pitch));
+        r.position.y=Math.max(r.position.y,te(r.position.x,r.position.z)+20);
+        shortenCameraBoom(b,r.position);
+      }
       if(mt.seat&&!musicView){
         const yaw=mt.seat.yaw+.56;
         const focus=o.position.clone().add(new t.Vector3(0,-14,0));
@@ -11834,7 +11946,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (!!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -13128,7 +13240,7 @@ function buildSaveRecord() {
     underground:mt.tunnel?{...mt.tunnel,yaw:B,pitch:I}:null,
     lastJar:mt.lastJar??-1,
     supplies: {...bag},
-    wardrobe: mt.wardrobe, forkPurchased,
+    wardrobe: mt.wardrobe, forkPurchased,camelOwned:!!mt.camelOwned,camelRidden:!!mount&&mount===mt.camel,
     slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
     view: { yaw: mt.insideLoom?.yaw??B, pitch: mt.insideLoom?.pitch??I },
@@ -13281,6 +13393,7 @@ function no() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
+  stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
     const state = saved.state || {};
@@ -13325,7 +13438,9 @@ function no() {
       ce();
     }
     const player = saved.player || qt;
-    const placedPlayer = Jt(Number(player.x), Number(player.z), player.floor);
+    const oldX=Number(player.x),oldZ=Number(player.z);
+    const safeX=oldX>16000?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
+    const placedPlayer = Jt(safeX,oldZ,safeX===oldX?player.floor:undefined);
     if (Number.isFinite(Number(player.rotationY))) mt.player.rotation.y = Number(player.rotationY);
     if (saved.view) {
       if (Number.isFinite(Number(saved.view.yaw))) B = Number(saved.view.yaw);
@@ -13348,6 +13463,14 @@ function no() {
     }
     if(!worldAtlas.keepTitle())mt.pin=worldAtlas.valid(saved.flock?.pin)?saved.flock.pin:null;
     restoreSavedSheep(saved.sheep, placedPlayer);
+    mt.camelOwned=saved.camelOwned===true;
+    if(mt.camelOwned&&saved.camelRidden===true&&!saved.underground){
+      const p=mt.player.position;
+      if(!jt(p,23)&&!Yt(p.x,p.z,58)&&rift.depth(p.x,p.z)<=10){
+        const yaw=mt.player.rotation.y;
+        mount=camelAt(p.x,p.z,yaw-Math.PI/2);mount.lastYaw=yaw;
+      }
+    }
     chooseRiders();
     if (saved.flock && typeof saved.flock === "object") {
       citySheepWaitingForPickup = !!saved.flock.waitingForPickup;
