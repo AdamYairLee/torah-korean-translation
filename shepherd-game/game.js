@@ -1,4 +1,4 @@
-import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.0";
+import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.1";
 import {CamelRig} from "./CamelRig.js?v=3.23.0";
 import * as watering from "./wells.js?v=3.19.0";
 import {bindAtlas} from "./atlas.js?v=3.20.0";
@@ -2181,7 +2181,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.23.0",
+  Wt = "3.23.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",

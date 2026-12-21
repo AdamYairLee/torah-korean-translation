@@ -41,3 +41,43 @@ for(const small of [false,true]){
  d.dispose();
 }
 console.log('Guard patrol, flock following, LOD and release frame checks passed');
+// Sample the entire contact phase, with both mirrored pairs on a slope.
+for(const low of [false,true]){
+ const d=new Sheepdog(low),v=new T.Vector3(),k=d.scale.x;
+ assert.ok(d.near.geometry.index.count/3<(low?6500:13000));
+ const {skinIndex:ids,skinWeight:w}=d.near.geometry.attributes;
+ let blended=0;
+ for(let i=0;i<w.count;i++){
+  assert.ok(ids.getX(i)<d.skeleton.bones.length&&ids.getY(i)<d.skeleton.bones.length);
+  assert.ok(Math.abs(w.getX(i)+w.getY(i)-1)<1e-6);
+  if(w.getX(i)*w.getY(i)>0)blended++;
+ }
+ assert.ok(blended>100);
+ d.updateMatrixWorld(true);
+ for(const {hip,shin,ankle,paw,front} of d.legs){
+  assert.equal(paw.parent,ankle);
+  assert.equal(ankle.parent,shin);
+  const elbow=shin.getWorldPosition(v).x;
+  const wrist=ankle.getWorldPosition(v).x;
+  if(front){
+   assert.ok(elbow<hip.getWorldPosition(v).x);
+   assert.ok(Math.abs(wrist-elbow)<k*.04);
+  }else assert.ok(elbow>wrist+k*.1&&elbow>hip.getWorldPosition(v).x);
+ }
+ for(const slope of [-.4,-.18,0,.18,.4])for(const speed of [0,42,95,155]){
+  const floor=x=>slope*x;
+  for(let j=0;j<90;j++){
+   d.phase=j*Math.PI/45;
+   d.gait(speed,0,floor);
+   d.updateMatrixWorld(true);
+   for(const leg of d.legs){
+    leg.paw.getWorldPosition(v);
+    const clearance=(v.y-floor(v.x))/k-.021;
+    assert.ok(clearance>=-.001);
+    if(leg.contact)assert.ok(clearance<.001);
+   }
+  }
+ }
+ d.dispose();
+}
+console.log('Anatomy, blend weights and paw support on five grades passed');
