@@ -1181,7 +1181,7 @@ html[dir="rtl"] #titleScreen .title-actions{align-self:flex-start}
 /* The engraved mark shares the same outlines as the title geometry. */
 html.branded #titleScreen .title-wrap:not(.title-3d) h1.stone-title{
  color:transparent;text-shadow:none;background:var(--flock-mark) left center/contain no-repeat;
- filter:drop-shadow(0 .07em .04em #180e08aa);font-size:0;
+ filter:drop-shadow(1px 4px 2px #180e08bb);font-size:0;
 }
 html.branded[dir=rtl] #titleScreen .title-wrap:not(.title-3d) h1.stone-title{background-position:right center}
 body #titleScreen .stone-title{height:min(11vw,21vh)}
