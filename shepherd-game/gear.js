@@ -59,6 +59,38 @@ function kinnor(root){
   g.visible=false;
   return {g,strings};
 }
+// Mounted third-person LOD, sampled along the original 152-unit staff.
+// Keep the irregular crook, oval sections, worn tip and torch socket.
+function saddleStaff(parent){
+  const profile=[
+    [0,-2,.3,3.7,4],[1,-2,.3,4.9,5],[9,-2.3,.9,4.7,5.2],[24,-2.6,3.2,4.4,5],
+    [38,-2.2,4.2,4.5,4.8],[46,-2.3,4.4,5,4.7],[56,-1,4.7,4.7,4.6],[76,-.2,4.7,4.5,4.7],
+    [88,0,3.6,5.4,5.3],[94,-.5,3.4,5.9,6],[106,.4,1,5,6],[115,1.2,-1,5.6,6.4],
+    [124,2.4,-2,6.3,7.2],[130,1.8,-2.3,6.4,6.4],[137,.1,-.8,6,6.7],
+    [144,-1.4,1,6.8,8],[148,-1.9,1.4,7,7.6],[151,-1,.7,5.5,6],[152,-1,.6,3,4]
+  ];
+  const mesh=new T.BufferGeometry(),pos=[],tint=[],index=[],sides=14;
+  for(const [i,[y,x,z,w,d]] of profile.entries()){
+    for(let j=0;j<sides;j++){
+      const a=j*Math.PI*2/sides,grain=Math.sin(5*a+.033*y)+.5*Math.cos(3*a-.11*y);
+      const radius=1+.045*grain+.024*Math.sin(j*139+i*37);
+      pos.push(x+Math.cos(a)*w*radius,y,z+Math.sin(a)*d*radius);
+      const bark=new T.Color(i===0||i===18?0xc18a55:i===15||i===16?0x83462b:0x6f3b22);
+      bark.multiplyScalar(1+.31*grain+.15*Math.sin(29*i+17*j)).toArray(tint,tint.length);
+      const k=i*sides+j,n=i*sides+(j+1)%sides;
+      if(i)index.push(k-sides,k,n,n,n-sides,k-sides);
+      if(j>0&&j<sides-1){
+        if(!i)index.push(0,k,n);
+        if(i===profile.length-1)index.push(i*sides,n,k);
+      }
+    }
+  }
+  mesh.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  mesh.setAttribute("color",new T.Float32BufferAttribute(tint,3));
+  mesh.setIndex(index);mesh.computeVertexNormals();
+  const model=new T.Mesh(mesh,new T.MeshStandardMaterial({roughness:.84,vertexColors:true}));
+  model.name="SaddleStaff";parent.add(model);return model;
+}
 export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   const {g,strings}=kinnor(root);
   const action=new T.Group();root.add(action);action.visible=false;
@@ -140,7 +172,15 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   const target=V(),pluckDirection=V(),brace=V(),holdDirection=V();
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,afloat=0}){
+  let lightStaff;
+  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0}){
+    const original=staff.userData.optimizedModel;
+    if(original){
+      const saddle=ridingCamel&&rod&&!aiming;
+      if(saddle&&!lightStaff)lightStaff=saddleStaff(staff);
+      if(lightStaff)lightStaff.visible=saddle;
+      original.visible=!saddle;
+    }
     const music=idle>12&&!disabled;
     g.visible=music;
     if(!music){
@@ -161,15 +201,39 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       }
       return;
     }
-    if(batTime!==null){bat(batTime);return;}
+    if(batTime!==null&&!ridingCamel){bat(batTime);return;}
     if(ridingCamel){
-      staff.visible=false;club.visible=true;equipTime=0;
+      // The saddle owns the legs even during a cinematic. Leave both arms
+      // free for the sling animation or the drawn Y frame below.
+      equipTime=0;staff.visible=false;club.visible=true;
+      if(aiming)return; // Only the separate first-person arms are visible.
+      club.position.set(25,4,-9);club.rotation.set(0,0,0);
       for(const side of ["L","R"]){
         const sign=side==="L"?1:-1;
         leg(side,V(sign*1.1,-.48,.82),V(sign*.08,-1,-.34));
-        reach(side,V(sign*12,13,29),V(-sign*.24,-.29,1));
       }
-      return;
+      if(slingFinish)return;
+      if(!action.visible){
+        reach("L",V(12,13,29),V(-.24,-.29,1));
+        if(!rod){reach("R",V(-12,13,29),V(.24,-.29,1));return;}
+        // Hold the long shaft near its butt, bring it up behind the
+        // right shoulder, drive down outside the neck and pull it back.
+        const charged=batTime!==null;
+        const time=charged?batTime:.15-swing;
+        const lift=charged?smooth((time+2.91)/1.75):smooth((time+.21)/.094);
+        const drive=smooth((time+(charged?.36:.116))/(charged?.36:.116));
+        const recover=smooth((time-.012)/(charged?.65:.138));
+        const wind=lift*(1-drive),hit=drive*(1-recover);
+        const grip=reach("R",V(-36-9*wind-14*hit,29+27*wind-23*hit,22-34*wind+12*hit),
+                         V(.11,-.29-.36*hit,1));
+        const angle=.18-(charged?1.39:1.06)*wind+2.21*hit;
+        const side=-.18-.48*wind-.27*hit;
+        const axis=V(Math.sin(side),Math.cos(side)*Math.cos(angle),Math.cos(side)*Math.sin(angle));
+        staff.quaternion.setFromUnitVectors(up,axis);
+        staff.position.copy(grip).sub(V(-2.3,46-24*hit,4.4-1.4*hit).applyQuaternion(staff.quaternion));
+        staff.visible=true;
+        return;
+      }
     }
     if(seated){
       for(const side of ["L","R"]){

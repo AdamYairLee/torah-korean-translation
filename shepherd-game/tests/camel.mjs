@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../three.module.js';
-import {CamelRig} from '../CamelRig.js?v=3.21.0';
+import {CamelRig} from '../CamelRig.js?v=3.22.0';
 import {banks,midstream,outside,confine} from '../travel.js?v=3.20.0';
 for(let z=-3720;z<=11320;z+=5){
  const x=midstream(z);
@@ -56,7 +56,8 @@ new Function('t','CamelRig','assert',`
  const mt={player:new t.Group(),penSite:{x:0,z:0}};
  const p=mt.player;p.position.set(0,pt,100);
  p.userData={grounded:true,lastSafePosition:new t.Vector3(),bodyRoot:new t.Group(),bodyBaseY:0};
- let b=true,S=true,N=false,mount=null,G=false,at={},saved=0;
+ let b=true,S=true,N=false,mount=null,G=false,at={},saved=0,L="sling";
+ const Re=()=>{},selectBelt=()=>{};
  const ut={money:499,respect:0},rift={depth:()=>0},te=()=>0,jt=()=>false;
  const e=()=>({classList:{contains:()=>false}}),nearSheepPen=()=>true,marketText=k=>k;
  const stopIdle=()=>{},eo=()=>{},kt=()=>{},$e=()=>{},oo=()=>saved++,closePen=()=>{b=false};
@@ -104,3 +105,25 @@ try{
  if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;
 }
 console.log('Livestock PBR maps, near/far geometry, all 3 inscriptions and both resolutions passed.');
+// Screen-right offset is independent of world heading and pitch. Each
+// material that can cross the reticle shares one per-animal sight flag.
+{
+ const mt={player:{position:new T.Vector3(45,17,21)}};
+ const sight=new Function('mt',source.slice(source.indexOf('function ridingSight('),source.indexOf('function forkShot('))+';return ridingSight;')(mt);
+ for(let n=0;n<72;n++){
+   const yaw=n*Math.PI/36;
+   const delta=sight(mt.player.position.clone(),yaw).sub(mt.player.position);
+   assert.equal(delta.y,81);
+   assert(Math.abs(delta.x*Math.sin(yaw)+delta.z*Math.cos(yaw))<1e-6);
+   assert(Math.abs(-delta.x*Math.cos(yaw)+delta.z*Math.sin(yaw)-19)<1e-6);
+ }
+ const c=new CamelRig({mobile:true}),materials=new Set();
+ c.traverse(o=>{if(o.isMesh)materials.add(o.material)});
+ for(const mat of materials){
+   const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <clipping_planes_fragment>'};
+   mat.onBeforeCompile(shader);
+   assert.equal(shader.uniforms.riderSight,c.sight);
+   assert(shader.fragmentShader.includes('discard'));
+ }
+ c.dispose();
+}

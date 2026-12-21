@@ -1,4 +1,4 @@
-import {CamelRig} from "./CamelRig.js?v=3.21.0";
+import {CamelRig} from "./CamelRig.js?v=3.22.0";
 import * as watering from "./wells.js?v=3.19.0";
 import {bindAtlas} from "./atlas.js?v=3.20.0";
 import * as rift from "./travel.js?v=3.20.0";
@@ -14,7 +14,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.20.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.20.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.22.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.19.0";
@@ -26,7 +26,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.20.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.22.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2176,7 +2176,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.21.0",
+  Wt = "3.22.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8233,12 +8233,13 @@ function setupMarket() {
 }
 setupMarket();
 function Re() {
-  const signature=[L,forkOwned,bag.water,bag.care,bag.food].join("/");
+  const mounted=!!mt.camel&&mt.camel===mount;
+  const signature=[L,forkOwned,mounted,bag.water,bag.care,bag.food].join("/");
   if (signature===Re.last) return;
   Re.last=signature;
   showWeaponCharge();
   const item=wares.find(w=>w.id===L);
-  const label=marketText(item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):"몽둥이"));
+  const label=marketText(item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):mounted?"지팡이":"몽둥이"));
   e("#beltName").textContent=label+(item?" ×"+bag[L]:"");
   for(const {id,name} of wares) {
     const pack=e("#pack-"+id);
@@ -8247,11 +8248,12 @@ function Re() {
     pack.disabled=!bag[id];
   }
   e("#slingPreview").src=forkOwned?"assets/ui/weapon-fork.svg":"assets/ui/weapon-sling.svg";
+  e("#meleePreview").src=mounted?"assets/ui/weapon-staff.svg":"assets/ui/weapon-rod.svg";
   const t = e("#weaponIcon");
   if (t) t.style.backgroundImage=item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
   t &&
     (t.classList.toggle("fork",forkOwned && L==="sling"),t.classList.toggle("sling", "sling" === L),
-    t.classList.toggle("staff", "staff" === L),
+    t.classList.toggle("staff", "staff" === L),t.classList.toggle("mounted",mounted),
     t.setAttribute("aria-label",label));
   const mobileAttack = e("#mobileAttackBtn");
   const mobileWeaponButton = e("#mobileWeaponBtn");
@@ -8265,7 +8267,8 @@ function Re() {
   if (mobileWeaponIcon) {
     mobileWeaponIcon.classList.remove("sling");
     mobileWeaponIcon.classList.add("staff");
-    mobileWeaponButton?.setAttribute("aria-label",marketText(mt.tunnel?"횃불 휘두르기":"몽둥이 사용"));
+    mobileWeaponIcon.classList.toggle("mounted",mounted);
+    mobileWeaponButton?.setAttribute("aria-label",marketText(mt.tunnel?"횃불 휘두르기":mounted?"지팡이 사용":"몽둥이 사용"));
   }
 }
 function triggerCombatFeedback(kind) {
@@ -8954,6 +8957,8 @@ function stableCamel(notify=true){
    const d=mt.player.userData;
    d.bodyRoot.position.set(0,d.bodyBaseY,0);d.bodyRoot.rotation.set(0,0,0);
    d.restoreFallPose?.();d.cameraFloor=undefined;d.wasFollowing=false;
+   d.strike=null;d.staffSwing=0;
+   selectBelt(L);
  }
  a.removeFromParent();a.dispose();mt.camel=null;
  if(notify)eo("낙타를 남문 가축 상점에 맡겼습니다. 무료로 다시 찾을 수 있습니다.");
@@ -8998,6 +9003,7 @@ function boardCamel(){
  p.rotation.y=yaw;p.position.copy(a.position);p.position.y+=pt;
  p.userData.lastSafePosition.copy(p.position);p.userData.cameraFloor=undefined;
  a.lastYaw=yaw;
+ p.userData.staffSwing=0;p.userData.strike=null;Re();
  eo("내리면 낙타가 가축 상점에 자동으로 맡겨집니다.");
 }
 function camelFrame(hero,x,z,dt){
@@ -9013,13 +9019,14 @@ function camelFrame(hero,x,z,dt){
  const turn=Math.atan2(Math.sin(diff),Math.cos(diff))/Math.max(.001,dt);
  a.lastYaw=hero.rotation.y;
  a.position.set(p.x,p.y-pt,p.z);a.rotation.y=hero.rotation.y-Math.PI/2;
- a.setHeadLookAt(.05*Math.sin(a.clock*.7),0);
+ a.sight.value=G?1:0;
+ a.setHeadLookAt(G?.33:.05*Math.sin(a.clock*.7),G?-.09:0);
  a.updateProceduralGait(Math.hypot(p.x-x,p.z-z)/(town.metre*Math.max(dt,.001)),turn,dt,te);
  const d=hero.userData,body=d.bodyRoot;
  const seat=hero.worldToLocal(a.saddleSocket.getWorldPosition(a.seatAt??=new t.Vector3()));
  body.position.copy(seat);body.position.y+=2;
  body.rotation.set(-a.body.rotation.z*.66+.1*a.gallop,a.chest.rotation.y,a.body.rotation.x*.75);
- if(!d.specialSlingPlaying)d.poseJump?.(0,1,0,true);
+ if(!G&&!d.specialSlingPlaying)d.poseJump?.(0,1,0,true);
 }
 
 function dismount(tired=false){
@@ -9452,7 +9459,7 @@ function createSpecialSlingEnergy() {
   if (!player) return;
   const group = new t.Group();
   group.name = "DavidSpecialSlingBlueEnergy";
-  group.position.y = specialSlingAttack.club?12:68;
+  group.position.y = (specialSlingAttack.club?12:68)+(isCamel()?player.userData.bodyRoot.position.y:0);
   const shell = new t.Mesh(
     new t.SphereGeometry(76, 16, 11),
     new t.MeshBasicMaterial({
@@ -9677,7 +9684,7 @@ function finishSpecialSlingAttack() {
 }
 function clubEligible(){
   const d=mt.player?.userData;
-  return !!d?.grounded&&!mount&&!mt.seat&&!mt.float&&!d.climb&&!at.active&&!mt.tunnel&&
+  return !!d?.grounded&&(!mount||isCamel())&&!mt.seat&&!mt.float&&!d.climb&&!at.active&&!mt.tunnel&&
     (!playerInCity(0)||mt.enemies.some(b=>b.userData.type==="bandit"&&b.userData.hp>0));
 }
 function clubImpact(player,forward){
@@ -9796,6 +9803,8 @@ function updateSpecialSlingAttack(delta, now) {
   player.visible = true;
   if (mt.aimRig) mt.aimRig.visible = false;
 
+  const mounted=isCamel();
+  const seatHeight=mounted?player.userData.bodyRoot.position.y*player.scale.y:0;
   const energy = specialSlingAttack.energyGroup;
   if (energy) {
     const pulse = 1 + 0.08 * Math.sin(elapsed * 0.021);
@@ -9816,8 +9825,8 @@ function updateSpecialSlingAttack(delta, now) {
   if(specialSlingAttack.club){
     const draw=t.MathUtils.smoothstep(elapsed,0,2000),cut=t.MathUtils.smoothstep(elapsed,2360,3370);
     const angle=-.82+.29*draw-.64*cut;
-    const focus=player.position.clone().add(new t.Vector3(0,3,0));
-    const boom=142-45*draw+28*cut;
+    const focus=player.position.clone().add(new t.Vector3(0,mounted?seatHeight+11:3,0));
+    const boom=142-45*draw+28*cut+(mounted?62:0);
     const eye=focus.clone().addScaledVector(forward,boom*Math.cos(angle)).addScaledVector(right,boom*Math.sin(angle));
     eye.y+=18+23*cut;
     shortenCameraBoom(focus,eye);
@@ -9842,6 +9851,13 @@ function updateSpecialSlingAttack(delta, now) {
     .addScaledVector(forward, -196)
     .addScaledVector(right, 24)
     .add(new t.Vector3(0, 116, 0));
+  if(mounted){
+    // Stay on the side of the saddle. A straight front shot looks
+    // through the camel's poll during the close-up.
+    frontWideCamera.addScaledVector(right,-119).y+=seatHeight;
+    frontCloseCamera.addScaledVector(right,-102).y+=seatHeight;
+    backCamera.addScaledVector(right,-86).y+=seatHeight;
+  }
   const chargeZoom = t.MathUtils.smoothstep(
     elapsed,
     340,
@@ -9857,7 +9873,7 @@ function updateSpecialSlingAttack(delta, now) {
       chargingCamera,
       fadeIn,
     );
-    r.lookAt(player.position.clone().add(new t.Vector3(0, 23, 0)));
+    r.lookAt(player.position.clone().add(new t.Vector3(0, mounted?seatHeight+14:23, 0)));
     const chargingFov = t.MathUtils.lerp(49, 36, chargeZoom);
     r.fov = t.MathUtils.lerp(
       specialSlingAttack.previousFov,
@@ -9871,9 +9887,10 @@ function updateSpecialSlingAttack(delta, now) {
       specialSlingAttack.releaseAt,
     );
     r.position.lerpVectors(frontCloseCamera, backCamera, switchAmount);
+    if(mounted)r.position.addScaledVector(right,-73*Math.sin(Math.PI*switchAmount));
     const lookPoint = player.position
       .clone()
-      .add(new t.Vector3(0, 73, 0))
+      .add(new t.Vector3(0, mounted?seatHeight+14:73, 0))
       .lerp(targetPoint, switchAmount);
     r.lookAt(lookPoint);
     r.fov = t.MathUtils.lerp(36, 53, switchAmount);
@@ -10106,7 +10123,7 @@ for(const type of ["pointerup","click"])
       !specialSlingAttack.active &&
       (2 === o.button &&
         "sling" === L &&
-        ((G = !0), (e("#crosshair").style.display = "block")),
+        ((mobileInput.waitingForSight=true), (G = !0), (e("#crosshair").style.display = "block")),
       0 === o.button && "staff" === L
         ? (function () {
             const o = mt.player;
@@ -10216,8 +10233,8 @@ for(const type of ["pointerup","click"])
                   })(0.12, t ? 0.07 : 0.035, t ? 700 : 1100);
               })(s),
                 o.userData.urgedSheep
-                  ? eo("몽둥이로 양들을 재촉했습니다.")
-                  : s && eo("몽둥이로 상대를 밀쳐냈습니다.");
+                  ? eo(isCamel()?"지팡이로 양들을 재촉했습니다.":"몽둥이로 양들을 재촉했습니다.")
+                  : s && eo(isCamel()?"지팡이로 상대를 밀쳐냈습니다.":"몽둥이로 상대를 밀쳐냈습니다.");
               if(clubEligible()&&(ut.clubCharge||0)<fullCharge){
                 ut.clubCharge=(ut.clubCharge||0)+1;showWeaponCharge();
                 if(ut.clubCharge===fullCharge)eo("필살기 준비 완료");
@@ -10226,7 +10243,7 @@ for(const type of ["pointerup","click"])
           })()
         : 0 === o.button &&
           G &&
-          (ut.stones>0 || (selectBelt("staff"),eo("돌이 없어 몽둥이로 자동 전환했습니다."),false)) &&
+          (ut.stones>0 || (selectBelt("staff"),eo(isCamel()?"돌이 없어 지팡이로 자동 전환했습니다.":"돌이 없어 몽둥이로 자동 전환했습니다."),false)) &&
           ((P = !0), (T = 0), (e("#charge").style.display = "block")));
   }),
   document.addEventListener("mouseup", (o) => {
@@ -10239,10 +10256,12 @@ for(const type of ["pointerup","click"])
         S && !b && P &&
         ((function () {
           if(ut.stones<=0)return;
-          if(IS_MOBILE_DEVICE&&mobileInput.waitingForSight){
+          // After the first aiming frame use the actual displayed camera,
+          // including any hit reaction. A very quick tap may have no frame.
+          if(mobileInput.waitingForSight&&(isCamel()||IS_MOBILE_DEVICE)){
             const forward=new t.Vector3(Math.sin(B)*Math.cos(I),Math.sin(I),Math.cos(B)*Math.cos(I));
             r.position.copy(mt.player.position);
-            r.position.y+=19;
+            if(isCamel())ridingSight(r.position,B);else r.position.y+=19;
             r.position.addScaledVector(forward,1.5);
             r.lookAt(r.position.clone().add(forward));
             r.updateMatrixWorld();
@@ -10574,7 +10593,7 @@ function setupMobileControls() {
     event.stopPropagation();
     if (!S || b || mt.buck || mt.float || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.tunnel){tunnelStrike();return;}
-    // The legacy save id "staff" now selects the rod worn on the left.
+    // One melee slot. Equipment resolves the staff or the belt rod.
     L = "staff";
     Re();
     document.dispatchEvent(
@@ -11131,6 +11150,15 @@ function landingSpray(hero,landed,dt){
     p.instanceMatrix.needsUpdate=true;
   }
 }
+// Move the optical centre and the firing axis together. Screen-right in
+// this camera is (-cos(yaw), 0, sin(yaw)), independent of elevation.
+function ridingSight(point,yaw){
+  const offset=19;
+  point.x-=offset*Math.cos(yaw);
+  point.z+=offset*Math.sin(yaw);
+  point.y=mt.player.position.y+81;
+  return point;
+}
 function forkShot(charge){
   const origin=r.localToWorld(forkMuzzle(r));
   const speed=390+355*charge;
@@ -11216,7 +11244,7 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),afloat:mt.float?.progress||0,
+    idle:idleFor,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),aiming:G,slingFinish:!forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club,afloat:mt.float?.progress||0,
     batTime:specialSlingAttack.active&&specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null,
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(performance.now()-specialSlingAttack.startedAt-specialSlingAttack.releaseAt)/1000:null});
 }
@@ -11846,6 +11874,7 @@ function _e(o, n) {
       }
       o.userData.cameraFloor=z.y;
       let D;
+      if(G&&isCamel())ridingSight(z,B);
       if(G) D=z.clone().addScaledVector(y,1.5);
       else if (mobileFollowView) {
         const flatForward = new t.Vector3(Math.sin(B), 0, Math.cos(B));
@@ -13472,7 +13501,7 @@ function no() {
       const p=mt.player.position;
       if(!jt(p,23)&&!Yt(p.x,p.z,58)&&rift.depth(p.x,p.z)<=10){
         const yaw=mt.player.rotation.y;
-        mount=camelAt(p.x,p.z,yaw-Math.PI/2);mount.lastYaw=yaw;
+        mount=camelAt(p.x,p.z,yaw-Math.PI/2);mount.lastYaw=yaw;Re();
       }
     }
     chooseRiders();

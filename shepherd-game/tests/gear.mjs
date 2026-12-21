@@ -248,3 +248,26 @@ for(const mobile of [false,true]){
   assert.equal(signatures.size,7*wares[1].length+2);
 }
 console.log("Desktop and mobile sleeves match in both slings, club, torch and rope poses");
+// The on-foot club stays at the belt during saddle strikes. Aiming swaps
+// to the view rig without duplicating the bat or the staff.
+{
+ const model=staff.userData.optimizedModel=group();
+ staff.add(model);
+ const rider=(swing,opts={})=>{
+   play({idle:0,dt:1/30,phase:0,disabled:true,ridingCamel:true,rod:true,swing,...opts});
+   return new T.Vector3(0,152,0).applyQuaternion(staff.quaternion).add(staff.position);
+ };
+ const wind=rider(.26),hit=rider(.15);
+ assert(staff.visible&&!model.visible&&rod.visible&&rod.position.x===25);
+ assert(hit.y<wind.y-85&&hit.z>wind.z+90);
+ const lod=staff.getObjectByName("SaddleStaff");
+ assert(lod.visible&&lod.geometry.index.count/3<600);
+ const charge=rider(0,{batTime:-1}),strike=rider(0,{batTime:0});
+ assert(staff.visible&&strike.z>charge.z+100);
+ rider(0,{aiming:true,rod:false});assert(!staff.visible);
+ rider(0,{rod:false,finishTime:-1});assert(!staff.visible&&body.userData.forkTip.parent.parent.visible);
+ rider(0,{rod:false,slingFinish:true});assert(!staff.visible&&!body.userData.forkTip.parent.parent.visible);
+ step(0);assert(staff.visible&&model.visible&&!lod.visible);
+ assert.equal(staff.children.filter(x=>x.name==="SaddleStaff").length,1);
+ console.log("Mounted staff sweep, charged hit, sling transitions and walking LOD passed");
+}

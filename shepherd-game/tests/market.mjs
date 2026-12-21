@@ -19,7 +19,7 @@ for(const lang of ["he","en","ko"]) {
     if(lang==="ko") assert.equal(tr(word),word);
     else assert(!/[가-힣]/.test(tr(word)),lang+" "+word);
   }
-  for(const key of ["회전식 돌팔매로 교체했습니다.","무료 교체","구매한 두 방식 간 무료 교체","↑ ↓ 선택 · Enter 무료 교체 · Esc 닫기","샬롬, 다비드!","존중 할인 10%","남문 상점 · 존중 할인 10%","양 구매 · 90셰켈 · 존중 할인 10%","양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.","양 한 마리를 90셰켈에 샀습니다. 현재 24마리","13.5 셰켈"]){
+  for(const key of ["지팡이 사용","지팡이로 양들을 재촉했습니다.","지팡이로 상대를 밀쳐냈습니다.","돌이 없어 지팡이로 자동 전환했습니다.","낙타 위에서는 몽둥이 대신 지팡이를 휘두릅니다. 두 돌팔매도 사용할 수 있습니다.","회전식 돌팔매로 교체했습니다.","무료 교체","구매한 두 방식 간 무료 교체","↑ ↓ 선택 · Enter 무료 교체 · Esc 닫기","샬롬, 다비드!","존중 할인 10%","남문 상점 · 존중 할인 10%","양 구매 · 90셰켈 · 존중 할인 10%","양 한 마리는 90셰켈입니다. 셰켈이 부족합니다.","양 한 마리를 90셰켈에 샀습니다. 현재 24마리","13.5 셰켈"]){
     const localized=tr(key);
     if(lang!=="ko")assert(!/[가-힣]/.test(localized),localized);
     if(key.includes("24"))assert(localized.includes("90")&&localized.includes("24"));
@@ -53,6 +53,14 @@ for(const lang of ["he","en","ko"]) {
       press("KeyQ");assert.equal(L,id);press("KeyQ",true);assert.equal(L,id);
     }
     assert(press("KeyE"));assert.equal(L,"staff");press("KeyE",true);assert.equal(L,"staff");press("KeyQ");assert.equal(L,"sling");assert.equal(e("#slingMeter").dataset.level,"2");assert(!press("Tab"));
+    mount=mt.camel={};press("KeyE");
+    assert.equal(e("#beltName").textContent,marketText("지팡이"));
+    assert.equal(e("#mobileWeaponBtn")["aria-label"],marketText("지팡이 사용"));
+    assert(e("#meleePreview").src.endsWith("weapon-staff.svg"));
+    mount=mt.camel=null;Re();
+    assert.equal(e("#beltName").textContent,marketText("몽둥이"));
+    assert(e("#meleePreview").src.endsWith("weapon-rod.svg"));
+    press("KeyQ");
     press("KeyR");assert(ct && L==="sling");ct=false;
     press("KeyR",true);assert(!ct);
     for(let j=0;j<4;j++) press("KeyE");
