@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../three.module.js';
-import {CamelRig} from '../CamelRig.js?v=3.20.0';
+import {CamelRig} from '../CamelRig.js?v=3.21.0';
 import {banks,midstream,outside,confine} from '../travel.js?v=3.20.0';
 for(let z=-3720;z<=11320;z+=5){
  const x=midstream(z);
@@ -70,3 +70,37 @@ new Function('t','CamelRig','assert',`
  bringCamel();assert(mt.camel&&ut.money===0&&saved===1);stableCamel();
 `)(T,CamelRig,assert);
 console.log('Jordan and Dead Sea centerline, terrain IK, merchant and saddle checks passed.');
+// Verify the atlas, including language order, without relying on system fonts.
+const {dressPen}=await import('../landscape.js?v=3.21.0');
+const oldDocument=globalThis.document,load=T.TextureLoader.prototype.load;
+try{
+ globalThis.document={};
+ T.TextureLoader.prototype.load=function(path,onLoad){
+   const bytes=readFileSync(new URL('../'+path,import.meta.url));
+   assert.equal(bytes.toString('ascii',8,12),'WEBP');
+   const texture=new T.Texture();texture.name=path;onLoad(texture);return texture;
+ };
+ for(const mobile of [false,true])for(const [row,label] of ['가축 상점','Livestock shop','חנות בעלי חיים'].entries()){
+   const stall=new T.Group();dressPen(stall,label,mobile);
+   const levels=stall.getObjectByName('Livestock sign').levels;
+   const [{object:near},{object:far}]=levels;
+   assert.equal(near.material,far.material);
+   assert(far.geometry.index.count<near.geometry.index.count);
+   const mat=near.material;
+   for(const kind of ['map','normalMap','roughnessMap'])assert.equal(mat[kind].name.includes('-m321'),mobile);
+   assert.equal(mat.map.colorSpace,T.SRGBColorSpace);
+   const {uv,position}=near.geometry.attributes;
+   let glyphs=0;
+   for(let j=0;j<position.count;j++){
+     const v=uv.getY(j);
+     if(position.getY(j)>60){
+       assert.equal(Math.floor((.5-v)*6),row);glyphs++;
+     }else assert(v>.5);
+   }
+   assert(glyphs>0);
+ }
+}finally{
+ T.TextureLoader.prototype.load=load;
+ if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;
+}
+console.log('Livestock PBR maps, near/far geometry, all 3 inscriptions and both resolutions passed.');

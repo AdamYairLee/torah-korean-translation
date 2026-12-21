@@ -331,11 +331,91 @@ export function plantSlopes(root,inside,mobile){
   }
   return patches;
 }
-export function dressPen(shop,label) {
+// Unique UV strips for 11 boards plus three hand-cut inscriptions.
+// Pack the deck and the selected inscription together in one material pass.
+const cedarSets=new Map();
+function cedarMaterial(mobile){
+  if(cedarSets.has(mobile))return cedarSets.get(mobile);
+  const mat=new T.MeshStandardMaterial({color:0x91623e,roughness:.93,vertexColors:true});
+  if(typeof document==="undefined")return mat;
+  // Commit the three textures together so the first visit compiles one
+  // PBR variant, even if the images finish in different frames.
+  const loader=new T.TextureLoader(),ready={};
+  let pending=3;
+  function commit(){
+    if(--pending)return;
+    if(ready.map)mat.color.set(0xffffff);
+    Object.assign(mat,ready);mat.needsUpdate=true;
+  }
+  for(const [slot,kind] of [["map","oak"],["normalMap","grain"],["roughnessMap","wear"]]){
+    loader.load("./assets/terrain/pen-"+kind+(mobile?"-m":"")+"321.webp",map=>{
+      if(slot==="map")map.colorSpace=T.SRGBColorSpace;
+      map.anisotropy=mobile?2:4;
+      ready[slot]=map;commit();
+    },undefined,commit);
+  }
+  mat.normalScale.set(.76,.76);
+  cedarSets.set(mobile,mat);
+  return mat;
+}
+function penWood(shop,label,mobile){
+  const row=/[א-ת]/.test(label)?2:/[A-Za-z]/.test(label)?1:0;
+  const mat=cedarMaterial(mobile);
+  function joinery(near){
+    const xyz=[],uv=[],col=[],indices=[];
+    function face(points,tint=1){
+      const i=xyz.length/3;
+      for(const [x,y,z,u,v] of points){
+        xyz.push(x,y,z);uv.push(u/1024,1-v/1536);col.push(tint,tint,tint);
+      }
+      for(let j=2;j<points.length;j++)indices.push(i,i+j-1,i+j);
+    }
+    function edges(a,b,tone){
+      for(let i=0;i<a.length;i++){
+        const j=(i+1)%a.length;
+        face([a[i],b[i],b[j],a[j]],tone);
+      }
+    }
+    if(near)for(let i=0;i<11;i++){
+      const left=(i-5.5)*15+.17,right=left+14.65,back=64.2+.4*Math.sin(7*i);
+      const front=-68+.61*Math.cos(4*i),h=5+.061*Math.cos(i*14);
+      function board(inset,y,offset){
+        const a=93*i+offset,b=93*i+93-offset;
+        return [[left+inset,y,front+inset,a,5+offset],[left+inset,y,back-inset,a,763-offset],
+          [right-inset,y,back-inset,b,763-offset],[right-inset,y,front+inset,b,5+offset]];
+      }
+      const top=board(.42,h,3),round=board(0,h-.49,1);
+      face(top);edges(top,round,.91);edges(round,board(0,1.3,18),.59);
+    }else{
+      face([[-82,5,-68,2,6],[-82,5,64,2,762],[82,5,64,1021,762],[82,5,-68,1021,6]]);
+    }
+    // Worn corners and a shallow chamfer catch grazing light at the board edge.
+    const outline=[[-61,-15.7],[8,-16.1],[60,-15.8],[63,-13],[63.4,6],[62.6,14],[60,15.9],
+      [-32,15.7],[-59,16.2],[-63,13],[-63.4,-3],[-62.8,-13]];
+    const panel=(inset,z,pad)=>outline.map(([x,y])=>[-x*(1-inset/63),94+y*(1-inset/16),z,
+      512+x*(504-pad)/63.5,896+256*row-y*(122-pad)/16.2]);
+    const front=panel(near?.82:0,-76.4,9);
+    face(front);
+    if(near){
+      const edge=panel(0,-75.5,3);
+      edges(front,edge,.93);edges(edge,panel(.2,-69,25),.49);
+    }
+    const g=new T.BufferGeometry();
+    for(const [name,arr,n] of [["position",xyz,3],["uv",uv,2],["color",col,3]])g.setAttribute(name,new T.Float32BufferAttribute(arr,n));
+    g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
+    const m=new T.Mesh(g,mat);m.receiveShadow=true;m.name=near?"Carved cedar and floorboards":"Distant cedar";
+    return m;
+  }
+  const wood=new T.LOD();wood.name="Livestock sign";
+  wood.addLevel(joinery(true),0);wood.addLevel(joinery(false),mobile?460:690,.12);
+  shop.add(wood);
+}
+
+export function dressPen(shop,label,mobile=false) {
   const {block,put,finish}=builder();
-  const cedar=0x70432a, earth=0xb08a5e, rope=0xe0bb78;
-  block(0,-4,0,176,17,138,earth);
-  for(let j=-5;j<=5;j++) block(j*15,4,0,14,2,122,j%2?0x995d32:0xbb8759);
+  const cedar=0x70432a, rope=0xe0bb78;
+  block(0,-5.3,0,169,14,138,0x52311e);
+  penWood(shop,label,mobile);
   for(const side of [-1,1]){
     for(const z of [2,62]){
       block(side*78,56,z,7,117,7,cedar);
@@ -354,22 +434,11 @@ export function dressPen(shop,label) {
       put(new T.IcosahedronGeometry(1,0).scale(12,9,14),rope,side*63,9,9+j*20);
   }
   block(0,126,0,6,6,162,cedar);
-  // The sign faces +Z in world space after the stall's half turn.
-  block(0,94,-72,126,32,5,0x442b1d);
-  for(const s of [-1,1]){
-    block(0,94+s*14,-75,124,1.3,1,0xcf9953);
-    block(60*s,94,-75,1.6,28,1,0xcf9953);
-  }
-  if(label){
-    const canvas=document.createElement("canvas");canvas.width=768;canvas.height=168;
-    const ctx=canvas.getContext("2d");
-    ctx.font='bold 98px "Noto Sans CJK KR","Noto Sans CJK JP",Arial,sans-serif';
-    ctx.textAlign="center";ctx.textBaseline="middle";ctx.direction=/[א-ת]/.test(label)?"rtl":"ltr";
-    ctx.fillStyle="#231205";ctx.fillText(label,385,90,732);
-    ctx.fillStyle="#ffe6ae";ctx.fillText(label,384,84,732);
-    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
-    const sign=new T.Mesh(new T.PlaneGeometry(116,25.4),new T.MeshBasicMaterial({map,alphaTest:.36}));
-    sign.name="Livestock sign";sign.rotation.y=Math.PI;sign.position.set(0,94,-76);shop.add(sign);
+  // Recessed timber back, kept separate from the carved face.
+  block(0,94,-70.8,123,30,3.5,0x694027);
+  for(const x of [-57.4,57.4]){
+    block(x,100,-68,3,15,10,cedar);
+    put(new T.CylinderGeometry(1.4,1.55,1.4,8).rotateX(Math.PI/2),0x583820,x,94,-76.7);
   }
   const timbers=finish("Timber sheepfold");
   timbers.material=craftFinish("oak");

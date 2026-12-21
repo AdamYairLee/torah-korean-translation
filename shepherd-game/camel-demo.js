@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {OrbitControls} from './OrbitControls.js';
-import {CamelRig} from './CamelRig.js?v=3.20.0';
+import {CamelRig} from './CamelRig.js?v=3.21.0';
 const el=id=>document.getElementById(id),viewport=el('view');
 const mobile=matchMedia('(pointer: coarse)').matches;
 const renderer=new T.WebGLRenderer({antialias:!mobile,alpha:true});
