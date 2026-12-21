@@ -7,7 +7,7 @@ const title=root.querySelector('h1');
 // the no-WebGL fallback and the loading screen. Each counter is a hole.
 function brand(lang){
  const outlines=[];
- let x=0,y=0,k=1,width=0,tilt=0;
+ let x=0,y=0,k=1,tilt=0;
  function cut(...paths){
    outlines.push(paths.map(d=>{
      const coords=d.match(/-?[\d.]+|Q|C/g),path=[];
@@ -26,31 +26,31 @@ function brand(lang){
  }
  const next=(w,dy=0,scale=1)=>{x+=w;y=dy;k=scale};
  if(lang==='ko'){
-   tilt=.061;
-   cut('0 28 C0 -6 56 -10 56 24 C56 57 0 62 0 28','17 28 C17 44 39 39 39 24 C39 10 17 13 17 28');
-   cut('61 2 82 -4 81 10 99 6 95 21 80 23 80 31 97 27 95 42 79 44 78 51 61 54 64 9');
-   cut('13 79 C13 48 85 41 85 72 C85 105 13 112 13 79','32 78 C32 92 66 86 66 74 C66 61 32 65 32 78');
-   next(103,7,.94);
-   cut('0 11 26 8 24 24 15 26 14 68 26 65 24 80 1 86');
-   cut('29 9 54 5 54 21 43 23 42 64 55 60 54 76 28 82');
-   cut('57 4 74 0 73 34 81 33 82 0 99 -5 96 95 78 99 80 49 73 50 72 89 57 94');
-   next(100,5,.93);
-   cut('11 2 87 0 84 24 31 25 31 30 89 29 86 39 13 41 13 17 67 16 67 11 15 13');
-   cut('1 46 99 43 96 54 0 57');
-   cut('10 61 86 58 85 82 29 83 29 88 90 85 87 97 10 99 11 75 67 74 67 69 13 71');
-   next(119,-1,1.04);
-   cut('1 13 59 6 56 23 42 25 38 43 Q42 54 63 69 52 84 Q34 74 28 61 Q16 80 -2 89 -5 72 Q17 55 21 27 4 30');
-   cut('65 5 86 -2 84 94 64 101 68 17');
-   next(98,6,.97);
-   cut('0 9 55 4 Q56 63 15 92 1 81 Q22 61 29 46 1 51 3 34 35 31 36 22 2 26');
-   cut('75 1 95 -4 93 97 73 102 75 62 51 65 55 50 75 46 76 36 56 38 58 22 76 19');
-   next(103,-1,1.06);
-   cut('1 10 54 6 52 51 19 55 18 73 61 64 57 81 1 93 1 41 34 37 35 24 4 28');
-   cut('63 4 84 -2 82 37 100 32 97 51 81 54 80 96 60 102 65 14');
-   width=622;
+   // 양 떼를 지켜라. The short arm in ㅔ projects left into the gap after ㄸ.
+   cut('0 27 C0 -7 59 -8 59 26 C59 60 0 61 0 27','18 26 C18 41 41 41 41 26 C41 11 18 11 18 26');
+   cut('67 2 70 0 86 0 86 6 102 6 102 20 86 20 86 31 102 31 102 43 99 45 86 45 86 54 67 54');
+   cut('12 82 C12 49 90 49 90 82 C90 115 12 115 12 82','32 82 C32 94 70 94 70 82 C70 70 32 70 32 82');
+   next(128);
+   cut('0 12 3 9 25 9 25 26 14 26 14 72 25 72 25 89 0 89');
+   cut('32 9 55 9 55 26 46 26 46 72 55 72 55 89 34 89 32 87');
+   cut('66 3 80 3 80 99 66 99 66 56 52 56 52 39 66 39');
+   cut('88 0 101 0 104 3 104 103 88 103');
+   next(116);
+   cut('8 1 93 1 93 26 28 26 28 32 95 32 95 42 8 42 8 17 73 17 73 11 8 11');
+   cut('0 48 103 48 103 58 0 58');
+   cut('8 64 93 64 93 89 28 89 28 95 96 95 96 105 11 105 8 102 8 80 73 80 73 74 8 74');
+   next(133);
+   cut('2 8 67 8 67 26 45 26 45 36 Q45 58 71 77 59 93 Q41 81 34 64 Q26 82 9 95 -3 79 Q23 57 23 36 23 26 2 26');
+   cut('79 0 97 0 100 3 100 104 79 104');
+   next(113);
+   cut('0 9 58 9 58 24 Q58 70 15 96 1 81 Q23 67 31 50 0 50 0 34 37 34 38 26 0 26');
+   cut('83 0 103 0 103 104 83 104 83 70 55 70 60 53 83 53 83 37 65 37 65 20 83 20');
+   next(117);
+   cut('1 8 58 8 58 57 21 57 21 73 63 70 63 86 54 89 4 92 1 89 1 40 38 40 38 25 1 25');
+   cut('70 0 90 0 90 37 109 37 109 55 90 55 90 102 87 105 70 105');
  }else if(lang==='he'){
    // Visual order from the left edge. The accessible heading remains RTL.
-   tilt=-.035;
+   tilt=0;
    cut('2 18 9 2 24 12 24 112 5 118 5 25');
    next(36);
    cut('0 14 6 -2 Q25 15 39 37 48 24 44 8 64 -1 Q69 26 49 49 71 78 55 91 25 48 Q16 67 23 82 2 89 Q-3 62 15 35');
@@ -65,40 +65,29 @@ function brand(lang){
    cut('4 12 22 -1 36 60 Q50 43 47 9 68 0 Q76 65 4 98 -2 79 18 70');
    next(100);
    cut('0 16 7 -2 48 3 Q62 5 62 25 61 86 40 91 41 30 Q42 23 35 22');
-   next(71);
+   next(75);
    cut('1 18 8 -2 23 7 22 86 2 91 4 23');
-   next(38);
+   next(41);
    cut('2 12 17 -1 24 11 Q38 -4 56 4 Q72 9 71 32 69 87 31 87 34 69 50 68 51 30 Q48 13 33 28 26 84 5 90 15 34');
    next(78);
    cut('1 9 19 -1 24 46 Q35 33 32 7 51 0 Q55 37 27 59 30 69 35 70 Q67 60 65 7 85 0 Q88 81 15 91');
-   width=729;
+
  }else{
-   tilt=.05;
+   tilt=0;
    const P=()=>cut('0 3 35 1 Q62 1 62 29 Q62 56 22 58 23 86 0 91','22 18 22 42 Q42 41 42 29 42 16 22 18');
    const O=()=>cut('0 45 Q0 0 35 0 Q69 0 69 43 Q69 88 33 90 Q0 90 0 45','22 44 Q22 75 34 73 Q47 73 47 43 Q47 16 34 17 Q22 17 22 44');
    const T=()=>cut('0 4 66 1 62 22 44 21 43 87 20 91 22 22 3 24');
    const E=()=>cut('1 3 58 1 54 20 23 20 23 35 51 33 49 50 23 51 23 70 59 66 55 87 1 89');
    const C=()=>cut('60 6 56 27 C15 -4 5 93 61 64 56 85 C-19 117 -16 -25 60 6');
-   P();next(69);P();cut('23 53 44 46 69 89 43 87');next(69);O();next(73);T();next(70);E();next(64);C();next(63);T();
-   next(81,26,.45);T();next(32,26,.45);cut('0 0 22 0 22 34 43 34 43 0 65 0 65 88 43 88 43 53 22 53 22 88 0 88');
-   next(33,26,.45);E();next(45,-4,1.07);
+   P();next(72);P();cut('23 53 44 46 69 89 43 87');next(76);O();next(77);T();next(70);E();next(64);C();next(67);T();
+   next(81,26,.45);T();next(36,26,.45);cut('0 0 22 0 22 34 43 34 43 0 65 0 65 88 43 88 43 53 22 53 22 88 0 88');
+   next(36,26,.45);E();next(51,-4,1.07);
    cut('0 3 60 1 58 20 23 21 23 38 52 36 51 53 22 54 23 87 0 92');
    next(70,-4,1.07);cut('0 3 22 0 22 69 57 66 54 87 0 89');
-   next(62,-4,1.07);O();next(78,-4,1.07);C();next(71,-4,1.07);
+   next(66,-4,1.07);O();next(78,-4,1.07);C();next(75,-4,1.07);
    cut('1 3 22 0 22 35 44 2 69 0 39 41 69 87 43 90 22 54 22 87 0 91');
-   width=940;
+
  }
- // A ram in symmetry, curled horns and a split muzzle.
- tilt=0;k=lang==='en'?1.21:1.07;x=-134*k;y=-7;
- cut('39 40 Q59 25 79 40 74 61 67 88 59 93 51 88 44 65','47 52 56 57 55 64 48 60','71 52 62 57 63 64 70 60','54 79 64 79 59 85');
- cut('48 26 C25 -1 -11 32 6 59 C12 72 32 74 38 58 Q23 67 17 54 C10 38 27 21 40 32');
- cut('70 26 C93 -1 129 32 112 59 C106 72 86 74 80 58 Q95 67 101 54 C108 38 91 21 78 32');
- cut('38 41 Q25 35 22 49 41 57');cut('80 41 Q93 35 96 49 77 57');
- cut('59 2 69 15 59 27 49 15');
- const w=width;x=0;y=lang==='he'?116:lang==='en'?105:116;k=1;
- cut('0 5 '+(w*.45)+' 0 '+(w*.47)+' 5 '+(w*.45)+' 9');
- cut(w+' 5 '+(w*.55)+' 0 '+(w*.53)+' 5 '+(w*.55)+' 9');
- x=w/2;cut('-14 5 0 -3 14 5 0 13');
  return outlines;
 }
 const marks={};
@@ -116,23 +105,56 @@ function extrude(lang){
    });
    outer.holes=holes;return outer;
  });
- const g=new T.ExtrudeGeometry(shapes,{depth:7.8,bevelSegments:2,steps:1,bevelSize:.83,bevelThickness:1.4,curveSegments:8});
+ // Deep slab sides, a broad dressed bevel and smaller broken edges.
+ const g=new T.ExtrudeGeometry(shapes,{depth:32,bevelSegments:2,steps:1,bevelSize:.92,bevelThickness:1.55,curveSegments:7});
  g.clearGroups();g.center();g.computeBoundingBox();
  const p=g.attributes.position,colors=new Float32Array(p.count*3),c=new T.Color();
  for(let i=0;i<p.count;i++){
-   const h=p.getY(i),z=p.getZ(i);
-   c.setHex(z<3.9?0x713412:h< -42?0xe9ac47:0xc87123);
-   if(z>=3.9)c.lerp(ivory,T.MathUtils.clamp(.38+h/100,0,1));
-   c.toArray(colors,i*3);
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   c.setHex(z>17?0xe4d3b5:z>16?0xf8e9c6:z>0?0xb19770:0x987e5a);
+   c.multiplyScalar(.96+.045*Math.sin(x*.072+y*.034)).toArray(colors,3*i);
  }
  g.setAttribute("color",new T.BufferAttribute(colors,3));return g;
 }
-const ivory=new T.Color(0xfff1c4);
+function JerusalemStone(){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,metalness:0});
+ mat.onBeforeCompile=q=>{
+   q.vertexShader="varying vec3 quarry;\n"+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nquarry=position;');
+   q.fragmentShader=`
+     varying vec3 quarry;
+     float grit(vec2 p){
+       vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
+       a+=dot(a,a.yzx+33.33);
+       return fract((a.x+a.y)*a.z);
+     }
+     float bed(vec2 p){
+       vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+       return mix(mix(grit(a),grit(a+vec2(1,0)),b.x),mix(grit(a+vec2(0,1)),grit(a+1.),b.x),b.y);
+     }
+   `+q.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 p=quarry.xy+quarry.z*vec2(.42,.65);
+     float vein=bed(p*vec2(.04,.11)),sand=bed(p*.83),pore=bed(p*.44+2.);
+     float grain=grit(floor(p*1.3));
+     float pits=smoothstep(.68,.92,pore+.16*(grain-.5));
+     float layer=bed(vec2(.075*p.x,.57*p.y+vein*1.2));
+     float seam=abs(fract((p.x+.36*p.y+7.*vein+1.8*sand)/49.)-.5)*49.;
+     float split=(1.-smoothstep(.05,.92,seam))*smoothstep(.34,.72,bed(p*.07));
+
+     float stratum=bed(p*vec2(.014,.051));
+     diffuseColor.rgb*=vec3(.69,.63,.56)+vec3(.45,.53,.59)*stratum+
+        .32*(sand-.5)+.25*(layer-.5)+.20*grain-.38*pits-.6*split;
+     diffuseColor.rgb=max(diffuseColor.rgb,vec3(.008));
+   `).replace('#include <normal_fragment_maps>',`
+     float relief=(sand*.24+pore*.3+layer*.21+grain*.07-.45*pits-.5*split);
+     normal=normalize(normal+.82*vec3(-dFdx(relief),-dFdy(relief),0.));
+   `);
+ };
+ return mat;
+}
+// A transparent render of the same geometry for loading and non-WebGL screens.
 function stamp(lang){
- const paths=engraving(lang).map(c=>'<path d="'+c.map(arr=>arr.map((a,i)=>(!i?'M':a.length===2?'L':a.length===4?'Q':'C')+a.join(' ')).join('')+'Z').join('')+'"/>').join('');
- const box=lang==='en'?'-167 -14 1120 147':lang==='he'?'-155 -30 902 177':'-155 -10 795 155';
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff5d7"/><stop offset=".49" stop-color="#ffd790"/><stop offset=".92" stop-color="#eea349"/></linearGradient><g id="a" fill-rule="evenodd">'+paths+'</g></defs><use href="#a" y="5" fill="#73350f" stroke="#4a230e" stroke-width="3"/><use href="#a" fill="url(#g)" stroke="#ffe2a4" stroke-width=".75"/></svg>';
- return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+ return 'url("assets/ui/quarry-'+(lang==='ko'||lang==='he'?lang:'en')+'.webp")';
 }
 function imprint(){
  const lang=document.documentElement.lang||'en';
@@ -165,16 +187,16 @@ function start(){
     #include <colorspace_fragment>
    }`
  }));
- const text=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.14}));
- const backing=new T.Mesh(text.geometry,new T.MeshBasicMaterial({color:0x331b0c,transparent:true,opacity:.74}));
+ const text=new T.Mesh(new T.BufferGeometry(),JerusalemStone());
+ const backing=new T.Mesh(text.geometry,new T.MeshBasicMaterial({color:0x24190e,transparent:true,opacity:.82}));
  scene.add(backing);
- const sun=new T.DirectionalLight(0xfff7e8,2.25);sun.position.set(-.3,.67,1);
- scene.add(ground,text,sun,new T.HemisphereLight(0xfff9e3,0xe59550,1.62));
+ const sun=new T.DirectionalLight(0xfff7e8,2.48);sun.position.set(-.44,.78,1);
+ scene.add(ground,text,sun,new T.HemisphereLight(0xfffcf5,0xd6b791,1.46));
  const render=()=>{
    if(ended)return;
    backing.geometry=text.geometry;backing.rotation.copy(text.rotation);
    backing.position.copy(text.position);backing.position.y-=3*text.scale.x;
-   backing.position.z-=16*text.scale.x;backing.scale.copy(text.scale);
+   backing.position.z-=42*text.scale.x;backing.scale.copy(text.scale);
    renderer.render(scene,cam);
  };
  function resize(){
@@ -184,10 +206,10 @@ function start(){
   const name=document.documentElement.lang||'en';
   if(name!==lang){lang=name;text.geometry.dispose();text.geometry=extrude(lang)}
   const size=text.geometry.boundingBox.getSize(new T.Vector3());
-  const s=Math.min(r.width*.965/size.x,r.height*.91/size.y);
+  const s=Math.min(r.width*.965/size.x,r.height*.92/size.y);
   text.scale.setScalar(s);
   text.position.set(r.x+(name==='he'?r.width-size.x*s*.5:size.x*s*.5)-w/2,h/2-r.y-r.height*.48,120);
-  text.rotation.set(.26,-.065,.015);
+  text.rotation.set(-.223,-.074,0);
   ground.scale.set(Math.max(w,h*16/9)*1.035,Math.max(h,w*9/16)*1.035,1);
   ground.position.set((w-ground.scale.x)*.21,0,-300);
   cam.left=-w*.5;cam.right=w*.5;cam.top=h*.5;cam.bottom=-h*.5;cam.updateProjectionMatrix();
@@ -202,8 +224,8 @@ function start(){
   last=e.timeStamp;tx=e.clientX/w-.5;ty=e.clientY/h-.5;
   ground.rotation.y=tx*.012;ground.rotation.x=ty*.009;
   ground.scale.z=190;
-  text.rotation.set(.26+ty*.12,-.065+tx*.12,.015);
-  sun.position.x=tx-.28;cancelAnimationFrame(id);id=requestAnimationFrame(render);
+  text.rotation.set(-.223+ty*.075,-.074+tx*.065,0);
+  sun.position.x=tx-.44;cancelAnimationFrame(id);id=requestAnimationFrame(render);
  }
  function end(){
   if(ended)return;ended=true;clearTimeout(timer);
