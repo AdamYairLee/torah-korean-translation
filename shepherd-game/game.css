@@ -1230,3 +1230,6 @@ body #titleScreen .stone-title{height:min(11vw,21vh)}
  #penInfo{margin:5px 0;font-size:13px}
  #penMenu button{margin:4px auto;padding:6px 10px;font-size:14px;min-height:35px}
 }
+
+/* Keep the touch target and belt slot in place when mounting. */
+#weaponIcon.staff.mounted,#mobileWeaponIcon.staff.mounted{background-image:url("assets/ui/weapon-staff.svg")}

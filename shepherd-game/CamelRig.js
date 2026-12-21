@@ -6,6 +6,28 @@ const {sin,cos,atan2,hypot,abs,min,max,pow}=Math,{clamp,smoothstep,lerp}=T.MathU
 const node=(parent,name,x=0,y=0,z=0)=>{
  const a=new T.Group();a.name=name;a.position.set(x,y,z);parent.add(a);return a;
 };
+// At oblique downward angles the sight line can cross the neck. Feather
+// only the small occluded area, keeping the rest opaque and depth-tested.
+// Interleaved screen-space noise is fixed across frames, even at low FPS.
+function sightGuard(material,sight){
+ const init=material.onBeforeCompile,base=material.customProgramCacheKey();
+ material.customProgramCacheKey=()=>base+"-rider-sight";
+ material.onBeforeCompile=(shader,renderer)=>{
+   init.call(material,shader,renderer);
+   shader.uniforms.riderSight=sight;
+   shader.fragmentShader='uniform float riderSight;\n'+shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',`
+     #include <clipping_planes_fragment>
+     if(riderSight>0.5){
+       float delta=dot(vViewPosition.xy,vViewPosition.xy);
+       float depth2=vViewPosition.z*vViewPosition.z;
+       if(delta<.020*depth2){
+         float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+         if(smoothstep(.0016*depth2,.020*depth2,delta)<=grain)discard;
+       }
+     }`);
+ };
+}
 function skin(){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});
  m.onBeforeCompile=q=>{
@@ -266,6 +288,7 @@ function reins(r){
  const pos=new T.BufferAttribute(ar,3).setUsage(T.DynamicDrawUsage);
  g.setAttribute('position',pos);g.setIndex(ix);
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0x4b2616,roughness:.85,side:T.DoubleSide}));
+ sightGuard(m.material,r.sight);
  m.frustumCulled=false;r.add(m);
  const a=V(),b=V();
  return ()=>{
@@ -285,6 +308,7 @@ function reins(r){
 export class CamelRig extends T.Group {
  constructor({mobile=false}={}){
    super();this.name='Dromedary';this.material=skin();
+   this.sight={value:0};sightGuard(this.material,this.sight);
    this.body=node(this,'body',0,1.51);
    this.chest=node(this.body,'chest');this.pelvis=node(this.body,'pelvis',-.833,-.038);
    this.tail=node(this.pelvis,'tail',-.316,.114);
