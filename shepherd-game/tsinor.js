@@ -1,5 +1,5 @@
-import {health,hurt,fallDirection} from "./bandit.js?v=3.11.0";
-import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.16.1";
+import {health,hurt,fallDirection} from "./bandit.js?v=3.24.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.24.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -89,8 +89,8 @@ export function begin(end,saved,random=Math.random,lastJar=-1){
   }else{
     // One mutually exclusive encounter per passage. Existing saves never reroll.
     const roll=random();
-    if(roll>=.07)return p;
-    const kind=roll<.02?null:roll<.045?"snake":"scorpion";
+    if(roll>=.12)return p;
+    const kind=roll<.02?null:roll<.07?"snake":"scorpion";
     const route=random()<.5?lower:upper;
     const [i,j]=route[6+Math.floor(random()*(route.length-12))];
     p.foe={kind,x:i*span,z:j*span,hp:maxLife({kind}),mode:"waiting",timer:0,cool:0,phase:0,

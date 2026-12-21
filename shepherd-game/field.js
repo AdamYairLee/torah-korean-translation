@@ -1,4 +1,5 @@
-import {pin,well} from "./atlas.js?v=3.20.0";
+import * as hills from "./northMap.js?v=3.24.0";
+import {pin,well} from "./atlas.js?v=3.24.0";
 import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
 import * as geo from "./geography.js?v=3.19.0";
@@ -64,21 +65,25 @@ function atlas(quarter,stairs,route){
   return map;
 }
 
-const scale=.061;
+let scale=.061;
 function project(p,hero,yaw){
   const x=(p.x-hero.x)*scale,z=(p.z-hero.z)*scale;
   return [z*Math.sin(yaw)-x*Math.cos(yaw),-x*Math.sin(yaw)-z*Math.cos(yaw)];
 }
 export function fieldMap(quarter,stairs,route,state){
   const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
-  const side=scale*2*geo.HALF;
+  const view=state?.miniView??{dx:0,dz:0,scale:.061};
   if(state)state.cityChart=map;
   let east;
   return (c,mt,yaw,goal)=>{
-    const hero=mt.player.position;
+    const player=mt.player.position;
+    view.yaw=yaw;scale=view.scale;
+    const side=scale*2*geo.HALF;
+    const hero={x:player.x+view.dx,z:player.z+view.dz};
     c.save();c.drawImage(sheet,0,0,180,232);c.translate(90,116);
     c.save();c.rotate(yaw+Math.PI);
-    if(hero.x>1350){
+    if(hero.z-150/scale< -3800)c.drawImage(hills.relief(),(-3800-hero.x)*scale,(-29700-hero.z)*scale,15390*scale,25900*scale+1);
+    if(hero.x+150/scale>3800){
       east??=rift.chart();
       c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
     }
@@ -112,7 +117,18 @@ export function fieldMap(quarter,stairs,route,state){
     }
     for(const p of geo.markers)mark(p,3.6,"#c17537");
     for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<84&&Math.abs(b)<104)well(c,a,b,5.1);}
-    for(const sheep of mt.sheep)mark(sheep.position,2.2,"#fffae2","#694b30");
+    for(const p of hills.sites){
+      const [x,y]=project(p,hero,yaw);
+      if(Math.abs(x)>94||Math.abs(y)>119)continue;
+      mark(p,p.id?4.3:3,p.id?"#8f3e20":"#61805a");
+      if(scale<.015&&!p.id&&p.name!=="베이트 엘"&&p.name!=="길보아산")continue;
+      c.font="bold 11px Georgia,serif";c.textAlign="center";c.lineWidth=3;
+      c.strokeStyle="#f4dcad";c.fillStyle="#462b16";
+      const title=window.ShepherdI18n?.tr?.(p.name)??p.name;
+      c.strokeText(title,x,y-8,84);c.fillText(title,x,y-8,84);
+    }
+    if(scale>.026)for(const p of hills.pens)mark(p,3.1,mt.northernPen?.id===p.id?"#245bc4":"#fff8db");
+    if(!mt.northernPen)for(const sheep of mt.sheep)mark(sheep.position,2.2,"#fffae2","#694b30");
     for(const enemy of mt.enemies)if(enemy.userData.hp>0)mark(enemy.position,3.5,"#d5321f","#61160d");
     const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/73,Math.abs(dy)/94);
     const x=dx/k,y=dy/k;
@@ -120,8 +136,11 @@ export function fieldMap(quarter,stairs,route,state){
     c.beginPath();c.arc(0,0,6,0,2*Math.PI);
     if(k>1){c.moveTo(5,-4);c.lineTo(11,0);c.lineTo(5,4);}
     c.lineWidth=5;c.strokeStyle="#774917";c.stroke();c.lineWidth=2.7;c.strokeStyle="#ffe761";c.stroke();c.restore();
+    const [px,py]=project(player,hero,yaw);
+    c.save();c.translate(px,py);
     c.beginPath();c.moveTo(0,-12);c.lineTo(-6,7);c.lineTo(0,4);c.lineTo(6,7);
     c.closePath();c.lineWidth=2;c.strokeStyle="#fff4d3";c.stroke();c.fillStyle="#183754";c.fill();
+    c.restore();
     let compassX=x>42&&y< -62?-64:64;
     if(mt.pin){
       const [a,b]=project(mt.pin,hero,yaw),edge=Math.max(1,Math.abs(a)/80,Math.abs(b)/89);
