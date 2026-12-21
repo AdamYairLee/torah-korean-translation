@@ -1,6 +1,6 @@
 import {brocade} from "./formal.js?v=3.16.1";
 import {wares,special} from "./attire.js?v=3.16.0";
-import {fallTime} from "./bandit.js?v=3.11.0";
+import {fallTime} from "./bandit.js?v=3.24.0";
 // Close-range first person props. Static details share one indexed draw per part.
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -440,26 +440,26 @@ export function crawler(kind,mobile){
     g.setAttribute("partId",new T.Float32BufferAttribute(flex,1));parts.push(g);
   }
   function oval(x,y,z,a,b,c,col,id=0){
-    add(new T.SphereGeometry(1,mobile?6:8,mobile?4:5).scale(a,b,c).translate(x,y,z),col,id);
+    add(new T.SphereGeometry(1,mobile?8:14,mobile?5:9).scale(a,b,c).translate(x,y,z),col,id);
   }
   function bone(a,b,r,s,col,id){
     const d=b.clone().sub(a),m=a.clone().lerp(b,.5);
-    add(new T.CylinderGeometry(s,r,d.length(),mobile?4:6,1,true)
+    add(new T.CylinderGeometry(s,r,d.length(),mobile?6:9,1,true)
       .applyQuaternion(new T.Quaternion().setFromUnitVectors(Y,d.normalize())).translate(m.x,m.y,m.z),col,id);
   }
   if(snake){
-    const tube=new T.CylinderGeometry(1,1,24,mobile?7:10,mobile?46:68, true).rotateX(Math.PI/2);
+    const tube=new T.CylinderGeometry(1,1,24,mobile?10:16,mobile?56:82, true).rotateX(Math.PI/2);
     const p=tube.attributes.position;
     for(let j=0;j<p.count;j++){
       const z=p.getZ(j),r=(.04+.98*smooth(z,-12,-3))*(1-.3*smooth(z,5,11));
       p.setXYZ(j,p.getX(j)*r,r*(.83+.8*p.getY(j)),z);
     }
-    tube.computeVertexNormals();add(tube,0xb68548);
-    oval(0,1,12.4,1.16,.86,1.69,0x97602c,1);
+    tube.computeVertexNormals();add(tube,0x986431);
+    oval(0,1,12.4,1.13,.72,1.72,0x97602c,1);
     oval(0,.61,12.88,.94,.42,1.38,0xe3bb76,1);
     for(const k of [-1,1]){
-      oval(.92*k,1.35,12.96,.272,.26,.3,0xe9bc5a,1);
-      oval(1.04*k,1.45,13.08,.18,.205,.14,0x170d08,1);
+      oval(.92*k,1.31,12.96,.216,.22,.25,0xe9bc5a,1);
+      oval(1.035*k,1.38,13.08,.084,.165,.11,0x170d08,1);
       bone(v(0,.8,13.9),v(.32*k,.65,15.1),.072,.018,0xb93323,1);
     }
   }else{
@@ -468,12 +468,18 @@ export function crawler(kind,mobile){
       for(let j=0;j<4;j++){
         const z=-1.84+j*.89,id=k*(j%2?1:-1);
         const knee=v(k*(2.06+.22*Math.sin(j)),1.2,z+.35*(j-1.5));
-        bone(v(k*.52,.8,z),knee,.2,.164,0xc17726,id);
-        bone(knee,v(k*3.22,.04,z+.98*(j-1.5)),.18,.048,0xe4a44a,id);
+        bone(v(k*.52,.8,z),knee,.2,.164,0x97451d,id);
+        oval(knee.x,knee.y,knee.z,.197,.19,.193,0x8e4218,id);
+        bone(knee,v(k*3.22,.04,z+.98*(j-1.5)),.18,.048,0xb0662b,id);
       }
       bone(v(k*.57,.8,1.3),v(2.29*k,1,2.88),.295,.23,0x864216,2);
-      oval(2.25*k,1,3.05,.59,.56,.98,0xce7b24,2);
-      for(const j of [-1,1])bone(v(k*2.25+j*.35,1,3.42),v(k*2.03+j*.23,1.24,4.67),.268,.063,0x703210,2);
+      oval(2.25*k,1,3.05,.59,.56,.98,0x9e5218,2);
+      for(const j of [-1,1]){
+        const hinge=v(k*2.21+j*.425,1.03,4.08);
+        bone(v(k*2.25+j*.28,1,3.45),hinge,.283,.172,0x763311,2);
+        oval(hinge.x,hinge.y,hinge.z,.175,.17,.18,0x61260e,2);
+        bone(hinge,v(k*2.08+j*.14,1.18,4.75),.169,.022,0x4a1c0c,2);
+      }
       oval(.36*k,1.39,1.82,.17,.19,.19,0x100902);
     }
     let tail=v(0,.84,-2.12);
@@ -484,7 +490,7 @@ export function crawler(kind,mobile){
     }
     bone(tail,v(0,2.93,-.62),.23,.018,0x27140c,3);
   }
-  const g=mergeGeometries(parts),material=new T.MeshStandardMaterial({vertexColors:true,roughness:snake?.48:.37});
+  const g=mergeGeometries(parts),material=new T.MeshStandardMaterial({vertexColors:true,roughness:snake?.29:.235,metalness:.045});
   const mesh=new T.Mesh(g,material),motion=new T.Vector4(),tilt=new T.Vector2();
   mesh.name=kind;g.computeBoundingSphere();g.boundingSphere.radius+=7;
   material.customProgramCacheKey=()=>"cave-"+kind;
@@ -507,6 +513,19 @@ export function crawler(kind,mobile){
           transformed.y+=tip*(crawl.z-.91*crawl.w);
         }`)+`
         transformed.y+=dot(tilt,clamp(vec2(-position.z,position.z)/${snake?"9.":"3.5"},0.,1.));`);
+    // Microscale relief in rest coordinates, so highlights move with the skin.
+    s.vertexShader="varying vec3 skinCoord;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nskinCoord=position;");
+    s.fragmentShader="varying vec3 skinCoord;\n"+s.fragmentShader.replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+      ${snake?`float stripe=cos(skinCoord.z*2.4+abs(skinCoord.x)*2.25);
+      float pattern=smoothstep(.1,.36,stripe)*smoothstep(.6,1.0,skinCoord.y)*(1.-smoothstep(10.5,11.6,skinCoord.z));
+      diffuseColor.rgb*=1.-.75*pattern;`:''}
+      vec2 scaleUV=vec2(skinCoord.z,skinCoord.x+.6*skinCoord.y)*${snake?'17.':'32.'};
+      vec2 facet=sin(scaleUV.xx+vec2(1.,-1.)*scaleUV.yy);
+      float relief=1.-smoothstep(.5,2.8,length(fwidth(scaleUV)));
+      normal=normalize(normal+.034*relief*vec3(facet,0.));
+      roughnessFactor+=.092*(1.-facet.x*facet.y*relief);
+      diffuseColor.rgb+=vec3(.15,.107,.051)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    `);
   };
   const h=mesh.userData.heights=[0,0,0];
   mesh.userData.motion=(f,time)=>{

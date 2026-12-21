@@ -1,3 +1,4 @@
+import {towns} from './north.js?v=3.24.0';
 import * as rift from "./rift.js?v=3.17.0";
 import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.19.0";
 
@@ -59,6 +60,59 @@ export function createGuide(blocked){
       }
     }
   }
+  // Shared short-range flood around the nearest tell. Build edges once
+  // for this guide only, when an animal first needs to detour to a gate.
+  let local;
+  function approach(p,hero){
+    const site=towns.find(t=>distance(p,t)<900);
+    if(!site||distance(hero,site)>2400)return null;
+    const side=77,n=side*side,m=38,gap=24,dirs=[1,side,-1,-side];
+    if(local?.site!==site){
+      const nodes=Array.from({length:n},(_,i)=>({x:site.x+(i%side-m)*gap,z:site.z+(Math.floor(i/side)-m)*gap}));
+      local={site,nodes,pass:new Uint8Array(n),next:new Int16Array(n),q:new Int16Array(n)};
+      for(let i=0;i<n;i++){
+        const a=nodes[i];
+        if(closed(a.x,a.z,19))continue;
+        for(let k=0;k<2;k++){
+          const j=i-dirs[k];
+          if(j<0||(!k&&i%side===0))continue;
+          const b=nodes[j];
+          if(closed(b.x,b.z,19)||closed((b.x+a.x)/2,(b.z+a.z)/2,19))continue;
+          local.pass[i]|=4<<k;local.pass[j]|=1<<k;
+        }
+      }
+    }
+    const {nodes,pass,next,q}=local;
+    const ratio=Math.min(1,840/Math.max(1,distance(hero,site)));
+    const x=site.x+(hero.x-site.x)*ratio,z=site.z+(hero.z-site.z)*ratio;
+    const root=Math.round((x-site.x)/gap)+m+(Math.round((z-site.z)/gap)+m)*side;
+    if(local.root!==root){
+      let target=-1,best=Infinity;
+      for(let i=0;i<n;i++)if(pass[i]){
+        const d=(nodes[i].x-x)**2+(nodes[i].z-z)**2;
+        if(d<best){target=i;best=d}
+      }
+      if(target<0)return null;
+      next.fill(-1);q[0]=target;next[target]=target;local.root=root;
+      for(let j=0,end=1;j<end;j++){
+        const i=q[j];
+        for(let k=0;k<4;k++)if(pass[i]&(1<<k)){
+          const h=i+dirs[k];if(next[h]<0){next[h]=i;q[end++]=h}
+        }
+      }
+    }
+    let best=88,idx=-1;
+    const center=Math.round((p.x-site.x)/gap)+m+(Math.round((p.z-site.z)/gap)+m)*side;
+    for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+      const i=center+dx+dz*side;
+      if(!(next[i]>=0))continue;
+      const d=distance(p,nodes[i]);
+      if(d<best&&clear(p,nodes[i],18)){best=d;idx=i}
+    }
+    if(idx<0)return null;
+    for(let j=0;j<6&&next[idx]!==idx&&clear(p,nodes[next[idx]],18);j++)idx=next[idx];
+    return nodes[idx];
+  }
   function steer(sheep,goal,player,now,recall) {
     const p=sheep.position,data=sheep.userData;
     // A circle of fixed radius cannot fit thirty bodies. Use two rings,
@@ -68,10 +122,16 @@ export function createGuide(blocked){
     data.hop=null;
     data.replan=now+290+data.phase%1*90;
     const far=distance(player,p)>220;
+    if(p.z< -3800&&towns.some(t=>distance(p,t)<900)){
+      if(!clear(p,distance(p,goal)<310?goal:{x:p.x+(goal.x-p.x)*.04,z:p.z+(goal.z-p.z)*.04},18)||data.stuckTime>.1){
+        data.hop=approach(p,player);
+        if(data.hop)return data.hop;
+      }
+    }
     if(!far && !recall && !data.stuckTime) return goal;
     // Outside the city graph use the local collision sweep instead of
     // treating eastern coordinates as row indices in Jerusalem.
-    if(p.x>3680||goal.x>3680)return goal;
+    if(p.z< -3640||goal.z< -3640||p.x>3680||goal.x>3680)return goal;
     if(clear(p,goal,20))return goal;
     flood(player,now);
     const center=key(p.x,p.z);
@@ -106,7 +166,7 @@ export function createGuide(blocked){
     if(closed(a.x,a.z,17) || closed(b.x,b.z,17))return null;
     const goal={x:b.x,z:b.z};
     if(clear(a,b,18))return [goal];
-    if(a.x>3680||b.x>3680)return null;
+    if(a.z< -3640||b.z< -3640||a.x>3680||b.x>3680)return null;
     const start=connector(a),end=connector(b);
     if(start<0 || end<0)return null;
     parent.fill(-1);
@@ -137,6 +197,7 @@ export function gather(index,count){
   return {x:radius*Math.sin(angle),z:radius*Math.cos(angle)};
 }
 export function pasture(x,z,trees,day){
+  if(z< -3800)return {pace:1,cohesion:.92,grass:z< -6950,thirst:day&&z> -6800?1.16:1};
   if(x>=3800)return {pace:1,cohesion:.86,grass:false,thirst:rift.saline(x,z)?4.5:day?1.3:1};
   const lane=Math.abs(z)>2930 && Math.abs(x-road(z))<105;
   const valley=Math.min(Math.abs(x-kidron(z)),Math.abs(x-central(z)))<165;

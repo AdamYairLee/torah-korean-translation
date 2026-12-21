@@ -1,3 +1,4 @@
+import * as hills from "./northMap.js?v=3.24.0";
 import * as R from "./travel.js?v=3.20.0";
 import * as geo from "./geography.js?v=3.19.0";
 import {peak,trail} from "./wells.js?v=3.19.0";
@@ -36,7 +37,16 @@ function terrain(){
 export function bindAtlas(mt,changed,previewCity){
  const by=id=>document.getElementById(id),box=by('worldPanel'),map=by('worldChart'),pause=by('pause');
  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&!R.outside(p.x,p.z);
- let titlePin=false;
+ let titlePin=false,left=-3800,top=-3800,zoom=1,drag=null;
+ const clamp=()=>{
+   const bound=top+15200/zoom< -3800?12400:23800;
+   left=bound+4800<26600/zoom?(bound-4800-26600/zoom)*.5:Math.max(-4800,Math.min(bound-26600/zoom,left));
+   top=Math.max(-31100,Math.min(12100-15200/zoom,top));
+ };
+ const locate=e=>{
+   const r=map.getBoundingClientRect();
+   return {x:left+(e.clientX-r.left)/r.width*26600/zoom,z:top+(e.clientY-r.top)/r.height*15200/zoom};
+ };
  const draw=()=>{
   if(box.classList.contains('hidden'))return;
   const rect=map.getBoundingClientRect(),w=rect.width,h=rect.height;
@@ -44,12 +54,13 @@ export function bindAtlas(mt,changed,previewCity){
   const dpr=Math.min(2,window.devicePixelRatio||1,1900/w);
   map.width=Math.round(w*dpr);map.height=Math.round(h*dpr);
   const c=map.getContext('2d');c.scale(dpr,dpr);
-  const X=x=>(x+3800)*w/26600,Y=z=>(z+3800)*h/15200;
+  const X=x=>(x-left)*w*zoom/26600,Y=z=>(z-top)*h*zoom/15200;
   const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=1.6;c.strokeStyle='#fff2c1';c.stroke()};
   const u=Math.max(.65,Math.min(1.25,w/885));
-  c.fillStyle='#ecd097';c.fillRect(0,0,w,h);c.drawImage(relief??=terrain(),0,0,w,h);
+  c.fillStyle='#ecd097';c.fillRect(0,0,w,h);c.drawImage(relief??=terrain(),X(-3800),Y(-3800),w*zoom,h*zoom);
+  if(top< -3800)c.drawImage(hills.relief(),X(-3800),Y(-29700),w*zoom*15390/26600,h*zoom*25900/15200+1);
   if(!mt.cityChart&&previewCity)mt.cityChart=previewCity();
-  if(mt.cityChart)c.drawImage(mt.cityChart,0,0,X(3800),Y(3800));
+  if(mt.cityChart)c.drawImage(mt.cityChart,X(-3800),Y(-3800),X(3800)-X(-3800),Y(3800)-Y(-3800));
   c.strokeStyle='#754221';c.lineWidth=2*u;c.setLineDash([4*u,4*u]);c.beginPath();
   for(const [x,z] of trail)c.lineTo(X(x),Y(z));c.stroke();c.setLineDash([]);
   for(const a of mt.wells||[])well(c,X(a.x),Y(a.z),6*u);
@@ -65,7 +76,17 @@ export function bindAtlas(mt,changed,previewCity){
   label('키드론 골짜기',2430,-180,13);label('쉴로악흐',-1370,2550,13);
   label('유대 광야',10700,840,24);label('아자젤 산',peak.x,peak.z+845,17);
   label('야르덴 강',18400,-2090,17);label('사해',18950,6150,21);
-  const ox=w*.139,oy=h*.724;
+  if(top< -3800){
+   for(const site of hills.sites){
+    const dz=site.name==="에발산"?-520:site.name==="그리짐산"?650:0;
+    const shift=site.id===2?2020:site.id===3?-1900:site.id?1800:0;
+    if(!dz||zoom>.74)label(site.name,site.x+shift,site.z+(dz||(!site.id?410:0)),site.id?16:13);
+    dot(X(site.x),Y(site.z),site.id?5:3,site.id?"#863514":"#445b26");
+   }
+   label("쇼므론 산지",6800,-14220,19,-.26);
+   if(zoom>1.95)for(const p of hills.pens)dot(X(p.x),Y(p.z),4,"#244781");
+  }
+  const ox=w*(top< -4400?.87:.139),oy=h*.724;
   c.save();c.translate(ox,oy);c.scale(Math.min(u,w/910),Math.min(u,w/910));
   c.strokeStyle='#9562388c';
   for(const radius of [43,50,53]){
@@ -81,7 +102,7 @@ export function bindAtlas(mt,changed,previewCity){
   c.fillStyle='#51391c';c.font='bold 15px serif';c.fillText('N',0,-66);c.restore();
   if(mt.player){
    const p=mt.tunnel?.outside||mt.player.position;
-   if(valid(p)){
+   if(valid(p)&&X(p.x)>=0&&X(p.x)<=w&&Y(p.z)>=0&&Y(p.z)<=h){
      const x=X(p.x),y=Y(p.z),r=Math.max(12,17*u);
      c.save();c.translate(x,y);
      c.shadowColor='#17100799';c.shadowBlur=4;
@@ -109,24 +130,50 @@ export function bindAtlas(mt,changed,previewCity){
  };
  function toggle(e){
   e.preventDefault();e.stopPropagation();
-  const r=map.getBoundingClientRect(),p={x:(e.clientX-r.left)/r.width*26600-3800,z:(e.clientY-r.top)/r.height*15200-3800};
+  const p=locate(e);
   if(!mt.pin&&!valid(p))return;
   mt.pin=mt.pin?null:p;
   if(!mt.player)titlePin=true;
   changed();draw();
  }
  let touch=0;
- map.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){touch=performance.now()+650;toggle(e)}});
+ if(map.style){map.style.touchAction="none";map.style.cursor="grab";}
+ map.addEventListener("pointerdown",e=>{
+  if(e.button!==0)return;
+  map.setPointerCapture?.(e.pointerId);
+  drag={id:e.pointerId,x:e.clientX,z:e.clientY,left,top};
+ });
+ map.addEventListener("pointermove",e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.z,r=map.getBoundingClientRect();
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+  drag.moved=true;left=drag.left-dx/r.width*26600/zoom;top=drag.top-dy/r.height*15200/zoom;
+  clamp();draw();
+ });
+ map.addEventListener("wheel",e=>{
+  e.preventDefault();const old=locate(e);
+  zoom=Math.max(.36,Math.min(4.5,zoom*Math.exp(-Math.sign(e.deltaY)*.17)));
+  const current=locate(e);left+=old.x-current.x;top+=old.z-current.z;clamp();draw();
+ },{passive:false});
+ map.addEventListener("pointercancel",()=>{drag=null});
+ map.addEventListener('pointerup',e=>{
+  if(drag&&drag.id!==e.pointerId)return;
+  if(e.pointerType==='touch'||e.pointerType==='pen'){touch=performance.now()+650;if(!drag?.moved)toggle(e)}
+  drag=null;
+ });
  map.addEventListener('contextmenu',e=>{e.preventDefault();if(performance.now()>touch)toggle(e)});
  let fromPause=false;
  by('openWorld').onclick=()=>open(false);
  by('pauseWorld').onclick=()=>open(true);
  function open(paused){
-  fromPause=paused;
+  fromPause=paused;drag=null;left=top=-3800;zoom=1;
+  const hero=mt.player?.position;
+  if(hero?.z< -3500){zoom=1.58;left=hero.x-7700;top=hero.z-4830;clamp()}
   if(paused)pause.classList.add('hidden');
   else document.body.classList.add('title-settings-open');
   box.classList.remove('hidden');
   by('atlasHint').textContent=tr(matchMedia('(pointer:coarse)').matches?'지도를 탭하여 핀 설정 · 다시 탭하여 해제':'우클릭으로 핀 설정 · 어디서든 다시 우클릭하면 해제');
+  by('atlasHint').textContent+=' · '+tr(matchMedia('(pointer:coarse)').matches?'드래그로 이동':'드래그로 이동 · 휠로 확대 및 축소');
   draw();by('closeWorld').focus();
  };
  by('closeWorld').onclick=()=>{box.classList.add('hidden');

@@ -1,7 +1,10 @@
+import {miniControls} from "./northMap.js?v=3.24.0";
+import * as north from "./north.js?v=3.24.0";
+import {highlands} from "./northView.js?v=3.24.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.2";
 import {CamelRig} from "./CamelRig.js?v=3.23.0";
 import * as watering from "./wells.js?v=3.19.0";
-import {bindAtlas} from "./atlas.js?v=3.20.0";
+import {bindAtlas} from "./atlas.js?v=3.24.0";
 import * as rift from "./travel.js?v=3.20.0";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.21.0";
 import {closet} from "./attire.js?v=3.16.0";
@@ -11,10 +14,10 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.20.0";
-import * as raider from "./bandit.js?v=3.11.0";
-import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
-import * as passage from "./tsinor.js?v=3.23.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.24.0";
+import * as raider from "./bandit.js?v=3.24.0";
+import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.24.0";
+import * as passage from "./tsinor.js?v=3.24.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
@@ -466,7 +469,7 @@ const southernJerusalemUpgrade = {
   detailedGroup: null,
   proceduralGroup: null,
   detailedVisible: false,
-  projectileColliders: new Set(["spring-rock","acacia","rough-altar","building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
+  projectileColliders: new Set(["northernStone","shelter","spring-rock","acacia","rough-altar","building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
 };
 const playerRadius = 13;
 const pt = town.human.david / 2,
@@ -2128,6 +2131,7 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
+  mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
   mt.landTiles=geo.tileGround(mt.terrain);
   mt.dog??=new Sheepdog(IS_MOBILE_DEVICE);i.add(mt.dog);
   mt.guide=createGuide(isSheepBlockedAt);
@@ -2146,6 +2150,7 @@ async function runGameStartup(e) {
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
   mt.riverSteps=splash(i,IS_MOBILE_DEVICE);
+  mt.miniView??=miniControls(document.getElementById("minimap"),mt);
   mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points,mt);
   setLoadingStage(94, "graphics");
   await paintFrame();
@@ -2181,7 +2186,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.23.2",
+  Wt = "3.24.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2685,7 +2690,7 @@ function movePlayerWithSweptCollision(player, delta) {
 // Pull the camera in when a solid stands between it and David.
 // Reuse collision buckets instead of raycasting the whole residential mesh.
 function shortenCameraBoom(pivot,end) {
-  if (!insideCityPerimeter(pivot.x,pivot.z) && !aboveCityWall(pivot) && !geo.nearCave(pivot.x,pivot.z,300) && Math.hypot(pivot.x-ft.x,pivot.z-ft.z)>410) return;
+  if (pivot.z>=-3800 && !insideCityPerimeter(pivot.x,pivot.z) && !aboveCityWall(pivot) && !geo.nearCave(pivot.x,pivot.z,300) && Math.hypot(pivot.x-ft.x,pivot.z-ft.z)>410) return;
   if (indexedCollisionRevision!==collisionRevision) rebuildCollisionIndex();
   const count=Math.ceil(pivot.distanceTo(end)/12);
   const point=new t.Vector3();
@@ -2694,7 +2699,7 @@ function shortenCameraBoom(pivot,end) {
     const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
     const bucket=collisionGrid.get(cell);
     return bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="spring-rock"||
-      c.type==="temple"||c.type==="pen-post") && colliderBlocksPoint(c,point,4,4));
+      c.type==="temple"||c.type==="pen-post"||c.type==="northernStone"||c.type==="shelter") && colliderBlocksPoint(c,point,4,4));
   }
   for(let j=1;j<=count;j++) {
     if(!blocked(j/count))continue;
@@ -3428,7 +3433,7 @@ function re(t) {
     setTimeout(ie, 900);
 }
 function ce() {
-  const refresh=mt.guideDirty||mt.goalSite?.position.x<4100;
+  const refresh=mt.guideDirty||(mt.goalSite?.position.x<4100&&mt.goalSite.position.z>=-3800);
   clearCampShapes();
   rest=null;
   for(const sheep of mt.sheep)sheep.userData.feeding=null;
@@ -3452,7 +3457,7 @@ function ce() {
       )),
       updateCampStoneGrounding(),
       groundFurniture());
-  if (mt.guide) mt.guideDirty=refresh||Z.x<4100;
+  if (mt.guide) mt.guideDirty=refresh||(Z.x<4100&&Z.z>=-3800);
   mt.sheep.forEach((sheep) => {
     sheep.userData.campArrivalCycle = -1;
   });
@@ -3602,7 +3607,7 @@ function groundFurniture(){
       shape.trough=h;
     }
   }
-  mt.guideDirty=true;
+  if(Z.z>=-3800)mt.guideDirty=true;
   if(rest)rest=null;
 }
 function startRest(){
@@ -3705,6 +3710,15 @@ function campWalk(s,index,dt){
   if(walking){
     if(!a.path.length && !(a.retry>0)){
       a.path=routeIntoCamp(p,a.goal);
+      // If an animal arrives in a narrow pocket between furniture, walk
+      // to a free resting spot on its side instead of stalling the herd.
+      if(!a.path.length){
+        const used=new Set([...rest.assigned.values()].map(b=>b.site));
+        for(const site of rest.places.slice(rest.herd)){
+          if(used.has(site)||!mt.guide.clear(p,site,20))continue;
+          a.site=a.goal=site;a.path=[site];break;
+        }
+      }
       a.retry=a.path.length?0:.65;
     }
     a.retry-=dt;
@@ -3730,6 +3744,12 @@ function campWalk(s,index,dt){
   if(dx||dz){
     const turn=Math.atan2(-dz,dx)-s.rotation.y;
     s.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*7);
+  }
+  if(!a.arrived&&Math.hypot(p.x-Z.x,p.z-Z.z)<300&&!a.path.length){
+    a.still=(a.still||0)+dt;
+    if(a.still>3&& !mt.guide.closed(p.x,p.z,17)){
+      a.site=a.goal={x:p.x,z:p.z,kind:"wander"};a.arrived=true;
+    }
   }
   const moving=walking && !!a.path.length;
   d.feeding=a.arrived && !moving && a.site.face && a.pause%6<4.9 ? a.site.kind : null;
@@ -3769,13 +3789,26 @@ function desertCamp(p,previous){
   }
   return best;
 }
+function northernCamp(p,prev){
+ const spots=north.camps.filter(([x,z])=>Math.hypot(x-p.x,z-p.z)>955&&Math.hypot(x-prev.x,z-prev.z)>1220&&le(x,z))
+  .map(([x,z])=>({x,z,cost:Math.hypot(x-p.x,z-p.z)+Math.random()*930+(z>p.z?550:0)})).sort((a,b)=>a.cost-b.cost);
+ if(spots.length)return new t.Vector3(spots[0].x,0,spots[0].z);
+}
 function regionalCamp(dt){
   if(!mt.goalSite||!mt.sheep.length||mt.boarded||citySheepWaitingForPickup||rest||nightWatch.active||at.active||ut.missionDone)return;
   mt.checkCampIn=(mt.checkCampIn||0)-dt;
   if(mt.checkCampIn>0)return;
   mt.checkCampIn=1.25;
   const p=mt.player.position;
-  if(Z.x>4100&&p.x<3080&&!playerInCity(-55)&&Math.hypot(Z.x-p.x,Z.z-p.z)>4100&&
+  if(p.z< -3800){
+    if(p.z< -4310&&(Z.z>=-3800||Math.hypot(Z.x-p.x,Z.z-p.z)>4820)&&
+       mt.sheep.some(s=>!s.userData.safeHold&&Math.hypot(s.position.x-p.x,s.position.z-p.z)<640)){
+      const next=northernCamp(p,Z);
+      if(next){Z.copy(next);ce();eo("쇼므론에 새 야영지가 정해졌습니다.");}
+    }
+    return;
+  }
+  if((Z.x>4100||Z.z< -3800)&&p.x<3080&&!playerInCity(-55)&&Math.hypot(Z.x-p.x,Z.z-p.z)>4100&&
       mt.sheep.some(s=>!s.userData.safeHold&&s.position.distanceToSquared(p)<620**2)){
     const site=[[2160,1650],[2230,-1520],[2630,210],[-1700,-1300],[-1700,1550],[-2400,300]]
       .filter(([x,z])=>Math.hypot(p.x-x,p.z-z)>940&&le(x,z))
@@ -3802,7 +3835,7 @@ function campTick(dt){
   // The rider stays seated. The other sheep start feeding immediately.
   if(!rest || rest.herd!==mt.sheep.length)startRest();
   if(mt.sheep.some(s=>gap(s.position)<295))ut.thirst=100;
-  if(mount||!mt.sheep.every(s=>rest.assigned.get(s)?.arrived))return;
+  if((mount&&!isCamel())||!mt.sheep.every(s=>rest.assigned.get(s)?.arrived))return;
   rest.elapsed+=dt;
 }
 
@@ -3871,6 +3904,7 @@ function updateCampStoneGrounding() {
 }
 function le(e, o) {
   if (!Number.isFinite(e) || !Number.isFinite(o)) return !1;
+  if(o< -3800)return north.camps.some(([x,z])=>Math.hypot(e-x,o-z)<1)&&!jt({x:e,y:te(e,o)+pt,z:o},320);
   if(e>=4200){
     // Allow negative elevations along the descent. Keep the site and its
     // approach clear of wells, steep wadi banks and the salt marsh.
@@ -6206,6 +6240,7 @@ function createMountOfOlivesGrove() {
         levels=[[source.geometry,source.material],
           [oliveLod(source.geometry,19),distant],[oliveLod(source.geometry,7),distant]];
       }
+      mt.northOlives=n?levels:oliveLevels(source.geometry);
       for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
       i.add(grove);
       mt.oliveGrove = grove;
@@ -7913,8 +7948,8 @@ function Te() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
-  mt.dog?.reset();mt.checkCampIn=0;
-  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
+  mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
+  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -8361,7 +8396,7 @@ function Ve(t,reward) {
     setTimeout(() => Ut(660, 0.22, 0.04, "sine", 210), 180);
   const o = e("#missionResult");
   (o.querySelector("strong").textContent = "미션 성공!"),
-    (o.querySelector("span").textContent = "존중 +" + t + " 상승 · 셰켈 +"+reward),
+    (o.querySelector("span").textContent = (t?"존중 +" + t + " 상승 · ":"")+"셰켈 +"+reward),
     o.classList.remove("show"),
     o.offsetWidth,
     o.classList.add("show"),
@@ -8397,11 +8432,11 @@ function Ue(t) {
         eo("늑대 한 마리를 물리쳤습니다. " + rewardText);
         return;
       }
-      ut.respect = Math.min(100, ut.respect + 10);
-      eo("늑대 떼를 모두 물리쳤습니다. 존중 +10 · " + rewardText);
+      const gain=Math.min(100-ut.respect,10);ut.respect+=gain;
+      eo("늑대 떼를 모두 물리쳤습니다."+(gain?" 존중 +"+gain:"")+" · " + rewardText);
     } else {
-      ut.respect = Math.min(100, ut.respect + 5);
-      eo(t.userData.label + "을 물리쳤습니다. 존중 +5 · " + rewardText);
+      const gain=Math.min(100-ut.respect,5);ut.respect+=gain;
+      eo(t.userData.label + "을 물리쳤습니다."+(gain?" 존중 +"+gain:"")+" · " + rewardText);
     }
     j = 300;
     (function (t = !1) {
@@ -9032,6 +9067,7 @@ function camelAt(x,z,yaw){
  i.add(a);mt.camel=a;return a;
 }
 function bringCamel(){
+ if(mt.northernPen?.camel){e("#penInfo").textContent=marketText("맡긴 보호소에서 동물을 찾아주세요.");return;}
  if(!b||!S||mount||mt.camel||!nearSheepPen()||e("#penMenu").classList.contains("hidden"))return;
  const cost=mt.camelOwned?0:salePrice(500);
  if(ut.money<cost){e("#penInfo").textContent=marketText("낙타를 살 셰켈이 부족합니다.");return;}
@@ -9151,6 +9187,25 @@ function restoreFollower(record){
 function followCamel(a,hero,dt){
  const f=a.follow,p=hero.position,q=a.position,dist=camelGap(p,q);
  if(playerInCity(0)||nearSheepPen()){stableCamel();return;}
+ // Only the free camel takes fright. Use the very predator that scattered the sheep.
+ const wild=f.threat;
+ if(wild&&wild.userData.hp>0&&camelGap(q,wild.position)<455&&dist<800&&!mt.boarded){
+  const heading=Math.atan2(wild.position.z-q.z,q.x-wild.position.x);
+  for(const turn of [0,.65,-.65,1.18,-1.18,1.53,-1.53]){
+   const target=heading+turn;
+   if(!camelFits(q.x+36*Math.cos(target),q.z-36*Math.sin(target),target))continue;
+   const delta=target-a.rotation.y;
+   const change=t.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*6,dt*6);
+   a.rotation.y+=change;
+   const len=Math.min(12,dt*235)*Math.max(0,Math.cos(delta-change));
+   const x=q.x+len*Math.cos(a.rotation.y),z=q.z-len*Math.sin(a.rotation.y);
+   if(!camelFits(x,z,a.rotation.y))continue;
+   q.set(x,te(x,z),z);a.visible=true;f.path.length=f.trail.length=0;f.timer=f.speed=0;
+   a.updateProceduralGait(len/Math.max(.001,dt)/town.metre,change/Math.max(.001,dt),dt,te);
+   return;
+  }
+ }
+ f.threat=null;
  const stop=dist<=108||mt.float||rift.depth(p.x,p.z)>10||hero.userData.climb;
  if(dist>950&&!stop){
   const loc=camelRally(p,hero.rotation.y);
@@ -9326,12 +9381,58 @@ function endFloat(){
   d.bodyRoot.position.y=d.bodyBaseY;d.bodyRoot.rotation.set(0,0,0);
   mt.float=null;d.wasFollowing=false;
 }
+function regionalPen(){
+ if(mt.player.position.z>=-3800||mt.tunnel||mt.insideLoom||(mount&&!isCamel()))return null;
+ const p=mt.player.position;
+ return north.pens.find(q=>Math.hypot(p.x-q.x,p.z-q.z-57)<104&&Math.abs(p.y-pt-te(q.x,q.z))<52);
+}
+function keepNorth(record){
+ mt.boarded=true;mt.northernPen=record;rest=null;ut.thirst=100;
+ citySheepWaitingForPickup=false;
+ if(mt.camel)stableCamel(false);
+ mt.dog?.reset();
+ const site=north.pens[record.id-1];
+ for(const s of mt.sheep){
+  Object.assign(s.userData,{safeHold:true,cityGateHold:false,feeding:null,hop:null,fear:0,recallUntil:0});
+  s.position.set(site.x,te(site.x,site.z)+1,site.z);s.visible=false;
+ }
+}
+function northDeal(pen){
+ if(nightWatch.active){eo("야간 경비를 마친 뒤 맡길 수 있습니다.");return;}
+ if(mt.northernPen){
+  if(mt.northernPen.id!==pen.id){eo("맡긴 보호소에서 동물을 찾아주세요.");return;}
+  const camel=mt.northernPen.camel&&mt.camelOwned;
+  const site=north.towns[pen.id-1];
+  const loc=camel&&camelRally(mt.player.position,mt.player.rotation.y);
+  if(camel&&!loc){eo("상점 앞의 넓은 곳으로 이동해 주세요.");return;}
+  mt.northernPen=null;mt.boarded=false;
+  const used=[];
+  for(const s of mt.sheep){
+   const d=s.userData;
+   for(let j=0;j<430;j++){
+    const a=j*2.39996,r=14*Math.sqrt(j),x=site.x+Math.cos(a)*r,z=site.z+Math.sin(a)*r;
+    if(used.some(q=>Math.hypot(q.x-x,q.z-z)<36)||mt.guide.closed(x,z,20)||Math.hypot(x-mt.player.position.x,z-mt.player.position.z)<32)continue;
+    s.position.set(x,te(x,z)+1,z);used.push({x,z});break;
+   }
+   d.safeHold=d.cityGateHold=false;d.terrain=null;d.lastPos.copy(s.position);d.target.set(0,0,0);d.replan=0;s.visible=true;
+  }
+  if(loc)startCamelFollow(camelAt(loc.x,loc.z,loc.yaw));
+  eo("보호소에서 동물을 찾았습니다.");
+ }else{
+  if(mt.boarded){eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
+  if(ut.money<50){eo("셰켈이 부족합니다.");return;}
+  ut.money-=50;keepNorth({id:pen.id,camel:!!mt.camel});
+  eo("동물을 맡겼습니다. 이 보호소에서 무료로 찾을 수 있습니다.");
+ }
+ kt("sheep");$e();oo(true);
+}
 function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.insideLoom){if(!mt.fitting?.active)useLoom();return;}
   if(mt.tunnel){useTunnel();return;}
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
+  const localPen=regionalPen();if(localPen){northDeal(localPen);return;}
   if(mount){dismount();return;}
   if(mt.float){mt.float.leave=true;return;}
   if(mt.camel&&nearbyCamel()){boardCamel();return;}
@@ -9366,7 +9467,7 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const label=active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9420,9 +9521,9 @@ function showPen(){
  camel.textContent=marketText(mt.camelOwned?"낙타 찾기 · 무료":ut.respect>90?"낙타 구매 · 450셰켈 · 존중 할인 10%":"낙타 구매 · 500셰켈");
  buy.hidden=!!mt.boarded;
  buy.textContent=marketText(ut.respect>90?"양 구매 · 90셰켈 · 존중 할인 10%":"양 구매 · 100셰켈");
- board.textContent=marketText(mt.boarded?"양 떼 찾기 · 무료":"양 떼 모두 맡기기 · 150셰켈");
+ board.textContent=marketText(mt.northernPen?"맡긴 보호소에서 동물을 찾아주세요.":mt.boarded?"양 떼 찾기 · 무료":"양 떼 모두 맡기기 · 150셰켈");
  e("#penMoney").textContent=ut.money+" "+marketText("셰켈")+"   ·   "+marketText("양 떼")+" "+mt.sheep.length;
- e("#penInfo").textContent=marketText(mt.boarded?"남문 가축 상점에서 양 떼를 돌보고 있습니다.":"맡긴 양은 물을 마시며 안전하게 기다립니다.");
+ e("#penInfo").textContent=marketText(mt.northernPen?"맡긴 보호소에서 동물을 찾아주세요.":mt.boarded?"남문 가축 상점에서 양 떼를 돌보고 있습니다.":"맡긴 양은 물을 마시며 안전하게 기다립니다.");
 }
 function closePen(){
  e("#penMenu").classList.add("hidden");b=false;
@@ -9436,6 +9537,7 @@ function shelter(){
  mt.sheep.forEach(parkSheepAtJerusalemHold);
 }
 function penDeal(board){
+ if(mt.northernPen){e("#penInfo").textContent=marketText("맡긴 보호소에서 동물을 찾아주세요.");return;}
  if(e("#penMenu").classList.contains("hidden")||!nearSheepPen()||!b)return;
  if(board){
   if(mt.boarded){
@@ -9674,77 +9776,43 @@ function createSpecialSlingEnergy() {
   if (!player) return;
   let group=player.userData.powerAura;
   if(!group){
-  group = new t.Group();
-  group.name = "DavidSpecialSlingBlueEnergy";
-
-  const shell = new t.Mesh(
-    new t.SphereGeometry(76, 16, 11),
-    new t.MeshBasicMaterial({
-      color: 0x218fff,
-      transparent: true,
-      opacity: 0.12,
-      wireframe: true,
-      depthWrite: false,
-      blending: t.AdditiveBlending,
-    }),
-  );
-  shell.name = "SpecialEnergyShell";
-  group.add(shell);
-  const ringMaterial = new t.MeshBasicMaterial({
-    color: 0x51b9ff,
-    transparent: true,
-    opacity: 0.62,
-    side: t.DoubleSide,
-    depthWrite: false,
-    blending: t.AdditiveBlending,
-  });
-  const ringA = new t.Mesh(new t.RingGeometry(57, 61, 36), ringMaterial);
-  ringA.rotation.x = Math.PI / 2;
-  ringA.name = "SpecialEnergyRingA";
-  const ringB = new t.Mesh(new t.RingGeometry(70, 73, 36), ringMaterial.clone());
-  ringB.rotation.set(Math.PI / 2, 0.45, 0.7);
-  ringB.name = "SpecialEnergyRingB";
-  group.add(ringA, ringB);
-  const particlePositions = new Float32Array(42 * 3);
-  for (let index = 0; index < 42; index++) {
-    const angle = index * 2.399963229728653;
-    const radius = 42 + (index % 8) * 5.2;
-    particlePositions[index * 3] = Math.cos(angle) * radius;
-    particlePositions[index * 3 + 1] = -58 + ((index * 31) % 117);
-    particlePositions[index * 3 + 2] = Math.sin(angle) * radius;
+    // One cached draw. Each ribbon fades to transparent at both ends and edges.
+    const plane=new t.PlaneGeometry(1,1,144,3);
+    const material=new t.ShaderMaterial({
+      transparent:true,depthWrite:false,side:t.DoubleSide,blending:t.AdditiveBlending,
+      uniforms:{age:{value:0},power:{value:0}},
+      vertexShader:`
+        uniform float age;
+        varying vec2 trail;
+        void main(){
+          float u=uv.x,across=uv.y*2.-1.;
+          float strand=float(gl_InstanceID);
+          float a=u*(10.+strand*1.6)+strand*2.0944-age*(4.7+strand*.67);
+          float radius=18.+10.*sin(u*3.14159)+3.*sin(a*1.5+age)+across*3.;
+          vec3 p=vec3(cos(a)*radius,mix(-33.,32.,u)+2.4*sin(a+age)+across*7.,sin(a)*radius);
+          trail=vec2(u,across);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`
+        varying vec2 trail;
+        uniform float age,power;
+        void main(){
+          float u=trail.x,d=trail.y;
+          float taper=smoothstep(0.,.16,u)*(1.-smoothstep(.82,1.,u));
+          float wave=.68+.32*cos(11.*u-age*7.);
+          float halo=exp(-5.*d*d),line=exp(-146.*d*d);
+          vec3 light=vec3(.045,.48,1.)*halo*.63+vec3(.74,.95,1.)*line;
+          gl_FragColor=vec4(light,taper*wave*power*(1.-.7*smoothstep(.67,.82,u)));
+        }`
+    });
+    material.forceSinglePass=true;
+    group=new t.InstancedMesh(plane,material,3);
+    group.name="Spiralling light";group.frustumCulled=false;
+    player.add(group);player.userData.powerAura=group;
   }
-  const particleGeometry = new t.BufferGeometry();
-  particleGeometry.setAttribute(
-    "position",
-    new t.BufferAttribute(particlePositions, 3),
-  );
-  const particles = new t.Points(
-    particleGeometry,
-    new t.PointsMaterial({
-      color: 0x7dd7ff,
-      size: 7,
-      transparent: true,
-      opacity: 0.88,
-      depthWrite: false,
-      blending: t.AdditiveBlending,
-    }),
-  );
-  particles.name = "SpecialEnergyParticles";
-  // Changing the number of PointLights invalidates every lit shader.
-  // Keep this additive effect unlit and recycle all buffers for this hero.
-  ringMaterial.forceSinglePass=ringB.material.forceSinglePass=true;
-  group.add(particles);
-  group.userData={shell,ringA,ringB,particles};
-  player.add(group);player.userData.powerAura=group;
-  }
-  const melee=specialSlingAttack.club;
-  const fx=group.userData;
-  group.visible=true;group.scale.setScalar(1);
-  group.position.y=(melee?12:58)+(isCamel()?player.userData.bodyRoot.position.y:0);
-  fx.particles.material.size=melee?2:3.5;
-  fx.particles.material.opacity=.64;
-  fx.shell.material.opacity=melee?.038:.074;
-  fx.ringA.material.opacity=fx.ringB.material.opacity=melee?.32:.45;
+  group.scale.setScalar(1/player.scale.y);group.visible=true;
+  group.position.y=isCamel()?player.userData.bodyRoot.position.y:0;
+  group.material.uniforms.age.value=group.material.uniforms.power.value=0;
   specialSlingAttack.energyGroup = group;
 
   const rightHand = player.userData.importedAvatar?.getObjectByName("R_Hand");
@@ -10028,19 +10096,12 @@ function updateSpecialSlingAttack(delta) {
   const mounted=isCamel();
   const seatHeight=mounted?player.userData.bodyRoot.position.y*player.scale.y:0;
   const energy = specialSlingAttack.energyGroup;
-  if (energy) {
-    const pulse = 1 + 0.08 * Math.sin(elapsed * 0.021);
-    const fade = elapsed > specialSlingAttack.releaseAt
-      ? Math.max(0.22, 1 - (elapsed - specialSlingAttack.releaseAt) / 1250)
-      : 1;
-    energy.scale.setScalar(pulse * fade);
-    const {shell,ringA,ringB,particles}=energy.userData;
-    if (shell) shell.rotation.y += delta * 2.6;
-    if (ringA) ringA.rotation.z += delta * 4.8;
-    if (ringB) ringB.rotation.y -= delta * 3.6;
-    if (particles) particles.rotation.y += delta * 2.1;
+  if(energy){
+    energy.material.uniforms.age.value=elapsed*.001;
+    energy.material.uniforms.power.value=t.MathUtils.smoothstep(elapsed,0,260)*
+      (1-t.MathUtils.smoothstep(elapsed,specialSlingAttack.endAt-520,specialSlingAttack.endAt));
+    energy.position.y=seatHeight/player.scale.y;
   }
-
   if(specialSlingAttack.club){
     const draw=t.MathUtils.smoothstep(elapsed,0,2000),cut=t.MathUtils.smoothstep(elapsed,2360,3370);
     const angle=mounted?-.82+.29*draw-.64*cut:1.16-.44*draw+.57*cut;
@@ -10165,6 +10226,7 @@ for(const type of ["pointerup","click"])
       if(!t.repeat) closeKeyGuide();
       return;
     }
+    if(t.code==="KeyM"&&S&&!b&&!mt.tunnel){K.KeyM=true;t.preventDefault();return;}
     if(mt.float&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
     if(mt.insideLoom&&S&&!b){
       t.preventDefault();
@@ -10259,7 +10321,7 @@ for(const type of ["pointerup","click"])
           (N = !0),
         "KeyZ" === t.code && S && !b && !t.repeat)
       ) {
-        if(mt.boarded){eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
+        if(mt.boarded){eo(mt.northernPen?"맡긴 보호소에서 동물을 찾아주세요.":"남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
         releaseForCall();
         const t = performance.now();
         mt.sheep.forEach((e, o) => {
@@ -10294,8 +10356,15 @@ for(const type of ["pointerup","click"])
               : Ie());
     }
   }),
-  document.addEventListener("keyup", (t) => (K[t.code] = !1)),
+  document.addEventListener("keyup", (t) => {K[t.code]=false;if(t.code==="KeyM")mt.miniView?.end()}),
+  window.addEventListener("blur",()=>{K.KeyM=false;mt.miniView?.end()}),
+  document.addEventListener("wheel",e=>{
+    if(!b&&S&&!mt.tunnel&&document.pointerLockElement===c?.domElement)mt.miniView?.zoom(e);
+  },{passive:false}),
   document.addEventListener("mousemove", (e) => {
+    if(mt.miniView&&K.KeyM&&S&&!b&&!mt.tunnel&&document.pointerLockElement===c?.domElement){
+      mt.miniView?.move(e.movementX,e.movementY);performanceState.nextMinimapAt=0;return;
+    }
     if (musicView||mt.fitting?.active) return;
     document.pointerLockElement !== c?.domElement ||
       b ||
@@ -10828,7 +10897,7 @@ function setupMobileControls() {
     if (!player) return;
     const now = performance.now();
     releaseForCall();
-    if(mt.boarded){eo("남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
+    if(mt.boarded){eo(mt.northernPen?"맡긴 보호소에서 동물을 찾아주세요.":"남문 가축 상점에서 양 떼를 돌보고 있습니다.");return;}
     const callableSheep = mt.sheep.filter((sheep) => !sheep.userData.safeHold);
     callableSheep.forEach((sheep, index) => {
       const angle = (index / Math.max(1, callableSheep.length)) * Math.PI * 2;
@@ -11014,13 +11083,14 @@ function je(t, o = 4200) {
 }
 let He = !1;
 function Ke(reward=15) {
-  (ut.respect = Math.min(100, ut.respect + 2 + routeChoice.rewardRespect)),
+  const gain=Math.min(100-ut.respect,2+routeChoice.rewardRespect);
+  (ut.respect += gain),
     (ut.money = Math.min(1e7, ut.money + reward)),
     (ut.thirst = 100),
     ut.hp < 100 && (ut.hp = Math.min(100, ut.hp + 14)),
     e("#thirstHud").classList.add("show"),
     (e("#mission").style.display = "none"),
-    Ve(2 + routeChoice.rewardRespect,reward),
+    Ve(gain,reward),
     $e();
   const o = !(
     at.active ||
@@ -11036,7 +11106,8 @@ function Ke(reward=15) {
     const e=Math.hypot(p.x-Z.x,p.z-Z.z)>850?Z:p,o=Z.clone();
     let n = null,
       s = -1 / 0;
-    if(e.x>=4180||(e.x>1900&&Math.random()<.38))n=desertCamp(e,o);
+    if(e.z< -3800)n=northernCamp(e,o);
+    else if(e.x>=4180||(e.x>1900&&Math.random()<.38))n=desertCamp(e,o);
     if(!n)for (let a = 0; a < 1200; a++) {
       const i = Math.random() * Math.PI * 2,
         r = 1550 + 1650 * Math.random(),
@@ -11181,7 +11252,7 @@ function updateAdaptiveRendering(now) {
     }
   }
   mt.gihon?.userData.detail?.(consistentlySlow,now);
-  const onOliveMount = player.x > 1050 && player.x < 3300;
+  const onOliveMount = player.z>=-3800 && player.x > 1050 && player.x < 3300;
   const insideCity = playerInCity(-70);
   performanceState.onOliveMount = onOliveMount;
   // Reallocating the phone's drawing buffer on a district boundary (or
@@ -11220,7 +11291,7 @@ function updateAdaptiveRendering(now) {
           : 0.00036
     : focusedBaseFog;
   if (i.fog)
-    i.fog.density = t.MathUtils.lerp(i.fog.density, targetFogDensity, 0.45);
+    i.fog.density = t.MathUtils.lerp(i.fog.density, t.MathUtils.lerp(targetFogDensity,.000097,north.ease(-mt.player.position.z,21600,25000)), 0.45);
   // Spatially merged city cells disappear only after they are already deep in
   // the distance haze. Nearby streets keep the exact same geometry/materials.
   // This is real draw-call culling, not a post-processing blur.
@@ -11998,6 +12069,7 @@ function _e(o, n) {
       const inAir=!o.userData.grounded;
       if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
+      mt.north?.frame(o.position,e,r.position);
       mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
@@ -12386,6 +12458,8 @@ function _e(o, n) {
             s.userData.fear = Math.max(0, (s.userData.fear || 0) - e * 3.2);
             i = s.userData.target;
           } else if ((s.userData.fear || 0) > 0.18 && !s.userData.safeHold) {
+            const f=mt.camel?.follow;
+            if(f&&nearestPredator&&nearestPredatorDistance<430&&(!f.threat||camelGap(mt.camel.position,nearestPredator.position)<camelGap(mt.camel.position,f.threat.position)))f.threat=nearestPredator;
             const panicDistance = 150 + 210 * s.userData.fear;
             i = wt.set(
               s.position.x + s.userData.fearDirection.x * panicDistance,
@@ -12450,7 +12524,7 @@ function _e(o, n) {
           const flockRunning = !!K.KeyZ || mobileFlockRush;
           const walkLimit=sip?(data.feeding==="grass"?10:1.8):18;
           if (h > walkLimit) {
-            const o = (n.position.x>3800&&playerDistance>350&&!flockRunning?3.9:1)*data.terrain.pace*slopePace(s.position,c,l,h)*(
+            const o = ((n.position.x>3800||n.position.z< -3800)&&playerDistance>350&&!flockRunning?3.9:1)*data.terrain.pace*slopePace(s.position,c,l,h)*(
               flockRunning
                 ? 310
                 : (s.userData.fear || 0) > 0.18
@@ -12609,12 +12683,13 @@ function _e(o, n) {
       }
     })(o, n),
     updateKohen(o),
-    tend(mt.dog,o,mt,Z,nightWatch,te),
+    (mt.northernPen?mt.dog.reset():tend(mt.dog,o,mt,Z,nightWatch,te)),
     updateCityCitizens(o),
     (function (t) {
       j > 0 && (j -= t);
       const inside=playerInCity(-80);
-      const coast=rift.saline(mt.player.position.x,mt.player.position.z);
+      const coast=rift.saline(mt.player.position.x,mt.player.position.z)||
+        (mt.player.position.z< -3800&&north.towns.some(q=>Math.hypot((mt.player.position.x-q.x)/q.rx,(mt.player.position.z-q.z)/q.rz)<1.02));
       for (const t of mt.enemies)
         (inside||coast||rift.saline(t.position.x,t.position.z)||
           (Ze(ut.worldTime).name==="밤"&&t.position.distanceToSquared(mt.player.position)>1650**2)) &&
@@ -13166,7 +13241,7 @@ function _e(o, n) {
     })(),
     (function () {
       if (frameNow < performanceState.nextMinimapAt) return;
-      performanceState.nextMinimapAt = frameNow + (window.document.body.classList.contains("mobile-device") ? 240 : 150);
+      performanceState.nextMinimapAt = frameNow + (mt.miniView?.moving?34:window.document.body.classList.contains("mobile-device") ? 240 : 150);
       mt.fieldMap?.(s,mt,B,Z);
     })();
 }
@@ -13505,7 +13580,7 @@ function buildSaveRecord() {
       hp: Number.isFinite(sheep.userData.hp) ? sheep.userData.hp : 100,
     })),
     flock: {
-      wellSeed:mt.wellSeed,pin:mt.pin??null,boarded:!!mt.boarded,
+      wellSeed:mt.wellSeed,pin:mt.pin??null,boarded:!!mt.boarded,northernPen:mt.northernPen??null,
       waitingForPickup: citySheepWaitingForPickup,
       playerWasInsideJerusalem,
       nightWatch: {
@@ -13608,6 +13683,7 @@ function restoreSavedSheep(savedSheep, playerPosition) {
     );
     const sheep = mt.sheep[index];
     sheep.position.set(safe.x, te(safe.x, safe.z) + 1, safe.z);
+    sheep.visible=true;
     sheep.userData.rideable=saved.rideable===true;
     sheep.userData.rideTime=t.MathUtils.clamp(Number(saved.rideTime)||0,0,90);
     sheep.userData.rideRest=t.MathUtils.clamp(Number(saved.rideRest)||0,0,60);
@@ -13637,8 +13713,8 @@ function no() {
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
-  mt.dog?.reset();mt.checkCampIn=0;
-  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;
+  mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
+  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
@@ -13738,7 +13814,9 @@ function no() {
           : Ze(ut.worldTime).name;
         nightWatch.sheepLocked = true;
         startRest();
-      } else if (saved.flock.boarded===true) {shelter();
+      } else if (saved.flock.boarded===true) {
+        const info=saved.flock.northernPen;
+        if(info&&north.pens.some(p=>p.id===info.id))keepNorth({id:info.id,camel:info.camel===true});else shelter();
       } else if (citySheepWaitingForPickup) {
         mt.sheep.forEach((sheep, index) =>
           parkSheepAtJerusalemHold(sheep, index),

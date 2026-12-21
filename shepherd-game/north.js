@@ -1,0 +1,83 @@
+import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
+const {min,max,floor,hypot,sin,cos,abs}=Math;
+const blend=(a,b,k)=>a+(b-a)*k;
+export function ease(v,a,b){const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
+export const start=-3800,end=-29700,unit=95/3;
+export const towns=[
+ {id:1,name:'쉴로',x:1525,z:-11990,rx:472,rz:382,base:713,gates:[4,12]},
+ {id:2,name:'슉헴',x:1316,z:-17236,rx:552,rz:355,base:531,gates:[0,10]},
+ {id:3,name:'베이트 쉐안',x:7476,z:-26945,rx:493,rz:422,base:-117,gates:[4,12]}
+];
+export const pens=towns.map(t=>({x:t.x+118,z:t.z-114,id:t.id}));
+export const spring={name:'하로드 샘',x:3388,z:-28441};
+export const sites=[{name:'베이트 엘',x:27,z:-7629},towns[0],{name:'그리짐산',x:958,z:-16760},
+ towns[1],{name:'에발산',x:1064,z:-17952},{name:'길보아산',x:4732,z:-26310},towns[2],spring];
+export const path=[[0,-3800],[27,-7629],[700,-9400],[1525,-11990],[1780,-14100],[2310,-16040],[2110,-17236],[2810,-18620],[3510,-20740],[4640,-23110],[5670,-25130],[6550,-26390],[7476,-26945],[7360,-28050],[5210,-28580],[3388,-28441]];
+export const camps=[[980,-5470],[-932,-6940],[1850,-8640],[-345,-10560],[2680,-12890],[995,-14890],[3120,-16480],[3830,-18570],[2680,-20470],[5390,-21920],[3980,-23830],[6290,-24830],[8690,-26510],[6760,-29120],[2340,-27760],[320,-25870],[-1830,-22400],[-1250,-13500],[-1780,-17300],[1180,-23500],[7820,-22700]];
+export function road(z){
+ let i=1;while(i<path.length-1&&z<path[i][1])i++;
+ const [x0,z0]=path[i-1],[x1,z1]=path[i];
+ return blend(x0,x1,ease(z,z0,z1))+sin(z*.006)*28+sin(z*.0028)*45;
+}
+export const eastLimit=z=>3720+min(7870,max(0,-z-3850)*.72);
+export function district(x,z){
+ for(const t of sites)if(hypot(x-t.x,z-t.z)<(t.id?575:t===spring?348:t===sites[5]?1390:505))return t.name;
+ return z< -27700?'하로드 골짜기':'쇼므론 산지';
+}
+export function basin(x,z){
+ const u=x-spring.x,v=z-spring.z;
+ return min(hypot(u/1.46,v),u>0&&u<4250?abs(v+44*sin(u*.006)+52*sin(u*.002)+.028*u)*3.8:1e4);
+}
+function dem(x,z){
+ const a=max(0,min(cols-1.001,(x+7600)/95)),b=max(0,min(rows-1.001,(-z-3800)/95)),i=floor(a),j=floor(b),k=i+j*cols;
+ return blend(blend(samples.charCodeAt(k),samples.charCodeAt(k+1),a-i),
+  blend(samples.charCodeAt(k+cols),samples.charCodeAt(k+cols+1),a-i),b-j)*5-275;
+}
+export const seaY=(-208-715)*1.28;
+export const waterY=(-26-715)*1.28;
+function shape(x,z){
+ let y=(dem(x,z)-715)*1.28;
+ const crag=sin(.018*x+.012*z)*4+cos(.024*z-.013*x)*3+sin(.061*x-.041*z)*1.7;
+ y+=crag*(.32+.68*ease(abs(x-road(z)),40,130));
+ for(const site of towns){
+   const v=abs(z-site.z);if(v>880)continue;
+   const d=hypot((x-site.x)/site.rx,v/site.rz);
+   y=blend((site.base-715)*1.28,y,ease(d,1.065,1.92));
+ }
+ for(const [cx,cz] of camps){
+  const v=abs(z-cz);if(v>600||abs(x-cx)>600)continue;
+  y=blend((dem(cx,cz)-715)*1.28+.06*crag,y,ease(hypot(x-cx,v),335,595));
+ }
+ if(z< -27600&&z>-29300&&x>2720&&x<8200){
+  const d=basin(x,z)+9*sin(.045*x+.027*z)+6*cos(.067*z-.013*x);
+  y=blend(waterY-9+17*ease(d,65,143),y,ease(d,145,415));
+ }
+ if(z< -26200){
+  // A sightline over the valley toward the distant Kinneret backdrop.
+  const d=-z-26310,cut=ease(d,0,440)*(1-ease(d,5450,6060))*(1-ease(abs(x-4732-.63*d),420,1170));
+  y=blend(y,min(y,-420-.127*d+crag),cut);
+ }
+ if(z< -30000){
+  const d=hypot((x-9380+280*sin(z*.003))/1630,(z+33700)/2110);
+  y=blend(seaY-45+92*ease(d,.85,1.15),y,ease(d,1.18,1.5));
+ }
+ return y;
+}
+// Cache just the sampled grid in 38x38 pages. Same triangles for movement,
+// shadows, map shading and the near terrain. Do not allocate a full world mesh.
+const pages=new Map();
+export function vertex(i,j,base){
+ const col=Math.floor(i/38),row=Math.floor(j/38),key=col+1000*row;
+ let page=pages.get(key);if(!page){page=new Float32Array(1444).fill(NaN);pages.set(key,page)}
+ const k=i-col*38+38*(j-row*38);
+ if(!Number.isNaN(page[k]))return page[k];
+ const x=i*unit,z=start-j*unit;
+ let h=shape(x,z);
+ if(j<45)h=blend(base(x,start),h,ease(j,0,45));
+ page[k]=h;return page[k];
+}
+export function height(x,z,base){
+ const a=x/unit,b=(start-z)/unit,i=floor(a),j=floor(b),u=a-i,v=b-j;
+ const l=vertex(i,j,base),r=vertex(i+1,j+1,base);
+ return u>v?l*(1-u)+r*v+vertex(i+1,j,base)*(u-v):l*(1-v)+r*u+vertex(i,j+1,base)*(v-u);
+}

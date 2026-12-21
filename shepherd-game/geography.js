@@ -1,3 +1,4 @@
+import * as north from "./north.js?v=3.24.0";
 import * as rift from "./rift.js?v=3.17.0";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
@@ -34,6 +35,7 @@ function channels(x,z){
   return [abs(x-kidron(z)),tyro,hinnom(x,z)];
 }
 export function district(x,z) {
+  if(z< -3800)return north.district(x,z);
   if(x>=HALF)return rift.district(x,z);
   if(nearCave(x,z,64)) return "실완 동굴";
   if(Math.hypot(x-spring.x,z-spring.z)<240) return "기혼 샘";
@@ -167,6 +169,7 @@ const spacing=2*HALF/CELLS;
 for(let j=0;j<=CELLS;j++) for(let i=0;i<=CELLS;i++)
   field[j*stride+i]=elevation(i*spacing-HALF,j*spacing-HALF);
 export function ground(x,z){
+  if(z< -3800)return north.height(x,z,ground);
   if(x>HALF)return rift.floor(x,z);
   const a=clamp((x+HALF)/spacing,0,CELLS),b=clamp((z+HALF)/spacing,0,CELLS);
   const i=Math.min(CELLS-1,Math.floor(a)),j=Math.min(CELLS-1,Math.floor(b));
@@ -486,6 +489,7 @@ export function buildVista(terrain,mobile=false) {
   belts.name=mesh.name;belts.userData.air=air;
   for(let i=0;i<indices.length;i+=3){
     const a=indices[i]*3,x=positions[a],z=positions[a+2];
+    if((z+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])< -11400.01&&x<14500)continue;
     const cell=water[indices[i]]<0;
     const tileX=cell?Math.floor(((positions[a]+positions[indices[i+1]*3]+positions[indices[i+2]*3])/3-3800)/1266.6666667):0;
     const tileZ=cell?Math.floor(((positions[a+2]+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])/3+3800)/1266.6666667):0;

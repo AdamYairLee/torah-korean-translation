@@ -27,11 +27,11 @@ export function fallDirection(f,cost){
 export function reward(f,player,sheep){
   if(f.hp>0||f.paid||!["fallen","escape"].includes(f.mode))return;
   f.paid=true;
-  player.respect=Math.min(100,player.respect+5);
-  if(f.mode==="escape")return "강도가 달아났습니다. 존중 +5";
+  const gain=Math.min(5,100-player.respect);player.respect+=gain;
+  if(f.mode==="escape")return "강도가 달아났습니다."+(gain?" 존중 +"+gain:"");
   const cash=sheep>=5;
   if(cash)player.money=Math.min(1e7,player.money+15);
-  return "강도를 물리쳤습니다. 존중 +5 · "+(cash?"+15 셰켈":"남은 양이 5마리 미만이어서 셰켈 보상 없음");
+  return "강도를 물리쳤습니다."+(gain?" 존중 +"+gain:"")+" · "+(cash?"+15 셰켈":"남은 양이 5마리 미만이어서 셰켈 보상 없음");
 }
 
 // Reuse the wall builder's closed ring and its actual stair connections.
