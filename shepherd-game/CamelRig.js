@@ -431,3 +431,6 @@ export class CamelRig extends T.Group {
    for(const m of mats)m.dispose();
  }
 }
+
+// Shared procedural coat and per-joint batching for the flock guardian.
+export {skin as coatMaterial,sculpt as animalSculpt};
