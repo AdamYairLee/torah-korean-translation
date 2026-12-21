@@ -1,3 +1,4 @@
+import {stand} from "./landscape.js?v=3.19.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
 import {unit,rim,vertex,floor,level,depth,banks,shore} from "./rift.js?v=3.17.0";
@@ -16,7 +17,8 @@ export function tile(col,row,fine){
    const n=noise(x*.0018,z*.0021,23),bedding=sin(.086*y+.0013*x+n*1.7);
    const d=shore(x,z),lake=s(z,360,1030);
    const crust=(1-s(d+22*n,25,179))*lake;
-   const green=(1-s(d,8,212))*(1-lake);
+   const run=noise(x*.008,z*.0067,61),tussock=noise(x*.025,z*.031,51);
+   const green=(1-s(d+47*run+22*tussock,15,205+60*n))*(1-lake)*(.86+.19*run+.14*tussock);
    color.setHex(0xd8b488).lerp(sand,.44+.35*n).lerp(marl,.19+.15*bedding)
       .lerp(sage,green*.86).lerp(salt,crust).multiplyScalar(.95+.12*n+.038*bedding);
    if(y<level)color.multiplyScalar(.73);
@@ -74,6 +76,13 @@ function materials(terrain,mobile,air,rings){
      float face=smoothstep(.02,.38,1.-normalize(cross(dFdx(site),dFdy(site))).y);
      float crust=(1.-smoothstep(1.,18.,abs(site.y+1860.)+4.*bed+11.*fines-3.))*smoothstep(380.,1290.,site.z);
      diffuseColor.rgb*=clamp(.073+gravel*.68+.52*fines+bed*face*.065,.11,.82);
+     if(site.x>16600. && site.z<750. && abs(site.y+1860.)<36.){
+       float moist=1.-smoothstep(.3,5.,abs(site.y+1860.)+fines*2.-gravel);
+       float clump=smoothstep(.26,.61,.61*gravel+.6*fines+.07*sin(site.x*.06+site.z*.08));
+       float fringe=(1.-smoothstep(5.,29.,site.y+1860.+5.*bed))*(1.-smoothstep(360.,750.,site.z));
+       diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.74,.72,.43),vec3(.43,.7,.34),clump),.52*fringe);
+       diffuseColor.rgb*=1.-.41*moist;
+     }
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.51,.46)*(.57+1.05*fines),crust*.94);
    `).replace('#include <opaque_fragment>',`
      float seam=1.-smoothstep(3800.,4080.,site.x);
@@ -143,6 +152,38 @@ function materials(terrain,mobile,air,rings){
 }
 // A single indexed batch for each local patch of gravel, salt, dry shrubs
 // and river reeds. Anchor the bottom ring below the actual triangular floor.
+function bankGarden(a,b,mobile){
+ if(a<10||a>12||b>3)return;
+ const rng=seed(a*7247+b*382+118),tufts=stand(2,rng,floor),heads=stand(1,rng,floor);
+ const lo=rim+a*span,hi=lo+span;
+ let count=0,n=0;
+ for(let k=0;k<(mobile?255:446);k++){
+   const z=(b+rng())*span-rim;
+   if(z>585)continue;
+   const bank=banks(z);
+   for(const sign of [-1,1]){
+     const lip=sign>0?bank.right:bank.left;
+     const bend=noise(lip*.01,z*.008,21),thick=.72+.44*bend+.21*sin(z*.058+sign);
+     const d=-5+(194+bend*76)*rng()**1.8;
+     const x=lip+sign*d;
+     if(x<lo||x>=hi||rng()>thick*(1-s(d,87,204))*(1-s(z,350,590)))continue;
+     const high=(1-s(d,7,67))*(.68+.42*noise(x*.011,z*.017,33));
+     const h=(10+26*high+6*bend)*(.62+.76*rng()),w=13+h*.47;
+     const col=new T.Color().setHex(rng()<.31?0xc3ae63:0x8ca254).multiplyScalar(.7+rng()*.51);
+     const angle=rng()*Math.PI;
+     tufts.plant(x,z,w,h,angle,col);
+     if(rng()<(mobile?.45:.78))tufts.plant(x,z,w*.92,h*.87,angle+1.46,col);
+     if(high>.35&&rng()<.26){
+       heads.plant(x,z,10+h*.29,h*1.3,angle+.5,new T.Color(0xad9155));n++;
+     }
+     count++;
+   }
+ }
+ if(!count)return;
+ const plants=[tufts.finish('Jordan • bank sedges')];
+ if(n)plants.push(heads.finish('Jordan • ripening seed heads'));
+ return plants;
+}
 function details(a,b,mobile,material){
  const rand=seed(8798+a*127+b*573),pos=[],rgb=[],idx=[],c=new T.Color();
  const add=(x,y,z,v)=>{pos.push(x,y,z);rgb.push(v*c.r,v*c.g,v*c.b);return pos.length/3-1};
@@ -183,13 +224,13 @@ function details(a,b,mobile,material){
    for(const side of [-1,1]){
      const x=(side===1?edge.right:edge.left)+side*(2+rand()**2*92);
      if(x<rim+a*span||x>=rim+(a+1)*span)continue;
-     if(z<510&&rand()<(mobile?.36:.62)){
-       // Short grazing tufts inland of the reeds, in the existing tile batch.
-       const gx=x+side*(26+rand()*94);
-       if(gx>=rim+a*span&&gx<rim+(a+1)*span)reeds(gx,z,6+rand()*7,true);
+     if(z<635){
+       if(rand()<.24){
+         const xx=x-side*8;shard(xx,z,1.4+rand()*4,1+rand()*2.1,rand()<.5?0x8b795b:0xb99e76);
+       }
+       continue;
      }
-     if(z<635){if(rand()>.23+.21*sin(z*.027))reeds(x,z,17+rand()*32,true);}
-     else shard(x,z,3+rand()*9,.25+rand()*2.35,0xfff9ec);
+     shard(x,z,3+rand()*9,.25+rand()*2.35,0xfff9ec);
    }
  }
  const shape=new T.BufferGeometry();
@@ -230,9 +271,14 @@ export function landscape(scene,terrain,mobile){
      }
      if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;
+     if(q.plants===undefined&&d<(mobile?650:1000)**2){
+       q.plants=bankGarden(i,j,mobile)||[];
+       for(const mesh of q.plants)root.add(mesh);
+     }
+     if(q.plants)for(const mesh of q.plants)mesh.visible=d<(mobile?680:1050)**2;
    }
    for(const [id,q] of live)if(!q.keep){
-     for(const m of [q.land,q.sea,q.debris])if(m){root.remove(m);m.geometry.dispose();}
+     for(const m of [q.land,q.sea,q.debris,...(q.plants||[])])if(m){root.remove(m);m.geometry.dispose();}
      live.delete(id);
    }
    terrain.userData.rangeEast(live);

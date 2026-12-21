@@ -4,9 +4,9 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import * as T from "../three.module.js";
 import * as R from "../rift.js?v=3.17.0";
-import * as W from "../wells.js?v=3.18.0";
-import {bindAtlas} from "../atlas.js?v=3.18.0";
-import "../geography.js?v=3.17.0";
+import * as W from "../wells.js?v=3.19.0";
+import {bindAtlas} from "../atlas.js?v=3.19.0";
+import "../geography.js?v=3.19.0";
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const src=read("game.js"),html=read("index.html");
 for(const lang of ["he","ko","en"]){
@@ -32,6 +32,22 @@ for(const k of [88,741,88]){
  assert.equal(scene.children.length,1);assert.equal(colliders.length,6);
  const a=mt.wells[0],w=W.source(mt,a,true);
  assert.equal(w,a);assert.equal(mt.wellGroup.children.filter(m=>m.visible).length<=3,true);
+ const model=mt.wellGroup.children[0];
+ assert(!model.children.at(-1).visible);
+ W.source(mt,{x:a.x+800,z:a.z},true);
+ assert(model.visible&&model.children.at(-1).visible);
+ assert.equal(model.children.filter(c=>c.visible).length,1);
+ W.source(mt,a,true);
+ const flock=Array.from({length:8},()=>new T.Group());
+ W.settle(a,flock);
+ assert.equal(new Set(flock.map(s=>s.userData.drinkSlot)).size,8);
+ for(const s of flock){
+   const angle=(s.userData.drinkSlot+.5)*Math.PI/4-a.x%Math.PI;
+   s.position.set(a.x+60*Math.cos(angle),a.y,a.z+60*Math.sin(angle));
+   const target=W.forage(a,s,0,8,1);
+   assert(Math.hypot(target.x-a.x,target.z-a.z)>=52-.001);
+   assert(Number.isFinite(W.drinkAngle(s,0)));
+ }
  const lamb=new T.Group();
  lamb.position.set(w.x+59,w.y,w.z);
  W.forage(w,lamb,0,10,1);assert.equal(lamb.userData.feeding,"water");

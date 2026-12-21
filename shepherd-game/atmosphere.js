@@ -1,5 +1,5 @@
 import {canopy,finish} from "./craft.js?v=3.9.0";
-import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.17.0";
+import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.19.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
 import {streetWear} from "./town.js?v=3.9.0";
 import * as T from "./three.module.js";
@@ -533,7 +533,9 @@ function dressWilderness(ground,mobile,quarter,colliders) {
         #include <opaque_fragment>`).replace("#include <fog_fragment>",`
         vec3 beforeFog=gl_FragColor.rgb;
         #include <fog_fragment>
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeFog,edgeFade);`);
+        // Keep the original city's hills legible through distant desert haze.
+        float belt=smoothstep(3050.,5800.,length(vViewPosition));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeFog,max(edgeFade,.46*belt));`);
   };
   if(mobile){
     const hill=new T.MeshLambertMaterial({map:ground.material.map,normalMap:ground.material.normalMap,vertexColors:true});
@@ -541,6 +543,13 @@ function dressWilderness(ground,mobile,quarter,colliders) {
     hill.onBeforeCompile=shader=>{
       ground.material.onBeforeCompile(shader);
       slopeLight(shader);
+      shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",`
+        vec3 terrainLight=gl_FragColor.rgb;
+        #include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,terrainLight,.46*smoothstep(3050.,5800.,vFogDepth));
+        #endif
+      `);
     };
     ground.userData.hillside=hill;
   }
