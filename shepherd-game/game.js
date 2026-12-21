@@ -1,8 +1,8 @@
-import {CamelRig} from "./CamelRig.js?v=3.20.0";
+import {CamelRig} from "./CamelRig.js?v=3.21.0";
 import * as watering from "./wells.js?v=3.19.0";
 import {bindAtlas} from "./atlas.js?v=3.20.0";
 import * as rift from "./travel.js?v=3.20.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.20.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.21.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -18,7 +18,7 @@ import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.20.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.19.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.20.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.21.0";
 import * as geo from "./geography.js?v=3.19.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.19.0";
 import * as t from "./three.module.js";
@@ -2176,7 +2176,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.20.0",
+  Wt = "3.21.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2468,6 +2468,10 @@ function playerInCity(margin=0) {
 }
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
+  // Level tread over the narrow gaps between the livestock stall boards.
+  const deck=mt.penSite;
+  if(deck&&Math.abs(worldX-deck.x)<82.5&&worldZ>=deck.z-64&&worldZ<=deck.z+68)
+    surface=Math.max(surface,deck.y+5);
   const feet = currentPlayerY - pt;
   const passage=geo.passage(worldX,worldZ);
   // The open strip has no ground triangles above the mouth. Walk off its
@@ -8469,7 +8473,7 @@ function createSheepShop() {
   const shop = new t.Group();
   shop.position.copy(mt.penSite);
   shop.rotation.y=Math.PI; // The open side and sign face the wilderness (+Z).
-  dressPen(shop,marketText("가축 상점"));
+  dressPen(shop,marketText("가축 상점"),IS_MOBILE_DEVICE);
   // Replace the temporary white marker with two small copies of the supplied
   // sheep graphic. Geometry and materials are shared with the flock model.
   loadSheepModel().then((template) => {
