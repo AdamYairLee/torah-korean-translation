@@ -89,3 +89,24 @@ for(const mobile of [false,true]){
   }
   console.log(mobile?"mobile":"desktop",probes,"cave probes, open mouths and grounded crops passed");
 }
+
+// Check the actual shared edges. Matching only the corner heights leaves
+// light leaks between the coarse skyline and the fully sampled valley.
+const R=await import("../rift.js?v=3.17.0");
+for(const mobile of [false,true]){
+  const g=geo.buildVista(null,mobile).geometry;
+  const pos=g.attributes.position,idx=g.index.array,edges=new Map();
+  for(let j=0;j<idx.length;j+=3)for(let k=0;k<3;k++){
+    const a=idx[j+k],b=idx[j+(k+1)%3];
+    if(pos.getX(a)!==extent||pos.getX(b)!==extent||pos.getZ(a)<extent||pos.getZ(b)<extent)continue;
+    const [start,end]=[a,b].map(id=>{
+      const row=Math.round((pos.getZ(id)+extent)/R.unit);
+      assert(Math.abs(R.vertex(0,row)-pos.getY(id))<.001);
+      return row;
+    }).sort((a,b)=>a-b);
+    assert.equal(end-start,1);
+    edges.set(start,(edges.get(start)||0)+1);
+  }
+  assert.equal(edges.size,R.nz-n);
+  assert([...edges.values()].every(count=>count===2));
+}

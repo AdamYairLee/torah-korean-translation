@@ -273,7 +273,7 @@ export function buildVista(terrain,mobile=false) {
     }
   }
   const extension=[48,115,204,313,440,580,730,890,1060,1240,1430,1640,1870,
-    2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7500].map(v=>HALF+v);
+    2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7600].map(v=>HALF+Math.round(v/rift.unit)*rift.unit);
 
   function highlands(x,z) {
     const d=Math.max(-x,abs(z))-HALF;
@@ -289,6 +289,9 @@ export function buildVista(terrain,mobile=false) {
     const tint=north>.5?0x989678:south>.5?0xc7a075:0xb5a17e;
     return point(x,z,y,tint,.95+.13*fold+.17*spur-.16*bell(rain*7));
   }
+  // Match the fine river tiles on the south-east edge. The ridges on the
+  // other side are spaced much farther apart, especially near the horizon.
+  const northRim=new Map();
   for(const side of [-1,1,0]){
     let last;
     for(const [i,d] of [HALF,...extension].entries()) {
@@ -297,7 +300,24 @@ export function buildVista(terrain,mobile=false) {
         const p=j===n?HALF:2*HALF*j/n-HALF;
         return side?highlands(p,side*d):highlands(-d,p);
       });
-      stitch(last,row); last=row;
+      if(side<0)northRim.set(d-HALF,row[n]);
+      if(side===1 && last){
+        const first=last.pop(),end=row.pop();
+        // Stitch the interior first. The two remaining triangles span the
+        // last quad. Fan the east triangle through every actual border point.
+        stitch(last,row);
+        const a=last[last.length-1],b=row[row.length-1];
+        indices.push(a,b,first);
+        const lo=Math.round((positions[first*3+2]+HALF)/rift.unit);
+        const hi=Math.round((d+HALF)/rift.unit);
+        let prev=first;
+        for(let j=lo+1;j<=hi;j++){
+          const next=j===hi?end:point(HALF,j*rift.unit-HALF,rift.vertex(0,j),0xc7a075);
+          indices.push(b,next,prev);prev=next;
+        }
+        row.push(end);
+      }else stitch(last,row);
+      last=row;
     }
   }
   for(const side of [-1,1]){
@@ -336,12 +356,14 @@ export function buildVista(terrain,mobile=false) {
   // highlands to the full-resolution outer rows and retain the old west.
   for(const side of [-1,1,0]){
     let last;
-    for(const [i,d] of [0,115,313,580,890,1430,2130,3060,4240,5800,7500].entries()){
+    const distances=[0,...extension.map(v=>v-HALF)];
+    for(const [i,d] of distances.entries()){
       const count=side?rift.nx:rift.nz;
-      const n=i===0?count:i<4?count/4:count/10;
+      const n=i===0?count:d<600?count/4:d<2200?count/10:count/20;
       const row=Array.from({length:n+1},(_,j)=>{
         const a=j/n;
-        const x=side?HALF+a*19000+(2*a-1)*d:22800+d;
+        if(side<0&&j===0)return northRim.get(d);
+        const x=side?HALF+a*19000+(side<0?a:2*a-1)*d:22800+d;
         const z=side?3800+side*(7600+d):-HALF+a*15200+(2*a-1)*d;
         const base=rift.floor(x,z);
         const fold=noise(x*.00083,z*.0013,3),rib=noise(x*.004,z*.003,9);

@@ -207,7 +207,7 @@ html[dir="rtl"] #mission,html[dir="rtl"] #fullscreenHint,html[dir="rtl"] #reconn
 .guard-caught{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(92,92,92,.3);backdrop-filter:grayscale(1) blur(3px);animation:guardCaughtFade .22s ease-out}.guard-caught.hidden{display:none}.guard-caught div{direction:rtl;color:#fff;font-size:clamp(52px,8vw,112px);font-weight:1000;letter-spacing:.01em;text-align:center;-webkit-text-stroke:9px #fff;paint-order:stroke fill;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px #000);text-shadow:-4px -4px 0 #050505,4px -4px 0 #050505,-4px 4px 0 #050505,4px 4px 0 #050505,0 0 0 #fff}@keyframes guardCaughtFade{from{opacity:0;filter:blur(7px)}to{opacity:1;filter:blur(0)}}
 .guard-caught div{direction:ltr}
 html[dir="rtl"] .guard-caught div{direction:rtl}
-.loading-screen{position:fixed;inset:0;z-index:1000;background:#020202;color:#f4ead2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.loading-screen.hidden{display:none}.loading-screen h2{margin:0;font-size:20px;letter-spacing:.02em}.loading-sheep{font-size:78px;transform-origin:50% 55%;animation:loadingSheepTurn 2.2s linear infinite;filter:drop-shadow(0 7px 8px #000)}.loading-track{width:min(430px,70vw);height:14px;border:1px solid #b99a63;border-radius:999px;background:#241e16;overflow:hidden}.loading-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#85612f,#f1d487);transition:width .25s ease}.loading-screen>span{font-size:13px;color:#cdbd9d}@keyframes loadingSheepTurn{0%{transform:rotateY(0) rotate(0)}50%{transform:rotateY(180deg) rotate(5deg)}100%{transform:rotateY(360deg) rotate(0)}}
+.loading-screen{position:fixed;inset:0;z-index:1000;background:#020202;color:#f4ead2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.loading-screen.hidden{display:none}.loading-screen h2{margin:0;font-size:20px;letter-spacing:.02em}.loading-track{width:min(430px,70vw);height:14px;border:1px solid #b99a63;border-radius:999px;background:#241e16;overflow:hidden}.loading-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#85612f,#f1d487);transition:width .25s ease}.loading-screen>span{font-size:13px;color:#cdbd9d}
 .loading-status{min-height:1.35em;margin:-7px 18px 0;color:#cdbd9d;font-size:13px;text-align:center;letter-spacing:.01em}
 
 /* v2.1.39 — supplied-equipment 2D art and parchment scroll minimap. */
@@ -1177,3 +1177,47 @@ html[dir="rtl"] #titleScreen .title-actions{align-self:flex-start}
 /* Legible title when a browser has disabled WebGL. */
 #titleScreen .title-wrap:not(.title-3d) .stone-title{background:none;color:#ffebbb;text-shadow:0 2px #b07a3f,0 4px #84511e,0 7px 12px #170d06cf;letter-spacing:-.035em}
 #titleScreen .title-bg:not(:has(canvas)){background-image:linear-gradient(90deg,#0d0c0bcd,transparent 66%),url("assets/ui/dawn.webp")}
+
+/* The engraved mark shares the same outlines as the title geometry. */
+html.branded #titleScreen .title-wrap:not(.title-3d) h1.stone-title{
+ color:transparent;text-shadow:none;background:var(--flock-mark) left center/contain no-repeat;
+ filter:drop-shadow(0 .07em .04em #180e08aa);font-size:0;
+}
+html.branded[dir=rtl] #titleScreen .title-wrap:not(.title-3d) h1.stone-title{background-position:right center}
+body #titleScreen .stone-title{height:min(11vw,21vh)}
+#titleScreen .title-wrap .subtitle{margin:.3vh 0 2vh}
+#pause>.stone-panel{max-height:96dvh;overflow-y:auto}
+#gameLoading{
+ background:linear-gradient(90deg,#100c0ae8 0%,#24150796 37%,#20120422 70%),
+ linear-gradient(0deg,#170e09c7,transparent 36%),#34251d url('assets/ui/dawn.webp') 62% center/cover no-repeat;
+ align-items:center;justify-content:center;gap:0;padding-right:50vw;
+}
+.loading-mark{background:var(--flock-mark) center/contain no-repeat;filter:drop-shadow(0 5px 3px #11090499);width:44vw;height:min(10vw,24vh);margin-bottom:5vh}
+#gameLoading .loading-track{
+ position:relative;width:min(37vw,520px);height:clamp(10px,1.45vh,16px);border:1px solid #b39268;
+ background:linear-gradient(#170d08,#49341c);border-radius:2px;
+ box-shadow:0 2px 1px #0007,inset 0 2px 4px #140900,0 -1px 0 #faeab39c;
+}
+#gameLoading .loading-track:after{
+ content:'';position:absolute;inset:0;background:repeating-linear-gradient(106deg,transparent 0 9.5%,#43301a77 9.6% 10%);
+}
+#loadingBar{
+ background:linear-gradient(#fff4c8,#d99e50 45%,#92531d 76%,#f1b85e);
+ box-shadow:0 0 12px #edb158;transition:width .23s ease;
+}
+#gameLoading #loadingPercent{font:700 clamp(19px,3.7vh,42px) Georgia,serif;letter-spacing:.06em;color:#ffe4a7;margin:3vh 0 1vh;text-shadow:0 3px 1px #4f2709}
+#gameLoading .loading-status{max-width:42vw;margin:0;color:#ffeec9;font-size:clamp(12px,2.15vh,20px);text-shadow:0 2px 3px #130905}
+@media(max-height:540px){
+ body #titleScreen .stone-title{height:min(10vw,20vh)}
+ #titleScreen .title-wrap .title-actions button,body.mobile-device #titleScreen .title-wrap .title-actions button{height:8vh;min-height:25px}
+ #titleScreen .title-actions{gap:.8vh}
+ #titleScreen .title-wrap .subtitle{margin-bottom:1.2vh}
+ body.mobile-device #pause>.stone-panel>button{display:inline-block;min-width:0;width:43%;margin:2px 1%;padding:7px 4px;font-size:13px}
+ body.mobile-device #pause .pause-save-status:empty{display:none}
+}
+@media(orientation:portrait){
+ #gameLoading{padding-right:0;background-position:78% center;justify-content:flex-end;padding-bottom:11vh}
+ .loading-mark{width:86vw;height:19vw;margin:0 auto 5vh}
+ #gameLoading .loading-track{width:76vw}
+ #gameLoading .loading-status{max-width:88vw}
+}

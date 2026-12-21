@@ -1,7 +1,7 @@
-import {pin,well} from "./atlas.js?v=3.18.1";
+import {pin,well} from "./atlas.js?v=3.19.0";
 import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.17.0";
+import * as geo from "./geography.js?v=3.19.0";
 import {parchment,roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 

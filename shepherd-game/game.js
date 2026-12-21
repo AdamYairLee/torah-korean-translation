@@ -1,7 +1,7 @@
-import * as watering from "./wells.js?v=3.18.0";
-import {bindAtlas} from "./atlas.js?v=3.18.1";
+import * as watering from "./wells.js?v=3.19.0";
+import {bindAtlas} from "./atlas.js?v=3.19.0";
 import * as rift from "./rift.js?v=3.17.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.18.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.19.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -9,17 +9,17 @@ import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.18.1";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.19.0";
 import * as raider from "./bandit.js?v=3.11.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.16.1";
 import * as passage from "./tsinor.js?v=3.16.1";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.17.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.17.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.17.0";
-import * as geo from "./geography.js?v=3.17.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.17.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.19.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.19.0";
+import * as geo from "./geography.js?v=3.19.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.19.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -1210,6 +1210,14 @@ function updateJerusalemBuildingLOD() {
   // Keep its collision and simulation active but skip the costly model draws.
   const eye=mt.player?.position;
   const nearCity=!eye||eye.x<3800||Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-3000))<(IS_MOBILE_DEVICE?5650:7300);
+  if(mt.citySilhouette&&eye){
+    const d=Math.hypot(eye.x,Math.max(0,Math.abs(eye.z)-2900));
+    const distant=d>(IS_MOBILE_DEVICE?2900:3700);
+    mt.citySilhouette.visible=distant;
+    if(mt.gateMasonry)mt.gateMasonry.visible=!distant;
+    if(mt.councilDecor)mt.councilDecor.visible=nearCity;
+    if(mt.courtDecor)mt.courtDecor.visible=nearCity;
+  }
   if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
   if(!IS_MOBILE_DEVICE)for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon,mt.siloam]){
     if(obj)obj.visible=nearCity;
@@ -1654,7 +1662,7 @@ async function runGameStartup(e) {
                     const bottom=Math.min(...samples)-16;
                     const top=Math.max(...samples)+(royal?36:25);
                     site.name=royal?"DavidPalaceProceduralLOD":"Council terrace";
-                    if(royal){mt.davidPalaceProcedural=site;mt.palaceDeck=top;}else mt.guardHallTop=top;
+                    if(royal){mt.davidPalaceProcedural=site;mt.palaceDeck=top;}else {mt.guardHallTop=top;mt.councilDecor=site;}
                     e.add(site);
                     function solid(cx,cz,width,length,lo,hi,material){
                       const part=new t.Mesh(new t.BoxGeometry(width,hi-lo,length),material);
@@ -1749,6 +1757,7 @@ async function runGameStartup(e) {
                   for(const u of [-1,1])for(const v of [-1,1])solid(268+26*u,-273+26*v,7,27,7,42);
                   solid(-646,0,8,167,1034);
                   for(const side of [-1,1])solid(0,side*516,1292,166,8);
+                  mt.courtDecor=r;
                   town.courtEdge(r,d,(x,z,w,h,lo,hi)=>Ot(n+a+x,s+i+z,w,h,0,"temple-wall",d+lo,d+hi),o[1]);
                   r.add(backup);
                   const templeFallbackChildren = [backup];
@@ -2166,7 +2175,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.17.0",
+  Wt = "3.19.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4090,6 +4099,33 @@ function buildGateApproaches() {
     for(const p of pad) p.y=height;
   }
   grade();
+  // Continuous silhouette behind the parapet. Its skirt descends below
+  // both sides of the terrain even where a coarser LOD spans a ravine.
+  const coords=[],faces=[],shades=[];
+  for(let j=0;j<count;j+=4){
+    const p=at(j),y=te(p.x,p.z);
+    const a=coords.length/3;
+    coords.push(p.x,Math.min(y-95,p.y-185),p.z,p.x,p.y-6,p.z);
+    const k=.76+.09*Math.cos(j*.045);
+    shades.push(.19,.135,.092,k,k*.81,k*.56);
+    if(a)faces.push(a-2,a-1,a,a,a-1,a+1);
+  }
+  const last=coords.length/3-2;
+  faces.push(last,last+1,0,0,last+1,1);
+  const veil=new t.BufferGeometry();
+  veil.setAttribute('position',new t.Float32BufferAttribute(coords,3));
+  veil.setAttribute('color',new t.Float32BufferAttribute(shades,3));
+  veil.setIndex(faces);veil.computeVertexNormals();
+  const rampartMat=new t.MeshLambertMaterial({side:t.DoubleSide,vertexColors:true});
+  rampartMat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",`
+      vec3 orig=gl_FragColor.rgb;
+      #include <fog_fragment>
+      gl_FragColor.rgb=mix(orig,gl_FragColor.rgb,.54);
+    `);
+  };
+  mt.citySilhouette=new t.Mesh(veil,rampartMat);
+  mt.citySilhouette.name="Distant rampart";mt.citySilhouette.visible=false;i.add(mt.citySilhouette);
   function stone(a,b,width,top,base,overlap,type,j) {
     const x=(a.x+b.x)/2,w=(a.z+b.z)/2;
     const length=Math.hypot(b.x-a.x,b.z-a.z)+overlap;
@@ -4699,8 +4735,17 @@ function Se(e) {
     o
   );
 }
+// The council forecourt marks the beginning of the quiet northern district.
+function scarceStones(x,z){return z<=65 && insideCityPerimeter(x,z)}
 function be(e, o, n) {
-  if (geo.inCourt(o,n,28)) return;
+  if (geo.inCourt(o,n,28) || isInsideTempleCourt(o,n,28)) return false;
+  if(scarceStones(o,n)){
+    let count=0;
+    for(const a of mt.rocks){
+      const p=a.position;
+      if(scarceStones(p.x,p.z) && (++count>=2 || Math.hypot(o-p.x,n-p.z)<455))return false;
+    }
+  }
   const s = {
       "거친 돌": 7101513,
       "둥근 돌": 8945784,
@@ -4716,6 +4761,7 @@ function be(e, o, n) {
     (a.userData = { quality: e, pickup: !0 }),
     i.add(a),
     mt.rocks.push(a);
+  return true;
 }
 function Ge(t) {
   t.userData.healthUI?.wrap?.remove(), (t.userData.healthUI = null);
@@ -4875,14 +4921,14 @@ function setAnimalBoneRotation(bone, x = 0, y = 0, z = 0) {
     .copy(bone.userData.animalRestQuaternion)
     .multiply(animalAnimationOffset);
 }
-function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false) {
+function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false, frameClock) {
   const rig = owner?.userData?.animalRig;
   if (!rig || !mt.player) return;
   // `frameNow` belongs to the main update function's local scope and is not
   // visible here. Referencing it stopped the render loop as soon as the first
   // rigged animal finished loading. Use this function's own monotonic clock so
   // asynchronous model attachment can never break rendering.
-  const now = performance.now();
+  const now = frameClock ?? performance.now();
   const distance = Math.hypot(
     owner.position.x - mt.player.position.x,
     owner.position.z - mt.player.position.z,
@@ -4933,11 +4979,15 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
       setAnimalBoneRotation(bone, 0, 0, bend);
     });
   });
+  const drinking=rig.type==="sheep"&&!moving&&owner.userData.feeding==="water"&&Number.isFinite(owner.userData.sipSurface);
+  const angle=drinking?watering.drinkAngle(owner,rig.idlePhase):0;
+  rig.sip=(rig.sip||0)+(angle-(rig.sip||0))*(1-Math.exp(-step*10));
+  const dip=rig.sip,settle=Math.min(1,dip*4);
   rig.spine.forEach((bone, index) => {
     const bodyWave = moving
       ? Math.sin(rig.phase * 2 + index * 0.55) * (0.012 + intensity * 0.022)
       : breathe * 0.009;
-    setAnimalBoneRotation(bone, 0, bodyWave, attacking && index > 1 ? -0.07 * attackPulse : 0);
+    setAnimalBoneRotation(bone, 0, bodyWave*(1-settle), attacking && index > 1 ? -0.07 * attackPulse : dip*([0,.22,.22,.20,.14,0][index]||0));
   });
   rig.head.forEach((bone, index) => {
     let nod = moving ? Math.sin(rig.phase * 2) * 0.025 * intensity : breathe * 0.018;
@@ -4949,7 +4999,7 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
       look += Math.sin(rig.idlePhase * 0.23) * 0.025;
     }
     if (attacking) nod -= attackPulse * (index === 0 ? 0.2 : 0.08);
-    setAnimalBoneRotation(bone, 0, look, nod);
+    setAnimalBoneRotation(bone, 0, look*(1-settle), nod*(1-settle)+dip*(index?.08:.36));
   });
   rig.tail.forEach((bone, index) => {
     const tailSpeed = rig.type === "sheep" ? 1.4 : moving ? 1.9 : 0.72;
@@ -7902,7 +7952,13 @@ function Te() {
     geo.reserved(e,o,20) || Kt(e, o, 40) ||
       he(e, o) > 0.48 ||
       jt(new t.Vector3(e, te(e, o) + 5, o), 14) ||
-      (be(s[a % 4], e, o), a++);
+      (be(s[a % 4], e, o) && a++);
+  }
+  // At most two loose stones in the entire district, even after respawns.
+  for(let j=0,placed=0,goal=Math.random()<.7?1:2;j<72 && placed<goal;j++){
+    const x=Math.random()*1580-790,w=30-Math.random()*1480;
+    if(!scarceStones(x,w)||geo.reserved(x,w,24)||he(x,w)>.38||jt(new t.Vector3(x,te(x,w)+4,w),28))continue;
+    if(be(s[j%4],x,w))placed++;
   }
   [
     [-900, 470],
@@ -7913,7 +7969,7 @@ function Te() {
     [1750, -900],
     [1820, -1040],
   ].forEach((t, e) => be(s[e % 4], t[0], t[1])),
-    watering.install(mt,i,z,mt.wellSeed),collisionRevision++,
+    watering.install(mt,i,z,mt.wellSeed,IS_MOBILE_DEVICE),collisionRevision++,
     createSheepShop(),
     createSouthGateGuard(),
     $e(),
@@ -9100,15 +9156,16 @@ function nearSheepPen(){
 function updateRockRespawns(now) {
   if (!mt.player || now < (ut.nextRockSpawnAt || 0)) return;
   ut.nextRockSpawnAt = now + 10000 + Math.random()*9000;
-  const visible = mt.rocks.filter(r => r?.visible).length;
-  if (visible >= 95) return;
+  const total = mt.rocks.length;
+  if (total >= 99) return;
   const qualities=["거친 돌","둥근 돌","좋은 돌","큰 돌"];
   let made=0;
-  for (let tries=0; tries<100 && made<4; tries++) {
+  for (let tries=0; tries<100 && made<4 && total+made<99; tries++) {
     const angle=Math.random()*Math.PI*2, dist=850+Math.random()*1800;
     const x=mt.player.position.x+Math.sin(angle)*dist, zc=mt.player.position.z+Math.cos(angle)*dist;
     if (isInsideTempleCourt(x,zc,28) || Math.abs(x)>3300 || Math.abs(zc)>3300 || jt(new t.Vector3(x,te(x,zc)+4,zc),16) || he(x,zc)>0.5) continue;
-    be(qualities[Math.floor(Math.random()*qualities.length)],x,zc); made++;
+    if(scarceStones(x,zc)&&Math.random()>.12)continue;
+    if(be(qualities[Math.floor(Math.random()*qualities.length)],x,zc))made++;
   }
 }
 
@@ -11810,6 +11867,9 @@ function _e(o, n) {
       if(mt.guideDirty) {mt.guide.build();mt.huntGuide?.build();mt.guideDirty=false;}
       const waterStop=mt.wellGroup&&watering.source(mt,n.position,IS_MOBILE_DEVICE);
       if(mt.boarded)return;
+      if(waterStop&&!waterStop.river)watering.settle(waterStop,mt.sheep);
+      else if(mt.lastWell)for(const sheep of mt.sheep)sheep.userData.atWell=null;
+      mt.lastWell=waterStop&&!waterStop.river?waterStop:null;
       const spread = night ? 78 : 110;
       const activePredators = mt.enemies.filter(
         (enemy) => enemy.userData.hp > 0 && enemy.userData.type !== "bandit",
@@ -11898,7 +11958,7 @@ function _e(o, n) {
             let separationX = other.position.x - s.position.x;
             let separationZ = other.position.z - s.position.z;
             let separationDistance = Math.hypot(separationX, separationZ);
-            const minimumSpacing = waterStop?44:64;
+            const minimumSpacing = waterStop?38:64;
             if (separationDistance >= minimumSpacing) continue;
             if (separationDistance < 0.001) {
               const angle = (a * 2.399963 + otherIndex * 0.71) % (Math.PI * 2);
@@ -12004,6 +12064,7 @@ function _e(o, n) {
             );
           }
           const stop=!K.KeyZ&&!mobileFlockRush&&(data.fear||0)<=.18&&!(data.urgeUntil>now)?waterStop:null;
+          data.sipSurface=undefined;
           const sip=stop&&watering.forage(stop,s,a,mt.sheep.length,frameNow*.001);
           if(!stop&&data.feeding)data.feeding=null;
           if(sip)i=sip;
@@ -12011,7 +12072,7 @@ function _e(o, n) {
             const bank=rift.banks(i.z);
             i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
           }
-          if(data.fear<=.18 || K.KeyZ || mobileFlockRush) {
+          if(!sip&&(data.fear<=.18 || K.KeyZ || mobileFlockRush)) {
             i=mt.guide.steer(s,i,n.position,now,K.KeyZ || data.recallUntil>now);
           }
           const r = i,
@@ -12020,7 +12081,8 @@ function _e(o, n) {
             h = Math.hypot(c, l),
             d = (s.userData.recallUntil || 0) > performance.now();
           const flockRunning = !!K.KeyZ || mobileFlockRush;
-          if (h > 18) {
+          const walkLimit=sip?(data.feeding==="grass"?10:1.8):18;
+          if (h > walkLimit) {
             const o = (n.position.x>3800&&playerDistance>350&&!flockRunning?3.9:1)*data.terrain.pace*slopePace(s.position,c,l,h)*(
               flockRunning
                 ? 310
@@ -12050,8 +12112,9 @@ function _e(o, n) {
               : [selectedTurn];
             for (const turn of turnsToCheck) {
               const angle = desiredAngle + turn;
-              const fullStepX = Math.cos(angle) * o * e;
-              const fullStepZ = Math.sin(angle) * o * e;
+              const stride=sip?Math.min(o*e,h):o*e;
+              const fullStepX = Math.cos(angle) * stride;
+              const fullStepZ = Math.sin(angle) * stride;
               const sweepSteps = Math.max(
                 1,
                 Math.min(8, Math.ceil(Math.hypot(fullStepX, fullStepZ) / 4)),
@@ -12111,11 +12174,18 @@ function _e(o, n) {
             if(data.terrain.grass && !night && !flockRunning && data.fear<.1)
               data.hp=Math.min(100,data.hp+.25*e);
           }
-          const p = h > 18;
-          if(!p&&data.feeding==="water"&&stop&&
+          const p = h > walkLimit;
+          let aligned=false;
+          if(sip&&!p){
+            const diff=data.sipFacing-s.rotation.y;
+            const turn=Math.atan2(Math.sin(diff),Math.cos(diff));
+            s.rotation.y+=turn*Math.min(1,11*e);
+            aligned=Math.abs(turn)<.12;
+          }
+          if((!aligned&&data.feeding!=="grass")||p)data.feeding=null;
+          data.atWater=!!(!p&&aligned&&data.feeding==="water"&&stop&&
             (stop.river ? rift.shore(s.position.x,s.position.z)<41&&s.position.z<510 :
-             Math.hypot(s.position.x-stop.x,s.position.z-stop.z)<77))
-            mt.sipTime=frameNow;
+             Math.hypot(s.position.x-stop.x,s.position.z-stop.z)<77));
           updateRiggedAnimalAnimation(
             s,
             p,
@@ -12126,8 +12196,9 @@ function _e(o, n) {
                 : d
                   ? 0.62
                   : 0.32,
-            false,
+            false,frameNow,
           );
+          if(data.atWater&&(!data.animalRig||Math.abs(data.animalRig.sip-watering.drinkAngle(s,data.animalRig.idlePhase))<.07))mt.sipTime=frameNow;
           if (p && s.userData.legs) {
             const panicking = (s.userData.fear || 0) > 0.18;
             s.userData.runPhase +=
@@ -12153,7 +12224,7 @@ function _e(o, n) {
             ? Math.abs(Math.sin(2 * (s.userData.runPhase || 0))) *
               (flockRunning ? 2.45 : d ? 2.1 : 1.15)
             : 0;
-          if(!p&&data.feeding)s.rotation.z=t.MathUtils.lerp(s.rotation.z,-.16,Math.min(1,6*e));
+          if(!p&&data.feeding==="grass")s.rotation.z=t.MathUtils.lerp(s.rotation.z,-.16,Math.min(1,6*e));
           s.position.y = te(s.position.x, s.position.z) + 1 + u;
         }),
         mt.sheep.some(
@@ -13273,7 +13344,7 @@ function no() {
     nightWatch.lastPhase = "";
     nightWatch.sheepLocked = false;
     if(Number.isInteger(saved.flock?.wellSeed)){
-      watering.install(mt,i,z,saved.flock.wellSeed);collisionRevision++;
+      watering.install(mt,i,z,saved.flock.wellSeed,IS_MOBILE_DEVICE);collisionRevision++;
     }
     if(!worldAtlas.keepTitle())mt.pin=worldAtlas.valid(saved.flock?.pin)?saved.flock.pin:null;
     restoreSavedSheep(saved.sheep, placedPlayer);

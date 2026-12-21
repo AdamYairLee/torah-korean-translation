@@ -1,6 +1,6 @@
 import * as R from "./rift.js?v=3.17.0";
-import * as geo from "./geography.js?v=3.17.0";
-import {peak,trail} from "./wells.js?v=3.18.0";
+import * as geo from "./geography.js?v=3.19.0";
+import {peak,trail} from "./wells.js?v=3.19.0";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){
@@ -34,7 +34,7 @@ function terrain(){
  g.putImageData(a,0,0);return bmp;
 }
 export function bindAtlas(mt,changed,previewCity){
- const by=id=>document.getElementById(id),box=by('worldPanel'),map=by('worldChart'),settings=by('settingsPanel');
+ const by=id=>document.getElementById(id),box=by('worldPanel'),map=by('worldChart'),pause=by('pause');
  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&!R.outside(p.x,p.z);
  let titlePin=false;
  const draw=()=>{
@@ -81,7 +81,29 @@ export function bindAtlas(mt,changed,previewCity){
   c.fillStyle='#51391c';c.font='bold 15px serif';c.fillText('N',0,-66);c.restore();
   if(mt.player){
    const p=mt.tunnel?.outside||mt.player.position;
-   if(valid(p))dot(X(p.x),Y(p.z),6*u,'#113861');
+   if(valid(p)){
+     const x=X(p.x),y=Y(p.z),r=Math.max(12,17*u);
+     c.save();c.translate(x,y);
+     c.shadowColor='#17100799';c.shadowBlur=4;
+     dot(0,0,r,'#1463be36');c.shadowBlur=0;
+     c.strokeStyle='#124b90';c.lineWidth=2.2;c.stroke();
+     for(let j=0;j<4;j++){
+       c.rotate(TAU/4);c.beginPath();c.moveTo(r*.76,0);c.lineTo(r*1.32,0);
+       c.lineWidth=5;c.strokeStyle='#fffbed';c.stroke();c.strokeStyle='#124b90';c.lineWidth=2.6;c.stroke();
+     }
+     dot(0,0,r*.52,'#064ba4');dot(0,0,r*.14,'#ffffff');
+     c.restore();
+     const name=tr('내 위치'),fs=Math.max(11,14*u);
+     c.font='bold '+fs+'px Georgia,"Noto Serif CJK KR","Noto Serif CJK JP",serif';
+     const width=Math.max(fs*2.9,c.measureText(name).width)+fs*1.4;
+     const lx=Math.max(width/2+2,Math.min(w-width/2-2,x)),ly=y+(y<r*3.4?1:-1)*(r*1.4+fs);
+     c.fillStyle='#123962';c.strokeStyle='#fff1c8';c.lineWidth=1.5;
+     c.beginPath();
+     if(c.roundRect)c.roundRect(lx-width/2,ly-fs*.87,width,fs*1.74,fs*.56);
+     else c.rect(lx-width/2,ly-fs*.87,width,fs*1.74);
+     c.fill();c.stroke();
+     c.fillStyle='#fffbeb';c.fillText(name,lx,ly,width-fs);
+   }
   }
   if(valid(mt.pin))pin(c,X(mt.pin.x),Y(mt.pin.z),1.25*u);
  };
@@ -96,12 +118,21 @@ export function bindAtlas(mt,changed,previewCity){
  let touch=0;
  map.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){touch=performance.now()+650;toggle(e)}});
  map.addEventListener('contextmenu',e=>{e.preventDefault();if(performance.now()>touch)toggle(e)});
- by('openWorld').onclick=()=>{
-  settings.classList.add('hidden');box.classList.remove('hidden');
+ let fromPause=false;
+ by('openWorld').onclick=()=>open(false);
+ by('pauseWorld').onclick=()=>open(true);
+ function open(paused){
+  fromPause=paused;
+  if(paused)pause.classList.add('hidden');
+  else document.body.classList.add('title-settings-open');
+  box.classList.remove('hidden');
   by('atlasHint').textContent=tr(matchMedia('(pointer:coarse)').matches?'지도를 탭하여 핀 설정 · 다시 탭하여 해제':'우클릭으로 핀 설정 · 어디서든 다시 우클릭하면 해제');
   draw();by('closeWorld').focus();
  };
- by('closeWorld').onclick=()=>{box.classList.add('hidden');settings.classList.remove('hidden');by('openWorld').focus()};
+ by('closeWorld').onclick=()=>{box.classList.add('hidden');
+  if(fromPause)pause.classList.remove('hidden');
+  else document.body.classList.remove('title-settings-open');
+  by(fromPause?'pauseWorld':'openWorld').focus()};
  window.addEventListener('resize',draw);
  return {valid,keepTitle:()=>{const v=titlePin;titlePin=false;return v}};
 }

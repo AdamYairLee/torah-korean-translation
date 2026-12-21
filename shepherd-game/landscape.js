@@ -2,7 +2,7 @@ import {market,finish as craftFinish,gallery,standards} from "./craft.js?v=3.9.0
 import {localLights,softSun} from "./masonry.js?v=3.9.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.17.0";
+import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.19.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -224,14 +224,14 @@ function blades(kind){
   herbarium.set(kind,mat);
   return mat;
 }
-function stand(kind,random){
+export function stand(kind,random,soil=ground){
   const p=[],uv=[],rgb=[],idx=[],flex=[],normals=[];
   function plant(x,z,width,height,angle,col){
     const a=Math.cos(angle)*width*.5,b=Math.sin(angle)*width*.5;
     const tile=Math.floor(random()*4),start=p.length/3;
     for(const up of [0,1])for(const side of [-1,1]){
       const w=x+a*side,d=z+b*side;
-      p.push(w,ground(w,d)-1.2+up*height,d);
+      p.push(w,soil(w,d)-1.2+up*height,d);
       uv.push((tile+(side+1)*.5)*.25,up);
       const scale=up?1:.43;
       rgb.push(col.r*scale,col.g*scale,col.b*scale);
