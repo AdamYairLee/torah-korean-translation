@@ -331,7 +331,7 @@ export function plantSlopes(root,inside,mobile){
   }
   return patches;
 }
-export function dressPen(shop) {
+export function dressPen(shop,label) {
   const {block,put,finish}=builder();
   const cedar=0x70432a, earth=0xb08a5e, rope=0xe0bb78;
   block(0,-4,0,176,17,138,earth);
@@ -354,25 +354,23 @@ export function dressPen(shop) {
       put(new T.IcosahedronGeometry(1,0).scale(12,9,14),rope,side*63,9,9+j*20);
   }
   block(0,126,0,6,6,162,cedar);
-  // Carved sheep silhouette over the open side.
-  block(0,94,-72,77,33,5,0x503124);
-  const relief=(x,y,z,a,b,c,tint,rot=0)=>put(new T.SphereGeometry(1,9,6).scale(a,b,c),tint,x,y,z,rot);
+  // The sign faces +Z in world space after the stall's half turn.
+  block(0,94,-72,126,32,5,0x442b1d);
   for(const s of [-1,1]){
-    block(0,94+s*14,-75,74,1,1,0xcf9953);
-    relief(34*s,94,-75,1.3,1.3,1,0xd9ae65);
-    block(s*9-2,86,-76,2.4,9,2,0xbc8750);
-    block(s*9-2,82,-76,3.5,2.2,2.5,0x38251b);
+    block(0,94+s*14,-75,124,1.3,1,0xcf9953);
+    block(60*s,94,-75,1.6,28,1,0xcf9953);
   }
-  relief(-2,95,-77,15,8,2.8,0xffdfad);
-  for(let i=0;i<14;i++){
-    const a=i*Math.PI/7;
-    relief(-2+12*Math.cos(a),95+5.4*Math.sin(a),-77,4.2,3.85,2.5,i%3?0xf4d5a1:0xffedc4);
+  if(label){
+    const canvas=document.createElement("canvas");canvas.width=768;canvas.height=168;
+    const ctx=canvas.getContext("2d");
+    ctx.font='bold 98px "Noto Sans CJK KR","Noto Sans CJK JP",Arial,sans-serif';
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.direction=/[א-ת]/.test(label)?"rtl":"ltr";
+    ctx.fillStyle="#231205";ctx.fillText(label,385,90,732);
+    ctx.fillStyle="#ffe6ae";ctx.fillText(label,384,84,732);
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+    const sign=new T.Mesh(new T.PlaneGeometry(116,25.4),new T.MeshBasicMaterial({map,alphaTest:.36}));
+    sign.name="Livestock sign";sign.rotation.y=Math.PI;sign.position.set(0,94,-76);shop.add(sign);
   }
-  relief(14,97,-80,5.9,7,2,0x9e6438,.28);
-  relief(19,94,-80,4.3,3.3,2,0xc38650);
-  relief(9,100,-81,5,1.9,2,0x764124,.28);
-  relief(16,99,-82,1.08,1.15,.5,0x190e07);
-  relief(22,94,-82,1,.8,.5,0x382015);
   const timbers=finish("Timber sheepfold");
   timbers.material=craftFinish("oak");
   const p=timbers.geometry.attributes.position,uv=[];

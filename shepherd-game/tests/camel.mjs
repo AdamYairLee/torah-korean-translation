@@ -1,0 +1,72 @@
+// Run from shepherd-game with node tests/camel.mjs
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as T from '../three.module.js';
+import {CamelRig} from '../CamelRig.js?v=3.20.0';
+import {banks,midstream,outside,confine} from '../travel.js?v=3.20.0';
+for(let z=-3720;z<=11320;z+=5){
+ const x=midstream(z);
+ if(z<=10290){const b=banks(z);assert(Math.abs(b.left+b.right-2*x)<1e-6)}
+ assert(!outside(x-.01,z));assert(outside(x+.01,z));
+ const p={x:22500,z};confine(p);
+ assert.equal(x,p.x);
+}
+const source=readFileSync(new URL('../game.js',import.meta.url),'utf8');
+let maxError=0,lastCount=Infinity;
+for(const mobile of [false,true]){
+ const rig=new CamelRig({mobile}),v=new T.Vector3();
+ assert.equal(rig.getObjectByName('saddleSocket'),rig.saddleSocket);
+ assert.equal(rig.strides.length,4);
+ let tri=0,draws=0;
+ rig.traverse(o=>{if(o.isMesh){draws++;tri+=o.geometry.index.count/3}});
+ assert(tri<lastCount&&draws<=26);lastCount=tri;
+ rig.setHeadLookAt(.3,.2).setBodyLean(.04,.06).setLegAngles('hindRight',.5,-.6);
+ assert.equal(rig.legs.hindRight.upper.rotation.z,.5);
+ assert(rig.head.rotation.y>0);
+ let kicks=0;rig.onFootfall=(_id,x,y,z,run)=>{assert(Math.abs(terrain(x,z)-y)<1e-6);if(run>.75)kicks++};
+ const scale=mobile?40:1;
+ const terrain=(x,z)=>scale*(.083*Math.sin(x/scale*2.5)+.103*Math.sin(z/scale*2));
+ rig.scale.setScalar(scale);
+ let touching=0;
+ for(let i=0;i<300;i++){
+   const speed=i<75?2:i<240?12:0;
+   rig.rotation.y+=.004;
+   rig.position.x+=Math.cos(rig.rotation.y)*speed*scale/60;
+   rig.position.z-=Math.sin(rig.rotation.y)*speed*scale/60;
+   rig.position.y=terrain(rig.position.x,rig.position.z);
+   rig.updateProceduralGait(speed,.24,1/60,terrain);
+   for(const l of rig.strides){
+     const error=l.foot.getWorldPosition(v).distanceTo(l.goal)/scale;
+     assert(error<1e-5,'ankle '+l.id+' '+error);maxError=Math.max(maxError,error);
+     if(l.planted){
+       touching++;
+       const gap=(v.y-terrain(v.x,v.z))/scale;
+       assert(gap>=.10199&&gap<.112);
+     }
+   }
+ }
+ assert(kicks>14&&touching>200&&rig.gallop<.01);
+ rig.dispose();console.log({mobile,tri,draws,kicks,touching,maxError});
+}
+// Exercise the actual purchase, duplicate protection, pickup and return handlers.
+const methods=source.slice(source.indexOf('function isCamel()'),source.indexOf('function camelFrame('));
+assert(methods.includes('function bringCamel()'));
+new Function('t','CamelRig','assert',`
+ const town={metre:40},IS_MOBILE_DEVICE=true,pt=30,i=new t.Scene();
+ const mt={player:new t.Group(),penSite:{x:0,z:0}};
+ const p=mt.player;p.position.set(0,pt,100);
+ p.userData={grounded:true,lastSafePosition:new t.Vector3(),bodyRoot:new t.Group(),bodyBaseY:0};
+ let b=true,S=true,N=false,mount=null,G=false,at={},saved=0;
+ const ut={money:499,respect:0},rift={depth:()=>0},te=()=>0,jt=()=>false;
+ const e=()=>({classList:{contains:()=>false}}),nearSheepPen=()=>true,marketText=k=>k;
+ const stopIdle=()=>{},eo=()=>{},kt=()=>{},$e=()=>{},oo=()=>saved++,closePen=()=>{b=false};
+ const salePrice=n=>ut.respect>90?n*.9:n;
+ ${methods}
+ bringCamel();assert(!mt.camelOwned&&ut.money===499);
+ ut.money=500;bringCamel();assert(mt.camelOwned&&ut.money===0&&saved===1);
+ b=true;const a=mt.camel;bringCamel();assert.equal(a,mt.camel);
+ boardCamel();assert.equal(mount,a);stableCamel();
+ assert(!mount&&!mt.camel&&mt.camelOwned&&!i.children.length);
+ bringCamel();assert(mt.camel&&ut.money===0&&saved===1);stableCamel();
+`)(T,CamelRig,assert);
+console.log('Jordan and Dead Sea centerline, terrain IK, merchant and saddle checks passed.');

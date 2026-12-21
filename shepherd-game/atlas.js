@@ -1,4 +1,4 @@
-import * as R from "./rift.js?v=3.17.0";
+import * as R from "./travel.js?v=3.20.0";
 import * as geo from "./geography.js?v=3.19.0";
 import {peak,trail} from "./wells.js?v=3.19.0";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;

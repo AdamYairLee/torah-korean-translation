@@ -144,7 +144,7 @@ console.log("Whole watch, sheep loss and late arrival rewards passed");
 const mouse=part('document.addEventListener("mousemove",','  a.addEventListener("click",');
 const orbit=part("      const d = F[A],\n        mobileFocusedAim", "        (() => {\n          const remaining = combatFeedback.shakeUntil");
 new Function("t","assert",`
-  let B=0,I=0,E=.006,callback,musicView=null,mt={};
+  let B=0,I=0,E=.006,callback,musicView=null,mt={};const isCamel=()=>false;
   const c={domElement:{}},b=false,specialSlingAttack={},document={
     pointerLockElement:c.domElement,addEventListener:(type,fn)=>{callback=fn;}
   };
