@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../three.module.js';
-import {CamelRig} from '../CamelRig.js?v=3.22.0';
+import {CamelRig} from '../CamelRig.js?v=3.23.0';
 import {banks,midstream,outside,confine} from '../travel.js?v=3.20.0';
 for(let z=-3720;z<=11320;z+=5){
  const x=midstream(z);

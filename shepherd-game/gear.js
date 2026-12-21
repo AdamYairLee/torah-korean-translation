@@ -145,27 +145,56 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   // Hold the grip between both palms. Uncoil the shoulders as the raised
   // knee drops, then carry the barrel past the opposite shoulder.
   function bat(time){
-    const wind=smooth((time+2.96)/.83),plant=smooth((time+.52)/.39);
-    const hit=smooth((time+.21)/.42),follow=smooth((time-.18)/.49),rest=smooth((time-.69)/.69);
-    const knee=wind*(1-plant),turn=.92*wind-1.94*hit-.14*follow;
-    const spine=rig.Spine01;
-    if(spine){
-      posed.push([spine,spine.quaternion.clone()]);
+    // Left-handed swing. Plant the right foot before the hips turn,
+    // then release the shoulders, hands and finally the barrel.
+    const ramp=(a,b)=>smooth((time-a)/(b-a));
+    const set=ramp(-2.96,-2.12),load=ramp(-2.14,-.94),plant=ramp(-.78,-.29);
+    const hips=ramp(-.49,.10),chest=ramp(-.34,.22),drive=ramp(-.23,.23);
+    const carry=ramp(.06,.58),finish=ramp(.74,1.39),hold=1-finish;
+    const knee=load*(1-plant),coil=(.78*set+.45*load)*hold;
+    function yaw(bone,turn){
+      if(!bone)return;
+      posed.push([bone,bone.quaternion.clone()]);
       const axis=V(0,1,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()))
-        .applyQuaternion(spine.parent.getWorldQuaternion(new T.Quaternion()).invert());
-      spine.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,turn*(1-rest)*.64));
+        .applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
+      bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,turn));
     }
-    leg("R",V(-.16-.26*plant,-1+1.24*knee,.14+1.16*knee),V(-.09,-1,-.22-.49*knee));
-    leg("L",V(.28,-1,.16),V(.03,-1,-.18));
-    const swing=turn*1.35;
-    const hands=V(Math.sin(swing)*28,32+13*knee+13*follow,10+Math.cos(swing)*32);
-    hands.lerp(V(24,19,17),rest);
-    const direction=V(Math.sin(swing*1.55),.11+1.25*knee+1.43*follow,Math.cos(swing*1.55))
-      .normalize().lerp(V(0,.84,.54),rest).normalize();
+    const hipTurn=.58*coil-1.17*hips*hold,torso=.49*coil-1.16*chest*hold;
+    yaw(rig.Hip,hipTurn);yaw(rig.Spine01,torso*.65);yaw(rig.Spine02,torso*.35);
+    yaw(rig.Head,-.78*(hipTurn+torso));
+    // Shift body mass over the supporting foot, keeping both soles
+    // planted through the strike. Save the offset with the FK pose.
+    if(rig.Hip){
+      const shift=V((10*knee-5*hips)*hold,-(3*set+4*plant+3*drive)*hold,(-6*load+13*hips)*hold);
+      const base=local(rig.Hip).add(shift);
+      const q=rig.Hip.parent.worldToLocal(root.localToWorld(base));
+      posed.push([rig.Hip,null,rig.Hip.position.clone()]);
+      rig.Hip.position.copy(q);
+    }
+    function foot(side,target,pole){
+      const a=rig[side+"_Thigh"],b=rig[side+"_Calf"],c=rig[side+"_Foot"];
+      if(!a||!b||!c)return;
+      const base=local(a),u=local(b).distanceTo(base),v=local(c).distanceTo(local(b));
+      const axis=target.sub(base),d=T.MathUtils.clamp(axis.length(),1,u+v-.001);
+      axis.normalize();pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+      const f=(u*u-v*v+d*d)/(2*d);
+      const thigh=pole.multiplyScalar(Math.sqrt(Math.max(0,u*u-f*f))).addScaledVector(axis,f);
+      leg(side,thigh,axis.multiplyScalar(d).sub(thigh));
+    }
+    foot("R",V(-16+6*knee,-53+41*knee,1+14*knee+24*plant*hold),V(-.7,0,1));
+    foot("L",V(17,-53+5*hips*hold,1-11*set*hold),V(.53-1.12*hips,0,1));
+    const sweep=.98*coil-2.41*drive-.26*carry;
+    const hands=V(32*Math.sin(sweep),34+16*coil+18*carry-10*chest,8+37*Math.cos(sweep));
+    hands.lerp(V(24,19,17),finish);
+    const angle=2.87*set-5.74*ramp(-.25,.25)-.2*carry;
+    const elevation=.93*set-1.04*ramp(-.54,-.04)+1.08*carry;
+    const direction=V(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation))
+      .lerp(V(0,.84,.54),finish).normalize();
     const left=reach("L",hands.clone().addScaledVector(direction,4.4),V(-.31,.09,1));
     const right=reach("R",hands.clone().addScaledVector(direction,-4.4),V(.31,.09,1));
     club.quaternion.setFromUnitVectors(up,direction);
-    club.position.copy(left).lerp(right,.5).addScaledVector(direction,13);
+    club.scale.y=1+.28*set*hold;
+    club.position.copy(left).lerp(right,.5).addScaledVector(direction,13*club.scale.y);
     staff.visible=false;club.visible=true;equipTime=.32;
   }
   const musicPlayer=recital(random),motion={};
@@ -174,6 +203,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   root.userData.stopHarp=musicPlayer.stop;
   let lightStaff;
   return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0}){
+    club.scale.y=1;
     const original=staff.userData.optimizedModel;
     if(original){
       const saddle=ridingCamel&&rod&&!aiming;

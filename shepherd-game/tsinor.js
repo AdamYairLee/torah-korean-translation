@@ -89,8 +89,8 @@ export function begin(end,saved,random=Math.random,lastJar=-1){
   }else{
     // One mutually exclusive encounter per passage. Existing saves never reroll.
     const roll=random();
-    if(roll>=.06)return p;
-    const kind=roll<.02?null:roll<.04?"snake":"scorpion";
+    if(roll>=.07)return p;
+    const kind=roll<.02?null:roll<.045?"snake":"scorpion";
     const route=random()<.5?lower:upper;
     const [i,j]=route[6+Math.floor(random()*(route.length-12))];
     p.foe={kind,x:i*span,z:j*span,hp:maxLife({kind}),mode:"waiting",timer:0,cool:0,phase:0,

@@ -21,7 +21,7 @@ export function finishHuman(model,mobile){
   });
   return model;
 }
-import {equipDavid} from "./gear.js?v=3.22.0";
+import {equipDavid} from "./gear.js?v=3.23.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([
@@ -256,7 +256,7 @@ export function createDavidModel({
   let rig=null;
   const posed=[];
   player.userData.restoreFallPose=()=>{
-    for(const [joint,q] of posed)joint.quaternion.copy(q);
+    for(const [joint,q,pos] of posed){if(q)joint.quaternion.copy(q);if(pos)joint.position.copy(pos);}
     posed.length=0;
   };
   player.userData.poseClimb=(u,gap,rise)=>{
