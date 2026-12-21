@@ -127,3 +127,52 @@ console.log('Livestock PBR maps, near/far geometry, all 3 inscriptions and both 
  }
  c.dispose();
 }
+
+// Exercise region boundaries, following, saving and returning to the shop.
+const geo=await import('../geography.js');
+const sample=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length));
+const core=sample('function isCamel()', 'function leaveMount(');
+const city=sample('function northBypassWidth(', 'function Kt(')+sample('function Yt(', '// The navigation grid');
+new Function('t','geo','CamelRig','assert',`
+ const town={metre:40},pt=30,playerRadius=13,IS_MOBILE_DEVICE=true;
+ const i=new t.Scene(),p=new t.Group(),shop={x:204,z:3136};
+ const mt={player:p,penSite:shop,camelOwned:true,guide:{route:()=>null}};
+ const Ft=[{x:0,z:0,wallRX:980,wallRZ:3000}];
+ const rift={depth:x=>x>9000?32:0,outside:()=>false};
+ let mount=null,G=false,at={},N=false,L='sling',blocked=false;
+ const Re=()=>{},selectBelt=()=>{},canFloat=()=>false,stopIdle=()=>{},eo=()=>{},te=()=>0,he=()=>0;
+ const jt=()=>blocked,playerInCity=()=>Yt(p.position.x,p.position.z),nearSheepPen=()=>false;
+ p.userData={grounded:true,lastSafePosition:new t.Vector3(),bodyRoot:new t.Group(),bodyBaseY:0};
+ ${city}
+ ${core}
+ assert(camelStableZone(204,3250)&&camelStableZone(1450,0));
+ assert(!camelStableZone(1750,0)&&!camelStableZone(0,-3550));
+ for(const z of [-1400,0,900]){
+   assert(!camelStableZone(geo.central(z),z));
+   assert(!camelStableZone(geo.central(z)-400,z));
+ }
+ for(const x of [-1340,2040,5600]){
+   p.position.set(x,pt,0);p.rotation.y=Math.PI/2;
+   mount=camelAt(x,0,0);const a=mount;
+   blocked=true;assert(!dismount()&&mount===a);blocked=false;
+   assert(dismount()&&a.follow&&mt.camel===a&&nearbyCamel());
+   boardCamel();assert(mount===a&&!a.follow);
+   dismount();
+   for(let j=0;j<210;j++){
+     if(j<145)p.position.x+=(x<0?-1:1)*6;
+     camelFrame(p,0,0,1/30);
+   }
+   assert(mt.camel===a&&a.follow&&camelGap(a.position,p.position)<145);
+   const record={x:a.position.x,z:a.position.z,yaw:a.rotation.y};
+   stableCamel(false);restoreFollower(record);
+   assert(mt.camel.follow&&camelGap(mt.camel.position,record)<.001);
+   stableCamel(false);
+ }
+ p.position.set(8998,pt,0);mount=camelAt(8998,0,0);dismount();
+ const coast=mt.camel.position.clone();p.position.x=9400;
+ for(let j=0;j<30;j++)camelFrame(p,0,0,1/30);
+ assert(mt.camel.follow&&mt.camel.position.equals(coast));
+ p.position.set(204,pt,3250);mount=mt.camel;
+ assert(dismount()&&mt.camelOwned&&!mt.camel&&!mount);
+`)(T,geo,CamelRig,assert);
+console.log('Tyropoeon, Olives, wilderness, shoreline, remount, restore and stable passed');

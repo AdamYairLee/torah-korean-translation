@@ -256,8 +256,13 @@ export function createDavidModel({
   let rig=null;
   const posed=[];
   player.userData.restoreFallPose=()=>{
-    for(const [joint,q,pos] of posed){if(q)joint.quaternion.copy(q);if(pos)joint.position.copy(pos);}
-    posed.length=0;
+    // Riding and equipment can pose the same thigh or arm twice.
+    // Unwind the overlays in reverse so dismount returns to the mixer pose.
+    while(posed.length){
+      const [joint,q,pos]=posed.pop();
+      if(q)joint.quaternion.copy(q);
+      if(pos)joint.position.copy(pos);
+    }
   };
   player.userData.poseClimb=(u,gap,rise)=>{
     const blend=T.MathUtils.smoothstep(u,0,.13)*(1-T.MathUtils.smoothstep(u,.7,1));

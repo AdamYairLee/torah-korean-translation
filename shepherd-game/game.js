@@ -1,4 +1,4 @@
-import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.1";
+import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.2";
 import {CamelRig} from "./CamelRig.js?v=3.23.0";
 import * as watering from "./wells.js?v=3.19.0";
 import {bindAtlas} from "./atlas.js?v=3.20.0";
@@ -27,7 +27,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.23.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.23.2";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -2181,7 +2181,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.23.1",
+  Wt = "3.23.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -9007,26 +9007,18 @@ function finishBuck(hero){
   if(h){h.rotation.x=h.rotation.z=0;h.position.y=hero.userData.bodyBaseY;}
   mt.buck=null;
 }
-// The pen holds ownership for the current save. A rig is only resident
-// while awaiting pickup outside the shop or while it carries the player.
+// The shop pickup timeout only applies before the first mount.
 function isCamel(){return !!mount&&mount===mt.camel}
 function nearbyCamel(){
  const a=mt.camel,p=mt.player;
  if(!a||mount||!p?.userData.grounded||p.userData.climb||G||at.active||mt.buck||mt.seat)return false;
  return Math.hypot(a.position.x-p.position.x,a.position.z-p.position.z)<82&&
-   Math.abs(a.position.y+pt-p.position.y)<27;
+   Math.abs(a.position.y+pt-p.position.y)<27&&(!a.follow||(!mt.float&&!canFloat()&&camelLine(a.position,p)));
 }
 function stableCamel(notify=true){
  const a=mt.camel;
  if(!a)return;
- if(mount===a){
-   mount=null;
-   const d=mt.player.userData;
-   d.bodyRoot.position.set(0,d.bodyBaseY,0);d.bodyRoot.rotation.set(0,0,0);
-   d.restoreFallPose?.();d.cameraFloor=undefined;d.wasFollowing=false;
-   d.strike=null;d.staffSwing=0;
-   selectBelt(L);
- }
+ if(mount===a)unseatCamel();
  a.removeFromParent();a.dispose();mt.camel=null;
  if(notify)eo("낙타를 남문 가축 상점에 맡겼습니다. 무료로 다시 찾을 수 있습니다.");
 }
@@ -9065,17 +9057,173 @@ function bringCamel(){
 function boardCamel(){
  const a=mt.camel,p=mt.player;
  if(!nearbyCamel())return;
- stopIdle();mount=a;a.resetContacts();N=false;
+ stopIdle();mount=a;a.follow=null;a.resetContacts();N=false;
  const yaw=a.rotation.y+Math.PI/2;
  p.rotation.y=yaw;p.position.copy(a.position);p.position.y+=pt;
  p.userData.lastSafePosition.copy(p.position);p.userData.cameraFloor=undefined;
  a.lastYaw=yaw;
  p.userData.staffSwing=0;p.userData.strike=null;Re();
- eo("내리면 낙타가 가축 상점에 자동으로 맡겨집니다.");
+ eo("성 근처에서 내리면 낙타를 가축 상점에 맡깁니다. 성에서 멀리 내리면 낙타가 따라옵니다.");
+}
+// The stable zone ends at the inner lip of the Tyropoeon and the
+// eastern bank of the Kidron. Use the same valley widths as geo.district.
+function camelStableZone(x,z){
+ const pen=mt.penSite;
+ // The south gate shop itself sits over the southern valley label.
+ if(pen&&Math.hypot(x-pen.x,z-pen.z)<200)return true;
+ if(x<=geo.central(z)+235||x>1710||Math.abs(z)>3440)return false;
+ if(geo.district(x,z)==="티로포이온 골짜기")return false;
+ return Yt(x,z,735);
+}
+function unseatCamel(){
+ mount=null;
+ const d=mt.player.userData;
+ d.bodyRoot.position.set(0,d.bodyBaseY,0);d.bodyRoot.rotation.set(0,0,0);
+ d.restoreFallPose?.();d.cameraFloor=undefined;d.wasFollowing=false;
+ d.strike=null;d.staffSwing=0;
+ selectBelt(L);
+}
+function startCamelFollow(a){
+ a.sight.value=0;a.resetContacts();
+ a.follow={trail:[],path:[],timer:0,stuck:0,speed:0};
+}
+function stepOffCamel(hero){
+ const a=mt.camel,p=hero.position;
+ if(camelStableZone(p.x,p.z)){stableCamel();return true;}
+ // Try the flanks first. Never put David inside the animal or over a ledge.
+ for(const r of [61,46])for(const offset of [0,Math.PI,.42,-.42,Math.PI+.42,Math.PI-.42,.77,-.77,Math.PI+.77,Math.PI-.77]){
+   const angle=a.rotation.y+Math.PI/2+offset;
+   const x=p.x+r*Math.cos(angle),z=p.z-r*Math.sin(angle);
+   const q=new t.Vector3(x,te(x,z)+pt,z);
+   if(Math.abs(q.y-p.y)>19||rift.depth(x,z)>10||Yt(x,z,10)||jt(q,playerRadius))continue;
+   let ok=true;
+   for(let j=1;j<5;j++){
+    const u=p.x+(x-p.x)*j/5,v=p.z+(z-p.z)*j/5,y=te(u,v)+pt;
+    if(Math.abs(y-p.y-(q.y-p.y)*j/5)>9||jt({x:u,y,z:v},playerRadius)){ok=false;break}
+   }
+   if(!ok)continue;
+   unseatCamel();startCamelFollow(a);
+   p.copy(q);hero.userData.lastSafePosition.copy(q);
+   eo("낙타가 따라옵니다. 곁에서 다시 탈 수 있습니다.");
+   return true;
+ }
+ eo("내릴 자리가 없습니다. 조금 더 이동하세요.");
+ return false;
+}
+const camelGap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function camelFree(x,z,r=23){
+ return !rift.outside(x,z,r)&&!Yt(x,z,58)&&rift.depth(x,z)<=10&&
+   !geo.passage(x,z)&&!jt({x,y:te(x,z)+pt,z},r);
+}
+function camelFits(x,z,yaw){
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ return camelFree(x,z)&&camelFree(x-24*c,z+24*s,16)&&camelFree(x+32*c,z-32*s,16);
+}
+function camelLine(a,b){
+ const n=Math.ceil(camelGap(a,b)/18);
+ let last=te(a.x,a.z);
+ for(let j=1;j<=n;j++){
+  const x=a.x+(b.x-a.x)*j/n,z=a.z+(b.z-a.z)*j/n;
+  if(!camelFree(x,z))return false;
+  const y=te(x,z);
+  if(Math.abs(y-last)>17)return false;
+  last=y;
+ }
+ return true;
+}
+function camelRally(p,yaw){
+ for(const r of [142,207,294,410])for(let j=0;j<12;j++){
+  const angle=yaw+Math.PI+j*Math.PI/6;
+  const x=p.x+r*Math.sin(angle),z=p.z+r*Math.cos(angle);
+  const facing=Math.atan2(z-p.z,p.x-x);
+  if(camelFits(x,z,facing)&&he(x,z)<.58)return {x,z,yaw:facing};
+ }
+}
+function restoreFollower(record){
+ const hero=mt.player;
+ if(!record||!mt.camelOwned||mt.camel||playerInCity(0))return;
+ const {x,z,yaw}=record;
+ const loc=[x,z,yaw].every(Number.isFinite)&&camelFree(x,z)?record:camelRally(hero.position,hero.rotation.y);
+ if(loc)startCamelFollow(camelAt(loc.x,loc.z,loc.yaw));
+}
+// Breadcrumbs also work beyond the Jerusalem navigation grid. Avoid
+// rebuilding paths every frame, especially while waiting at the shore.
+function followCamel(a,hero,dt){
+ const f=a.follow,p=hero.position,q=a.position,dist=camelGap(p,q);
+ if(playerInCity(0)||nearSheepPen()){stableCamel();return;}
+ const stop=dist<=108||mt.float||rift.depth(p.x,p.z)>10||hero.userData.climb;
+ if(dist>950&&!stop){
+  const loc=camelRally(p,hero.rotation.y);
+  if(loc){
+   q.set(loc.x,te(loc.x,loc.z),loc.z);a.rotation.y=loc.yaw;
+   startCamelFollow(a);a.visible=true;a.updateProceduralGait(0,0,0,te);return;
+  }
+ }
+ a.visible=dist<1200;
+ if(!a.visible)return;
+ if(stop){
+  f.path.length=f.trail.length=0;f.timer=f.stuck=f.speed=0;
+ }else if((f.timer-=dt)<=0){
+  f.timer=.22;
+  if((!f.trail.length||camelGap(p,f.trail.at(-1))>32)&&camelFree(p.x,p.z)){
+   f.trail.push({x:p.x,z:p.z});
+   if(f.trail.length>26)f.trail.shift();
+  }
+  const step=Math.min(260,dist-99)/dist;
+  const goal={x:q.x+(p.x-q.x)*step,z:q.z+(p.z-q.z)*step};
+  // Prefer one shoulder of the trail, keeping the chase camera clear.
+  // Lock the side on departure instead of weaving at every change of heading.
+  const fx=Math.sin(hero.rotation.y),fz=Math.cos(hero.rotation.y);
+  const dx=q.x-p.x,dz=q.z-p.z;
+  f.side??=dx*fz-dz*fx<0?-1:1;
+  const flank={x:p.x-63*fx+74*f.side*fz,z:p.z-63*fz-74*f.side*fx};
+  if(f.stuck<.42&&dist<360&&dx*fx+dz*fz<-46&&camelLine(q,flank))f.path=[flank];
+  else if(f.stuck<.42&&camelLine(q,goal))f.path=[goal];
+  else if(!f.path.length||f.stuck>.42){
+   f.path=[];
+   for(let j=f.trail.length-1;j>=0;j--){
+    const point=f.trail[j],d=camelGap(q,point);
+    if(d>20&&d<380&&camelLine(q,point)){
+     f.path=[point];f.trail.splice(0,j);break;
+    }
+   }
+   if((!f.path.length||f.stuck>.42)&&Math.max(Math.abs(q.x),Math.abs(q.z),Math.abs(p.x),Math.abs(p.z))<3640){
+    const path=mt.guide.route(q,p);
+    if(path?.length>1)f.path=path;
+   }
+   if(!f.path.length||f.stuck>.8){
+    const yaw=Math.atan2(q.z-p.z,p.x-q.x);
+    for(const off of [.6,-.6,1,-1,1.48,-1.48,2,-2]){
+     const h=yaw+off,via={x:q.x+76*Math.cos(h),z:q.z-76*Math.sin(h)};
+     if(camelLine(q,via)&&camelFits(via.x,via.z,h)){f.path=[via];break}
+    }
+   }
+  }
+ }
+ while(f.path.length&&camelGap(f.path[0],q)<8)f.path.shift();
+ let turn=0,speed=0;
+ const goal=f.path[0];
+ if(goal&&dt>0&&!stop){
+  const angle=Math.atan2(q.z-goal.z,goal.x-q.x)-a.rotation.y;
+  turn=t.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-3.5*dt,3.5*dt);
+  const yaw=a.rotation.y+turn;
+  const pace=Math.min(358,55+(dist-108)*1.46)*Math.max(0,Math.cos(angle-turn));
+  f.speed=t.MathUtils.lerp(f.speed,pace,Math.min(1,dt*7));
+  const len=Math.min(f.speed*dt,dist-106,camelGap(q,goal),14);
+  const x=q.x+len*Math.cos(yaw),z=q.z-len*Math.sin(yaw);
+  a.rotation.y=yaw;
+  if(len>.001&&camelFits(x,z,yaw)&&Math.abs(te(x,z)-q.y)<16){
+   q.set(x,te(x,z),z);speed=len/dt;
+  }else if(len>.001)f.path.length=0;
+ }
+ if(!stop)f.stuck=speed>1?0:f.stuck+dt;
+ a.setHeadLookAt(.12*Math.sin(a.clock*.82),.04*Math.cos(a.clock*.7));
+ a.updateProceduralGait(speed/town.metre,turn/Math.max(dt,.001),dt,te);
 }
 function camelFrame(hero,x,z,dt){
  const a=mt.camel,p=hero.position;
  if(!isCamel()){
+   if(a.follow){followCamel(a,hero,dt);return;}
    if(Math.hypot(p.x-a.position.x,p.z-a.position.z)>255||mount||mt.insideLoom||mt.tunnel){
      stableCamel();return;
    }
@@ -9099,7 +9247,7 @@ function camelFrame(hero,x,z,dt){
 function dismount(tired=false){
   const hero=mt.player;
   if(!mount)return true;
-  if(isCamel()){stableCamel();return true;}
+  if(isCamel())return stepOffCamel(hero);
   const p=hero.position;
   for(let i=0;i<(tired?24:12);i++){
     const angle=hero.rotation.y+Math.PI*(.5+(tired?([0,6,1,-1,5,7,2,-2,4,8,3,9][i%12]/6):i*7/6));
@@ -13337,6 +13485,7 @@ function buildSaveRecord() {
     lastJar:mt.lastJar??-1,
     supplies: {...bag},
     wardrobe: mt.wardrobe, forkPurchased,camelOwned:!!mt.camelOwned,camelRidden:!!mount&&mount===mt.camel,
+    camelFollower:mt.camel?.follow?{x:mt.camel.position.x,z:mt.camel.position.z,yaw:mt.camel.rotation.y}:null,
     slingType: forkOwned?"fork":"rotating",
     cameraMode: A,
     view: { yaw: mt.insideLoom?.yaw??B, pitch: mt.insideLoom?.pitch??I },
@@ -13568,6 +13717,7 @@ function no() {
         mount=camelAt(p.x,p.z,yaw-Math.PI/2);mount.lastYaw=yaw;Re();
       }
     }
+    if(!saved.underground)restoreFollower(saved.camelFollower);
     chooseRiders();
     if (saved.flock && typeof saved.flock === "object") {
       citySheepWaitingForPickup = !!saved.flock.waitingForPickup;
