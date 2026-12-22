@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as T from "../three.module.js";
 import {clone} from "../SkeletonUtils.js";
+import {oliveBatch} from "../landscape.js";
 import {mobileDavid,mobileActors,oliveLevels} from "../mobileGraphics.js";
 import {festiveLinen} from "../artisan.js";
 globalThis.self=globalThis;
@@ -79,25 +80,38 @@ for(const file of ["animals/sheep_rigged_game","animals/lion_rigged_game","anima
   assert.notEqual(first,second);
   assert.deepEqual(first,snapshot);assert.notDeepEqual(first,second);
 }
-const tree=(await load("olive_tree_game")).scene;
-tree.updateMatrixWorld(true);
-let g;
-tree.traverse(m=>{
-  if(!m.isMesh)return;
-  g=m.geometry.clone();
-  for(const k of ["position","normal"]){
-    const attr=g.attributes[k],p=new T.Float32BufferAttribute(new Float32Array(3*attr.count),3);
-    for(let i=0;i<attr.count;i++)p.setXYZ(i,attr.getX(i),attr.getY(i),attr.getZ(i));
-    g.setAttribute(k,p);
-  }
-  g.applyMatrix4(m.matrixWorld);
-});
-let previous=g.index.count;
-for(const [geo,mat] of oliveLevels(g)){
-  const p=geo.attributes.position;
+for(const mobile of [false,true]){
+ const levels=oliveLevels(mobile),material=levels[0][1];
+ assert.equal(levels.length,3);
+ let previous=3*(mobile?1200:1800);
+ for(const [geo,mat] of levels){
+  const {position:p,normal:n,uv}=geo.attributes;
   assert(geo.index.count<previous && geo.index.array.every(i=>i<p.count));
   geo.computeBoundingBox();assert(geo.boundingBox.min.y<=0&&geo.boundingBox.max.y>.8);
   assert(p.array.every(Number.isFinite)&&mat.map.generateMipmaps);
+  assert.equal(mat,material);
+  assert(mat.userData.oliveSprays&&mat.alphaTest>0&&mat.side===T.DoubleSide);
+  assert.equal(mat.map.image.width,mobile?128:256);
+  assert(mat.map.image.data.some((v,j)=>j%4===3&&!v));
+  assert(mat.map.image.data.some((v,j)=>j%4===3&&v===255));
+  for(let i=0;i<p.count;i++){
+   assert(Math.abs(new T.Vector3().fromBufferAttribute(n,i).length()-1)<1e-5);
+   if(uv.getX(i)!==.5)assert(n.getY(i)>0);
+  }
   previous=geo.index.count;
+ }
+ const group=oliveBatch([{x:0,z:100,scale:100,rotation:0}],levels,()=>0);
+ const centre=new T.Vector3(0,61.5,0);
+ group.userData.updateTrees(centre,150,300,1000,new T.Vector3(0,61.5,220));
+ assert(!group.visible);
+ group.userData.updateTrees(centre,150,300,1000,new T.Vector3(0,61.5,-220));
+ assert(group.visible&&group.children[0].count===1);
+ const origin=new T.Matrix4();
+ group.children[0].getMatrixAt(0,origin);
+ for(const [z,index] of [[-160,1],[-420,2]]){
+  group.userData.updateTrees(new T.Vector3(0,61.5,z),150,300,1000);
+  const m=new T.Matrix4();
+  group.children[index].getMatrixAt(0,m);assert(m.equals(origin));
+ }
 }
-console.log("Independent palettes, outfit, shoe range, bad frame recovery and mobile olive levels passed");
+console.log("Independent palettes, outfit, shoe range, bad frame recovery and desktop/mobile olive levels passed");

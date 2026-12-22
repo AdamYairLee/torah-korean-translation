@@ -2,7 +2,7 @@ import {market,finish as craftFinish,gallery,standards} from "./craft.js?v=3.9.0
 import {localLights,softSun} from "./masonry.js?v=3.9.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.19.0";
+import {caves,ground,cropRuns,kidron,reserved,slopeLight} from "./geography.js?v=3.25.0";
 
 // Bake the vertex tints once. A shelter, a field or a stall is one mesh.
 function builder() {
@@ -690,7 +690,9 @@ export function oliveBatch(trees,levels,groundAt){
         // The extra margin when already hidden avoids flickering at the edge.
         const f=Math.max(0,Math.min(1,(x*vx+y*vy+z*vz)/ray2));
         const radius=tree.scale*(last===4?.55:.49)+16*(1-f);
-        excluded=(x*vx+z*vz>=0 || d<36*36) &&
+        // Also skip crowns enclosing the lens when looking across a slope.
+        const lens=(x-vx)**2+(y-vy)**2+(z-vz)**2<(tree.scale*(last===4?.66:.59))**2;
+        excluded=lens||(x*vx+z*vz>=0 || d<36*36) &&
           (x-vx*f)**2+(y-vy*f)**2+(z-vz*f)**2<radius*radius;
       }
       const level=excluded?4:d<(near+(last===0?70:0))**2?0:

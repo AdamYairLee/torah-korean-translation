@@ -73,7 +73,17 @@ export function vertex(i,j,base){
  if(!Number.isNaN(page[k]))return page[k];
  const x=i*unit,z=start-j*unit;
  let h=shape(x,z);
- if(j<45)h=blend(base(x,start),h,ease(j,0,45));
+ // East of the playable ridge, retain the low Jordan valley instead of
+ // stretching the last elevation sample into a kilometre-high vertical lip.
+ const basinSide=ease(x,11400,17300);
+ if(basinSide>0){
+   const bank=base(x,start),rise=ease(x,18700,21600);
+   const folds=93*sin(x*.0031+sin(z*.002))+58*cos(z*.005+x*.0027)+27*cos(x*.016-z*.01);
+   const valley=bank+ease(j,0,125)*(85+folds+rise*278);
+   h=blend(h,valley,basinSide*(1-ease(j,285,480)));
+ }
+ const width=45+126*ease(x,8200,14500);
+ if(j<width)h=blend(base(x,start),h,ease(j,0,width));
  page[k]=h;return page[k];
 }
 export function height(x,z,base){

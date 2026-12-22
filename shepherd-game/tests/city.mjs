@@ -1484,7 +1484,7 @@ run(`
 const {raider}=systems;
 ${part("function moveBanditAlongStreets","function wallBandit()")}
 ${part("function resetSouthGateGuard","function caveDepth(")}
-${part("function tryMoveGuard","function loadOliveTreeModel()")}
+${part("function tryMoveGuard","function loadDatePalmModel()")}
 let caught=0;
 const showGuardCaught=()=>caught++,setGuardAlerted=value=>guard.userData.alerted=value;
 const player=mt.player=new t.Group(),guard=mt.southGateGuard=new t.Group();
