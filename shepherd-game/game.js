@@ -17,8 +17,8 @@ import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.25.0";
 import * as raider from "./bandit.js?v=3.24.0";
-import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.24.0";
-import * as passage from "./tsinor.js?v=3.24.0";
+import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.25.2";
+import * as passage from "./tsinor.js?v=3.25.2";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
@@ -2184,7 +2184,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.25.1",
+  Wt = "3.25.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
