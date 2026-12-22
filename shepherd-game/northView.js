@@ -8,7 +8,7 @@ import {carve,stoneFinish} from './masonry.js?v=3.9.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
-import {dressPen,oliveBatch} from './landscape.js?v=3.25.0';
+import {dressPen,oliveBatch} from './landscape.js?v=3.25.1';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
 function tile(ix,iz,step){
@@ -267,7 +267,7 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
   const budget=slow?(mobile?.72:.88):1;
   grove?.userData.updateTrees(p,(mobile?235:388)*budget,(mobile?670:1120)*budget,(mobile?1640:2230)*budget,eye);
  };
- root.userData.clear=()=>{rocks.geometry.dispose();root.traverse(x=>{if(x.isInstancedMesh)x.dispose()})};
+ root.userData.clear=()=>{grove?.userData.release?.();rocks.geometry.dispose();root.traverse(x=>{if(x.isInstancedMesh)x.dispose()})};
  return root;
 }
 

@@ -567,7 +567,7 @@ export function coverStall(parent,x,y,z,yaw,pen){
 // Weights live in the static geometry. No per-frame vertex uploads.
 export const windTime={value:0};
 export function breeze(material,kind){
-  material.customProgramCacheKey=()=>"breeze-"+kind;
+  material.customProgramCacheKey=()=>"breeze-"+kind+(material.userData.oliveDepth?"-slices":material.userData.oliveSprays?"-canopy":"");
   material.onBeforeCompile=shader=>{
     shader.uniforms.windTime=windTime;
     const tree=kind==="olive";
@@ -581,6 +581,17 @@ export function breeze(material,kind){
           :kind==="hide"?"transformed.y+=flex*(gust+.24*sin(site.x*.16-windTime*4.));"
           :kind==="grass"?"transformed.xz+=vec2(1.14,.55)*gust*flex;": "transformed.xz+=vec2(3.65,1.48)*gust*flex;"}
         #include <project_vertex>`);
+    if(material.userData.oliveDepth){
+      shader.vertexShader="attribute vec3 layerAxis;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+        #include <begin_vertex>
+        vec3 centre=(instanceMatrix*vec4(0.,.49,0.,1.)).xyz;
+        vec3 lookDir=normalize(cameraPosition-centre);
+        vec3 axis=normalize(mat3(instanceMatrix)*layerAxis);
+        bool selected=lookDir.y>.75 ? layerAxis.y>.5 :
+          layerAxis.y<.5 && dot(lookDir.xz,axis.xz)>=.92387*length(lookDir.xz);
+        if(!selected){gl_Position=vec4(2.,2.,2.,1.);return;}
+      `);
+    }
     if(kind==="grain"||kind==="grass"||material.userData.oliveSprays){
       // The stems are small compared with light falloff. Evaluate the
       // existing scene lights at the rooted and swaying ends of each tuft.
@@ -658,12 +669,28 @@ export function oliveLod(g,resolution){
   return geo;
 }
 
+// WebGLRenderer calls this once the current camera matrices are valid.
+// A visible chunk can contain dozens of trees behind the viewer.
+export function prepareOlives(scene,levels,mobile){
+  const frustum=new T.Frustum(),matrix=new T.Matrix4(),batches=new Set();
+  const previous=scene.onBeforeRender;
+  levels.view={batches,mobile};
+  scene.onBeforeRender=function(renderer,world,camera,target){
+    previous.call(this,renderer,world,camera,target);
+    if(world!==scene||!camera)return;
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const group of batches){
+      if(group.parent?.visible)group.userData.select(frustum,camera.position,matrix);
+    }
+  };
+}
 // All distances use the exact same tree origins, yaw, scale and wind.
 export function oliveBatch(trees,levels,groundAt){
   const batch=new T.Group(),dummy=new T.Object3D();
   batch.name="OliveGroveSpatialBatch";
   const meshes=levels.map(([geometry,material])=>{
     const mesh=new T.InstancedMesh(geometry,material,trees.length);
+    mesh.count=0;
     mesh.receiveShadow=true;
     batch.add(mesh);
     return mesh;
@@ -677,13 +704,30 @@ export function oliveBatch(trees,levels,groundAt){
   const previous=new Int8Array(trees.length).fill(-1);
   // Skip an olive only when its crown is between the follow camera
   // and the shepherd. Retain its world placement and collision data.
-  batch.userData.updateTrees=(p,near,mid,far,eye=null)=>{
+  const view=levels.view;
+  const projected=new T.Vector3();
+  const bounds=matrices.map((m,j)=>new T.Sphere(new T.Vector3(0,.50,0).applyMatrix4(m),trees[j].scale*.59));
+  let p,near,mid,far,eye;
+  if(view){
+    view.batches.add(batch);
+    batch.userData.release=()=>view.batches.delete(batch);
+  }
+  batch.userData.updateTrees=(player,a,b,c,lens=null)=>{
+    p=player;near=a;mid=b;far=c;eye=lens;
+    if(!view)batch.userData.select();
+  };
+  batch.userData.select=(frustum,camera,matrix)=>{
+    if(!p)return;
     const vx=eye?eye.x-p.x:0,vy=eye?eye.y-p.y:0,vz=eye?eye.z-p.z:0;
     const ray2=vx*vx+vy*vy+vz*vz;
     let changed=false;
     for(let j=0;j<trees.length;j++){
       const tree=trees[j],d=(p.x-tree.x)**2+(p.z-tree.z)**2,last=previous[j];
       let excluded=false;
+      if(frustum&&(d>=far*far||!frustum.intersectsSphere(bounds[j]))){
+        if(last!==3){previous[j]=3;changed=true;}
+        continue;
+      }
       if(ray2>1 && d<500*500){
         const x=tree.x-p.x,y=matrices[j].elements[13]+tree.scale*.63-p.y,z=tree.z-p.z;
         // Cover the actor's shoulders and head, not just the pivot ray.
@@ -695,8 +739,18 @@ export function oliveBatch(trees,levels,groundAt){
         excluded=lens||(x*vx+z*vz>=0 || d<36*36) &&
           (x-vx*f)**2+(y-vy*f)**2+(z-vz*f)**2<radius*radius;
       }
-      const level=excluded?4:d<(near+(last===0?70:0))**2?0:
-        d<(mid+(last===1?110:0))**2?1:d<far*far?2:3;
+      // Projected size uses camera distance, so a nearby branch does not
+      // get simplified just because the player is ahead of the camera.
+      const dist=camera?bounds[j].center.distanceToSquared(camera):d;
+      let limit=camera?tree.scale*(view.mobile?1.83:1.72)*Math.min(1,near/(view.mobile?160:245)):near;
+      if(camera&&dist<limit*limit*1.31){
+        projected.copy(bounds[j].center).applyMatrix4(matrix);
+        // Only the outer tips can be on screen at these angles.
+        if(Math.max(Math.abs(projected.x),Math.abs(projected.y))>1.32)limit*=.64;
+      }
+      const middle=camera?Math.min(mid,tree.scale*(view.mobile?3.22:3.74)):mid;
+      const level=excluded?4:dist<(limit+(last===0?limit*.14:0))**2?0:
+        dist<(middle+(last===1?middle*.12:0))**2?1:d<far*far?2:3;
       if(last!==level){previous[j]=level;changed=true;}
     }
     if(!changed)return;

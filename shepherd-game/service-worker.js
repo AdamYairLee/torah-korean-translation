@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.25.0";
+const CACHE_VERSION = "protect-the-flock-v3.25.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -36,7 +36,7 @@ const SHELL_FILES = [
   ...Array.from({length:6},(_,i)=>"./assets/audio/flock"+(i+1)+".mp3"),
   "./artisan.js",
   "./follow.js",
-  "./mobileGraphics.js",
+  "./mobileGraphics.js", "./oliveLods.js", "./assets/models/olive-depth.webp",
   "./assets/ui/david-portrait-313.webp",
   "./assets/ui/straw-dye-313.webp",
   "./assets/ui/straw-coil-313.webp",
