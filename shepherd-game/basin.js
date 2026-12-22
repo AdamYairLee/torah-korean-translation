@@ -1,7 +1,7 @@
-import {stand} from "./landscape.js?v=3.25.1";
+import {wetlands} from "./marsh.js?v=3.26.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {unit,rim,vertex,floor,level,depth,banks,shore} from "./rift.js?v=3.17.0";
+import {unit,rim,vertex,floor,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.26.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -14,14 +14,7 @@ export function tile(col,row,fine){
    if(ids.has(key))return ids.get(key);
    const a=N*col+i,b=N*row+j,x=rim+a*unit,z=b*unit-rim,y=vertex(a,b);
    const id=p.length/3;ids.set(key,id);
-   const n=noise(x*.0018,z*.0021,23),bedding=sin(.086*y+.0013*x+n*1.7);
-   const d=shore(x,z),lake=s(z,360,1030);
-   const crust=(1-s(d+22*n,25,179))*lake;
-   const run=noise(x*.008,z*.0067,61),tussock=noise(x*.025,z*.031,51);
-   const green=(1-s(d+47*run+22*tussock,15,205+60*n))*(1-lake)*(.86+.19*run+.14*tussock);
-   color.setHex(0xd8b488).lerp(sand,.44+.35*n).lerp(marl,.19+.15*bedding)
-      .lerp(sage,green*.86).lerp(salt,crust).multiplyScalar(.95+.12*n+.038*bedding);
-   if(y<level)color.multiplyScalar(.73);
+   earth(color,x,y,z);
    p.push(x,y,z);uv.push(x/7600,-z/7600);c.push(color.r,color.g,color.b);
    wet.push(level-y);
    return id;
@@ -59,6 +52,17 @@ export function tile(col,row,fine){
  return {g,waterGeo};
 }
 const sand=new T.Color(0xb88964),marl=new T.Color(0xefd6ab),sage=new T.Color(0x869355),salt=new T.Color(0xfff9e6);
+export function earth(color,x,y,z){
+   const n=noise(x*.0018,z*.0021,23),bedding=sin(.086*y+.0013*x+n*1.7);
+   const d=shore(x,z),lake=s(z,360,1030);
+   const crust=(1-s(d+22*n,25,179))*lake;
+   const run=noise(x*.008,z*.0067,61),tussock=noise(x*.025,z*.031,51);
+   const green=(1-s(d+47*run+22*tussock,15,205+60*n))*(1-lake)*(.86+.19*run+.14*tussock);
+   color.setHex(0xd8b488).lerp(sand,.44+.35*n).lerp(marl,.19+.15*bedding)
+      .lerp(sage,green*.86).lerp(salt,crust).multiplyScalar(.95+.12*n+.038*bedding);
+   if(y<level)color.multiplyScalar(.73);
+   return color;
+}
 function materials(terrain,mobile,air,rings){
  const {map,normalMap}=terrain.material;
  const rock=new T.MeshStandardMaterial({vertexColors:true,map,normalMap,roughness:.95,normalScale:new T.Vector2(.65,.65)});
@@ -68,6 +72,8 @@ function materials(terrain,mobile,air,rings){
   q.vertexShader='varying vec3 site;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsite=position;');
   q.fragmentShader='varying vec3 site; uniform vec4 air;\n'+q.fragmentShader
    .replace('#include <map_fragment>',`
+     vec3 plateau=diffuseColor.rgb*texture2D(map,vMapUv).rgb;
+     float northMix=1.-smoothstep(-5700.,-3860.,site.z);
      vec2 st=site.xz+site.y*vec2(.16,.38);
      float gravel=texture2D(map,st*.00258).r;
      float fines=texture2D(map,mat2(.005,.008,-.008,.005)*st+gravel*.033).r;
@@ -84,6 +90,7 @@ function materials(terrain,mobile,air,rings){
        diffuseColor.rgb*=1.-.41*moist;
      }
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.51,.46)*(.57+1.05*fines),crust*.94);
+     diffuseColor.rgb=mix(diffuseColor.rgb,plateau,northMix);
    `).replace('#include <opaque_fragment>',`
      float seam=1.-smoothstep(3800.,4080.,site.x);
      float dist=length(vViewPosition);
@@ -91,12 +98,12 @@ function materials(terrain,mobile,air,rings){
      vec3 light=mix(vec3(.035,.057,.12),vec3(.92,.88,.84),air.x)+vec3(.42,.16,.05)*air.y;
      vec3 lip=vColor.rgb*(.16+.66*texture2D(map,site.xz*.0035).r)*light;
      vec3 clay=mix(vec3(.026,.04,.079),vec3(.37,.31,.31),air.x);
-     outgoingLight=mix(outgoingLight,clay*(.55+.48*max(0.,dot(normal,normalize(vec3(.5,.7,.1))))),smoothstep(1980.,5500.,dist)*.66);
+     outgoingLight=mix(outgoingLight,clay*(.55+.48*max(0.,dot(normal,normalize(vec3(.5,.7,.1))))),smoothstep(1980.,5500.,dist)*.66*(1.-northMix));
      outgoingLight=mix(outgoingLight,mix(lip,glow,.7*smoothstep(410.,6060.,dist)),seam);
      #include <opaque_fragment>`).replace('#include <fog_fragment>',`
       vec3 clearRgb=gl_FragColor.rgb;
       #include <fog_fragment>
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,clearRgb,max(seam,.58*smoothstep(1630.,4400.,dist)));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,clearRgb,max(seam,.58*smoothstep(1630.,4400.,dist))*(1.-northMix));
    `);
  };
  // Separate slow salt-water swells and a south-flowing, greener current.
@@ -135,6 +142,8 @@ function materials(terrain,mobile,air,rings){
  vec3 sky=mix(vec3(.12,.222,.26),vec3(.25,.48,.69),smoothstep(.01,.27,r.y+.3*f.y));
  sky=mix(sky,vec3(.83,.35,.13),air.y*.7);
  vec3 dye=mix(vec3(.104,.159,.096),mix(vec3(.068,.40,.37),vec3(.006,.119,.169),smoothstep(1.,43.,dep)),lake);
+ float reservoir=1.-smoothstep(-32600.,-31300.,at.z);
+ dye=mix(dye,vec3(.036,.236,.302),reservoir);
  float fade=1.-smoothstep(120.,470.,length(cameraPosition-at));
  float caustic=fade*sin(p.x*.29+p.y*.12+4.*g.y+t)*sin(p.y*.34+3.*f.x-t*.74);
  float streak=sin(dot(p,vec2(.034,.106))+t*.91+3.2*sin(p.x*.027-p.y*.005-g.y)+g.y*8.);
@@ -144,7 +153,7 @@ function materials(terrain,mobile,air,rings){
  float rim=1.-smoothstep(0.,3.6,dep+g.y*2.+sin(.13*p.x+t));
  rgb+=vec3(.44,.47,.43)*(crest+rim*lake*.72);
  rgb*=mix(vec3(.04,.084,.18),vec3(.9,.96,1.),day)+vec3(.24,.07,.02)*air.y;
- gl_FragColor=vec4(rgb,clamp(.21+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96));
+ gl_FragColor=vec4(rgb,clamp(.21+.49*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96));
  #include <colorspace_fragment>
  #include <fog_fragment>
  }`});
@@ -152,38 +161,6 @@ function materials(terrain,mobile,air,rings){
 }
 // A single indexed batch for each local patch of gravel, salt, dry shrubs
 // and river reeds. Anchor the bottom ring below the actual triangular floor.
-function bankGarden(a,b,mobile){
- if(a<10||a>12||b>3)return;
- const rng=seed(a*7247+b*382+118),tufts=stand(2,rng,floor),heads=stand(1,rng,floor);
- const lo=rim+a*span,hi=lo+span;
- let count=0,n=0;
- for(let k=0;k<(mobile?255:446);k++){
-   const z=(b+rng())*span-rim;
-   if(z>585)continue;
-   const bank=banks(z);
-   for(const sign of [-1,1]){
-     const lip=sign>0?bank.right:bank.left;
-     const bend=noise(lip*.01,z*.008,21),thick=.72+.44*bend+.21*sin(z*.058+sign);
-     const d=-5+(194+bend*76)*rng()**1.8;
-     const x=lip+sign*d;
-     if(x<lo||x>=hi||rng()>thick*(1-s(d,87,204))*(1-s(z,350,590)))continue;
-     const high=(1-s(d,7,67))*(.68+.42*noise(x*.011,z*.017,33));
-     const h=(10+26*high+6*bend)*(.62+.76*rng()),w=13+h*.47;
-     const col=new T.Color().setHex(rng()<.31?0xc3ae63:0x8ca254).multiplyScalar(.7+rng()*.51);
-     const angle=rng()*Math.PI;
-     tufts.plant(x,z,w,h,angle,col);
-     if(rng()<(mobile?.45:.78))tufts.plant(x,z,w*.92,h*.87,angle+1.46,col);
-     if(high>.35&&rng()<.26){
-       heads.plant(x,z,10+h*.29,h*1.3,angle+.5,new T.Color(0xad9155));n++;
-     }
-     count++;
-   }
- }
- if(!count)return;
- const plants=[tufts.finish('Jordan • bank sedges')];
- if(n)plants.push(heads.finish('Jordan • ripening seed heads'));
- return plants;
-}
 function details(a,b,mobile,material){
  const rand=seed(8798+a*127+b*573),pos=[],rgb=[],idx=[],c=new T.Color();
  const add=(x,y,z,v)=>{pos.push(x,y,z);rgb.push(v*c.r,v*c.g,v*c.b);return pos.length/3-1};
@@ -243,7 +220,7 @@ export function landscape(scene,terrain,mobile){
  const rings=Array.from({length:4},()=>new T.Vector4());
  const {rock,water}=materials(terrain,mobile,terrain.userData.air,rings);
  const gravel=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
- const live=new Map();
+ const live=new Map(),rushes=wetlands(scene,mobile);
  let px=-99999,pz=-99999;
  function update(x,z){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;
@@ -271,14 +248,9 @@ export function landscape(scene,terrain,mobile){
      }
      if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;
-     if(q.plants===undefined&&d<(mobile?650:1000)**2){
-       q.plants=bankGarden(i,j,mobile)||[];
-       for(const mesh of q.plants)root.add(mesh);
-     }
-     if(q.plants)for(const mesh of q.plants)mesh.visible=d<(mobile?680:1050)**2;
    }
    for(const [id,q] of live)if(!q.keep){
-     for(const m of [q.land,q.sea,q.debris,...(q.plants||[])])if(m){root.remove(m);m.geometry.dispose();}
+     for(const m of [q.land,q.sea,q.debris])if(m){root.remove(m);m.geometry.dispose();}
      live.delete(id);
    }
    terrain.userData.rangeEast(live);
@@ -296,8 +268,8 @@ export function landscape(scene,terrain,mobile){
  }
  function frame(hero,dt,dist,plunge){
    const {x,z,y}=hero.position;
-   update(x,z);
-   const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<level;
+   update(x,z);rushes(x,z,dt);
+   const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<waterLevel(z);
    travel+=dist;age+=dt;
    if(wet&&(plunge||!was||travel>17||age>1.18)){
      if(plunge||!was||travel>17)splash(x,z,plunge||!was&&dist<16);
@@ -310,12 +282,12 @@ export function landscape(scene,terrain,mobile){
    for(const d of spray)if(d.life){
      d.x+=dt*d.dx;d.z+=dt*d.dz;d.vy-=365*dt;d.y+=dt*d.vy;
      if(d.y<0){d.life=0;continue}
-     dummy.position.set(d.x,level+d.y,d.z);dummy.scale.set(.47,.55+abs(d.vy)*.009,.47);
+     dummy.position.set(d.x,waterLevel(d.z)+d.y,d.z);dummy.scale.set(.47,.55+abs(d.vy)*.009,.47);
      dummy.updateMatrix();drops.setMatrixAt(n++,dummy.matrix);
    }
    drops.visible=n>0;drops.count=n;if(n)drops.instanceMatrix.needsUpdate=true;
  }
- return {root,frame,splash,update};
+ return {root,frame,splash,update,water,rock};
 }
 
 // The world-space waterline is evaluated after skinning, including mobile
@@ -323,7 +295,7 @@ export function landscape(scene,terrain,mobile){
 const prepared=new WeakSet();
 export function damp(hero,dt){
  const data=hero.userData,p=hero.position;
- const submerged=depth(p.x,p.z)>.04&&p.y-30<=level;
+ const submerged=depth(p.x,p.z)>.04&&p.y-30<=waterLevel(p.z);
  if(!submerged&&!data.wet)return;
  if(submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
    data.wetLook=data.currentAttire?.();
@@ -350,5 +322,5 @@ export function damp(hero,dt){
    });
  }
  data.wet=submerged?1:max(0,data.wet-dt*.42);
- (data.waterLine??=new T.Vector2()).set(level+1.6,data.wet);
+ (data.waterLine??=new T.Vector2()).set(waterLevel(p.z)+1.6,data.wet);
 }

@@ -1,5 +1,5 @@
 import {canopy,finish} from "./craft.js?v=3.9.0";
-import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.25.0";
+import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.26.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
 import {streetWear} from "./town.js?v=3.9.0";
 import * as T from "./three.module.js";

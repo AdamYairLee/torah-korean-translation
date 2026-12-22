@@ -1,3 +1,4 @@
+import {channel,banks,lakeY} from "./jordan.js?v=3.26.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
 const blend=(a,b,k)=>a+(b-a)*k;
@@ -19,8 +20,9 @@ export function road(z){
  const [x0,z0]=path[i-1],[x1,z1]=path[i];
  return blend(x0,x1,ease(z,z0,z1))+sin(z*.006)*28+sin(z*.0028)*45;
 }
-export const eastLimit=z=>3720+min(7870,max(0,-z-3850)*.72);
+export const eastLimit=z=>{const b=banks(z);return (b.left+b.right)*.5};
 export function district(x,z){
+ if(x>8400&&x>banks(z).left-260)return "야르덴 강";
  for(const t of sites)if(hypot(x-t.x,z-t.z)<(t.id?575:t===spring?348:t===sites[5]?1390:505))return t.name;
  return z< -27700?'하로드 골짜기':'쇼므론 산지';
 }
@@ -33,7 +35,7 @@ function dem(x,z){
  return blend(blend(samples.charCodeAt(k),samples.charCodeAt(k+1),a-i),
   blend(samples.charCodeAt(k+cols),samples.charCodeAt(k+cols+1),a-i),b-j)*5-275;
 }
-export const seaY=(-208-715)*1.28;
+export const seaY=lakeY;
 export const waterY=(-26-715)*1.28;
 function shape(x,z){
  let y=(dem(x,z)-715)*1.28;
@@ -84,6 +86,12 @@ export function vertex(i,j,base){
  }
  const width=45+126*ease(x,8200,14500);
  if(j<width)h=blend(base(x,start),h,ease(j,0,width));
+ if(j>0&&x>6800){
+  const original=h;h=channel(x,z,h);
+  if(h!==original)for(const [cx,cz] of camps){
+   if(abs(x-cx)<880&&abs(z-cz)<880)h=blend(original,h,ease(hypot(x-cx,z-cz),354,880));
+  }
+ }
  page[k]=h;return page[k];
 }
 export function height(x,z,base){

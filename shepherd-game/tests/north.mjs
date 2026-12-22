@@ -5,7 +5,7 @@ import {ground,district} from "../geography.js";
 import {start,end,towns,pens,sites,camps,eastLimit,spring,waterY,road} from "../north.js";
 import {outside,confine} from "../travel.js";
 import {reward} from "../bandit.js";
-import {miniControls} from "../northMap.js";
+import {miniControls,chart} from "../northMap.js";
 import {samples,cols,rows} from "../ridgeData.js";
 assert.equal(samples.length,cols*rows);
 for(let x=-3660;x<=3660;x+=30){
@@ -52,7 +52,8 @@ view.yaw=Math.PI;
 const ev={button:0,pointerId:4,clientX:50,clientY:0,deltaY:100,stopPropagation(){},preventDefault(){}};
 for(let i=0;i<20;i++)events.wheel(ev);
 events.pointerdown(ev);events.pointermove({...ev,clientY:180});
-assert.equal(view.dz,end);events.pointercancel(ev);assert.equal(view.dz,0);
+assert(view.dz<end);events.pointermove({...ev,clientY:229});
+assert.equal(view.dz,chart.top);assert(view.dz< -35700);events.pointercancel(ev);assert.equal(view.dz,0);
 for(let i=0;i<30;i++)events.wheel({...ev,deltaY:-100});
 assert.equal(view.scale,.131);
 console.log("North seam, road, 21 camps, shelters, terrain data, pan/zoom, reward caps and three languages passed.");

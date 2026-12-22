@@ -1,4 +1,4 @@
-import * as north from "./north.js?v=3.25.0";
+import * as north from "./north.js?v=3.26.0";
 import * as rift from "./rift.js?v=3.17.0";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
