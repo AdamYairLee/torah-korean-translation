@@ -12,7 +12,7 @@ for(let i=0;i<10000;i++){
   const n=loot(i/10000);counts[n]=(counts[n]||0)+1;
 }
 assert.deepEqual(counts,{0:5000,1:3000,2:1400,5:500,10:100});
-assert.equal(entry(0,6,.12).foe,null);
+assert.equal(entry(0,6,.22).foe,null);
 assert.equal(restore(entry(0,6,.99)).foe,null);
 for(let k=0;k<10;k++){
   const p=begin(0,null,()=>(k+.5)/10);
@@ -64,7 +64,7 @@ for(const fps of [24,30,60,120]){
 }
 console.log("All ambush starts both ways at 24/30/60/120 Hz, wind-up evasion, escape, loot, restore passed");
 for(const [level,route] of [trails.lower,trails.upper].entries()){
-  for(const [roll,kind,name] of [[.02,"snake","뱀"],[.06999,"snake","뱀"],[.07,"scorpion","전갈"],[.11999,"scorpion","전갈"]]){
+  for(const [roll,kind,name] of [[.02,"snake","뱀"],[.11999,"snake","뱀"],[.12,"scorpion","전갈"],[.21999,"scorpion","전갈"]]){
     let p=place(entry(level,7,roll),route[9]);
     assert.equal(combat(p,.02,0),"warning");
     p=restore(p);assert.equal(p.foe.kind,kind);
@@ -80,7 +80,7 @@ for(const [level,route] of [trails.lower,trails.upper].entries()){
     assert.equal(p.foe.mode,kind==="snake"?"escape":"fallen");
   }
 }
-for(const [roll,prob] of [[.01,.19],[.03,.4],[.08,0]]){
+for(const [roll,prob] of [[.01,.19],[.03,.4],[.18,0]]){
   for(const fear of [false,true]){
     if(fear&&!prob)continue;
     const p=place(entry(0,7,roll),[6,15]);
@@ -96,18 +96,21 @@ for(const [roll,prob] of [[.01,.19],[.03,.4],[.08,0]]){
     if(!fear)assert.equal(p.foe.hp,roll===.03?17:roll===.01?126:0);
   }
 }
-const encounters={none:0,robber:0,snake:0,scorpion:0};
-for(let i=0;i<10000;i++){
-  const foe=entry(0,6,(i+.5)/10000).foe;
-  encounters[foe?(foe.kind||'robber'):'none']++;
+for(const level of [0,1]){
+  const encounters={none:0,robber:0,snake:0,scorpion:0};
+  for(let i=0;i<10000;i++){
+    const foe=entry(level,6,(i+.5)/10000).foe;
+    encounters[foe?(foe.kind||'robber'):'none']++;
+  }
+  assert.deepEqual(encounters,{none:7800,robber:200,snake:1000,scorpion:1000});
+  console.log(level?"upper":"lower",encounters);
 }
-assert.deepEqual(encounters,{none:8800,robber:200,snake:500,scorpion:500});
 
 // The mobile and desktop meshes share the same joint motion and hit frame.
 import {crawler} from "../shaftArt.js";
 import {Vector3} from "../three.module.js";
 import {encounterPercent} from "../tsinor.js";
-assert.deepEqual(encounterPercent,{robber:2,snake:5,scorpion:5});
+assert.deepEqual(encounterPercent,{robber:2,snake:10,scorpion:10});
 for(const kind of ["snake","scorpion"]){
   let budget=10000;
   for(const mobile of [false,true]){

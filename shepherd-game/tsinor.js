@@ -64,7 +64,7 @@ export function warning(p,yaw){
   const front=(f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw)>=0;
   return (front?"앞쪽":"뒤쪽")+"에서 "+enemyName(f)+"의 소리가 들립니다";
 }
-export const encounterPercent=Object.freeze({robber:2,snake:5,scorpion:5});
+export const encounterPercent=Object.freeze({robber:2,snake:10,scorpion:10});
 export function begin(end,saved,random=Math.random,lastJar=-1){
   const [x,z]=exits[end];
   if(!Number.isInteger(lastJar)||!ledges[lastJar])lastJar=-1;
