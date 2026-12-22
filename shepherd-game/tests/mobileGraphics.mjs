@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as T from "../three.module.js";
 import {clone} from "../SkeletonUtils.js";
-import {oliveBatch} from "../landscape.js";
-import {mobileDavid,mobileActors,oliveLevels} from "../mobileGraphics.js";
+import {oliveLevels} from "../oliveLods.js";
+import {oliveBatch,prepareOlives} from "../landscape.js";
+import {mobileDavid,mobileActors} from "../mobileGraphics.js";
 import {festiveLinen} from "../artisan.js";
 globalThis.self=globalThis;
 globalThis.Image=class{height=1;set src(url){queueMicrotask(()=>this.onload())}};
@@ -81,25 +82,38 @@ for(const file of ["animals/sheep_rigged_game","animals/lion_rigged_game","anima
   assert.deepEqual(first,snapshot);assert.notDeepEqual(first,second);
 }
 for(const mobile of [false,true]){
- const levels=oliveLevels(mobile),material=levels[0][1];
- assert.equal(levels.length,3);
- let previous=3*(mobile?1200:1800);
- for(const [geo,mat] of levels){
-  const {position:p,normal:n,uv}=geo.attributes;
-  assert(geo.index.count<previous && geo.index.array.every(i=>i<p.count));
-  geo.computeBoundingBox();assert(geo.boundingBox.min.y<=0&&geo.boundingBox.max.y>.8);
-  assert(p.array.every(Number.isFinite)&&mat.map.generateMipmaps);
-  assert.equal(mat,material);
-  assert(mat.userData.oliveSprays&&mat.alphaTest>0&&mat.side===T.DoubleSide);
-  assert.equal(mat.map.image.width,mobile?128:256);
-  assert(mat.map.image.data.some((v,j)=>j%4===3&&!v));
-  assert(mat.map.image.data.some((v,j)=>j%4===3&&v===255));
-  for(let i=0;i<p.count;i++){
-   assert(Math.abs(new T.Vector3().fromBufferAttribute(n,i).length()-1)<1e-5);
-   if(uv.getX(i)!==.5)assert(n.getY(i)>0);
-  }
-  previous=geo.index.count;
+ const raw=readFileSync(new URL('../assets/models/'+(mobile?'mobile/':'')+'olive_tree_game.glb',import.meta.url));
+ const {scene}=await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
+ scene.updateMatrixWorld(true);
+ let model;scene.traverse(o=>{if(o.isMesh)model=o});
+ const {material}=model,geometry=model.geometry.clone();
+ for(const key of ['position','normal']){
+   const a=geometry.attributes[key],out=new T.Float32BufferAttribute(new Float32Array(a.count*3),3);
+   for(let i=0;i<a.count;i++)out.setXYZ(i,a.getX(i),a.getY(i),a.getZ(i));
+   geometry.setAttribute(key,out);
  }
+ geometry.applyMatrix4(model.matrixWorld);
+ const src={geometry,material},levels=oliveLevels(src,mobile,new T.Texture());
+ assert.equal(levels.length,3);
+ assert.equal(levels[0][0],geometry);
+ assert.equal(geometry.index.count,mobile?36006:180792);
+ assert.equal(levels[0][1],material);
+ assert(material.map&&material.normalMap&&material.roughnessMap);
+ assert.equal(levels[1][1].map,material.map);
+ assert(levels[2][1].userData.oliveDepth);
+ assert.equal(levels[2][0].index.count,270);
+ const fallback=oliveLevels(src,mobile,null);
+ assert.equal(fallback[2][1].map,material.map);
+ let previous=Infinity;
+ for(const [g] of fallback){
+   const p=g.attributes.position;
+   assert(g.index.count<previous&&g.index.array.every(i=>i<p.count));
+   g.computeBoundingBox();
+   assert(g.boundingBox.min.y<.005&&g.boundingBox.max.y>.8);
+   assert(p.array.every(Number.isFinite)&&g.attributes.uv.array.every(Number.isFinite));
+   previous=g.index.count;
+ }
+ console.log(mobile?'mobile':'desktop',levels.map(([g])=>g.index.count/3));
  const group=oliveBatch([{x:0,z:100,scale:100,rotation:0}],levels,()=>0);
  const centre=new T.Vector3(0,61.5,0);
  group.userData.updateTrees(centre,150,300,1000,new T.Vector3(0,61.5,220));
@@ -113,5 +127,21 @@ for(const mobile of [false,true]){
   const m=new T.Matrix4();
   group.children[index].getMatrixAt(0,m);assert(m.equals(origin));
  }
+ const view=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.1,2000);
+ let calls=0;view.onBeforeRender=()=>calls++;
+ prepareOlives(view,levels,mobile);
+ const plot=oliveBatch([{x:0,z:-110,scale:100,rotation:0},{x:0,z:110,scale:100,rotation:0}],levels,()=>0);
+ view.add(plot);
+ plot.userData.updateTrees(new T.Vector3(),260,450,1000);
+ camera.position.y=50;
+ for(let k=0;k<2;k++){
+   camera.rotation.y=k*Math.PI;camera.updateMatrixWorld();
+   view.onBeforeRender(null,view,camera);
+   assert.equal(plot.children[0].count,1);
+   const m=new T.Matrix4();plot.children[0].getMatrixAt(0,m);
+   assert.equal(m.elements[14],k?110:-110);
+ }
+ assert.equal(calls,2);
+ plot.userData.release();assert.equal(levels.view.batches.size,0);
 }
 console.log("Independent palettes, outfit, shoe range, bad frame recovery and desktop/mobile olive levels passed");

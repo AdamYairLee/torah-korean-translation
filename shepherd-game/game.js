@@ -1,16 +1,17 @@
 import {miniControls} from "./northMap.js?v=3.25.0";
 import * as north from "./north.js?v=3.25.0";
-import {highlands} from "./northView.js?v=3.25.0";
+import {highlands} from "./northView.js?v=3.25.1";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.19.0";
 import {bindAtlas} from "./atlas.js?v=3.25.0";
 import * as rift from "./travel.js?v=3.25.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.25.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.25.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
-import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.25.0";
+import {oliveLevels} from "./oliveLods.js?v=3.25.1";
+import {mobileActors} from "./mobileGraphics.js?v=3.25.1";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
@@ -22,7 +23,7 @@ import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.25.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveBatch,breeze,windTime} from "./landscape.js?v=3.25.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.25.1";
 import * as geo from "./geography.js?v=3.25.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.25.0";
 import * as t from "./three.module.js";
@@ -30,7 +31,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.23.2";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.25.1";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -103,6 +104,7 @@ const MOBILE_MODEL_ASSETS = new Set([
   "city_boy1_walk_game.glb",
   "city_girl2_walk_game.glb",
   "city_girl1_rigged_game.glb",
+  "olive_tree_game.glb",
   "date_palm_tall_game.glb",
   "first_temple_game.glb",
   "camp_tent_game.glb",
@@ -378,6 +380,7 @@ let Z = new t.Vector3(-1150, 0, 1050),
   cityGirl1ModelTemplate = null,
   guardModelPromise = null,
   guardModelTemplate = null,
+  oliveTreeModelPromise = null,
   datePalmModelPromise = null,
   datePalmModelTemplate = null,
   datePalmPlacements = [],
@@ -1107,7 +1110,7 @@ async function loadStartupAssets(setLoadingStage) {
       settleWithin(davidObjTask, 10000, "David OBJ"),
       settleWithin(loadSheepModel(), 16000, "Sheep model"),
       settleWithin(loadFirstTempleModel(), 30000, "First Temple"),
-
+      settleWithin(loadOliveTreeModel(),20000,"Olive tree"),
       settleWithin(loadDatePalmModel(), 20000, "Date palm"),
     ]);
     return;
@@ -1121,7 +1124,7 @@ async function loadStartupAssets(setLoadingStage) {
     [loadWolfModel(), "Wolf"],
     [loadSheepModel(), "Sheep"],
     [loadBanditModel(), "Bandit"],
-
+    [loadOliveTreeModel(),"Olive tree"],
     [loadDatePalmModel(), "Date palm"],
     [loadSouthGateGuardModel(), "South gate guard"],
     [loadCityBoy1Model(), "City boy 1"],
@@ -2181,7 +2184,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.25.0",
+  Wt = "3.25.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -6147,7 +6150,40 @@ function rebuildDatePalmInstances() {
   i.add(grove);
   mt.datePalmGrove = grove;
 }
-function createMountOfOlivesGrove() {
+// Both regions instance the original olive GLB. The mobile file is its
+// quantized counterpart and carries the same three authored texture maps.
+function loadOliveTreeModel(){
+  if(oliveTreeModelPromise)return oliveTreeModelPromise;
+  const path=modelAssetPath("./assets/models/olive_tree_game.glb");
+  const depthMap=new t.TextureLoader().loadAsync("./assets/models/olive-depth.webp").catch(()=>null);
+  oliveTreeModelPromise=new Promise((resolve,reject)=>{
+    new GLTFLoader().load(path,resolve,undefined,reject);
+  }).then(async ({scene})=>{
+    const source=getBakedInstancingSource(scene);
+    const mat=source.material;
+    mat.side=t.FrontSide;
+    mat.roughness=Math.max(.72,mat.roughness);
+    mat.map.colorSpace=t.SRGBColorSpace;
+    mat.map.anisotropy=Math.min(n?1:4,c?.capabilities?.getMaxAnisotropy?.()||1);
+    const depth=await settleWithin(depthMap,2500,"Olive depth slices");
+    if(depth){
+      depth.flipY=false;
+      depth.colorSpace=t.SRGBColorSpace;
+      depth.needsUpdate=true;
+    }
+    const levels=oliveLevels(source,IS_MOBILE_DEVICE,depth);
+    for(const material of new Set(levels.map(level=>level[1])))breeze(material,"olive");
+    return levels;
+  }).catch(error=>{oliveTreeModelPromise=null;throw error});
+  return oliveTreeModelPromise;
+}
+function createMountOfOlivesGrove(){
+  const world=i;
+  loadOliveTreeModel().then(levels=>{
+    if(world===i)plantOliveGrove(levels);
+  }).catch(error=>console.warn("올리브나무 원본 로딩 오류",error));
+}
+function plantOliveGrove(levels){
   if(!i || mt.oliveGrove)return;
   const random=ee(118611);
   const columns = n ? 3 : 5;
@@ -6179,8 +6215,7 @@ function createMountOfOlivesGrove() {
   mt.olivePositions=zones.flat();
   const grove = new t.Group();
   grove.name = "MountOfOlivesGrove";
-  const levels=oliveLevels(IS_MOBILE_DEVICE);
-  breeze(levels[0][1],"olive");
+  prepareOlives(i,levels,IS_MOBILE_DEVICE);
   mt.northOlives=levels;
   for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
   i.add(grove);

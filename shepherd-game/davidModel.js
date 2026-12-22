@@ -1,5 +1,5 @@
 import {formalWardrobe} from "./formal.js?v=3.16.1";
-import {mobileDavid} from "./mobileGraphics.js?v=3.16.0";
+import {mobileDavid} from "./mobileGraphics.js?v=3.25.1";
 import {fabric,millinery,wares,special} from "./attire.js?v=3.16.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.
@@ -785,7 +785,9 @@ export function createDavidModel({
         try {
           if(!wardrobe.length)throw Error("Missing mobile David mesh");
           const poses=wardrobe.map(piece=>mobileDavid(piece.mesh));
-          scene.onBeforeRender=()=>{
+          const prior=scene.onBeforeRender;
+          scene.onBeforeRender=function(renderer,world,camera,target){
+            prior.call(this,renderer,world,camera,target);
             if(player.visible && player.parent && importedRoot.visible){
               for(const update of poses)update();
               tailoring?.update();
