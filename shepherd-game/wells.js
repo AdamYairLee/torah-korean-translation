@@ -1,5 +1,5 @@
 import * as T from "./three.module.js";
-import * as R from "./rift.js?v=3.17.0";
+import * as R from "./travel.js?v=3.26.0";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -174,7 +174,7 @@ export function source(mt,p,mobile){
  }
  if(mt.boarded)return;
  if(site)return site;
- if(p.x>16000&&p.z<430&&R.shore(p.x,p.z)<300){
+ if(p.x>8400&&p.z<430&&R.shore(p.x,p.z)<300){
   return {river:true,z:p.z};
  }
 }
@@ -220,7 +220,7 @@ export function forage(site,s,j,count,time){
  let x,z,kind='water',face;
  if(site.river){
   const m=Math.min(count,8),row=Math.floor(j/m);
-  z=Math.min(292,Math.max(-3490,site.z))+((j%m)-(m-1)/2)*47+row*7;
+  z=Math.min(292,Math.max(-29470,site.z))+((j%m)-(m-1)/2)*47+row*7;
   const b=R.banks(z),west=p.x<(b.left+b.right)/2;
   if(((time+j*1.83)%11)>6||row>0)kind='grass';
   const bank=west?b.left:b.right,dir=west?-1:1;
@@ -229,9 +229,9 @@ export function forage(site,s,j,count,time){
     let lo=-35,hi=35;
     for(let k=0;k<7;k++){
       const t=(lo+hi)*.5;
-      if(R.floor(bank+dir*t,z)>R.level)hi=t;else lo=t;
+      if(R.floor(bank+dir*t,z)>b.level)hi=t;else lo=t;
     }
-    x=bank+dir*(lo+4.4*scale);d.sipSurface=R.level;
+    x=bank+dir*(lo+4.4*scale);d.sipSurface=b.level;
   }else x=bank+dir*(82+row*49);
   face=west?0:Math.PI;
  }else{

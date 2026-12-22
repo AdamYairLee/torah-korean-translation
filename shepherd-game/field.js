@@ -1,8 +1,8 @@
-import * as hills from "./northMap.js?v=3.25.0";
-import {pin,well} from "./atlas.js?v=3.25.0";
+import * as hills from "./northMap.js?v=3.26.0";
+import {pin,well} from "./atlas.js?v=3.26.0";
 import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.25.0";
+import * as geo from "./geography.js?v=3.26.0";
 import {parchment,roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
@@ -82,13 +82,33 @@ export function fieldMap(quarter,stairs,route,state){
     const hero={x:player.x+view.dx,z:player.z+view.dz};
     c.save();c.drawImage(sheet,0,0,180,232);c.translate(90,116);
     c.save();c.rotate(yaw+Math.PI);
-    if(hero.z-150/scale< -3800)c.drawImage(hills.relief(),(-3800-hero.x)*scale,(-29700-hero.z)*scale,15390*scale,25900*scale+1);
+    if(hero.z-150/scale< -3800)hills.drawNorth(c,(-3800-hero.x)*scale,(hills.chart.top-hero.z)*scale,hills.chart.width*scale,hills.chart.height*scale);
     if(hero.x+150/scale>3800){
       east??=rift.chart();
       c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
     }
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
     c.restore();
+    // Keep water names upright when the parchment rotates. Pick a
+    // station away from the player arrow even when looking along the river.
+    function waterName(label,x,y){
+      const name=window.ShepherdI18n?.tr?.(label)??label;
+      c.save();c.font='bold 10px Georgia,"Noto Serif CJK KR",serif';c.textAlign="center";
+      c.fillStyle="#fff9dc";c.strokeStyle="#18525b";c.lineWidth=2.7;
+      c.strokeText(name,x,y,69);c.fillText(name,x,y,69);c.restore();
+    }
+    if(hero.z< -26000){
+      const [kx,ky]=project({x:9380,z:-33700},hero,yaw);
+      if(Math.abs(kx)<62&&Math.abs(ky)<102)waterName("키네레트",kx,ky);
+    }
+    if(hero.x+130/scale>8400&&hero.z-130/scale<430&&hero.z+130/scale> -31600){
+      for(const offset of [-62,62,-42,42,0]){
+        const z=hero.z+offset/scale;if(z< -31400||z>420)continue;
+        const b=hills.banks(z),[x,y]=project({x:(b.left+b.right)*.5,z},hero,yaw);
+        if(Math.abs(x)>54||Math.abs(y)>84||Math.hypot(x,y)<39)continue;
+        waterName("야르덴 강",x,y);break;
+      }
+    }
     // A north-independent garment, contained inside the house footprint.
     if(mt.loomHouse){
       const [x,y]=project(mt.loomHouse,hero,yaw);

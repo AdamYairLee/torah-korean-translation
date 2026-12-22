@@ -1,12 +1,12 @@
-import {miniControls} from "./northMap.js?v=3.25.0";
-import * as north from "./north.js?v=3.25.0";
-import {highlands} from "./northView.js?v=3.25.1";
+import {miniControls} from "./northMap.js?v=3.26.0";
+import * as north from "./north.js?v=3.26.0";
+import {highlands} from "./northView.js?v=3.26.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
-import * as watering from "./wells.js?v=3.19.0";
-import {bindAtlas} from "./atlas.js?v=3.25.0";
-import * as rift from "./travel.js?v=3.25.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.25.1";
+import * as watering from "./wells.js?v=3.26.0";
+import {bindAtlas} from "./atlas.js?v=3.26.0";
+import * as rift from "./travel.js?v=3.26.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.26.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -15,17 +15,17 @@ import {mobileActors} from "./mobileGraphics.js?v=3.25.1";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.25.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.26.0";
 import * as raider from "./bandit.js?v=3.24.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.25.2";
 import * as passage from "./tsinor.js?v=3.25.3";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.25.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.25.1";
-import * as geo from "./geography.js?v=3.25.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.25.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
+import * as geo from "./geography.js?v=3.26.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.26.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2184,7 +2184,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.25.3",
+  Wt = "3.26.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -12483,7 +12483,7 @@ function _e(o, n) {
           const sip=stop&&watering.forage(stop,s,a,mt.sheep.length,frameNow*.001);
           if(!stop&&data.feeding)data.feeding=null;
           if(sip)i=sip;
-          if(!sip&&n.position.x>14600&&rift.depth(i.x,i.z)>2){
+          if(!sip&&rift.depth(i.x,i.z)>2){
             const bank=rift.banks(i.z);
             i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
           }
@@ -13738,7 +13738,7 @@ function no() {
     }
     const player = saved.player || qt;
     const oldX=Number(player.x),oldZ=Number(player.z);
-    const safeX=oldX>16000?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
+    const safeX=oldX>8400?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
     const placedPlayer = Jt(safeX,oldZ,safeX===oldX?player.floor:undefined);
     if (Number.isFinite(Number(player.rotationY))) mt.player.rotation.y = Number(player.rotationY);
     if (saved.view) {

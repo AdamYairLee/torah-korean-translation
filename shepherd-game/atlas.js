@@ -1,7 +1,7 @@
-import * as hills from "./northMap.js?v=3.25.0";
-import * as R from "./travel.js?v=3.25.0";
-import * as geo from "./geography.js?v=3.25.0";
-import {peak,trail} from "./wells.js?v=3.19.0";
+import * as hills from "./northMap.js?v=3.26.0";
+import * as R from "./travel.js?v=3.26.0";
+import * as geo from "./geography.js?v=3.26.0";
+import {peak,trail} from "./wells.js?v=3.26.0";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){
@@ -39,9 +39,9 @@ export function bindAtlas(mt,changed,previewCity){
  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&!R.outside(p.x,p.z);
  let titlePin=false,left=-3800,top=-3800,zoom=1,drag=null;
  const clamp=()=>{
-   const bound=top+15200/zoom< -3800?12400:23800;
+   const bound=23800;
    left=bound+4800<26600/zoom?(bound-4800-26600/zoom)*.5:Math.max(-4800,Math.min(bound-26600/zoom,left));
-   top=Math.max(-31100,Math.min(12100-15200/zoom,top));
+   top=Math.max(hills.chart.top,Math.min(12100-15200/zoom,top));
  };
  const locate=e=>{
    const r=map.getBoundingClientRect();
@@ -58,7 +58,7 @@ export function bindAtlas(mt,changed,previewCity){
   const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=1.6;c.strokeStyle='#fff2c1';c.stroke()};
   const u=Math.max(.65,Math.min(1.25,w/885));
   c.fillStyle='#ecd097';c.fillRect(0,0,w,h);c.drawImage(relief??=terrain(),X(-3800),Y(-3800),w*zoom,h*zoom);
-  if(top< -3800)c.drawImage(hills.relief(),X(-3800),Y(-29700),w*zoom*15390/26600,h*zoom*25900/15200+1);
+  if(top< -3800)hills.drawNorth(c,X(-3800),Y(hills.chart.top),w*zoom,h*zoom*hills.chart.height/15200);
   if(!mt.cityChart&&previewCity)mt.cityChart=previewCity();
   if(mt.cityChart)c.drawImage(mt.cityChart,X(-3800),Y(-3800),X(3800)-X(-3800),Y(3800)-Y(-3800));
   c.strokeStyle='#754221';c.lineWidth=2*u;c.setLineDash([4*u,4*u]);c.beginPath();
@@ -72,21 +72,28 @@ export function bindAtlas(mt,changed,previewCity){
    const max=s==='유대 광야'?w*.29:s==='사해'?w*.16:w*.173;
    c.strokeText(tr(s),0,0,max);c.fillText(tr(s),0,0,max);c.restore();
   }
-  label('예루샬라임',-590,-1290,17);label('올리브산',3900,-2490,15);
-  label('키드론 골짜기',2430,-180,13);label('쉴로악흐',-1370,2550,13);
-  label('유대 광야',10700,840,24);label('아자젤 산',peak.x,peak.z+845,17);
-  label('야르덴 강',18400,-2090,17);label('사해',18950,6150,21);
+  label('예루샬라임',zoom<.55?-2900:-590,-1290,17);
+  if(zoom>=.55){label('올리브산',3900,-2490,15);
+  label('키드론 골짜기',2430,-180,13);label('쉴로악흐',-1370,2550,13);}
+  label('유대 광야',10700,840,24);if(zoom>=.55)label('아자젤 산',peak.x,peak.z+845,17);
+  label('야르덴 강',zoom<.55?20950:18400,-2090,17);label('사해',18950,6150,21);
   if(top< -3800){
+   label("키네레트",9250,-33700,16);
+   for(const z of [-28700,-21200,-13100,-7010]){
+    if(zoom<.6&&z!==-21200||zoom<1.05&&z===-7010)continue;
+    const row=hills.banks(z);label("야르덴 강",row.right+1380,z,14);
+   }
    for(const site of hills.sites){
     const dz=site.name==="에발산"?-520:site.name==="그리짐산"?650:0;
-    const shift=site.id===2?2020:site.id===3?-1900:site.id?1800:0;
+    const shift=site.id===2?2020:site.id===3?(zoom<.62?-2110:-1900):site.id?1800:0;
+    if(zoom<.55&&["길보아산","하로드 샘"].includes(site.name))continue;
     if(!dz||zoom>.74)label(site.name,site.x+shift,site.z+(dz||(!site.id?410:0)),site.id?16:13);
     dot(X(site.x),Y(site.z),site.id?5:3,site.id?"#863514":"#445b26");
    }
    label("쇼므론 산지",6800,-14220,19,-.26);
    if(zoom>1.95)for(const p of hills.pens)dot(X(p.x),Y(p.z),4,"#244781");
   }
-  const ox=w*(top< -4400?.87:.139),oy=h*.724;
+  const ox=w*(top< -4400?.085:.139),oy=h*.724;
   c.save();c.translate(ox,oy);c.scale(Math.min(u,w/910),Math.min(u,w/910));
   c.strokeStyle='#9562388c';
   for(const radius of [43,50,53]){
@@ -152,7 +159,7 @@ export function bindAtlas(mt,changed,previewCity){
  });
  map.addEventListener("wheel",e=>{
   e.preventDefault();const old=locate(e);
-  zoom=Math.max(.36,Math.min(4.5,zoom*Math.exp(-Math.sign(e.deltaY)*.17)));
+  zoom=Math.max(.305,Math.min(4.5,zoom*Math.exp(-Math.sign(e.deltaY)*.17)));
   const current=locate(e);left+=old.x-current.x;top+=old.z-current.z;clamp();draw();
  },{passive:false});
  map.addEventListener("pointercancel",()=>{drag=null});

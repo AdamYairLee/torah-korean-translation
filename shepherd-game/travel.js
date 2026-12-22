@@ -1,17 +1,28 @@
-import * as north from "./north.js?v=3.25.0";
-// Playable west bank only. The full basin remains available to the renderer.
-import * as basin from './rift.js?v=3.17.0';
-export * from './rift.js?v=3.17.0';
+import * as north from "./north.js?v=3.26.0";
+import * as basin from "./rift.js?v=3.17.0";
+import {banks,waterLevel,seam} from "./jordan.js?v=3.26.0";
+import {ground} from "./geography.js?v=3.26.0";
+export * from "./rift.js?v=3.17.0";
+export {banks,waterLevel};
 export function midstream(z){
- const b=basin.banks(Math.min(10290,z));
+ const b=banks(Math.min(10290,z));
  return (b.left+b.right)*.5;
 }
+export function shore(x,z){
+ if(z>=seam)return basin.shore(x,z);
+ const b=banks(z);return Math.max(b.left-x,x-b.right);
+}
+export function floor(x,z){return z<seam?ground(x,z):basin.floor(x,z)}
+export function depth(x,z){
+ if(z>=seam)return basin.depth(x,z);
+ if(x<8490||shore(x,z)>40)return 0;
+ return Math.max(0,waterLevel(z)-ground(x,z));
+}
 export function outside(x,z,pad=0){
- if(z< -3720+pad)return z<north.end+pad||x< -3720+pad||x>north.eastLimit(z)-pad;
- return basin.outside(x,z,pad)||(x>16000&&x>midstream(z)-pad);
+ if(z<seam)return z<north.end+pad||x< -3720+pad||x>north.eastLimit(z)-pad;
+ return x< -3720+pad||x>midstream(z)-pad||z>11320-pad||(z>3720-pad&&x<3880+pad);
 }
 export function confine(p){
- if(p.z< -3720&&p.x<=north.eastLimit(p.z)+40){p.z=Math.max(p.z,north.end);p.x=Math.max(-3720,Math.min(p.x,north.eastLimit(p.z)));return}
- basin.confine(p);
- if(p.x>16000)p.x=Math.min(p.x,midstream(p.z));
+ p.z=Math.max(north.end,Math.min(p.z,p.x<3880?3720:11320));
+ p.x=Math.max(-3720,Math.min(p.x,midstream(p.z)));
 }

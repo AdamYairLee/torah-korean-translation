@@ -1,6 +1,6 @@
-import {towns} from './north.js?v=3.25.0';
+import {towns} from './north.js?v=3.26.0';
 import * as rift from "./rift.js?v=3.17.0";
-import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.25.0";
+import {ground,passage,road,kidron,central,cropAt} from "./geography.js?v=3.26.0";
 
 const step=64, size=115, mid=57, count=size*size;
 const key=(x,z)=>Math.round(x/step)+mid+(Math.round(z/step)+mid)*size;

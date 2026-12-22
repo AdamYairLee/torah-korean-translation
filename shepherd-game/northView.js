@@ -2,19 +2,23 @@
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.25.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,seaY} from './north.js?v=3.25.0';
+import {ground} from './geography.js?v=3.26.0';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring} from './north.js?v=3.26.0';
 import {carve,stoneFinish} from './masonry.js?v=3.9.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
-import {dressPen,oliveBatch} from './landscape.js?v=3.25.1';
+import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-function tile(ix,iz,step){
+import {earth} from "./basin.js?v=3.26.0";
+import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
+// Sample water only on the same indexed triangles as the banks.
+export function tile(ix,iz,step){
  const p=[],n=[],uv=[],colors=[],idx=[],ids=new Map();
  const brown=new T.Color(0xd0aa76),green=new T.Color(0x67924a),stone=new T.Color(0xd1c4a1);
  const color=new T.Color(),normal=new T.Vector3();
+ const earthTint=new T.Color(),shoreTint=new T.Color(0x738642);
  const at=(i,j)=>vertex(i,j,ground);
  function push(u,v){
   const id=u+v*61;if(ids.has(id))return ids.get(id);
@@ -31,6 +35,14 @@ function tile(ix,iz,step){
   const city=towns.find(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.04);
   if(city)color.lerp(stone,.96);
   if(!city){color.g*=1+.43*field; color.b*=1+.24*field;} color.multiplyScalar(.95+.08*sin(x*.047+z*.039)+.06*cos(y*.14)+.05*terraces);
+  if(x>6800){
+    const d=margin(x,z),breaks=33*sin(x*.016+.1*sin(z*.063))+24*sin(z*.027-x*.013);
+    color.lerp(shoreTint,.86*(1-ease(d+breaks,28,213)));
+    if(d<0)color.multiplyScalar(.61);
+  }
+  if(ix>=2&&iz===0){
+    color.lerp(earth(earthTint,x,y,z),1-ease(-z,3800,5220));
+  }
   colors.push(color.r,color.g,color.b);ids.set(id,a);return a;
  }
  for(let j=0;j<60;j+=step)for(let i=0;i<60;i+=step){
@@ -50,6 +62,33 @@ function tile(ix,iz,step){
  const g=new T.BufferGeometry();
  for(const [name,b,k] of [['position',p,3],['normal',n,3],['color',colors,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(b,k));
  g.setIndex(idx);g.computeBoundingSphere();return g;
+}
+export function riverMesh(g,water){
+ const a=g.attributes.position,idx=g.index.array;
+ const ids=[],coords=[],depth=[],lookup=new Map();
+ function add(i){
+  if(!lookup.has(i)){
+   const y=waterLevel(a.getZ(i));
+   lookup.set(i,coords.length/3);
+   coords.push(a.getX(i),y,a.getZ(i));depth.push(y-a.getY(i));
+  }
+  ids.push(lookup.get(i));
+ }
+ const wet=i=>{
+   const x=a.getX(i),z=a.getZ(i);
+   return a.getY(i)<waterLevel(z)&&margin(x,z)<32;
+ };
+ for(let k=0;k<idx.length;k+=3){
+   if(wet(idx[k])||wet(idx[k+1])||wet(idx[k+2])){
+     add(idx[k]);add(idx[k+1]);add(idx[k+2]);
+   }
+ }
+ if(!ids.length)return;
+ const shape=new T.BufferGeometry();
+ shape.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+ shape.setAttribute("column",new T.Float32BufferAttribute(depth,1));
+ shape.setIndex(ids);shape.computeBoundingSphere();
+ const m=new T.Mesh(shape,water);m.renderOrder=3;m.name="Kinneret • Jordan";return m;
 }
 function sign(shop,label){
  const board=document.createElement('canvas');board.width=768;board.height=180;
@@ -186,8 +225,6 @@ function waters(scene,collide,mobile){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
  group.add(new T.Mesh(g,wet));
- const lake=new T.Mesh(new T.PlaneGeometry(4550,5140).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x4095a9}));
- lake.position.set(9380,seaY,-33700);group.add(lake);
  const rng=seed(412),cliffs=outcrops(rng);
  const {x:sx,z:sz}=spring;
  for(let j=0;j<23;j++){
@@ -200,27 +237,19 @@ function waters(scene,collide,mobile){
  cliffs.rock(sx-183,waterY+46,sz,41,17,72,.34,18,9,.64,waterY);
  cliffs.rock(sx-209,waterY+6,sz,24,50,72,.115,14,9,.6,waterY);
  collide(sx-195,sz,61,119,0,'spring-rock',waterY-35,waterY+58);
- const v=[],col=[],idxReeds=[];
+
  for(let j=0;j<330;j++){
   const a=rng()*tau,r=111+31*rng(),u=j<115?r*cos(a)*1.47:rng()*2500;
   const x=sx+u,z=sz+(j<115?sin(a)*r:-44*sin(u*.006)-52*sin(u*.002)-.028*u+(rng()<.5?-1:1)*(24+19*rng()));
   const y=ground(x,z);
   if(j<115&&cos(a)<-.51)continue;
   if(j%5===0)cliffs.rock(x,y-1,z,7+rng()*14,rng()*12+3,5+rng()*11,.31,8,5,.69,waterY);
-  for(let k=0;k<(mobile?5:10);k++){
-   const dx=x+rng()*13-6,dz=z+rng()*13-6,lean=rng()*13-6,h=9+rng()*22;
-   const w=cos(k)*1.3,d=sin(k)*1.3,id=v.length/3;
-   v.push(dx-w,y-4,dz-d,dx+w,y-4,dz+d,dx+lean*.22-w*.7,y+h*.6,dz-d,dx+lean*.22+w*.7,y+h*.6,dz+d,dx+lean,y+h,dz+4);
-   col.push(.06,.09,.012,.06,.09,.012,.17,.25,.04,.17,.25,.04,.45,.39,.097);
-   idxReeds.push(id,id+1,id+2,id+1,id+3,id+2,id+2,id+3,id+4);
-  }
+  // Consume the old blade random samples to preserve the spring rocks.
+  for(let k=0;k<(mobile?20:40);k++)rng();
  }
- const grass=new T.BufferGeometry();grass.setAttribute('position',new T.Float32BufferAttribute(v,3));
- grass.setAttribute('color',new T.Float32BufferAttribute(col,3));grass.setIndex(idxReeds);grass.computeVertexNormals();
- const reeds=new T.Mesh(grass,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
  const source=new T.Mesh(cliffs.geometry(),limestone(mobile));
- source.receiveShadow=true;group.add(source,reeds);scene.add(group);group.visible=false;
- return (p,dt)=>{group.visible=p.z< -19200;source.visible=reeds.visible=hypot(p.x-sx,p.z-sz)<3650;if(group.visible)clock.value+=dt};
+ source.receiveShadow=true;group.add(source);scene.add(group);group.visible=false;
+ return (p,dt)=>{group.visible=p.z< -19200;source.visible=hypot(p.x-sx,p.z-sz)<3650;if(group.visible)clock.value+=dt};
 }
 // Anchor the plants to the actual visible triangle. A coarse patch
 // near a border has a stitched fan rather than a regular quad.
@@ -248,7 +277,7 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
  let k=0;
  for(let j=0;j<150;j++){
   const x=(ix+rng())*span,z=start-(iz+rng())*span;
-  if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||basin(x,z)<149)continue;
+  if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
   if(x<14200&&j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
    trees.push({x,z,scale:69+rng()*62,rotation:rng()*tau});continue;
   }
@@ -281,6 +310,14 @@ export function highlands(scene,mt,collide,mobile,label){
  const backdrop=new T.MeshLambertMaterial({vertexColors:true,map:material.map});
  const cells=new Map(),water=waters(scene,collide,mobile);
  let anchorX=Infinity,anchorZ=Infinity,queue=[],last=false;
+ function removeWater(b){
+   if(b.surface){b.surface.geometry.dispose();b.surface.removeFromParent();b.surface=null}
+ }
+ function fill(b){
+   if(!b.channel||!mt.east?.water)return;
+   b.surface=riverMesh(b.obj.geometry,mt.east?.water);
+   if(b.surface)b.obj.add(b.surface);
+ }
  function frame(p,dt,eye,slow=false){
   water(p,dt);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
@@ -290,7 +327,7 @@ export function highlands(scene,mt,collide,mobile,label){
    for(const [key,b] of cells){
     b.gap=hypot(p.x-b.x,p.z-b.z);
     if(b.gap>reach+2200){
-     b.obj.geometry.dispose();b.obj.removeFromParent();b.detail?.userData.clear();cells.delete(key);
+     removeWater(b);b.obj.geometry.dispose();b.obj.removeFromParent();b.detail?.userData.clear();cells.delete(key);
     }else b.obj.visible=b.gap<reach+1280;
    }
    // Only rebuild the square around the current camera, including the
@@ -298,26 +335,30 @@ export function highlands(scene,mt,collide,mobile,label){
    const limit=reach+1270;
    const row0=max(0,Math.floor((start-p.z-limit)/span)),row1=min(17,Math.floor((start-p.z+limit)/span));
    const col0=max(-5,Math.floor((p.x-limit)/span)),col1=Math.floor((p.x+limit)/span);
-   for(let j=row0;j<=row1;j++)for(let i=col0;i<=min(col1,j<7?11:8);i++){
+   for(let j=row0;j<=row1;j++)for(let i=col0;i<=min(col1,11);i++){
     const x=(i+.5)*span,z=start-(j+.5)*span,gap=hypot(x-p.x,z-p.z);
     if(gap>limit)continue;
     // Enforce full resolution underfoot and for the next approach,
     // without paying for an entire high-resolution ring at the corners.
     const key=j*100+i,b=cells.get(key);
     const edge=max(abs(p.x-x),abs(p.z-z))-span*.5;
-    const step=i>=8?10:edge<(mobile?405:616)+(b?.step===1?96:0)?1:gap<(mobile?3060:3370)?4:10;
-    if(!b||b.step!==step||(i<8&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step});
+    const row=banks(z),river=(row.left+row.right)*.5;
+    const channel=abs(x-river)<(z< -30000?3450:2230);
+    const close=edge<(mobile?405:616)+(b?.step===1?96:0);
+    const step=close?1:channel&&z< -30400&&gap<7900?2:
+      (channel||gap<(mobile?3060:3370))?4:10;
+    if(!b||b.step!==step||(i<8&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
    queue.sort((a,b)=>a.gap-b.gap);
   }
   for(let n=0;queue.length&&(n<1||queue[0].gap<1550);n++){
    const q=queue.shift();let b=cells.get(q.key);
    if(!b){
-    b=q;b.obj=new T.Mesh(tile(q.i,q.j,q.step),q.i>=8?backdrop:material);b.obj.receiveShadow=true;
-    scene.add(b.obj);cells.set(q.key,b);
+    b=q;b.obj=new T.Mesh(tile(q.i,q.j,q.step),q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=8&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
+    scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
-    b.obj.geometry.dispose();b.obj.geometry=tile(q.i,q.j,q.step);b.step=q.step;
+    removeWater(b);b.obj.geometry.dispose();b.obj.geometry=tile(q.i,q.j,q.step);b.step=q.step;fill(b);
    }
    if(q.i<8&&!b.detail&&q.gap<(mobile?3020:3540)&&last){
     b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,q.i,q.j,b.step));b.obj.add(b.detail);
