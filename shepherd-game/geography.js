@@ -1,4 +1,4 @@
-import * as north from "./north.js?v=3.24.0";
+import * as north from "./north.js?v=3.25.0";
 import * as rift from "./rift.js?v=3.17.0";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
@@ -489,7 +489,7 @@ export function buildVista(terrain,mobile=false) {
   belts.name=mesh.name;belts.userData.air=air;
   for(let i=0;i<indices.length;i+=3){
     const a=indices[i]*3,x=positions[a],z=positions[a+2];
-    if((z+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])< -11400.01&&x<14500)continue;
+    if((z+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])< -11400.01&&x<22800)continue;
     const cell=water[indices[i]]<0;
     const tileX=cell?Math.floor(((positions[a]+positions[indices[i+1]*3]+positions[indices[i+2]*3])/3-3800)/1266.6666667):0;
     const tileZ=cell?Math.floor(((positions[a+2]+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])/3+3800)/1266.6666667):0;
@@ -540,14 +540,38 @@ export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
   if(mesh)mesh.userData.air.set(day,dusk,(phase-.25)*Math.PI*2,seconds);
 }
 
+// Retain the carving atlas and normals. Sample the existing six displaced
+// faces on a coarser grid so both sides keep the same readable inscription.
+function distantTablet(stone){
+ const {widthSegments:w,heightSegments:h,depthSegments:d}=stone.parameters;
+ const g=new T.BufferGeometry(),indices=[];
+ for(const [key,value] of Object.entries(stone.attributes))g.setAttribute(key,value);
+ let base=0;
+ for(const [cols,rows] of [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]]){
+  for(let j=0;j<rows;j+=4)for(let i=0;i<cols;i+=4){
+   const a=base+j*(cols+1)+i,b=a+4*(cols+1);
+   indices.push(a,b,a+4,b,b+4,a+4);
+  }
+  base+=(cols+1)*(rows+1);
+ }
+ g.setIndex(indices);return g;
+}
 export function addMarkers(scene,collide,i18n,terrain){
+  const models=[];
   for(const m of markers){
     const mesh=waystone(m,m.lines.map(key=>i18n?.tr(key)??key),terrain,i18n?.tr("예루샬라임")??"예루샬라임");
     const y=ground(m.x,m.z);
     mesh.position.set(m.x,y,m.z);
     scene.add(mesh);
     collide(m.x,m.z,166,74,0,"waystone",-Infinity,y+157);
+    models.push({mesh,full:mesh.geometry,low:distantTablet(mesh.geometry)});
   }
+  return (position,mobile)=>{
+    for(const {mesh,low,full} of models){
+      const r=(mobile?920:1420)+(mesh.geometry===full?95:0);
+      mesh.geometry=position.distanceToSquared(mesh.position)<r*r?full:low;
+    }
+  };
 }
 
 // Same two terrain rows and interpolation used by the fragment shader.

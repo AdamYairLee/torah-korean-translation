@@ -1,4 +1,4 @@
-import {stand} from "./landscape.js?v=3.21.0";
+import {stand} from "./landscape.js?v=3.25.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
 import {unit,rim,vertex,floor,level,depth,banks,shore} from "./rift.js?v=3.17.0";

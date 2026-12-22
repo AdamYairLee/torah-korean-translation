@@ -2,13 +2,13 @@
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.19.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,seaY} from './north.js?v=3.24.0';
+import {ground} from './geography.js?v=3.25.0';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,seaY} from './north.js?v=3.25.0';
 import {carve,stoneFinish} from './masonry.js?v=3.9.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
-import {dressPen,oliveBatch} from './landscape.js?v=3.21.0';
+import {dressPen,oliveBatch} from './landscape.js?v=3.25.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
 function tile(ix,iz,step){
@@ -26,7 +26,7 @@ function tile(ix,iz,step){
   const terraces=sin(y*.095+.003*x+.9*sin(z*.006));
   const patch=.88+.16*sin(.005*x+.003*z)+.13*sin(.014*z-.006*x)+.12*terraces;
   const path=1-ease(abs(x-road(z)),24,93);
-  const field=ease(-z,4800,7590)*ease(normal.y,.65,.982);
+  const field=ease(-z,4800,7590)*ease(normal.y,.65,.982)*(1-ease(x,11400,16000));
   color.copy(brown).lerp(green,min(1,field*patch)).lerp(stone,min(1,path*.81+(1-normal.y)*2));
   const city=towns.find(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.04);
   if(city)color.lerp(stone,.96);
@@ -222,24 +222,51 @@ function waters(scene,collide,mobile){
  source.receiveShadow=true;group.add(source,reeds);scene.add(group);group.visible=false;
  return (p,dt)=>{group.visible=p.z< -19200;source.visible=reeds.visible=hypot(p.x-sx,p.z-sz)<3650;if(group.visible)clock.value+=dt};
 }
-function orchard(ix,iz,levels,mobile,groundMat){
+// Anchor the plants to the actual visible triangle. A coarse patch
+// near a border has a stitched fan rather than a regular quad.
+function tileSurface(g,ix,iz,step){
+ if(step===1)return ground;
+ const {position:p}=g.attributes,faces=g.index.array,n=60/step,groups=Array.from({length:n*n},()=>[]);
+ const cell=(x,z)=>min(n-1,max(0,Math.floor((x/span-ix)*n)))+n*min(n-1,max(0,Math.floor(((start-z)/span-iz)*n)));
+ for(let f=0;f<faces.length;f+=3){
+  const a=faces[f],b=faces[f+1],c=faces[f+2];
+  groups[cell((p.getX(a)+p.getX(b)+p.getX(c))/3,(p.getZ(a)+p.getZ(b)+p.getZ(c))/3)].push(f);
+ }
+ return (x,z)=>{
+  for(const f of groups[cell(x,z)]){
+   const a=faces[f],b=faces[f+1],c=faces[f+2],x0=p.getX(a),z0=p.getZ(a);
+   const dx=x-x0,dz=z-z0,u=p.getX(b)-x0,v=p.getZ(b)-z0,w=p.getX(c)-x0,t=p.getZ(c)-z0;
+   const det=u*t-v*w,s=(dx*t-dz*w)/det,r=(u*dz-v*dx)/det;
+   if(s>=-.00001&&r>=-.00001&&r+s<=1.00001)return p.getY(a)*(1-s-r)+p.getY(b)*s+p.getY(c)*r;
+  }
+  return ground(x,z);
+ };
+}
+function orchard(ix,iz,levels,mobile,groundMat,groundAt){
  const rng=seed(53491+88*iz+ix),trees=[],root=new T.Group(),m=new T.Object3D();
  const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),groundMat,95);
  let k=0;
  for(let j=0;j<150;j++){
   const x=(ix+rng())*span,z=start-(iz+rng())*span;
   if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||basin(x,z)<149)continue;
-  if(j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
+  if(x<14200&&j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
    trees.push({x,z,scale:69+rng()*62,rotation:rng()*tau});continue;
   }
   if(k>=95)continue;
-  const r=3+11*rng();m.position.set(x,ground(x,z)-r*.19,z);m.scale.set(r*1.5,r*.57,r);
+  const r=3+11*rng();m.position.set(x,groundAt(x,z)-r*.23,z);m.scale.set(r*1.5,r*.57,r);
   m.rotation.set(.3*rng(),rng()*tau,rng()*.4);m.updateMatrix();rocks.setMatrixAt(k++,m.matrix);
  }
  rocks.count=k;root.add(rocks);
- const grove=trees.length?oliveBatch(trees,levels,ground):null;
+ const grove=trees.length?oliveBatch(trees,levels,groundAt):null;
  if(grove)root.add(grove);
- root.userData.frame=(p,eye)=>grove?.userData.updateTrees(p,mobile?410:760,mobile?990:1520,mobile?1860:2770,eye);
+ // The bounding sphere of a complete cell encloses large empty areas.
+ const cx=(ix+.5)*span,cz=start-(iz+.5)*span;
+ root.userData.frame=(p,eye,slow)=>{
+  const dx=max(0,abs(p.x-cx)-span*.5),dz=max(0,abs(p.z-cz)-span*.5);
+  rocks.visible=dx*dx+dz*dz<(mobile?(slow?760:970):1480)**2;
+  const budget=slow?(mobile?.72:.88):1;
+  grove?.userData.updateTrees(p,(mobile?235:388)*budget,(mobile?670:1120)*budget,(mobile?1640:2230)*budget,eye);
+ };
  root.userData.clear=()=>{rocks.geometry.dispose();root.traverse(x=>{if(x.isInstancedMesh)x.dispose()})};
  return root;
 }
@@ -250,9 +277,11 @@ export function highlands(scene,mt,collide,mobile,label){
  const cities=towns.map(site=>{const c=townModel(site,collide,mobile,label,stone);scene.add(c);c.visible=false;return c});
  const material=new T.MeshStandardMaterial({vertexColors:true,map:mt.terrain.material.map,normalMap:mt.terrain.material.normalMap,roughness:.87});
  material.normalScale.set(.68,.68);
+ // The inaccessible eastern horizon never needs the close normal pass.
+ const backdrop=new T.MeshLambertMaterial({vertexColors:true,map:material.map});
  const cells=new Map(),water=waters(scene,collide,mobile);
  let anchorX=Infinity,anchorZ=Infinity,queue=[],last=false;
- function frame(p,dt,eye){
+ function frame(p,dt,eye,slow=false){
   water(p,dt);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
   if(abs(anchorX-p.x)+abs(anchorZ-p.z)>144||(!last&&mt.northOlives)){
@@ -264,28 +293,38 @@ export function highlands(scene,mt,collide,mobile,label){
      b.obj.geometry.dispose();b.obj.removeFromParent();b.detail?.userData.clear();cells.delete(key);
     }else b.obj.visible=b.gap<reach+1280;
    }
-   for(let j=0;j<18;j++)for(let i=-5;i<=8;i++){
+   // Only rebuild the square around the current camera, including the
+   // eastern backdrop. Keep the same tile index as the collision grid.
+   const limit=reach+1270;
+   const row0=max(0,Math.floor((start-p.z-limit)/span)),row1=min(17,Math.floor((start-p.z+limit)/span));
+   const col0=max(-5,Math.floor((p.x-limit)/span)),col1=Math.floor((p.x+limit)/span);
+   for(let j=row0;j<=row1;j++)for(let i=col0;i<=min(col1,j<7?11:8);i++){
     const x=(i+.5)*span,z=start-(j+.5)*span,gap=hypot(x-p.x,z-p.z);
-    if(gap>reach+1270)continue;
-    const key=j*100+i,b=cells.get(key),step=gap<1820?1:gap<3750?4:10;
-    if(!b||b.step!==step||(!b.detail&&gap<3100&&last))queue.push({key,i,j,x,z,gap,step});
+    if(gap>limit)continue;
+    // Enforce full resolution underfoot and for the next approach,
+    // without paying for an entire high-resolution ring at the corners.
+    const key=j*100+i,b=cells.get(key);
+    const edge=max(abs(p.x-x),abs(p.z-z))-span*.5;
+    const step=i>=8?10:edge<(mobile?405:616)+(b?.step===1?96:0)?1:gap<(mobile?3060:3370)?4:10;
+    if(!b||b.step!==step||(i<8&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step});
    }
    queue.sort((a,b)=>a.gap-b.gap);
   }
   for(let n=0;queue.length&&(n<1||queue[0].gap<1550);n++){
    const q=queue.shift();let b=cells.get(q.key);
    if(!b){
-    b=q;b.obj=new T.Mesh(tile(q.i,q.j,q.step),material);b.obj.receiveShadow=true;
+    b=q;b.obj=new T.Mesh(tile(q.i,q.j,q.step),q.i>=8?backdrop:material);b.obj.receiveShadow=true;
     scene.add(b.obj);cells.set(q.key,b);
    }else if(b.step!==q.step){
+    if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     b.obj.geometry.dispose();b.obj.geometry=tile(q.i,q.j,q.step);b.step=q.step;
    }
-   if(!b.detail&&q.gap<3100&&last){
-    b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock);b.obj.add(b.detail);
+   if(q.i<8&&!b.detail&&q.gap<(mobile?3020:3540)&&last){
+    b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,q.i,q.j,b.step));b.obj.add(b.detail);
    }
   }
   for(const b of cells.values())if(b.detail){
-   b.detail.visible=b.gap<3150;if(b.detail.visible)b.detail.userData.frame(p,eye);
+   b.detail.visible=b.gap<(mobile?3080:3610);if(b.detail.visible)b.detail.userData.frame(p,eye,slow);
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }

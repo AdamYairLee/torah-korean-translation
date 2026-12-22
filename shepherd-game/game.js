@@ -1,30 +1,30 @@
-import {miniControls} from "./northMap.js?v=3.24.0";
-import * as north from "./north.js?v=3.24.0";
-import {highlands} from "./northView.js?v=3.24.0";
-import {Sheepdog,tend} from "./Sheepdog.js?v=3.23.2";
-import {CamelRig} from "./CamelRig.js?v=3.23.0";
+import {miniControls} from "./northMap.js?v=3.25.0";
+import * as north from "./north.js?v=3.25.0";
+import {highlands} from "./northView.js?v=3.25.0";
+import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
+import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.19.0";
-import {bindAtlas} from "./atlas.js?v=3.24.0";
-import * as rift from "./travel.js?v=3.20.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.21.0";
+import {bindAtlas} from "./atlas.js?v=3.25.0";
+import * as rift from "./travel.js?v=3.25.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.25.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
-import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.16.0";
+import {mobileActors,oliveLevels} from "./mobileGraphics.js?v=3.25.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.24.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.25.0";
 import * as raider from "./bandit.js?v=3.24.0";
 import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.24.0";
 import * as passage from "./tsinor.js?v=3.24.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.19.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveLod,oliveBatch,breeze,windTime} from "./landscape.js?v=3.21.0";
-import * as geo from "./geography.js?v=3.19.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.19.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.25.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,oliveBatch,breeze,windTime} from "./landscape.js?v=3.25.0";
+import * as geo from "./geography.js?v=3.25.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.25.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -103,7 +103,6 @@ const MOBILE_MODEL_ASSETS = new Set([
   "city_boy1_walk_game.glb",
   "city_girl2_walk_game.glb",
   "city_girl1_rigged_game.glb",
-  "olive_tree_game.glb",
   "date_palm_tall_game.glb",
   "first_temple_game.glb",
   "camp_tent_game.glb",
@@ -379,8 +378,6 @@ let Z = new t.Vector3(-1150, 0, 1050),
   cityGirl1ModelTemplate = null,
   guardModelPromise = null,
   guardModelTemplate = null,
-  oliveTreeModelPromise = null,
-  oliveTreeModelTemplate = null,
   datePalmModelPromise = null,
   datePalmModelTemplate = null,
   datePalmPlacements = [],
@@ -1110,7 +1107,7 @@ async function loadStartupAssets(setLoadingStage) {
       settleWithin(davidObjTask, 10000, "David OBJ"),
       settleWithin(loadSheepModel(), 16000, "Sheep model"),
       settleWithin(loadFirstTempleModel(), 30000, "First Temple"),
-      settleWithin(loadOliveTreeModel(), 20000, "Olive tree"),
+
       settleWithin(loadDatePalmModel(), 20000, "Date palm"),
     ]);
     return;
@@ -1124,7 +1121,7 @@ async function loadStartupAssets(setLoadingStage) {
     [loadWolfModel(), "Wolf"],
     [loadSheepModel(), "Sheep"],
     [loadBanditModel(), "Bandit"],
-    [loadOliveTreeModel(), "Olive tree"],
+
     [loadDatePalmModel(), "Date palm"],
     [loadSouthGateGuardModel(), "South gate guard"],
     [loadCityBoy1Model(), "City boy 1"],
@@ -1852,9 +1849,7 @@ async function runGameStartup(e) {
                 (mt.jerusalem = r);
             })(Ft[0]),
               (function () {
-                // Only the Mount of Olives receives olive trees. The imported
-                // model is instanced in several spatial batches so the grove is
-                // dense without multiplying geometry, materials, or draw calls.
+                // The two olive regions share one prebuilt set of foliage buffers.
                 createMountOfOlivesGrove();
               })(),
               createDistantMountainHorizon(),
@@ -2186,7 +2181,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.24.0",
+  Wt = "3.25.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -5852,46 +5847,7 @@ function updateSouthGateGuard(delta){
     data.poseGuard?.(stride,data.chasePose,thrust);
   }
 }
-function loadOliveTreeModel() {
-  if (oliveTreeModelTemplate) return Promise.resolve(oliveTreeModelTemplate);
-  if (oliveTreeModelPromise) return oliveTreeModelPromise;
-  oliveTreeModelPromise = new Promise((resolve, reject) => {
-    new GLTFLoader().load(
-      modelAssetPath("./assets/models/olive_tree_game.glb"),
-      (gltf) => {
-        const scene = gltf.scene;
-        // Keep the authored olive proportions. Palm-trunk deformation must
-        // never be applied to this separate olive asset.
-        scene.traverse((obj) => {
-          if (!obj.isMesh) return;
-          obj.castShadow = false;
-          obj.receiveShadow = true;
-          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-          materials.forEach((material) => {
-            if (!material) return;
-            material.side = t.FrontSide;
-            material.transparent = false;
-            material.depthWrite = true;
-            material.roughness = Math.max(0.72, material.roughness ?? 0.72);
-            if (material.map) {
-              material.map.colorSpace = t.SRGBColorSpace;
-              material.map.anisotropy = Math.min(2, c?.capabilities?.getMaxAnisotropy?.() || 1);
-            }
-          });
-        });
-        oliveTreeModelTemplate = scene;
-        resolve(scene);
-      },
-      undefined,
-      (error) => {
-        console.warn("올리브나무 모델을 불러오지 못했습니다.", error);
-        oliveTreeModelPromise = null;
-        reject(error);
-      },
-    );
-  });
-  return oliveTreeModelPromise;
-}
+
 function loadDatePalmModel() {
   if (datePalmModelTemplate) return Promise.resolve(datePalmModelTemplate);
   if (datePalmModelPromise) return datePalmModelPromise;
@@ -6192,70 +6148,51 @@ function rebuildDatePalmInstances() {
   mt.datePalmGrove = grove;
 }
 function createMountOfOlivesGrove() {
-  loadOliveTreeModel()
-    .then((template) => {
-      if (!i || mt.oliveGrove) return;
-      const source = getBakedInstancingSource(template);
-      if (!source) return;
-      const random = ee(118611);
-      // Desktop trees have a much denser mesh. Subdivide the long rows so
-      // walking up to one tree does not promote an entire hillside.
-      const columns = n ? 3 : 5;
-      const zones = Array.from({ length: 8*columns }, () => []);
-      let attempts = 0;
-      const treeTarget = n ? 132 : 176;
-      while (zones.reduce((sum, zone) => sum + zone.length, 0) < treeTarget && attempts++ < 1800) {
-        // Bias the distribution toward the western and central slopes rather
-        // than stacking rows on the far-eastern summit.
-        const westBiased = random() < 0.42;
-        const x = westBiased
-          ? 1460 + 780 * Math.pow(random(), 0.82)
-          : 2180 + 1150 * random();
-        const z = -2920 + 5050 * random();
-        const kidronCenter = geo.kidron(z);
-        // Keep the Kidron floor completely treeless. A few trees begin only on
-        // the rising route and western foot of the Mount of Olives.
-        if (x < kidronCenter + 300 || geo.nearCave(x,z,95) || (Math.abs(z+2097)<80&&x<2940)) continue;
-        if (he(x, z, 34) > 0.57 || Kt(x, z, 70) || zt(x, z, 80)) continue;
-        const zone = Math.min(7, Math.max(0, Math.floor((z + 2920) / 635)));
-        const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)*columns/1900)));
-        zones[zone*columns+column].push({
-          x,
-          z,
-          scale: 112 + 42 * random(),
-          rotation: random() * Math.PI * 2,
-        });
-      }
-      mt.olivePositions=zones.flat();
-      const grove = new t.Group();
-      grove.name = "MountOfOlivesGrove";
-      let levels;
-      if(n){
-        levels=oliveLevels(source.geometry);
-        breeze(levels[0][1],"olive");
-      }else{
-        breeze(source.material,"olive");
-        const distant=new t.MeshLambertMaterial({map:source.material.map,side:t.DoubleSide});
-        breeze(distant,"olive");
-        levels=[[source.geometry,source.material],
-          [oliveLod(source.geometry,19),distant],[oliveLod(source.geometry,7),distant]];
-      }
-      mt.northOlives=n?levels:oliveLevels(source.geometry);
-      for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
-      i.add(grove);
-      mt.oliveGrove = grove;
-      performanceState.nextAdaptiveQualityAt=0;
-    })
-    .catch(() => {
-      // Keep the wilderness treeless rather than substituting acacias on the
-      // Mount of Olives when the olive asset is unavailable.
+  if(!i || mt.oliveGrove)return;
+  const random=ee(118611);
+  const columns = n ? 3 : 5;
+  const zones = Array.from({ length: 8*columns }, () => []);
+  let attempts = 0;
+  const treeTarget = n ? 132 : 176;
+  while (zones.reduce((sum, zone) => sum + zone.length, 0) < treeTarget && attempts++ < 1800) {
+    // Bias the distribution toward the western and central slopes rather
+    // than stacking rows on the far-eastern summit.
+    const westBiased = random() < 0.42;
+    const x = westBiased
+      ? 1460 + 780 * Math.pow(random(), 0.82)
+      : 2180 + 1150 * random();
+    const z = -2920 + 5050 * random();
+    const kidronCenter = geo.kidron(z);
+    // Keep the Kidron floor completely treeless. A few trees begin only on
+    // the rising route and western foot of the Mount of Olives.
+    if (x < kidronCenter + 300 || geo.nearCave(x,z,95) || (Math.abs(z+2097)<80&&x<2940)) continue;
+    if (he(x, z, 34) > 0.57 || Kt(x, z, 70) || zt(x, z, 80)) continue;
+    const zone = Math.min(7, Math.max(0, Math.floor((z + 2920) / 635)));
+    const column = Math.min(columns-1,Math.max(0,Math.floor((x-1460)*columns/1900)));
+    zones[zone*columns+column].push({
+      x,
+      z,
+      scale: 112 + 42 * random(),
+      rotation: random() * Math.PI * 2,
     });
+  }
+  mt.olivePositions=zones.flat();
+  const grove = new t.Group();
+  grove.name = "MountOfOlivesGrove";
+  const levels=oliveLevels(IS_MOBILE_DEVICE);
+  breeze(levels[0][1],"olive");
+  mt.northOlives=levels;
+  for(const zone of zones)if(zone.length)grove.add(oliveBatch(zone,levels,te));
+  i.add(grove);
+  mt.oliveGrove = grove;
+  performanceState.nextAdaptiveQualityAt=0;
+
 }
 function createDistantMountainHorizon() {
   if (!i || mt.distantMountains) return;
   mt.distantMountains = geo.buildVista(mt.terrain,IS_MOBILE_DEVICE);
   i.add(mt.distantMountains);
-  geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
+  mt.updateWaystones=geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
   performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
   mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
   mt.updateAcacias=desert(i,te,Ot,IS_MOBILE_DEVICE);
@@ -11229,6 +11166,7 @@ function updateAdaptiveRendering(now) {
     const mid=n?(hot?410:consistentlySlow?515:655):consistentlySlow?710:1090;
     const far=n?(hot?2300:consistentlySlow?2700:3150):4600;
     mt.updateAcacias?.(player,consistentlySlow);
+    mt.updateWaystones?.(player,n);
     if(mt.eastAltar)mt.eastAltar.visible=mt.eastAltar.position.distanceToSquared(player)<(hot?860:n?1420:2470)**2;
     if(mt.fittings)for(const [mesh,origin] of mt.fittings){
       const distance=origin.distanceToSquared(player);
@@ -11238,7 +11176,7 @@ function updateAdaptiveRendering(now) {
     mt.palacePalms?.userData.updateRange(player,consistentlySlow);
     if(mt.oliveGrove)for(const batch of mt.oliveGrove.children)
       batch.userData.updateTrees(player,near,mid,far,
-        n && mt.player.visible && !G && !F[A].firstPerson ? r.position : null);
+        mt.player.visible && !G && !F[A].firstPerson ? r.position : null);
   }
   if (now < performanceState.nextAdaptiveQualityAt) return;
   performanceState.nextAdaptiveQualityAt = now + 900;
@@ -12069,7 +12007,8 @@ function _e(o, n) {
       const inAir=!o.userData.grounded;
       if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
-      mt.north?.frame(o.position,e,r.position);
+      mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
+        performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
       mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);

@@ -1,4 +1,4 @@
-import * as north from "./north.js?v=3.24.0";
+import * as north from "./north.js?v=3.25.0";
 // Playable west bank only. The full basin remains available to the renderer.
 import * as basin from './rift.js?v=3.17.0';
 export * from './rift.js?v=3.17.0';

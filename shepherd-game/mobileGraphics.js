@@ -142,97 +142,104 @@ export function mobileActors(model){
   return model;
 }
 
-// The source tree has separate islands for thousands of leaves. Collapsing
-// their vertices together produces stretched triangles. Use the same fork
-// points and differently sampled sprays at each detail level.
-export function oliveLevels(source){
-  let seed=4816;
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const size=128,data=new Uint8Array(size*size*4);
-  // Cut-out silvery leaves with an opaque core that survives mip filtering.
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const i=4*(x+y*size),r=Math.hypot(x-64,y-64);
-    data[i]=data[i+1]=data[i+2]=150;
-    data[i+3]=r<30?255:0;
-  }
-  for(let j=0;j<680;j++){
-    const a=rand()*Math.PI*2,d=Math.sqrt(rand())*(47+7*Math.sin(5*a));
-    const cx=64+d*Math.cos(a),cy=64+d*Math.sin(a),t=a+rand()*2-1;
-    const u=Math.cos(t),v=Math.sin(t),l=4+rand()*5,h=1.4+rand()*1.6;
-    const value=110+rand()*144;
-    for(let y=Math.floor(cy)-9;y<=cy+9;y++)for(let x=Math.floor(cx)-9;x<=cx+9;x++){
-      const dx=x-cx,dy=y-cy;
-      if(((u*dx+v*dy)/l)**2+((u*dy-v*dx)/h)**2>1)continue;
-      const i=4*(x+y*size);
-      data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;
+// One deterministic atlas and one branching pattern at all three distances.
+// Keeping leaf islands separate prevents simplified geometry bridging empty air.
+export function oliveLevels(mobile=true){
+  const V=T.Vector3,pi=Math.PI;
+  let state=8327;
+  const rnd=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  const size=mobile?128:256,data=new Uint8Array(size*size*4);
+  function dab(x,y,a,len,width,light){
+    const L=len*size,W=Math.max(1,width*size),sx=x*size,sy=y*size;
+    const cs=Math.cos(a),sn=Math.sin(a),r=Math.ceil(L+W);
+    for(let i=Math.max(0,Math.floor(sx)-r);i<Math.min(size,sx+r);i++)
+    for(let j=Math.max(0,Math.floor(sy)-r);j<Math.min(size,sy+r);j++){
+      const u=((i-sx)*cs+(j-sy)*sn)/L,v=((j-sy)*cs-(i-sx)*sn)/W;
+      if(Math.abs(u)>=1||Math.abs(v)>1-u*u)continue;
+      const k=4*(i+j*size),m=light*(v<0?.87:1.04);
+      data[k]=data[k+1]=data[k+2]=Math.min(255,m);data[k+3]=255;
     }
   }
+  for(let j=0;j<27;j++){
+    const a=j*2.4+.25*rnd(),r=.17+.28*rnd(),dx=Math.cos(a),dy=Math.sin(a);
+    dab(.5+.47*dx*r,.5+.47*dy*r,a,r*.54,.005,84);
+    for(let k=0;k<18;k++){
+      const d=r*(.13+.86*rnd()),s=k%2?1:-1,b=a+s*(.41+.72*rnd());
+      dab(.5+dx*d+.042*Math.cos(b),.5+dy*d+.042*Math.sin(b),b,.036+.037*rnd(),.008+.008*rnd(),96+155*rnd());
+    }
+  }
+  // Small opaque patch for bark samples at every usable mip.
+  dab(.5,.5,0,.112,.109,242);
+  // Extend the leaf tone into transparent texels. Black mip neighbours
+  // otherwise leave soot-coloured outlines on narrow sunlit leaves.
+  for(let k=0;k<data.length;k+=4)if(!data[k+3])data[k]=data[k+1]=data[k+2]=148;
   const map=new T.DataTexture(data,size,size);
   map.generateMipmaps=true;map.magFilter=T.LinearFilter;
   map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true;
-  const mat=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.39,side:T.DoubleSide});
+  const mat=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.375,side:T.DoubleSide});
   mat.userData.oliveSprays=true;
-  const V=T.Vector3,foot=new V(0,-.023,-.024),fork=new V(.008,.24,-.031);
-  const groups=[];
-  for(let i=0;i<13;i++){
-    const a=i*2.4,b=i<8?.29:.143;
-    const top=new V(.83*b*Math.cos(a),i<8?.44+.15*rand():.68+.105*rand(),b*Math.sin(a));
-    groups.push([top,.138+.043*rand(),.77+.34*rand()]);
+  const limb=[],fork=new V(.018,.235,-.015);
+  for(let k=0;k<13;k++){
+    const a=2.4*k,r=k<8?.246+rnd()*.104:.057+rnd()*.13;
+    const end=new V(r*Math.cos(a),k<8?.47+.115*rnd():.67+.126*rnd(),r*Math.sin(a));
+    const joint=end.clone().lerp(fork,.46);
+    joint.y-=.044;joint.z+=.042*Math.cos(a);
+    limb.push({end,joint,r:.136+.042*rnd(),tint:.83+.27*rnd()});
   }
   function canopy(level){
-    seed=945;
     const pts=[],uv=[],colors=[],indices=[],normals=[];
     function vert(p,n,color,u=.5,v=.5){
       pts.push(p.x,p.y,p.z);uv.push(u,v);
       colors.push(color.r,color.g,color.b);normals.push(n.x,n.y,n.z);
     }
-    function branch(base,top,r1,r2,N){
-      let k=pts.length/3;
-      for(let j=0;j<N;j++){
-        const a=2*Math.PI*j/N,n=new V(Math.cos(a),0,Math.sin(a));
-        const bark=new T.Color(0x684736).multiplyScalar(.7+rand()*.4);
-        vert(base.clone().addScaledVector(n,r1),n,bark);
-        vert(top.clone().addScaledVector(n,r2),n,bark);
-        const i=k+2*j,m=k+2*((j+1)%N);
-        indices.push(i,i+1,m,m,i+1,m+1);
-      }
-    }
-    if(level===0){
-      // Retain the sculpted base of the original tree, without any of
-      // the decimated triangles spanning the crown.
-      const {position,normal}=source.attributes,index=source.index;
-      const ids=new Map(),pos=new V(),dir=new V(),bark=new T.Color(0x805538);
-      for(let k=0;k<index.count;k+=3){
-        const a=index.getX(k),b=index.getX(k+1),c=index.getX(k+2);
-        if(Math.min(position.getY(a),position.getY(b),position.getY(c))>.29)continue;
-        for(const j of [a,b,c]){
-          if(!ids.has(j)){
-            ids.set(j,pts.length/3);
-            vert(pos.fromBufferAttribute(position,j),dir.fromBufferAttribute(normal,j),bark);
+    function wood(path,radii,N,grain){
+      const dir=new V(),axis=new V(),side=new V(),offset=new V();
+      for(let j=0;j<path.length;j++){
+        dir.subVectors(path[Math.min(j+1,path.length-1)],path[Math.max(0,j-1)]).normalize();
+        axis.set(0,0,1).cross(dir).normalize();side.crossVectors(dir,axis);
+        const first=pts.length/3;
+        for(let i=0;i<N;i++){
+          const a=2*pi*i/N+j*.175,wrinkle=grain?Math.cos(a*5-j*.6):0;
+          offset.copy(axis).multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a));
+          const color=new T.Color(0x89725b).multiplyScalar((.72+.23*wrinkle+.12*rnd())*(j?.98:.72));
+          vert(path[j].clone().addScaledVector(offset,radii[j]*(1+.18*wrinkle)),offset,color);
+          if(j){
+            const h=first+i,b=first+(i+1)%N;
+            indices.push(h-N,b-N,h,b-N,b,h);
           }
-          indices.push(ids.get(j));
         }
       }
     }
-    branch(foot,fork,.044,.032,level===2?5:8);
-    for(const [end,r,tint] of groups){
-      branch(fork,end,.017,.005,level===2?3:5);
-      const count=[14,4,1][level];
-      for(let i=0;i<count;i++){
-        const c=end.clone(),a=rand()*Math.PI;
-        if(i)c.add(new V(rand()-.5,rand()-.5,rand()-.5).multiplyScalar(.21));
-        const size=r*(i>3?.4:i?.61:1.1);
-        if(i>3)c.add(new V(rand()-.5,rand()-.5,rand()-.5).multiplyScalar(.113));
-        const color=new T.Color(0x687346).multiplyScalar((.5+.55*c.y)*tint);
-        for(let turn=0;turn<3;turn++){
-          const angle=a+turn*Math.PI/3;
-          const right=new V(Math.cos(angle),0,Math.sin(angle));
-          const up=new V(-right.z*.63,turn===2?.31:1,right.x*.63).normalize();
+    const near=level===0,far=level===2;
+    state=492;
+    const base=new V(0,-.055,0);
+    if(far)wood([base,fork],[.051,.036],5);
+    else wood([base,new V(-.011,.019,.005),new V(-.027,.118,.013),fork,new V(.034,.305,-.012)],
+      [.09,.068,.047,.053,.024],near?(mobile?10:17):6,true);
+    if(near)for(let k=0;k<5;k++){
+      const a=k*2.4;
+      wood([new V(-.019,.124,0),new V(.06*Math.cos(a),.007,.06*Math.sin(a)),new V(.133*Math.cos(a),-.051,.133*Math.sin(a))],[.019,.027,.01],mobile?4:6);
+    }
+    for(const [key,{end,joint,r,tint}] of limb.entries()){
+      state=382+key*2467;
+      if(near)wood([fork,joint,end],[.024,.015,.004],mobile?5:7,true);
+      else wood([fork,end],[.019,.005],far?3:4);
+      const count=near?(mobile?7:16):far?1:mobile?3:4;
+      state=775+key*442;
+      for(let j=0;j<count;j++){
+        const a=rnd()*pi,center=end.clone();
+        if(j)center.add(new V(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(j<4?.191:.237));
+        const span=r*(j>3?.438:j?.68:1.14)*(mobile&&near?.91:1),tone=tint*(.61+.57*center.y);
+        const hue=new T.Color(j%3===0?0x889059:0x768148);
+        for(let turn=0;turn<(j>3||(mobile&&j>0)?2:3);turn++){
+          const b=a+turn*pi/(j>3||(mobile&&j>0)?2:3),right=new V(Math.cos(b),0,Math.sin(b));
+          const up=new V(-right.z*.65,turn===2?.32:1,right.x*.65).normalize();
           const start=pts.length/3;
           for(const [x,y] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
-            const offset=right.clone().multiplyScalar(x*size).addScaledVector(up,y*size);
-            const n=offset.clone().normalize();n.y+=1.36;
-            vert(c.clone().add(offset),n.normalize(),color,(x+1)*.5,(y+1)*.5);
+            const offset=right.clone().multiplyScalar(x*span).addScaledVector(up,y*span*.88);
+            const n=offset.clone().normalize();n.y+=1.15;
+            const color=hue.clone().multiplyScalar(tone*(y>0?1.12:.72));
+            vert(center.clone().add(offset),n.normalize(),color,(x+1)*.5,(y+1)*.5);
           }
           indices.push(start,start+1,start+2,start,start+2,start+3);
         }
@@ -241,7 +248,7 @@ export function oliveLevels(source){
     const geom=new T.BufferGeometry();
     for(const [key,values,n] of [["position",pts,3],["normal",normals,3],["color",colors,3],["uv",uv,2]])
       geom.setAttribute(key,new T.Float32BufferAttribute(values,n));
-    geom.setIndex(indices);
+    geom.setIndex(indices);geom.computeBoundingSphere();
     return [geom,mat];
   }
   return [canopy(0),canopy(1),canopy(2)];
