@@ -1,5 +1,5 @@
 import {health,hurt,fallDirection} from "./bandit.js?v=3.24.0";
-import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.24.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.25.2";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -64,6 +64,7 @@ export function warning(p,yaw){
   const front=(f.x-p.x)*Math.sin(yaw)+(f.z-p.z)*Math.cos(yaw)>=0;
   return (front?"앞쪽":"뒤쪽")+"에서 "+enemyName(f)+"의 소리가 들립니다";
 }
+export const encounterPercent=Object.freeze({robber:2,snake:5,scorpion:5});
 export function begin(end,saved,random=Math.random,lastJar=-1){
   const [x,z]=exits[end];
   if(!Number.isInteger(lastJar)||!ledges[lastJar])lastJar=-1;
@@ -88,9 +89,10 @@ export function begin(end,saved,random=Math.random,lastJar=-1){
     }
   }else{
     // One mutually exclusive encounter per passage. Existing saves never reroll.
+    const {robber,snake,scorpion}=encounterPercent;
     const roll=random();
-    if(roll>=.12)return p;
-    const kind=roll<.02?null:roll<.07?"snake":"scorpion";
+    if(roll>=(robber+snake+scorpion)/100)return p;
+    const kind=roll<robber/100?null:roll<(robber+snake)/100?"snake":"scorpion";
     const route=random()<.5?lower:upper;
     const [i,j]=route[6+Math.floor(random()*(route.length-12))];
     p.foe={kind,x:i*span,z:j*span,hp:maxLife({kind}),mode:"waiting",timer:0,cool:0,phase:0,
@@ -564,8 +566,31 @@ export function create(mobile=false){
   scene.add(jar);
   const groundRay=new T.Raycaster(V(),V(0,-1,0),0,25);
   const critters=new Map();
+  // Soft contact on the actual carved floor. Skip all samples outside
+  // the footprint. No projected quads, extra render target or shadow pass.
+  const stone=chunks[0].material,compile=stone.onBeforeCompile;
+  const anchor=new T.Vector4(),dir=new T.Vector2();
+  const shade={value:Array.from({length:9},()=>new T.Vector4())};
+  stone.customProgramCacheKey=()=>"gihon-contact-"+mobile;
+  stone.onBeforeCompile=s=>{
+    compile(s);
+    s.uniforms.contact={value:anchor};s.uniforms.heading={value:dir};s.uniforms.shade=shade;
+    s.fragmentShader="uniform vec4 contact,shade[9];uniform vec2 heading;\n"+s.fragmentShader.replace("#include <lights_fragment_begin>",`
+      if(contact.w>.01&&distance(rockP,contact.xyz)<17.){
+        vec2 delta=(rockP.xz-contact.xz)/contact.w;
+        vec2 uv=vec2(dot(delta,heading),dot(delta,vec2(-heading.y,heading.x)));
+        float obscured=0.;
+        for(int j=0;j<9;j++){
+          vec2 d=(uv-shade[j].xy)/shade[j].z;
+          obscured+=shade[j].w*exp(-1.65*dot(d,d));
+        }
+        material.diffuseColor*=1.-min(.82,obscured)*max(0.,rockN.y);
+      }
+      #include <lights_fragment_begin>`);
+  };
   let last=null;
   function tiny(f,time){
+    anchor.w=0;
     if(last)last.visible=false;
     if(!f?.kind||!f.lit)return;
     if(!critters.has(f.kind)){
@@ -586,6 +611,8 @@ export function create(mobile=false){
     }
     mesh.position.set(f.x,d.heights[1]+.16,f.z);mesh.rotation.y=f.yaw;
     d.motion(f,time);
+    anchor.set(f.x,mesh.position.y,f.z,mesh.scale.x);
+    dir.set(Math.cos(f.yaw),-Math.sin(f.yaw));shade.value=d.shade;
   }
   const heights=ledges.map(([x,z])=>{
     groundRay.ray.origin.set(x,14,z);

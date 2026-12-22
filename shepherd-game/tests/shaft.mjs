@@ -102,3 +102,39 @@ for(let i=0;i<10000;i++){
   encounters[foe?(foe.kind||'robber'):'none']++;
 }
 assert.deepEqual(encounters,{none:8800,robber:200,snake:500,scorpion:500});
+
+// The mobile and desktop meshes share the same joint motion and hit frame.
+import {crawler} from "../shaftArt.js";
+import {Vector3} from "../three.module.js";
+import {encounterPercent} from "../tsinor.js";
+assert.deepEqual(encounterPercent,{robber:2,snake:5,scorpion:5});
+for(const kind of ["snake","scorpion"]){
+  let budget=10000;
+  for(const mobile of [false,true]){
+    const a=crawler(kind,mobile),g=a.geometry;
+    assert(a.isMesh&&!a.children.length&&g.index&&g.index.count/3<budget);
+    budget=g.index.count/3;
+    for(const attr of Object.values(g.attributes))assert(attr.array.every(Number.isFinite));
+    const shader={uniforms:{},vertexShader:"",fragmentShader:""};
+    a.material.onBeforeCompile(shader);
+    const pose=shader.uniforms.pose.value;
+    const attr=g.getAttribute("anatomy");
+    for(let i=0;i<attr.count;i++)assert(pose[attr.getX(i)]);
+    const tip=kind==="snake"?[0,-.69,12.8]:[0,3.104,.51];
+    function sample(mode,timer,phase){
+      a.userData.motion({mode,timer,phase,moving:mode==="chase"},.46);
+      assert(pose.every(m=>m.elements.every(Number.isFinite)));
+      assert(a.userData.shade.every(q=>q.z>0&&q.toArray().every(Number.isFinite)));
+      return new Vector3(...tip).applyMatrix4(pose.at(-1));
+    }
+    const before=sample("wind",.18,0),impact=sample("recover",.57,0);
+    assert(impact.y>0&&impact.y<before.y&&impact.z>before.z+3);
+    assert(impact.distanceTo(sample("wind",0,0))<1e-5);
+    assert(sample("chase",0,0).distanceTo(sample("recover",0,0))<1e-5);
+    a.userData.heights=[1.5,0,-1.5];
+    for(let i=0;i<24;i++)sample("chase",0,i*.1);
+    sample("fallen",0,0);assert.equal(a.scale.x,0);
+    sample("chase",0,0);assert.equal(a.scale.x,1);
+    console.log(kind,mobile?"mobile":"desktop",budget,"triangles");
+  }
+}
