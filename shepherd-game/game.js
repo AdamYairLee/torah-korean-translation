@@ -551,8 +551,18 @@ async function startGameWithDistributionAd(continueFromSave) {
     await ensureSaveStorageReady();
     await requestMobileInterstitial("saved-game-reopen");
   }
+  // A phone can still be rotating after the player has cancelled selection.
+  if (!continueFromSave && !e("#characterScreen").classList.contains("active")) return;
   return At(continueFromSave);
 }
+function returnToTitle(){
+  if (startupPromise || !e("#characterScreen").classList.contains("active")) return;
+  Dt("titleScreen");
+  refreshContinueAvailability();
+  const resume = e("#continueBtn");
+  (resume.disabled ? e("#startBtn") : resume).focus({preventScroll:true});
+}
+e("#characterBackBtn").onclick = returnToTitle;
 (e("#startBtn").onclick = async () => {
   await requestLandscapeMode();
   Dt("characterScreen");
@@ -2185,7 +2195,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.27.0",
+  Wt = "3.27.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10183,6 +10193,11 @@ for(const type of ["pointerup","click"])
   ),
   document.addEventListener("keydown", (t) => {
     if(mt.crossing)return;
+    if (t.code === "Escape" && e("#characterScreen").classList.contains("active")) {
+      t.preventDefault();
+      if (!t.repeat) returnToTitle();
+      return;
+    }
     if(!e("#worldPanel").classList.contains("hidden")){
       t.preventDefault();if(!t.repeat&&["Escape","Enter","Space"].includes(t.code))e("#closeWorld").onclick();return;
     }
