@@ -1,6 +1,6 @@
 import {brocade} from "./formal.js?v=3.16.1";
 import {wares,special} from "./attire.js?v=3.16.0";
-import {fallTime} from "./bandit.js?v=3.24.0";
+import {fallTime} from "./bandit.js?v=3.27.0";
 // Close-range first person props. Static details share one indexed draw per part.
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -288,10 +288,11 @@ export function fitSword(model){
     const hand=mesh.skeleton.bones.findIndex(b=>b.name==="R_Hand");
     const g=mesh.geometry,{position,skinIndex,skinWeight}=g.attributes;
     if(hand<0||!g.index||![54564,8264].includes(position.count))return;
-    const bridge=new Uint8Array(position.count);
+    const points=[],bridge=new Uint8Array(position.count);
     for(let i=0;i<position.count;i++){
       mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld);
       const x=(point.x-center.x)*scale,y=(point.y-box.min.y)*scale,z=(point.z-center.z)*scale;
+      points.push(v(x,y,z).multiplyScalar(152.4/70));
       if(x> -8||z<2.7)continue;
       if(y>5.8&&y<25.5)bridge[i]=1;
       if(y>=25.5){
@@ -306,6 +307,8 @@ export function fitSword(model){
     g.setIndex(kept);
     skinIndex.needsUpdate=skinWeight.needsUpdate=true;
     mesh.material.metalness=.12;
+    polishFigure(g,points,false);
+    finishFace(mesh.material,false);
   });
 }
 export function curvedSword(){
@@ -357,6 +360,10 @@ function fade(body,alpha){
     body.traverse(part=>{
       if(!part.isMesh)return;
       const original=part.material,copies=[original].flat().map(m=>m.clone());
+      copies.forEach((m,j)=>{
+        const src=[original].flat()[j];
+        m.onBeforeCompile=src.onBeforeCompile;m.customProgramCacheKey=src.customProgramCacheKey;
+      });
       for(const m of copies){m.transparent=true;m.depthWrite=false;}
       part.material=Array.isArray(original)?copies:copies[0];
       entries.push([part,original,copies]);
@@ -421,56 +428,226 @@ export function animate(body,f,height){
   bend("R_Upperarm",-.50*raised+.61*cut-.59*death,0,0,1);
   bend("R_Forearm",-.24-.12*raised+.39*cut);
   bend("R_Hand",.28+.62*raised+2.19*cut-.26*death);
+  if(f.air){
+    const {kind,t}=f.air,hang=kind==="climb";
+    const rise=Math.sin(Math.PI*t),grab=hang?smooth(t,0,.32)*(1-smooth(t,.48,.86)):0;
+    bend("Spine01",.38*rise-.29*grab);
+    bend("L_Upperarm",-.89*grab-.29*rise);
+    bend("L_Forearm",.48*grab);
+    bend("R_Upperarm",.66*rise+.26*grab);
+    bend("R_Forearm",-.5*rise);
+    bend("R_Thigh",-1.06*rise);bend("R_Calf",1.29*rise);
+    bend("L_Thigh",-.28*rise-.82*grab);bend("L_Calf",.97*rise);
+  }
 }
 
 export {crawler} from "./caveAnimals.js?v=3.25.2";
 
-// Both guard LODs are baked into one mesh. Reuse the same vertex buffers
-// and texture, partition only the index buffer around the shaft and fist.
+// Paint in bind-space, across the original UV seams. Both LODs sample the
+// same portrait. Keep the original head, silhouette, beard and head covering.
+// Mobile palette materials are private clones. Attach the portrait after
+// cloning to retain both the joint palette and the face shader.
+export function paintMobileRaider(model){
+  model.traverse(mesh=>{
+    if(mesh.isSkinnedMesh&&mesh.geometry.attributes.facePoint)finishFace(mesh.material,false);
+  });
+}
+const portraits=new Map();
+function portrait(watch){
+  if(portraits.has(watch))return portraits.get(watch);
+  const canvas=document.createElement("canvas");
+  canvas.width=512;canvas.height=256;
+  const c=canvas.getContext("2d");
+  c.translate(256,128);c.scale(16,16);
+  const rng=seed(watch?79:118);
+  function oval(x,y,w,h,color){
+    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fill();
+  }
+  function blush(x,y,w,h,color){
+    c.save();c.translate(x,y);c.scale(w,h);
+    const g=c.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
+    oval(0,0,1,1,g);c.restore();
+  }
+  function stroke(color,w,x,y,a,b,u,v){
+    c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.beginPath();
+    c.moveTo(x,y);c.quadraticCurveTo(a,b,u,v);c.stroke();
+  }
+  c.fillStyle=watch?'#cf8d58':'#ad6643';c.fillRect(-16,-8,32,16);
+  blush(0,-6,12,7,'#ffd09490');
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    blush(7,4.2,5,3.7,'#e69367bd');blush(2.7,2,1.3,5,'#7c3d279b');
+    c.translate(watch?5.66:4.96,0);if(!watch)c.scale(.88,.92);
+    blush(0,-.6,5,3.35,'#62331f91');blush(0,.65,4.3,1.65,'#652c1e78');
+    stroke('#67311e99',.13,-2,.92,.2,2.1,2.59,.68);
+    stroke('#d8955944',.14,-2,.78,0,1.61,2.56,.54);
+    stroke('#602b1aba',.15,-2.68,-.14,-.5,-2.42,2.45,-.77);
+    c.beginPath();c.moveTo(-2.52,.25);c.quadraticCurveTo(-.65,-1.89,2.53,-.23);
+    c.quadraticCurveTo(.47,1.13,-2.52,.25);c.closePath();
+    const sclera=c.createLinearGradient(0,-.88,0,.68);
+    sclera.addColorStop(0,'#583a2f');sclera.addColorStop(.62,'#d1b18f');sclera.addColorStop(1,'#946752');
+    c.fillStyle=sclera;c.fill();c.save();c.clip();
+    oval(-.16,-.13,1.12,1.12,'#241714');oval(-.16,-.13,.945,.945,'#704325');
+    for(let j=0;j<80;j++){
+      const a=rng()*6.28,X=Math.cos(a),Y=Math.sin(a);
+      stroke(rng()>.45?'#c5863e87':'#4424117f',.035,-.16+X*.51,Y*.5-.13,X*.8-.16,Y*.8-.13,X*.93-.16,Y*.93-.13);
+    }
+    oval(-.16,-.13,.58,.61,'#100d0c');oval(-.16-side*.335,-.39,.18,.153,'#fff4d9');
+    oval(-.16+side*.42,.15,.078,.065,'#f8dfaa');c.restore();
+    stroke('#391d13',.235,-2.52,.25,-.65,-1.89,2.59,-.24);
+    stroke('#743920',.096,-2.52,.25,.47,1.13,2.53,-.23);
+    stroke('#65301db0',.13,2.65,-.18,3.48,-.78,4,-.8);
+    // Individual tapered hairs leave a clear gap above the nose.
+    for(let j=0;j<185;j++){
+      const u=rng(),x=-3.78+u*6.8;
+      const y=-2.06-1.06*Math.sin(u*2.98)+(watch?.03:.46)*(1-u)+(.5-rng())*.87*(1.21-u);
+      stroke(['#351c14cd','#2e1911d7','#482a1ea6','#1f1513b3'][j%4],.065+rng()*.116,
+        x,y,x+.44,y-.44+u*.5,x+.52+u*.74,y-.69+u*1.17);
+    }
+    c.restore();
+  }
+  for(let j=0;j<14000;j++)oval(rng()*28-14,rng()*16-8,rng()*.044,.032,j%2?'#6b352426':'#fee5b722');
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  portraits.set(watch,map);return map;
+}
+// Soften scanned ridges in bind pose. Weld coincident UV splits only for
+// filtering; attribute boundaries, bone weights and texture coordinates stay intact.
+function polishFigure(g,points,watch){
+  if(g.attributes.facePoint)return;
+  const {position:p,normal:n}=g.attributes,N=p.count,a=g.index.array;
+  const uv=new Float32Array(N*3),ids=new Uint32Array(N),seen=new Map();
+  const sums=new Float32Array(4*N),ns=new Float32Array(3*N);
+  for(let j=0;j<N;j++){
+    const q=points[j],id=(Math.round(q.y*100)*16000+Math.round(q.x*100))*16000+Math.round(q.z*100);
+    if(!seen.has(id))seen.set(id,j);
+    ids[j]=seen.get(id);q.toArray(uv,3*j);
+  }
+  for(let j=0;j<a.length;j++){
+    const i=4*ids[a[j]],b=a[j+(j%3===2?-2:1)];
+    sums[i]+=p.getX(b);sums[i+1]+=p.getY(b);sums[i+2]+=p.getZ(b);sums[i+3]++;
+  }
+  const dir=v();
+  for(let j=0;j<N;j++){
+    const i=4*ids[j],count=sums[i+3],{x,y,z}=points[j];
+    if(!count)continue;
+    const face=1-smooth(Math.hypot(x+2.4,(y-(watch?131:122))*1.4),9,16);
+    let w=.19+.56*face*smooth(z,-4,5);
+    if(watch&&(x< -28||x>23||z>18))w=.05;
+    dir.fromBufferAttribute(p,j).lerp(v(sums[i],sums[i+1],sums[i+2]).divideScalar(count),w);
+    p.setXYZ(j,dir.x,dir.y,dir.z);
+  }
+  // Mobile GLBs store normalized signed bytes. Accumulating unnormalized
+  // triangle areas there overflows. Quantize only the final unit vectors.
+  p.needsUpdate=true;
+  if(n.normalized)g.setAttribute("normal",new T.BufferAttribute(new Float32Array(3*N),3));
+  g.computeVertexNormals();
+  const calculated=g.attributes.normal;
+  for(let j=0;j<N;j++){
+    const i=3*ids[j];ns[i]+=calculated.getX(j);ns[i+1]+=calculated.getY(j);ns[i+2]+=calculated.getZ(j);
+  }
+  for(let j=0;j<N;j++){
+    dir.fromArray(ns,3*ids[j]).normalize();
+    n.setXYZ(j,dir.x,dir.y,dir.z);
+  }
+  g.setAttribute("normal",n);
+  g.setAttribute("facePoint",new T.BufferAttribute(uv,3));n.needsUpdate=true;
+}
+function finishFace(mat,watch){
+  const previous=mat.onBeforeCompile;
+  const key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>watch?'watch-portrait-1':'raider-portrait-1-'+key;
+  mat.onBeforeCompile=(shader,renderer)=>{
+    previous.call(mat,shader,renderer);
+    shader.uniforms.eyePaint={value:portrait(watch)};
+    shader.vertexShader="attribute vec3 facePoint; varying vec3 restFace;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>","#include <begin_vertex>\n restFace=facePoint;");
+    shader.fragmentShader="uniform sampler2D eyePaint; varying vec3 restFace;\n"+shader.fragmentShader.replace(
+      "#include <map_fragment>",`#include <map_fragment>
+      vec3 skin=restFace-vec3(${watch?'-2.28,130.65,4.2':'-2.62,122.0,-1.35'});
+      float k=(1.-smoothstep(${watch?'9.4,12.3':'7.6,9.65'},abs(skin.x)))*
+        (1.-smoothstep(${watch?'4.95,6.69':'3.9,5.3'},abs(skin.y)))*
+        smoothstep(0.,3.,skin.z);
+      vec3 pigment=texture2D(eyePaint,skin.xy/vec2(32.,16.)+.5).rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,pigment,k);
+      float grain=fract(sin(dot(floor(restFace*5.),vec3(12.19,33.42,4.72)))*4731.7);
+      float fade=1.-smoothstep(180.,425.,length(vViewPosition));
+      diffuseColor.rgb*=1.+(grain-.5)*fade*.115;
+      ${watch?'':'diffuseColor.rgb+=vec3(.019,.014,.012)*(1.-smoothstep(.01,.06,diffuseColor.g))*(.95+.1*sin(restFace.y*21.)*sin(restFace.x*14.+restFace.z*8.));'}`);
+  };
+}
+const watchBuffers=new WeakMap();
 export function guardRig(model,k){
   const part=model.getObjectByProperty("isMesh",true),src=part?.geometry;
   if(!src?.index)return;
-  const pos=src.attributes.position,pts=[],weights=new Float32Array(pos.count*2);
   const fist=v(-35.5,78,28);
-  for(let j=0;j<pos.count;j++){
-    const p=v().fromBufferAttribute(pos,j).applyMatrix4(part.matrixWorld).divideScalar(k);
-    pts.push(p);
-    weights[2*j]=Math.sign(p.x)*(1-smooth(p.y,9,48));
-    weights[2*j+1]=1-smooth(p.distanceTo(fist),13,29);
+  if(!watchBuffers.has(src)){
+    const p=src.attributes.position,pts=[],weights=new Float32Array(p.count*3);
+    for(let j=0;j<p.count;j++){
+      const q=v().fromBufferAttribute(p,j).applyMatrix4(part.matrixWorld).divideScalar(k);
+      pts.push(q);
+      const {x,y,z}=q;
+      // The embossed blue shield and the palm behind it move as one. The
+      // left elbow blends back into the shoulder instead of dragging the tunic.
+      const shield=smooth(z+.86*x,24.5,32)*smooth(x,0,5)*(1-smooth(y,98,104));
+      weights[3*j]=Math.sign(x)*(1-smooth(y,9,48))*(1-shield);
+      weights[3*j+1]=1-smooth(q.distanceTo(fist),13,34);
+      weights[3*j+2]=Math.max(shield,smooth(x,17,27)*smooth(z, -13,11)*(1-smooth(y,85,103)));
+    }
+    polishFigure(src,pts,true);
+    // Reproject after smoothing, especially on the coarser phone brow.
+    const face=src.attributes.facePoint,bind=v();
+    for(let j=0;j<p.count;j++){
+      bind.fromBufferAttribute(p,j).applyMatrix4(part.matrixWorld).divideScalar(k);
+      face.setXYZ(j,bind.x,bind.y,bind.z);
+    }
+    const armor=[],pole=[],center=v(),ix=src.index.array;
+    for(let j=0;j<ix.length;j+=3){
+      const a=ix[j],b=ix[j+1],c=ix[j+2];
+      const {x,y,z}=center.copy(pts[a]).add(pts[b]).add(pts[c]).divideScalar(3);
+      const shaft=(y<69||y>88)&&Math.abs(x+24+.144*y)<(y>128?11:5.3)&&Math.abs(z-28)<(y>128?8:5.2);
+      (shaft?pole:armor).push(a,b,c);
+    }
+    function share(indices){
+      const g=new T.BufferGeometry();
+      for(const [name,attr] of Object.entries(src.attributes))g.setAttribute(name,attr);
+      g.setIndex(indices);return g;
+    }
+    const mail=share(armor);
+    mail.setAttribute("guardWeight",new T.BufferAttribute(weights,3));
+    watchBuffers.set(src,{mail,shaft:share(pole)});
   }
-  const armor=[],pole=[],center=v(),ix=src.index.array;
-  for(let j=0;j<ix.length;j+=3){
-    const a=ix[j],b=ix[j+1],c=ix[j+2];
-    const {x,y,z}=center.copy(pts[a]).add(pts[b]).add(pts[c]).divideScalar(3);
-    const shaft=(y<69||y>88)&&Math.abs(x+24+.144*y)<(y>128?11:5.3)&&Math.abs(z-28)<(y>128?8:5.2);
-    (shaft?pole:armor).push(a,b,c);
-  }
-  if(!pole.length)return;
-  function share(indices){
-    const g=new T.BufferGeometry();
-    for(const [name,attr] of Object.entries(src.attributes))g.setAttribute(name,attr);
-    g.setIndex(indices);return g;
-  }
-  const pivot=new T.Group(),spear=new T.Mesh(share(pole),part.material);
+  const {mail,shaft}=watchBuffers.get(src);
+  const pivot=new T.Group(),spear=new T.Mesh(shaft,part.material);
   spear.name="Guard spear";
   const grip=fist.multiplyScalar(k).applyMatrix4(part.matrixWorld.clone().invert());
   spear.position.copy(grip).negate();pivot.add(spear);part.add(pivot);
-  part.geometry=share(armor);
-  part.geometry.setAttribute("guardWeight",new T.BufferAttribute(weights,2));
+  part.geometry=mail;
   part.material=part.material.clone();
-  const stride={value:new T.Vector3()},unit=k/part.matrixWorld.elements[0];
+  const stride={value:new T.Vector3()},charge={value:new T.Vector3()},unit=k/part.matrixWorld.elements[0];
   part.material.onBeforeCompile=shader=>{
-    shader.uniforms.guardStep=stride;
-    shader.vertexShader="attribute vec2 guardWeight;uniform vec3 guardStep;\n"+shader.vertexShader.replace(
+    shader.uniforms.guardStep=stride;shader.uniforms.charge=charge;
+    shader.uniforms.bindUnit={value:unit};
+    shader.vertexShader="attribute vec3 guardWeight;uniform vec3 guardStep,charge;uniform float bindUnit;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>",`#include <begin_vertex>
-      transformed.z+=dot(guardWeight,guardStep.xy);
-      transformed.y+=abs(guardWeight.x)*max(0.,sign(guardWeight.x)*guardStep.z);`);
+      transformed.z+=dot(guardWeight.xy,guardStep.xy);
+      transformed.y+=abs(guardWeight.x)*max(0.,sign(guardWeight.x)*guardStep.z);
+      vec2 shield=facePoint.xz-vec2(28.,17.);
+      transformed.xz+=(faceTurn*shield-shield)*bindUnit;
+      transformed+=charge*guardWeight.z;
+      transformed.y+=guardWeight.y*charge.y*.6;`).replace(
+      "#include <beginnormal_vertex>",`#include <beginnormal_vertex>
+      float turn=-.58*guardWeight.z*charge.x/(-18.*bindUnit);
+      mat2 faceTurn=mat2(cos(turn),-sin(turn),sin(turn),cos(turn));
+      objectNormal.xz=faceTurn*objectNormal.xz;`);
   };
+  finishFace(part.material,true);
   return (step,ready,lunge)=>{
-    const reach=ready*(6+10*lunge)*unit;
+    const reach=ready*(8+12*lunge)*unit;
     stride.value.set(step*17*unit,reach,step*6*unit);
-    pivot.position.copy(grip);pivot.position.z+=reach;
-    pivot.rotation.x=ready*(1.39+.06*lunge+.025*step);
-    pivot.rotation.z=-ready*.125;
+    charge.value.set(-18,16+.9*step,22+3*lunge).multiplyScalar(ready*unit);
+    pivot.position.copy(grip);pivot.position.z+=reach;pivot.position.y+=charge.value.y*.6;
+    pivot.rotation.x=ready*(1.45+.042*lunge+.017*step);
+    pivot.rotation.z=-ready*.14;
   };
 }

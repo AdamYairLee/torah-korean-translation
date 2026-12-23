@@ -1,5 +1,5 @@
-import {health,hurt,fallDirection} from "./bandit.js?v=3.24.0";
-import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.25.2";
+import {health,hurt,fallDirection} from "./bandit.js?v=3.27.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.27.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
