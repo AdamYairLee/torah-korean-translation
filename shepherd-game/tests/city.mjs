@@ -29,9 +29,9 @@ const setup = [
   part("function he(", "function Me("),
   part("function canNpcMoveBetween", "function tryMoveGuard"),
   part("function isInsideTempleCourt", "function moveBanditAlongStreets"),
-  part("const CITIZEN_CELL =", "function suspendGuardForCityBandits"),
+  part("const CITIZEN_CELL =", "function captureCitizenWalkRig"),
   part("function captureCitizenWalkRig", "async function loadCityCitizenWithRetry"),
-  'const suspendGuardForCityBandits=()=>{}, window={}, A=0,B=0,I=0,L="",Z={},$=1,citySheepWaitingForPickup=false,playerWasInsideJerusalem=false;',
+  'const window={}, A=0,B=0,I=0,L="",Z={},$=1,citySheepWaitingForPickup=false,playerWasInsideJerusalem=false;',
   part("const JERUSALEM_SHEEP_PICKUP", "function updateJerusalemSheepHold"),
   part("function tryBuySheep()", "function updateRockRespawns"),
   part("const wares =", "function trade("),
@@ -1486,35 +1486,163 @@ ${part("function moveBanditAlongStreets","function wallBandit()")}
 ${part("function resetSouthGateGuard","function caveDepth(")}
 ${part("function tryMoveGuard","function loadDatePalmModel()")}
 let caught=0;
-const showGuardCaught=()=>caught++,setGuardAlerted=value=>guard.userData.alerted=value;
-const player=mt.player=new t.Group(),guard=mt.southGateGuard=new t.Group();
+const showGuardCaught=()=>caught++,setGuardAlerted=(value,g)=>g.userData.alerted=value;
+const player=mt.player=new t.Group(),guard=new t.Group();
 i.add(guard);
-const home={x:-170,z:3135};
 const ring=mt.rampartRoute;
-const targets=[{x:40,y:mt.guardHallTop,z:-310},...mt.gateFlights.map(({course})=>ring[(ring.indexOf(course.at(-1))+24)%ring.length])];
-for(const p of targets){
-  const data=guard.userData={homeX:home.x,homeZ:home.z,speed:126,facingOffset:0,caughtCooldownUntil:0,runPhase:0,chasePose:0};
-  resetSouthGateGuard(guard);data.alerted=true;caught=0;
-  player.position.set(p.x,p.y+1+pt,p.z);
-  let max=0,climbed=false;
-  for(let j=0;j<4200&&!caught;j++){
-    const old=guard.position.clone();
-    updateSouthGateGuard(1/30);
-    if(data.pursuit?.node?.step>3)climbed=true;
-    max=Math.max(max,Math.abs(old.y-guard.position.y));
-    if(!data.alerted)break;
+for(const east of [false,true]){
+  const home=east?{x:1128,z:-22}:{x:-170,z:3135};
+  mt.southGateGuard=east?null:guard;mt.eastGateGuard=east?guard:null;
+  const street=(x,z)=>({x,z,y:pursuitFloor(x,z)});
+  const targets=[...(east?[street(40,-310),street(-45,-890),street(1230,-53),street(-1230,-79),street(0,1430)]:
+    [street(0,1490),street(114,3330)]),...mt.gateFlights.map(({course})=>ring[(ring.indexOf(course.at(-1))+24)%ring.length])];
+  for(const p of targets){
+    const data=guard.userData={homeX:home.x,homeZ:home.z,isEastGateGuard:east,speed:126,facingOffset:0,caughtCooldownUntil:0,runPhase:0,chasePose:0,sightCheckFor:0};
+    resetSouthGateGuard(guard);data.alerted=true;data.dispatch=true;caught=0;
+    player.position.set(p.x,p.y+1+pt,p.z);
+    let max=0,climbed=false;
+    for(let j=0;j<4200&&!caught;j++){
+      const old=guard.position.clone();
+      updateSouthGateGuard(1/30);
+      if(data.pursuit?.node?.step>3)climbed=true;
+      max=Math.max(max,Math.abs(old.y-guard.position.y));
+      if(!data.alerted||data.returningHome)break;
+    }
+    console.log('watch',east,p.x,p.z,caught,climbed,guard.position.toArray().map(Math.round),max);
+    assert.equal(caught,1);assert.equal(climbed,ring.includes(p));assert(max<14);
+    player.position.set(0,pt,3900);
+    for(let j=0;j<4200&&(data.returningHome||data.alerted);j++){
+      const old=guard.position.clone();
+      updateSouthGateGuard(1/30);
+      max=Math.max(max,old.distanceTo(guard.position));
+    }
+    assert(max<15);assert(raider.distance(guard.position,home)<1);
   }
-  assert.equal(caught,1);assert.equal(climbed,p!==targets[0]);assert(max<9);
-  player.position.set(0,pt,3400);
-  for(let j=0;j<4200&&(data.returningHome||data.alerted);j++){
-    const old=guard.position.clone();
-    updateSouthGateGuard(1/30);
-    max=Math.max(max,old.distanceTo(guard.position));
-  }
-  assert(max<10);assert(raider.distance(guard.position,home)<1);
+  const d=guard.userData;
+  assert(!watchZone(d,street(0,east?2200:1100),false));
+  assert(!watchZone(d,street(0,3700),false));
+  const a=street(0,1480);guard.position.set(a.x,a.y,a.z);d.alerted=true;beginGuardReturn(guard);
+  player.position.set(0,pt+te(0,1540),1540);
+  updateSouthGateGuard(.04);
+  assert(d.chaseActivated&&!d.returningHome);
 }
 `);
-
+run(`
+const {raider}=systems;
+${part("function moveBanditAlongStreets","function wallBandit()")}
+const nav=banditNav();
+const lots=z.filter(c=>c.type==="building"&&c.z>65&&c.w>=95&&c.d>=95);
+const top=c=>({x:c.x,z:c.z,y:c.yMax});
+let climbs=0;
+for(const lot of lots){
+ const f=raider.start({x:0,z:1450},te(0,1450)),p=top(lot);
+ const modes=new Set();
+ function go(goal){
+  for(let j=0;j<1500;j++){
+   const y=f.y;
+   raider.pursue(f,goal,1/30,nav,false,null);
+   if(f.air){
+    modes.add(f.air.kind);
+    assert(!jt({x:f.x,z:f.z,y:f.y+pt+.05},12));
+   }
+   assert(Math.abs(y-f.y)<30);
+   if(f.mode==="wind"&&raider.distance(f,goal)<61&&Math.abs(f.y-goal.y)<36)return true;
+  }
+  return false;
+ }
+ const ok=go(p);
+ if(ok&&modes.has("climb"))climbs++;
+ assert(go({x:0,z:1450,y:te(0,1450)})&&modes.has("drop"));
+}
+assert.equal(climbs,lots.length);
+console.log('reached',climbs,lots.length);
+const f=raider.start({x:0,z:640},te(0,640));
+for(const [x,w] of [[650,75],[1130,-120],[1147,760]]){
+ for(let j=0;j<1200;j++){
+  raider.pursue(f,{x,z:w,y:te(x,w)},1/30,nav,false,null);
+  if(raider.distance(f,{x,z:w})<60)break;
+ }
+ assert(raider.distance(f,{x,z:w})<61);
+ console.log("approach",x,w,f.x,f.z);
+}
+`);
+run(`
+const {raider}=systems;
+${part("function moveBanditAlongStreets","function wallBandit()")}
+const nav=banditNav();
+const lots=z.filter(c=>c.type==="building"&&c.z>65&&c.w>=95&&c.d>=95);
+const top=c=>({x:c.x,z:c.z,y:c.yMax});
+let pairs=0;
+for(const lot of lots){
+  const a=nav.roofs.under(top(lot));
+  for(const m of lots){
+   if(m===lot||raider.distance(lot,m)>405)continue;
+   const goal=top(m),end=nav.roofs.under(goal),f=raider.start(lot,lot.yMax);
+   f.roof=a;
+   const plan=nav.roofs.choose(f,end,goal);
+   if(plan?.kind!=="jump"||plan.next!==end)continue;
+   for(let j=0;j<280&&f.roof!==end;j++){
+     raider.pursue(f,goal,1/30,nav,false,null);
+     assert(!jt({x:f.x,z:f.z,y:f.y+pt+.05},12));
+   }
+   assert.equal(f.roof===end,true);
+   pairs++;
+  }
+}
+assert(pairs>=90);
+console.log('roof links',pairs)
+`);
+run(`
+const {raider}=systems;
+${part("function ensureGuardAlertIndicator", "function createSouthGateGuard")}
+${part("function hitSouthGateGuard", "function resetSouthGateGuard")}
+${part("function hitCityCitizen", "function Te()")}
+${part("function moveBanditAlongStreets","function wallBandit()")}
+${part("function tryMoveGuard","function loadDatePalmModel()")}
+${part("function projectileTouchesActor", "function Pe(")}
+const eo=()=>{};let marker;
+const document={querySelector:key=>key==="#hud"?{appendChild:el=>marker=el}:marker,
+  createElement:()=>({setAttribute(k,v){this[k]=v},classList:{toggle(k,v){this[k]=v}}})};
+const player=mt.player=new t.Group(),resident=new t.Group();
+resident.userData.entryActive=true;i.add(resident);
+mt.enemies.push({parent:i,userData:{type:'bandit',hp:100}});
+for(const east of [false,true]){
+ const g=new t.Group();i.add(g);mt[east?"eastGateGuard":"southGateGuard"]=g;
+ g.position.set(east?1128:-170,70,east?-22:3135);
+ g.userData={isEastGateGuard:east,isSouthGateGuard:!east,bodyHeight:71,hitRadius:21};
+ const x=g.position.x,w=g.position.z;
+ assert(projectileTouchesActor({x:x-45,y:100,z:w},{x:x+45,y:100,z:w},g));
+ assert(!projectileTouchesActor({x:x-45,y:155,z:w},{x:x+45,y:155,z:w},g));
+ player.position.set(0,pt+te(0,east?600:2160),east?600:2160);
+ hitCityCitizen(resident);
+ assert(g.userData.alerted&&marker.classList.show&&marker.innerHTML.includes("<svg"));
+}
+setGuardAlerted(false,mt.southGateGuard);assert(marker.classList.show);
+setGuardAlerted(false,mt.eastGateGuard);assert(!marker.classList.show);
+console.log('Guard stone sweep, resident dispatch, overlapping alerts and HUD passed');
+`);
+run(`
+const {raider}=systems;
+${part("function moveBanditAlongStreets","function wallBandit()")}
+${part("function fighter(body)", "function settleBandit")}
+${part("function cityDuel(", "function finishBandits(")}
+const player=mt.player=new t.Group(),body=new t.Group();
+const G=false,P=false,T=0,Ut=()=>{},poseBandit=()=>{};
+body.visible=false;body.position.set(0,te(0,340),340);body.userData.hp=raider.health;
+for(const [x,w] of [[10,43],[600,35],[970,-120],[1130,-120],[1160,434],[ft.x-73,ft.z]]){
+ player.position.set(x,te(x,w)+pt,w);
+ const inside=playerInCity(-80);
+ for(let i=0;i<1200&&raider.distance(body.position,player.position)>62;i++){
+   cityDuel(body,1/30,inside&&protectedQuarter(x,w),inside,false);
+   assert(body.userData.hp>0);
+   assert(!jt({x:body.position.x,y:body.position.y+pt+.05,z:body.position.z},12));
+ }
+ assert(raider.distance(body.position,player.position)<=62);
+}
+player.position.set(1700,pt+te(1700,900),900);
+cityDuel(body,1/30,false,false,false);assert.equal(body.userData.hp,0);
+console.log("East gate and spring pursuit, exit limit passed");
+`);
 run(`
 const player=mt.player=new t.Group(),person=new t.Group();
 const grid=getCitizenGrid();

@@ -16,9 +16,9 @@ import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.26.0";
-import * as raider from "./bandit.js?v=3.24.0";
-import {guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.25.2";
-import * as passage from "./tsinor.js?v=3.25.3";
+import * as raider from "./bandit.js?v=3.27.0";
+import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.27.0";
+import * as passage from "./tsinor.js?v=3.27.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.23.0";
 import * as town from "./town.js?v=3.10.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
@@ -514,6 +514,7 @@ const pt = town.human.david / 2,
     eastPanorama: null,
     datePalmGrove: null,
     southGateGuard: null,
+    eastGateGuard: null,
     kohen: null,
     cityCitizens: [],
     cityCitizensLoading: false,
@@ -2184,7 +2185,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.26.0",
+  Wt = "3.27.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -5356,43 +5357,40 @@ function ensureGuardAlertIndicator() {
   if (marker) return marker;
   marker = document.createElement("div");
   marker.id = "guardAlertIndicator";
-  marker.textContent = "✡";
+  marker.innerHTML = '<svg viewBox="0 0 64 64" fill="none" stroke="#ffdf86" stroke-width="4" stroke-linejoin="round" aria-hidden="true"><path d="M32 3 57 46H7Z M32 61 7 18H57Z"/></svg>';
   marker.setAttribute("aria-label", "경비병 경계");
-  (document.querySelector("#weaponHud") || document.body).appendChild(marker);
+  (document.querySelector("#hud") || document.body).appendChild(marker);
   return marker;
 }
-function setGuardAlerted(alerted) {
-  const guard = mt.southGateGuard;
-  if (!guard) return;
-  if (alerted && getActiveCityBandits().length) alerted = false;
-  guard.userData.alerted = !!alerted;
-  const marker = ensureGuardAlertIndicator();
-  marker.classList.toggle("show", !!alerted);
-  marker.style.display = alerted ? "" : "none";
-  marker.setAttribute("aria-hidden", alerted ? "false" : "true");
+function setGuardAlerted(alerted,guard=mt.southGateGuard) {
+  if(guard)guard.userData.alerted=!!alerted;
+  const shown=!!(mt.southGateGuard?.userData.alerted||mt.eastGateGuard?.userData.alerted);
+  const marker=ensureGuardAlertIndicator();
+  marker.classList.toggle("show",shown);
+  marker.setAttribute("aria-hidden",String(!shown));
 }
 function createSouthGateGuard() {
   if (!i) return;
-  if (mt.southGateGuard?.parent) return;
+  if (mt.southGateGuard?.parent && mt.eastGateGuard?.parent) return;
   // Remove every stale guard left by a restarted/continued session before
-  // creating the one authoritative south-gate instance.
+  // creating the two independent posts.
   const staleGuards = [];
   i.traverse((object) => {
     if (
       object !== i &&
       (object.name === "SingleSouthGateGuard" ||
         object.name === "SouthGateGuardTripoSingleModel" ||
-        object.userData?.isSouthGateGuard)
+        object.userData?.isSouthGateGuard || object.userData?.isEastGateGuard)
     ) staleGuards.push(object);
   });
   staleGuards.forEach((object) => object.parent?.remove(object));
-  const guard = new t.Group();
-  guard.name = "SingleSouthGateGuard";
-  // The old z=2865 point was still inside the south-wall ellipse. Starting a
-  // large NPC there made every first step overlap the wall. Keep the guard
-  // wholly outside, left of the open gate, with a clear approach to its centre.
-  const homeX = -170;
-  const homeZ = 3135;
+  for(const east of [false,true])createWatchman(east);
+}
+function createWatchman(east){
+  const slot=east?"eastGateGuard":"southGateGuard";
+  const guard=new t.Group();
+  guard.name=east?"EastGateGuard":"SingleSouthGateGuard";
+  const homeX=east?1128:-170,homeZ=east?-22:3135;
   guard.position.set(homeX, te(homeX, homeZ), homeZ);
   guard.userData = {
     homeX,
@@ -5404,14 +5402,14 @@ function createSouthGateGuard() {
     hitRadius: 21,
     importedModel: null,
     importedModelBaseY: 0,
-    isSouthGateGuard: true,
+    isSouthGateGuard: !east, isEastGateGuard:east,
     // The extracted guard asset's authored front follows the same +Z heading
     // used by NPC movement. The old PI offset made his back face David.
-    facingOffset: 0,
+    facingOffset: 0, postYaw:east?Math.PI/2:0,
     chasePose: 0,
     // Larger than David, but small enough to negotiate the broad city lanes.
     collisionRadius: 20,
-    bodyHeight: town.human.guard,
+    bodyHeight: town.human.guard*(east?1.07:1),
     maxStepUp: 13,
     maxDrop: 16,
     maxSlope: 0.72,
@@ -5433,14 +5431,14 @@ function createSouthGateGuard() {
     caughtCooldownUntil: 0,
   };
   i.add(guard);
-  mt.southGateGuard = guard;
-  setGuardAlerted(false);
+  mt[slot]=guard;guard.rotation.y=guard.userData.postYaw;
+  setGuardAlerted(false,guard);
   loadSouthGateGuardModel()
     .then((template) => {
-      if (!guard.parent || mt.southGateGuard !== guard) return;
+      if (!guard.parent || mt[slot] !== guard) return;
       guard.clear();
       const model = template.clone(true);
-      model.name = "SouthGateGuardTripoSingleModel";
+      model.name = east?"EastGateGuardModel":"SouthGateGuardTripoSingleModel";
       model.rotation.set(0, 0, 0);
       model.updateMatrixWorld(true);
       let box = new t.Box3().setFromObject(model);
@@ -5456,38 +5454,33 @@ function createSouthGateGuard() {
       model.position.y -= box.min.y;
       model.updateMatrixWorld(true);
       guard.userData.poseGuard=guardRig(model,town.human.guard/152.4);
-      guard.add(model);
+      if(east){
+        const frame=new t.Group();
+        frame.scale.set(.885,1.07,.91);
+        frame.add(model);guard.add(frame);
+      }else guard.add(model);
       guard.userData.importedModel = model;
       guard.userData.importedModelBaseY = model.position.y;
     })
     .catch(() => {
       if (guard.parent) i.remove(guard);
-      if (mt.southGateGuard === guard) mt.southGateGuard = null;
+      if(mt[slot]===guard){mt[slot]=null;setGuardAlerted(false,guard);}
     });
 }
-function hitSouthGateGuard() {
-  const guard = mt.southGateGuard;
-  if (!guard?.parent) return false;
-  if (getActiveCityBandits().length) {
-    suspendGuardForCityBandits();
-    return false;
-  }
-  setGuardAlerted(true);
-  guard.userData.returningHome = false;
-  guard.userData.searchFor = 0;
-  guard.userData.searchWaypoint = 0;
-  guard.userData.searchWaypointFor = 0;
-  guard.userData.sightLostFor = 0;
-  guard.userData.lastSeenX = mt.player.position.x;
-  guard.userData.lastSeenZ = mt.player.position.z;
-  if (playerInCity(-55))
-    guard.userData.chaseActivated = true;
-  eo("남문 경비병이 다비드를 추격합니다.");
+function hitSouthGateGuard(guard=mt.southGateGuard,announce=true) {
+  if(!guard?.parent)return false;
+  const d=guard.userData,p=mt.player.position;
+  setGuardAlerted(true,guard);
+  Object.assign(d,{returningHome:false,searchFor:0,sightLostFor:0,stuckFor:0,
+    sightCheckFor:0,cachedHasSight:false,lastSeenX:p.x,lastSeenZ:p.z,
+    chaseActivated:true,dispatch:true});
+  if(d.pursuit)d.pursuit.refresh=0;
+  if(announce)eo(d.isEastGateGuard?"동문 경비병이 다비드를 추격합니다.":"남문 경비병이 다비드를 추격합니다.");
   return true;
 }
 function resetSouthGateGuard(guard, clearAlert = true) {
   if (!guard) return;
-  if (clearAlert) setGuardAlerted(false);
+  if (clearAlert) setGuardAlerted(false,guard);
   guard.userData.pursuit=null;
   guard.userData.chaseActivated = false;
   guard.userData.stuckFor = 0;
@@ -5504,7 +5497,7 @@ function resetSouthGateGuard(guard, clearAlert = true) {
   );
   guard.userData.lastSafePosition?.copy(guard.position);
   // At the outside post the guard always resumes watching away from the city.
-  guard.rotation.y = guard.userData.facingOffset;
+  guard.rotation.y = guard.userData.postYaw||0;
 }
 function hasClearNpcSight(npc, target) {
   const dx = target.position.x - npc.position.x;
@@ -5526,7 +5519,8 @@ function hasClearNpcSight(npc, target) {
 }
 function beginGuardReturn(guard) {
   if (!guard) return;
-  setGuardAlerted(false);
+  guard.userData.sightCheckFor=0;
+  guard.userData.cachedHasSight=false;
   guard.userData.chaseActivated = false;
   guard.userData.searchFor = 0;
   guard.userData.stuckFor = 0;
@@ -5608,9 +5602,8 @@ function updateDavidEvents(player,delta){
 function wallCry(){
   if(y && v>0)kt("fall");
 }
-function showGuardCaught() {
+function showGuardCaught(guard) {
   const caught = e("#guardCaught");
-  const guard = mt.southGateGuard;
   if (!caught || !guard || !caught.classList.contains("hidden")) return;
   // Apply the arrest penalty exactly once, before the overlay blocks another
   // catch event. Values are clamped so neither resource can become negative.
@@ -5622,7 +5615,7 @@ function showGuardCaught() {
   guard.userData.caughtCooldownUntil = performance.now() + 3400;
   setTimeout(() => {
     caught.classList.add("hidden");
-    resetSouthGateGuard(guard, true);
+    for(const post of [mt.southGateGuard,mt.eastGateGuard])resetSouthGateGuard(post,true);
     b = false;
     n || c?.domElement?.requestPointerLock?.().catch?.(() => {});
   }, 3000);
@@ -5756,87 +5749,80 @@ function moveNpcWithSweptCollision(npc, angle, distance) {
   }
   return moved;
 }
-function tryMoveGuard(f,goal){
-  // The outside post and stepped council forecourt are beyond the street grid.
-  // Enter each only via its clear approach, in either direction.
-  if(f.path?.length&&f.goal&&f.goal.step===goal.step&&raider.distance(f.goal,goal)<34)return f.path;
-  const outside=p=>p.z>2860&&Math.abs(p.x)<205;
-  const hall=p=>p.z<0&&p.z>=-567&&Math.abs(p.x-40)<200;
-  const door={x:0,z:2860},post={x:0,z:3135},base={x:40,z:12},landing={x:40,z:-180};
-  const before=[],after=[];
-  let a=f,b=goal;
-  if(outside(goal)){
-    if(outside(f))return f.z>=3134?[goal]:[post,goal];
-    b=door;after.push(post,goal);
-  }else if(hall(goal)){
-    const end={x:t.MathUtils.clamp(goal.x,-57,137),z:Math.max(-361,goal.z)};
-    if(hall(f))return [end];
-    b=base;
-    if(end.z<landing.z)after.push(landing);
-    after.push(end);
-  }
-  if(outside(f)){
-    if(Math.abs(f.x)>1)before.push(post);
-    before.push(door);a=door;
-  }else if(hall(f)){
-    if(f.z<landing.z)before.push(landing);
-    before.push(base);a=base;
-  }
-  const route=moveBanditAlongStreets(a,b);
-  if(!route.length||after.length&&raider.distance(route.at(-1),b)>2){
-    f.refresh=.85;
-    return before;
-  }
-  if(route.length>1)f.refresh=.65;
-  return before.concat(route,after);
-}
-function guardFloor(x,z){
-  return z<0&&z>=-567&&Math.abs(x-40)<200?
-    samplePlayerSurface(x,z,mt.guardHallTop+pt+.01):te(x,z);
+function tryMoveGuard(f,goal){return routePursuit(f,goal);}
+function watchZone(d,p,wall){
+  if(wall)return true;
+  // Both watchmen cover the bridge houses around z=1488. The upper
+  // limit at the palace keeps pursuit out of the Temple court.
+  const east=d.isEastGateGuard;
+  if(insideCityPerimeter(p.x,p.z))
+    return east?p.z<=1600&&p.z>=-1360&&!isInsideTempleCourt(p.x,p.z):p.z>=1370;
+  if(!east)return Math.hypot(p.x,p.z-3000)<=535;
+  return Math.hypot(p.x-(p.x>0?980:-1016),p.z+120)<=415;
 }
 function updateSouthGateGuard(delta){
-  const guard=mt.southGateGuard,player=mt.player;
-  if(!guard?.parent||!player)return;
-  const data=guard.userData,at=guard.position;
-  if(data.alerted&&getActiveCityBandits().length)suspendGuardForCityBandits();
+  updateWatchman(mt.southGateGuard,delta);
+  updateWatchman(mt.eastGateGuard,delta);
+}
+function updateWatchman(guard,delta){
+  if(!guard?.parent||!mt.player)return;
+  const data=guard.userData,at=guard.position,player=mt.player;
   const wall=data.alerted&&aboveCityWall(player.position);
+  const inZone=data.alerted&&watchZone(data,player.position,wall);
+  const hero=heroFeet(),gap=raider.distance(at,hero);
+  data.sightCheckFor-=delta;
+  if(data.sightCheckFor<=0){
+    data.sightCheckFor=.14;
+    data.cachedHasSight=(data.alerted?inZone&&gap<660:ut.respect<=70&&gap<(ut.respect<=30?760:495))
+      &&banditSight(at,hero);
+  }
   if(data.alerted){
-    if(wall||playerInCity(-55)){
-      data.chaseActivated=true;data.sightLostFor=0;
-    }else if(data.chaseActivated&&(data.sightLostFor+=delta)>1.25)beginGuardReturn(guard);
+    if(!inZone){
+      if(!data.returningHome)beginGuardReturn(guard);
+    }else if(data.cachedHasSight){
+      if(data.returningHome&&data.pursuit)data.pursuit.refresh=0;
+      Object.assign(data,{chaseActivated:true,returningHome:false,sightLostFor:0,
+        lastSeenX:hero.x,lastSeenZ:hero.z,dispatch:false});
+    }else if(!data.returningHome){
+      if(data.dispatch||data.lastSeenX==null){
+        data.lastSeenX=hero.x;data.lastSeenZ=hero.z;data.dispatch=false;
+      }
+      data.chaseActivated=true;
+      // Approach the reported position first. Search only after reaching it.
+      if(wall){data.lastSeenX=hero.x;data.lastSeenZ=hero.z;}
+      else if(Math.hypot(at.x-data.lastSeenX,at.z-data.lastSeenZ)<100){
+        data.sightLostFor+=delta;
+        if(data.sightLostFor>3.8)beginGuardReturn(guard);
+      }
+    }
   }
   const chase=data.alerted&&data.chaseActivated;
   let moving=false,thrust=0;
   if(chase||data.returningHome){
     const f=data.pursuit??=raider.start(at,at.y);
-    const target=chase?heroFeet():{x:data.homeX,z:data.homeZ};
+    const target=!chase?{x:data.homeX,z:data.homeZ}:wall||data.cachedHasSight?hero:
+      {x:data.lastSeenX,z:data.lastSeenZ};
     if(f.returning!==data.returningHome){
       f.returning=data.returningHome;f.path=null;f.refresh=0;
     }
     f.moving=false;f.refresh-=delta;
-    const nav=mt.guardNav??={net:banditNav().net,ground:guardFloor,path:tryMoveGuard};
+    const nav=mt.guardNav??={net:banditNav().net,ground:pursuitFloor,path:tryMoveGuard};
     raider.track(f,target,delta*(f.node?108:data.speed),nav,!!(chase&&wall));
     moving=f.moving;
     at.set(f.x,f.y,f.z);
-    const distance=raider.distance(at,target);
+    const distance=raider.distance(at,hero);
     if(moving)guard.rotation.y=f.yaw+data.facingOffset;
     data.stuckFor=moving?0:data.stuckFor+delta;
     if(chase){
-      if(distance<97&&Math.abs(f.y-target.y)<30&&banditSight(f,target)){
+      if(distance<97&&Math.abs(f.y-hero.y)<30&&banditSight(f,hero)){
         thrust=1-t.MathUtils.smoothstep(distance,42,97);
-        guard.rotation.y=Math.atan2(target.x-f.x,target.z-f.z)+data.facingOffset;
-        if(distance<=46&&performance.now()>=data.caughtCooldownUntil)showGuardCaught();
+        guard.rotation.y=Math.atan2(hero.x-f.x,hero.z-f.z)+data.facingOffset;
+        if(distance<=46&&performance.now()>=data.caughtCooldownUntil)showGuardCaught(guard);
       }
       if(data.stuckFor>5.2)beginGuardReturn(guard);
-    }else if(distance<2||data.stuckFor>8)resetSouthGateGuard(guard);
+    }else if(raider.distance(at,target)<2||data.stuckFor>8)resetSouthGateGuard(guard);
   }else{
-    data.sightCheckFor-=delta;
-    if(data.sightCheckFor<=0){
-      data.sightCheckFor=.15;
-      data.cachedHasSight=ut.respect<=70&&raider.distance(at,player.position)<(ut.respect<=30?760:495)&&hasClearNpcSight(guard,player);
-    }
-    guard.rotation.y=data.facingOffset+(data.cachedHasSight?
-      Math.atan2(player.position.x-at.x,player.position.z-at.z):0);
+    guard.rotation.y=data.cachedHasSight?Math.atan2(hero.x-at.x,hero.z-at.z):(data.postYaw||0);
   }
   if(moving)data.runPhase+=delta*11;
   const blend=1-Math.exp(-10*delta);
@@ -6245,6 +6231,7 @@ function applyBanditModel(enemy) {
       if (!enemy.parent || enemy.userData.type !== "bandit") return;
       if (enemy.userData.importedModel) return;
       const model = cloneSkinnedModel(template);
+      if(IS_MOBILE_DEVICE)paintMobileRaider(model);
       model.name = "BanditRiggedGameModel";
       model.traverse((part) => {
         if (!part.isMesh) return;
@@ -6340,8 +6327,9 @@ function applyImportedPredatorModel(enemy, type) {
 }
 function projectileTouchesActor(from,p,actor){
   const kind=actor.userData.type,base=actor.position;
-  const h=kind==="bandit"?town.human.bandit:town.shoulders[kind];
-  const r=kind==="bandit"?15:h*.56;
+  const watch=actor.userData.isSouthGateGuard||actor.userData.isEastGateGuard;
+  const h=watch?actor.userData.bodyHeight:kind==="bandit"?town.human.bandit:town.shoulders[kind];
+  const r=watch?actor.userData.hitRadius-4:kind==="bandit"?15:h*.56;
   // A stone can cross a small model in a single frame. Test the full
   // flight segment against the vertical axis of the scaled body capsule.
   const dx=p.x-from.x,dy=p.y-from.y,dz=p.z-from.z;
@@ -6511,6 +6499,44 @@ function isBanditStreetPointClear(x, z, clearance = 20) {
     Math.abs(te(x, z - sample) - ground),
   ) < 18;
 }
+// Keep the resident graph inside the walls. These short extensions connect
+// its walkable streets to the actual gate throats and civic stair landings.
+function pursuitFloor(x,z){
+  if(z<=-30&&z>=-567&&Math.abs(x-40)<210)
+    return samplePlayerSurface(x,z,mt.guardHallTop+pt+.01);
+  if(z<=-746&&z>=-1298&&Math.abs(x+45)<212)
+    return samplePlayerSurface(x,z,mt.palaceDeck+pt+.01);
+  return te(x,z);
+}
+function approachPortal(p){
+  if(p.step!=null)return;
+  if(p.z>=2850)return {id:1,in:{x:0,z:2850},out:{x:0,z:3120}};
+  if(p.z<=-30&&p.z>=-567&&Math.abs(p.x-40)<210)
+    return {id:2,in:{x:40,z:12},out:{x:40,z:-180}};
+  if(p.z<=-746&&p.z>=-1298&&Math.abs(p.x+45)<212)
+    return {id:3,in:{x:-45,z:-700},out:{x:-45,z:-839}};
+  if(Math.abs(p.x)>784&&((Math.abs(p.z+120)<120)||!insideCityPerimeter(p.x,p.z))){
+    const side=Math.sign(p.x);
+    return {id:4*side,in:{x:side*784,z:-120},out:{x:side*1130,z:-120}};
+  }
+}
+function routePursuit(f,goal){
+  if(f.path?.length&&f.goal&&f.goal.step===goal.step&&raider.distance(f.goal,goal)<27)return f.path;
+  const from=approachPortal(f),to=approachPortal(goal);
+  const link=(a,b)=>raider.localRoute(a,b,(x,z)=>{
+    const y=pursuitFloor(x,z);
+    return jt({x,z,y:y+pt+.02},14)?NaN:y;
+  });
+  if(from&&from.id===to?.id)return link(f,goal);
+  const start=from?.in||f,end=to?.in||goal;
+  const before=from?link(f,start):[];
+  if(from&&(!before.length||raider.distance(before.at(-1),start)>1))return before;
+  const path=moveBanditAlongStreets(start,end);
+  if(path.length>1)f.refresh=.72;
+  if(!to||!path.length||raider.distance(path.at(-1),end)>1)return before.concat(path);
+  return before.concat(path,link(end,goal));
+}
+
 function moveBanditAlongStreets(f,goal){
   if(citizenSegmentClear(f,goal))return [goal];
   const grid=getCitizenGrid(),start=citizenGridStart(grid,f),end=citizenGridStart(grid,goal);
@@ -6528,7 +6554,10 @@ function banditSight(a,b){
   return true;
 }
 function banditNav(){
-  return mt.banditNav??={net:raider.network(mt,te),path:moveBanditAlongStreets,
+  return mt.banditNav??={net:raider.network(mt,te),path:routePursuit,
+    get roofs(){
+      return this.access??=raider.roofs(z,te,p=>!jt({x:p.x,y:p.y+pt+.03,z:p.z},12),(x,w)=>citizenGroundClear(x,w)&&!!citizenGridStart(getCitizenGrid(),{x,z:w}));
+    },
     ground:te,clear:citizenSegmentClear,sight:banditSight};
 }
 function heroFeet(){
@@ -6566,7 +6595,12 @@ function hurtBandit(body,damage,club=false){
 }
 function cityDuel(body,dt,safe,inside,onWall){
   const f=fighter(body);
-  if(safe||!inside){
+  const p=mt.player.position;
+  // The open east approach cuts through the otherwise protected square.
+  const approach=(p.x>=450&&p.x<=1460&&p.z>=-222&&p.z<=136)||
+    (p.x>=-30&&p.x<450&&p.z>=12&&p.z<=66);
+  const spring=p.x>=1000&&p.x<=1460&&p.z>136&&p.z<=ft.z+80;
+  if((safe||!inside)&&!approach&&!spring&&!onWall){
     f.mode="escape";f.timer=1.15;body.userData.hp=f.hp=0;
     (mt.departures??=[]).push(body);
     return;
@@ -7251,31 +7285,7 @@ function getActiveCityBandits() {
       enemy.userData.hp > 0,
   );
 }
-function suspendGuardForCityBandits() {
-  const guard = mt.southGateGuard;
-  const marker = ensureGuardAlertIndicator();
-  marker.classList.remove("show");
-  marker.style.display = "none";
-  marker.setAttribute("aria-hidden", "true");
-  if (!guard) return;
-  guard.userData.alerted = false;
-  guard.userData.chaseActivated = false;
-  guard.userData.searchFor = 0;
-  guard.userData.searchWaypoint = 0;
-  guard.userData.searchWaypointFor = 0;
-  guard.userData.sightLostFor = 0;
-  // If the guard had already started pursuing David, he disengages and walks
-  // back to his post. A robber event and a wanted-star event never overlap.
-  if (
-    Math.hypot(
-      guard.position.x - guard.userData.homeX,
-      guard.position.z - guard.userData.homeZ,
-    ) > 18
-  ) {
-    guard.userData.returningHome = true;
-    guard.userData.returnStuckFor = 0;
-  }
-}
+// A robber drives residents to cover, without clearing a witnessed assault.
 function captureCitizenWalkRig(model) {
   const rig = {};
   const aliases = [
@@ -7645,7 +7655,6 @@ function beginCityBanditEmergency() {
   const bandits = getActiveCityBandits();
   if (!bandits.length) return;
   cityBanditEmergencyActive = true;
-  suspendGuardForCityBandits();
 }
 function endCityBanditEmergency() {
   cityBanditEmergencyActive = false;
@@ -7714,7 +7723,7 @@ function listenAtBench(citizen,dt){
 function welcomeDavid(citizen,distance,dt,unsafe){
   const d=citizen.userData,p=mt.player.position,q=citizen.position;
   d.helloWait=Math.max(0,(d.helloWait||0)-dt);
-  if(!(ut.respect>80)||unsafe||mt.seat||mt.southGateGuard?.userData.alerted||
+  if(!(ut.respect>80)||unsafe||mt.seat||(mt.southGateGuard?.userData.alerted||mt.eastGateGuard?.userData.alerted)||
     Math.abs(p.y-pt-q.y)>31||distance>182){
     d.hello=0;return false;
   }
@@ -7757,9 +7766,7 @@ function updateCityCitizens(delta) {
   const banditActive = activeBandits.length > 0;
   if (banditActive && !cityBanditEmergencyActive)
     beginCityBanditEmergency();
-  else if (banditActive)
-    suspendGuardForCityBandits();
-  else if (cityBanditEmergencyActive)
+  else if (!banditActive && cityBanditEmergencyActive)
     endCityBanditEmergency();
   // Advance active residents at up to 24 Hz on mobile, 30 Hz on desktop.
   performanceState.cityCitizenAccumulator += delta;
@@ -7892,24 +7899,16 @@ function updateCityCitizens(delta) {
 function hitCityCitizen(citizen) {
   if (!citizen?.parent || !citizen.userData.entryActive || !citizen.visible)
     return false;
-  const banditEmergency = getActiveCityBandits().length > 0;
-  setGuardAlerted(!banditEmergency);
-  const guard = mt.southGateGuard;
-  if (guard && !banditEmergency) {
-    guard.userData.returningHome = false;
-    guard.userData.searchFor = 0;
-    guard.userData.lastSeenX = mt.player.position.x;
-    guard.userData.lastSeenZ = mt.player.position.z;
-    guard.userData.chaseActivated = playerInCity(-55);
-  } else if (banditEmergency) {
-    suspendGuardForCityBandits();
-  }
+  const p=mt.player.position,wall=aboveCityWall(p);
+  const primary=p.z>=1480?mt.southGateGuard:mt.eastGateGuard;
+  const other=primary===mt.southGateGuard?mt.eastGateGuard:mt.southGateGuard;
+  const guard=primary?.parent && watchZone(primary.userData,p,wall)?primary:other;
+  hitSouthGateGuard(guard,false);
   citizen.userData.fleeing = true;
   citizen.userData.attackedFleeFor = 6;
   citizen.userData.path = [];
   citizen.userData.repathFor = 0;
-  if (!banditEmergency)
-    eo("성 안의 사람을 공격해 경비병이 추격합니다.");
+  eo("성 안의 사람을 공격해 경비병이 추격합니다.");
   return true;
 }
 function Te() {
@@ -7926,7 +7925,7 @@ function Te() {
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
-  [mt.player, mt.sheepShop, mt.southGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
+  [mt.player, mt.sheepShop, mt.southGateGuard, mt.eastGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
     .forEach((t) => i.remove(t)),
     (mt.sheep = []),
@@ -7934,7 +7933,7 @@ function Te() {
     (mt.rocks = []),
     (mt.enemies = []),
     (mt.projectiles = []),
-    (mt.southGateGuard = null),
+    (mt.southGateGuard = mt.eastGateGuard = null),
     (mt.kohen = null),
     (mt.kohanim = []),
     (mt.cityCitizens = []),
@@ -9957,6 +9956,13 @@ function clubImpact(player,forward){
       if(data.hp<=0)Ue(enemy);
     }
   }
+  for(const guard of [mt.southGateGuard,mt.eastGateGuard]){
+    if(!guard||Math.abs(guard.position.y-hero.y)>50)continue;
+    const v=guard.position.clone().sub(player.position);v.y=0;
+    if(v.lengthSq()<=183**2&&v.normalize().dot(forward)>-.15&&banditSight(guard.position,hero)){
+      hitSouthGateGuard(guard);triggerCombatFeedback("hit");
+    }
+  }
   Ut(190,.18,.08,"triangle",-145);
   if(hit){
     kt("staff");triggerCombatFeedback("hit");
@@ -10423,15 +10429,14 @@ for(const type of ["pointerup","click"])
                   triggerCombatFeedback("hit"),
                   t.userData.hp <= 0 && Ue(t));
               }
-              const guard = mt.southGateGuard;
-              if (guard) {
+              for(const guard of [mt.southGateGuard,mt.eastGateGuard])if(guard&&Math.abs(guard.position.y+pt-o.position.y)<53) {
                 const offset = guard.position.clone().sub(o.position);
                 offset.y = 0;
                 const guardDistance = offset.length();
                 guardDistance < 155 &&
-                  guardDistance > 0 &&
+                  guardDistance > 0 && banditSight(guard.position,heroFeet()) &&
                   offset.normalize().dot(a) > -0.18 &&
-                  (hitSouthGateGuard(), (s = !0), triggerCombatFeedback("hit"));
+                  (hitSouthGateGuard(guard), (s = !0), triggerCombatFeedback("hit"));
               }
               for (const citizen of mt.cityCitizens) {
                 if (!citizen.userData.entryActive || !citizen.visible) continue;
@@ -11469,8 +11474,8 @@ function arcBlocked(from,p){
   if(p.y<=te(p.x,p.z)||stoneHitsWall(p))return true;
   if(at.active&&mt.practiceTarget&&hitsArcPoint(p,mt.practiceTarget,108))return true;
   for(const actor of arcAnimals)if(projectileTouchesActor(from,p,actor))return true;
-  const guard=mt.southGateGuard;
-  if(guard&&hitsArcPoint(p,guard,guard.userData.bodyHeight*.55))return true;
+  if(mt.southGateGuard&&projectileTouchesActor(from,p,mt.southGateGuard))return true;
+  if(mt.eastGateGuard&&projectileTouchesActor(from,p,mt.eastGateGuard))return true;
   for(const a of arcPeople)if(hitsArcPoint(p,a,a.userData.bodyHeight*.52))return true;
   return false;
 }
@@ -12929,19 +12934,15 @@ function _e(o, n) {
               }
               break;
             }
-        if (!n && !o.userData.special) {
-          const guard = mt.southGateGuard;
-          if (
-            guard &&
-            o.position.distanceTo(
-              guard.position.clone().add(new t.Vector3(0, guard.userData.bodyHeight*.55, 0)),
-            ) < guard.userData.hitRadius
+        if (!n && !o.userData.specialTarget) {
+          for(const guard of [mt.southGateGuard,mt.eastGateGuard])if (
+            guard && projectileTouchesActor(previousProjectilePosition,o.position,guard)
           ) {
             o.userData.life = 0;
-            hitSouthGateGuard();
+            hitSouthGateGuard(guard);
             Ae(o.position, "enemy");
             triggerCombatFeedback("hit");
-            n = true;
+            n = true;break;
           }
         }
         if (!n && !o.userData.special) {
@@ -13313,7 +13314,7 @@ function cullResidents(){
 const greetingPoint=new t.Vector3();
 function displayGreeting(){
   const who=mt.greeter,label=e("#greeting");
-  if(!who?.visible||!who.parent||mt.tunnel||mt.crossing||ut.respect<=80||mt.southGateGuard?.userData.alerted){
+  if(!who?.visible||!who.parent||mt.tunnel||mt.crossing||ut.respect<=80||mt.southGateGuard?.userData.alerted||mt.eastGateGuard?.userData.alerted){
     if(!label.hidden)label.hidden=true;
     return;
   }

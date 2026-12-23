@@ -129,6 +129,11 @@ export function track(f,hero,travel,nav,onWall){
 export function pursue(f,hero,dt,nav,onWall,threat,random=Math.random){
   f.moving=false;
   for(const k of ["cool","timer","stun","rest","refresh"])f[k]=Math.max(0,f[k]-dt);
+  if(f.air){airborne(f,dt);return;}
+  const end=!onWall&&!f.node&&hero.y>nav.ground(hero.x,hero.z)+52?nav.roofs?.under(hero):null;
+  const elevated=f.roof||end;
+  if(elevated)f.dodge=0;
+  else if(f.plan){f.plan=null;f.refresh=0;f.path=null;}
   const d=distance(f,hero);
   const close=d<80&&Math.abs(f.y-hero.y)<36&&nav.sight(f,hero);
   const incoming=threat&&!f.alert;
@@ -147,7 +152,7 @@ export function pursue(f,hero,dt,nav,onWall,threat,random=Math.random){
     return;
   }
   // One decision per telegraph. Sidestep the shot or jump back from the rod.
-  if(incoming&&!f.node&&!onWall&&!f.rest&&d<(threat==="club"?124:480)&&random()<.32){
+  if(!elevated&&incoming&&!f.node&&!onWall&&!f.rest&&d<(threat==="club"?124:480)&&random()<.32){
     const side=random()<.5?-1:1;
     const back=threat==="club";
     for(const offset of back?[2.75*side,-2.75*side,Math.PI]:[1.57*side,-1.57*side]){
@@ -168,12 +173,14 @@ export function pursue(f,hero,dt,nav,onWall,threat,random=Math.random){
     if(!f.cool){f.mode="wind";f.timer=.56;return "wind";}
     return;
   }
+  if(elevated){traverse(f,hero,end,dt,nav);return;}
   track(f,hero,dt*(f.node?108:126),nav,onWall);
 }
 export function depart(f,hero,dt,nav){
   f.timer-=dt;f.moving=false;
   if(f.timer<=0)return true;
-  if(f.mode!=="escape")return false;
+  if(f.air){airborne(f,dt);return false;}
+  if(f.mode!=="escape"||f.roof)return false;
   if(f.node){
     f.next??=nav.net.escape(f.node,hero);
     walk(f,f.next,dt*132,nav.ground,true);
@@ -206,4 +213,172 @@ export function grunt(ctx,mix){
     data[i]=envelope*(.19*Math.sin(u*6.283)+pulse*(.32*Math.sin(u*20)+.15*Math.sin(u*76))+.065*breath);
   }
   const source=ctx.createBufferSource();source.buffer=b;source.connect(mix);source.start();
+}
+
+// Bounded, on-demand detours for gate passages. Never cut through a jamb,
+// the spring enclosure or a high step when straight-line walking fails.
+export function localRoute(from,to,floor){
+  function clear(a,b){
+    const n=Math.ceil(distance(a,b)/7);
+    let y=floor(a.x,a.z);
+    for(let i=1;i<=n;i++){
+      const h=floor(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n);
+      if(!Number.isFinite(h)||Math.abs(y-h)>13)return false;
+      y=h;
+    }
+    return true;
+  }
+  if(clear(from,to))return [to];
+  const seen=new Map(),queue=[{x:from.x,z:from.z,g:0,score:0}];
+  let best=queue[0];
+  for(let count=0;queue.length&&count<1150;count++){
+    let k=0;
+    for(let j=1;j<queue.length;j++)if(queue[j].score<queue[k].score)k=j;
+    const a=queue[k];queue[k]=queue.at(-1);queue.pop();
+    if(distance(a,to)<distance(best,to))best=a;
+    if(distance(a,to)<32&&clear(a,to)){best={...to,prev:a};break;}
+    for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++){
+      if(!ix&&!iz)continue;
+      const x=a.x+ix*22,z=a.z+iz*22,id=Math.round(x)*10000+Math.round(z);
+      const g=a.g+(ix&&iz?31.11:22);
+      if((seen.get(id)??Infinity)<=g)continue;
+      const b={x,z,g,prev:a};
+      if(!clear(a,b))continue;
+      b.score=g+1.17*distance(b,to);queue.push(b);seen.set(id,g);
+    }
+  }
+  const path=[];
+  for(let p=best;p.prev;p=p.prev)path.push({x:p.x,z:p.z});
+  return path.reverse();
+}
+
+// Roof ports are aligned with the central gaps left by town.js. Test the
+// whole arc at body clearance, including the landing, before committing.
+export function roofs(solids,ground,clear,street){
+  const lots=solids.filter(c=>c.z>65&&c.z<2840&&c.type==="building"&&
+    c.w>=95&&c.d>=95&&Number.isFinite(c.yMax)&&c.yMax-ground(c.x,c.z)>66);
+  const nodes=lots.map(c=>{
+    const ports=[],co=Math.cos(c.rotation),si=Math.sin(c.rotation);
+    for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const dx=u*co+v*si,dz=-u*si+v*co,len=(u?c.w:c.d)/2;
+      const point=r=>({x:c.x+dx*r,z:c.z+dz*r});
+      const top={...point(len-25),y:c.yMax};
+      if(!clear(top))continue;
+      const base=point(len+34);base.y=ground(base.x,base.z);
+      ports.push({top,base});
+    }
+    return {c,ports};
+  });
+  function under(p){
+    for(const n of nodes){
+      const c=n.c,dx=p.x-c.x,dz=p.z-c.z;
+      if(Math.abs(p.y-c.yMax)>46||Math.abs(dx)>190||Math.abs(dz)>190)continue;
+      const s=Math.sin(c.rotation),k=Math.cos(c.rotation);
+      if(Math.abs(dx*k-dz*s)<c.w/2+4&&Math.abs(dx*s+dz*k)<c.d/2+4)return n;
+    }
+  }
+  function edges(n){
+    if(n.neighbors)return n.neighbors;
+    const links=n.neighbors=[];
+    for(const m of nodes){
+      if(m===n||distance(n.c,m.c)>490||Math.abs(n.c.yMax-m.c.yMax)>84)continue;
+      let best;
+      for(const a of n.ports)for(const b of m.ports){
+        const d=distance(a.top,b.top);
+        if(d>242||d>=(best?.d??Infinity))continue;
+        const jump={a:a.top,b:b.top,kind:"jump",next:m,d};
+        if(safe(jump))best=jump;
+      }
+      if(best)links.push(best);
+    }
+    return links;
+  }
+  function safe(link){
+    const count=Math.ceil((distance(link.a,link.b)+Math.abs(link.a.y-link.b.y))/2);
+    for(let j=0;j<=count;j++)if(!clear(arc(link,j/count)))return false;
+    return true;
+  }
+  function hop(start,end){
+    const seen=new Set([start]),queue=[{n:start}];
+    for(const {n,first} of queue)for(const step of edges(n)){
+      if(seen.has(step.next))continue;
+      if(step.next===end)return first||step;
+      seen.add(step.next);queue.push({n:step.next,first:first||step});
+    }
+  }
+  function exits(n){
+    if(n.access)return n.access;
+    return n.access=n.ports.filter(({top,base})=>street(base.x,base.z)&&
+      top.y-base.y<204&&safe({a:base,b:top,kind:"climb"}));
+  }
+  function choose(f,end,hero){
+    if(f.roof){
+      if(end===f.roof)return;
+      const jump=end&&hop(f.roof,end);
+      if(jump)return jump;
+      const gate=exits(f.roof).slice().sort((a,b)=>distance(a.base,hero)-distance(b.base,hero))[0];
+      if(gate)return {a:gate.top,b:gate.base,kind:"drop"};
+    }else if(end){
+      let best,score=Infinity;
+      for(const n of nodes){
+        const penalty=n===end?0:distance(n.c,end.c)+180;
+        if(penalty>=score)continue;
+        for(const {base,top} of exits(n)){
+          const d=distance(base,f)+penalty;
+          if(d>=score||n!==end&&!hop(n,end))continue;
+          best={a:base,b:top,kind:"climb",next:n};score=d;
+        }
+      }
+      return best;
+    }
+  }
+  return {under,choose};
+}
+function arc({a,b,kind},t){
+  const climb=kind==="climb",jump=kind==="jump";
+  const u=climb?t:1-t;
+  const ramp=Math.min(1,Math.max(0,(u-.55)/.45));
+  const pull=ramp*ramp*(3-2*ramp);
+  // Stay outside the facade until the feet pass the lip. Pause briefly
+  // with hands on the stone before transferring weight onto the roof.
+  const reach=Math.min(1,u/.42);
+  const lift=Math.max(0,Math.min(1,(u-.46)/.31));
+  const over=Math.max(0,(u-.71)/.29);
+  const across=.30*reach+.70*over*over*(3-2*over);
+  const w=jump?t:climb?across:1-across;
+  const dy=Math.abs(b.y-a.y);
+  const y=jump?a.y+(b.y-a.y)*t+4*t*(1-t)*(52+.46*dy):
+    Math.min(a.y,b.y)+(dy-46)*reach*(2-reach)+46*lift+14*Math.sin(Math.PI*ramp);
+  return {x:a.x+(b.x-a.x)*w,z:a.z+(b.z-a.z)*w,y};
+}
+function airborne(f,dt){
+  const link=f.air;
+  link.t=Math.min(1,link.t+dt/link.duration);
+  Object.assign(f,arc(link,link.t));
+  f.yaw=angle(link.a,link.b);
+  f.moving=false;
+  if(link.t>=1){
+    f.roof=link.next;f.air=f.plan=null;f.refresh=0;f.path=null;f.goal=null;
+  }
+}
+function traverse(f,hero,end,dt,nav){
+  if(f.roof===end&&end){
+    const c=end.c,co=Math.cos(c.rotation),si=Math.sin(c.rotation),x=hero.x-c.x,z=hero.z-c.z;
+    const limit=(u,w)=>Math.max(24-w/2,Math.min(w/2-24,u));
+    const u=limit(x*co-z*si,c.w),v=limit(x*si+z*co,c.d);
+    walk(f,{x:c.x+u*co+v*si,z:c.z-u*si+v*co},dt*126,()=>c.yMax);
+    f.plan=null;return;
+  }
+  if(!f.plan||f.plan.dest!==end){
+    const link=nav.roofs.choose(f,end,hero);
+    if(!link)return;
+    f.plan={...link,dest:end};f.path=null;f.refresh=0;
+  }
+  const {a,b,kind}=f.plan;
+  if(f.roof)walk(f,a,dt*126,()=>a.y);
+  else track(f,a,dt*126,nav,false);
+  if(distance(f,a)>1)return;
+  f.air={...f.plan,t:0,duration:kind==="jump"?.44+distance(a,b)/345:
+    kind==="climb"?.75+(b.y-a.y)/320:.74};
+  airborne(f,0);
 }
