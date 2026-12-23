@@ -136,7 +136,7 @@ function materials(terrain,mobile,air,rings){
  vec3 n=normalize(vec3(w.x,1.,w.y));
  vec3 v=normalize(cameraPosition-at);
  vec3 r=reflect(-v,n);
- vec3 sun=normalize(vec3(1.5*cos(air.z),.12+day*1.25,.85*sin(air.z)));
+ vec3 sun=normalize(vec3(cos(air.z),.075+.93*day,.48*day+.13));
  float sheen=pow(1.-abs(dot(v,n)),3.);
  float spec=pow(max(0.,dot(r,sun)),128.);
  vec3 sky=mix(vec3(.12,.222,.26),vec3(.25,.48,.69),smoothstep(.01,.27,r.y+.3*f.y));
@@ -243,7 +243,7 @@ export function landscape(scene,terrain,mobile){
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
        const {g,waterGeo}=tile(i,j,fine);
-       q.land=new T.Mesh(g,rock);q.land.receiveShadow=!mobile;root.add(q.land);
+       q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
      if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}

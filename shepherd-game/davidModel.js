@@ -1,5 +1,5 @@
 import {formalWardrobe} from "./formal.js?v=3.16.1";
-import {mobileDavid} from "./mobileGraphics.js?v=3.25.1";
+import {mobileDavid} from "./mobileGraphics.js?v=3.29.0";
 import {fabric,millinery,wares,special} from "./attire.js?v=3.16.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 // Positions and normals were smoothed in bind space in both sets of GLBs.

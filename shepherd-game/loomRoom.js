@@ -433,7 +433,13 @@ export function workshop(small){
    person.scale.multiplyScalar(factor);person.position.add(V(-mid.x,-box.min.y,-mid.z).multiplyScalar(factor));
    tailor=new T.Group();tailor.position.set(32,0,-54);tailor.add(person);scene.add(tailor);
  }
- function animate(time){
+ function animate(time,phase=.4){
+   const daylight=T.MathUtils.smoothstep(Math.sin(Math.PI*T.MathUtils.clamp((phase-.03)/.76,0,1)),0,.64);
+   fill.intensity=.28+.32*daylight;beam.intensity=.055+.62*daylight;
+   windowLight.intensity=540+7160*daylight;
+   scene.environmentIntensity=.018+.055*daylight;
+   beam.position.x=1.1*Math.cos(Math.PI*(phase-.03)/.76);
+   windowLight.color.setHex(0x7a98cc).lerp(new T.Color(0xffebcb),daylight);
    const t=time*4.9;
    arrow.position.y=93+2.6*Math.sin(time*2.6);
    glow.intensity=1220+77*Math.sin(t*1.7)+50*Math.sin(4*t);

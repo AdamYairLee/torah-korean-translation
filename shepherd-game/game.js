@@ -1,18 +1,19 @@
+import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.29.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.26.0";
+import {highlands} from "./northView.js?v=3.29.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.26.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.29.0";
 import {closet} from "./attire.js?v=3.16.0";
-import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.16.0";
+import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
 import {oliveLevels} from "./oliveLods.js?v=3.25.1";
-import {mobileActors} from "./mobileGraphics.js?v=3.25.1";
+import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
@@ -26,13 +27,13 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.26.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.29.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.28.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.29.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -421,11 +422,11 @@ const nightWatch = {
 };
 const lightingPerformance = {
   nextTorchUpdateAt: 0,
-  nextSunShadowUpdateAt: 0,
+
   maxLocalPointLights: n ? 1 : 2,
   torchLightDistance: n ? 520 : 680,
   torchVisualDistance: n ? 1450 : 1800,
-  sunShadowEnabled: !n,
+
 };
 const combatFeedback = {
   shakeUntil: 0,
@@ -1245,8 +1246,7 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
   }
   const [scene,camera]=playView();
   try{
-    if(c.compileAsync)await settleWithin(c.compileAsync(scene,camera),n?5500:14000,"GPU shader warmup");
-    else c.compile(scene,camera);
+    await settleWithin(compileWorld(c,scene,camera),n?5500:14000,"GPU shader warmup");
   }catch(error){console.warn("Shader warmup skipped",error);}
   await presentFrame();
   if (loadingBar) loadingBar.style.width = "97%";
@@ -1348,16 +1348,22 @@ async function runGameStartup(e) {
   }
   setLoadingStage(8, "starting");
   await paintFrame();
+  t.ColorManagement.enabled=true;
+  t.ColorManagement.workingColorSpace=t.LinearSRGBColorSpace;
+  c??=new t.WebGLRenderer({antialias:false,powerPreference:n?'low-power':'high-performance',failIfMajorPerformanceCaveat:false});
   const texturesReady=Promise.all([
     new Promise(done=>mt.dirtMap=createWildernessTexture(done)),
-    new Promise(done=>mt.dirtNormal=createWildernessNormalTexture(done))
+    terrainNormal(c,n).then(tex=>{
+      if(tex){mt.dirtNormal=tex;return}
+      return new Promise(done=>mt.dirtNormal=createWildernessNormalTexture(done))
+    })
   ]);
   await Promise.all([loadStartupAssets(setLoadingStage),settleWithin(texturesReady,12000,"Terrain maps")]),
     Ct(),
     Et(),
     Dt("gameScreen"),
     setLoadingStage(46, "world"),
-    c ||
+    i ||
       (function () {
         (i = new t.Scene()),
           (i.background = new t.Color(7846632)),
@@ -1371,15 +1377,10 @@ async function runGameStartup(e) {
             0.75,
             36500,
           )),
-          (c = new t.WebGLRenderer({
-            antialias: !1,
-            powerPreference: n ? "low-power" : "high-performance",
-            failIfMajorPerformanceCaveat: false,
-          })),
           (performanceState.currentPixelRatio = targetPixelRatio(false, false, false)),
           c.setPixelRatio(performanceState.currentPixelRatio),
           c.setSize(innerWidth, innerHeight),
-          (c.shadowMap.enabled = !n),
+          (c.shadowMap.enabled = true),
           (c.shadowMap.type = t.PCFSoftShadowMap),
           // The sun completes a cycle over many real minutes. Re-rendering the
           // entire city shadow map every display frame wastes a second city
@@ -1395,18 +1396,7 @@ async function runGameStartup(e) {
         const e = new t.DirectionalLight(16769706, 3);
         (h = e),
           e.position.set(-700, 1200, 500),
-          (e.castShadow = !n),
-          e.shadow.mapSize.set(1024, 1024),
-          (e.shadow.intensity = 0.77),
-          (e.shadow.camera.far = 4400),
-          (e.shadow.normalBias = 1.5),
-          (e.shadow.bias = -0.00019),
           i.add(e.target),
-          (e.shadow.camera.left = -980),
-          (e.shadow.camera.right = 980),
-          (e.shadow.camera.top = 980),
-          (e.shadow.camera.bottom = -980),
-          e.shadow.camera.updateProjectionMatrix(),
           i.add(e),
           (function () {
             const e = new t.SphereGeometry(18000, 24, 12),
@@ -1414,6 +1404,7 @@ async function runGameStartup(e) {
                 side: t.BackSide,
                 depthWrite: !1,
                 uniforms: {
+                  solar: {value:new t.Vector3(1,1,0)},day:{value:0},
                   top: { value: new t.Color(4034513) },
                   middle: { value: new t.Color(7715304) },
                   bottom: { value: new t.Color(13032941) },
@@ -1421,7 +1412,18 @@ async function runGameStartup(e) {
                 vertexShader:
                   "varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);}",
                 fragmentShader:
-                  "varying vec3 vPos; uniform vec3 top; uniform vec3 middle; uniform vec3 bottom; void main(){float h=normalize(vPos).y; vec3 c=h>0.15?mix(middle,top,smoothstep(0.15,0.9,h)):mix(bottom,middle,smoothstep(-0.25,0.15,h)); float outer=smoothstep(1200.,1740.,max(abs(cameraPosition.x),abs(cameraPosition.z)*.52));float dust=outer*(1.-smoothstep(.015,.365,h));c=mix(c,bottom*.96,.78*dust);gl_FragColor=vec4(c,1.0);}",
+                  `varying vec3 vPos;uniform vec3 top,middle,bottom,solar;uniform float day;
+                   void main(){
+                     vec3 dir=normalize(vPos);float h=dir.y;
+                     vec3 c=mix(bottom,middle,smoothstep(-.065,.245,h));
+                     c=mix(c,top,smoothstep(.155,.87,h));
+                     float dust=smoothstep(1200.,1740.,max(abs(cameraPosition.x),abs(cameraPosition.z)*.52));
+                     c=mix(c,bottom,.48*dust*(1.-smoothstep(.00,.31,h)));
+                     float forward=max(dot(solar,dir),0.);
+                     c+=vec3(1.,.72,.42)*day*(.16*pow(forward,10.)+.28*pow(forward,180.)+2.8*pow(forward,6200.));
+                     gl_FragColor=vec4(c,1.);
+                     #include <colorspace_fragment>
+                   }`,
               });
             p = o;
             const n = new t.Mesh(e, o);
@@ -1785,7 +1787,8 @@ async function runGameStartup(e) {
                     mt.terrain.geometry.computeVertexNormals();
                     mt.terrain.geometry.computeBoundingSphere();
                   }
-                  const templeMarble = mt.courtMarble = new t.MeshToonMaterial({
+                  const templeMarble = mt.courtMarble = new t.MeshStandardMaterial({
+                    roughness:.68,metalness:0,
                     emissive: 0x010101,
                     color: 15790320,
                   });
@@ -2108,6 +2111,7 @@ async function runGameStartup(e) {
                 lamp(d,true);
                 e.add(d);
                 mt.cityTorches.push(d);
+                mt.hearth=hearth(e,mergeGeometries);
                 const w=oilJar();
                 w.position.set(160, 11, -35), e.add(w);
                 e.userData.groundAnchors = [[d,0],[w,11]];
@@ -2215,6 +2219,7 @@ async function runGameStartup(e) {
   mt.miniView??=miniControls(document.getElementById("minimap"),mt);
   if(lessonMode!=="about")mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points,mt);
   if(lessonMode)setupJourney();
+  mt.lighting=daylight(c,i,h,d,p,mt,IS_MOBILE_DEVICE);
   setLoadingStage(94, "graphics");
   await paintFrame();
   await finishStartupWarmup(
@@ -2249,7 +2254,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.28.0",
+  Wt = "3.29.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3591,7 +3596,7 @@ function loadCampProp(camp, config) {
       }
       model.traverse((part) => {
         if (!part.isMesh) return;
-        part.castShadow = false;
+        part.castShadow = config.name==="CampTent";
         part.receiveShadow = true;
         part.frustumCulled = true;
         if (part.material) {
@@ -3939,6 +3944,13 @@ function updateCampStoneGrounding() {
   for (const [prop,offset] of camp.userData.groundAnchors || []) {
     const p=worldPoint(prop.position.x,prop.position.z);
     prop.position.y=te(p.x,p.z)-camp.position.y+offset;
+  }
+  if(mt.hearth){
+    const coal=mt.hearth.mesh,site=worldPoint(coal.position.x,coal.position.z);
+    coal.position.y=te(site.x,site.z)-camp.position.y;
+    normal.set(te(site.x-12,site.z)-te(site.x+12,site.z),24,
+       te(site.x,site.z-12)-te(site.x,site.z+12)).normalize().applyAxisAngle(up,-camp.rotation.y);
+    coal.quaternion.setFromUnitVectors(up,normal);
   }
   placements.forEach((placement, index) => {
     const center = worldPoint(placement.x, placement.z);
@@ -4522,8 +4534,8 @@ function batchJerusalemStaticGeometry(root,wilderness=false) {
     // in a street can then share one draw, keeping the mapped walls separate.
     const bakeTint=material!==mt.wallStone && !geometry.attributes.color &&
       !material.vertexColors && material.emissive.getHex()===0;
-    const cast=!wilderness && !IS_MOBILE_DEVICE && mesh.castShadow;
-    const receive=!IS_MOBILE_DEVICE && (wilderness || mesh.receiveShadow);
+    const cast=!wilderness && mesh.castShadow;
+    const receive=wilderness || mesh.receiveShadow;
     const attributes = Object.entries(geometry.attributes)
       .map(([name, attribute]) => `${name}:${attribute.itemSize}:${attribute.normalized ? 1 : 0}`)
       .sort()
@@ -5033,7 +5045,7 @@ function prepareImportedAnimalModel(model) {
     // flock. Keeping them out of the shadow pass removes the largest repeated
     // GPU cost while the terrain still supplies grounding shadows.
     obj.castShadow = false;
-    obj.receiveShadow = false;
+    obj.receiveShadow = true;
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const material of materials) {
       if (!material) continue;
@@ -5234,15 +5246,16 @@ function loadSheepModel() {
   if (sheepModelTemplate) return Promise.resolve(sheepModelTemplate);
   if (sheepModelPromise) return sheepModelPromise;
   sheepModelPromise = new Promise((resolve, reject) => {
-    new GLTFLoader().load(
-      modelAssetPath("./assets/models/animals/sheep_rigged_game.glb"),
-      (gltf) => {
+    const original=modelAssetPath("./assets/models/animals/sheep_rigged_game.glb");
+    const loader=new GLTFLoader();
+    import("./meshopt_decoder.module.js").then(({MeshoptDecoder})=>{
+       if(!MeshoptDecoder.supported)throw Error("Meshopt unavailable");
+       return loader.setMeshoptDecoder(MeshoptDecoder).loadAsync(original.replace("_rigged_game.glb","-329.glb"));
+    }).catch(()=>loader.loadAsync(original)).then((gltf)=>{
         const scene = prepareImportedAnimalModel(gltf.scene);
         sheepModelTemplate = scene;
         resolve(scene);
-      },
-      undefined,
-      (error) => {
+      }).catch((error) => {
         console.warn("양 3D 모델을 불러오지 못해 기존 양 모델을 사용합니다.", error);
         sheepModelPromise = null;
         reject(error);
@@ -5260,6 +5273,7 @@ function applySheepModel(sheep) {
       if (!sheep.parent || !mt.sheep.includes(sheep) || sheep.userData.importedSheepModel) return;
       const model = cloneSkinnedModel(template);
       model.name = "SheepRiggedModel";
+      coatShade(sheep,model,IS_MOBILE_DEVICE);
       model.rotation.set(0, IMPORTED_ANIMAL_FACING_Y.sheep, 0);
       model.updateMatrixWorld(true);
       let box = new t.Box3().setFromObject(model);
@@ -5330,7 +5344,7 @@ function loadKohenModel() {
         scene.traverse((part) => {
           if (!part.isMesh) return;
           part.castShadow = false;
-          part.receiveShadow = false;
+          part.receiveShadow = true;
           part.frustumCulled = true;
           const materials = Array.isArray(part.material)
             ? part.material
@@ -5384,7 +5398,7 @@ function loadSouthGateGuardModel() {
         scene.traverse((part) => {
           if (!part.isMesh) return;
           part.castShadow = false;
-          part.receiveShadow = false;
+          part.receiveShadow = true;
           part.frustumCulled = true;
           const materials = Array.isArray(part.material)
             ? part.material
@@ -5979,10 +5993,10 @@ function loadFirstTempleModel() {
           if (!obj.isMesh) return;
           // The optimized temple is six material primitives in one mesh.
           // The building fills most of the view at the eastern approach.
-          // Dynamic shadow sampling across all of its columns was a major
-          // entrance-frame cost, so both passes stay disabled.
+          // Avoid submitting the full sanctuary to both depth passes.
+          // The courtyard and stone facade can still receive sunlight and shade.
           obj.castShadow = false;
-          obj.receiveShadow = false;
+          obj.receiveShadow = !IS_MOBILE_DEVICE;
           obj.frustumCulled = true;
           obj.userData.neverOcclude = true;
           const materials = Array.isArray(obj.material)
@@ -6302,7 +6316,7 @@ function applyBanditModel(enemy) {
         // The scanned model's complex shadow read as a second flattened body.
         // Terrain lighting still grounds the character without that duplicate.
         part.castShadow = false;
-        part.receiveShadow = false;
+        part.receiveShadow = true;
       });
       model.rotation.set(0, 0, 0);
       model.updateMatrixWorld(true);
@@ -6975,7 +6989,7 @@ function prepareCityCitizenTemplate(scene) {
   scene.traverse((part) => {
     if (!part.isMesh) return;
     part.castShadow = false;
-    part.receiveShadow = false;
+    part.receiveShadow = true;
     // These are animated skinned meshes. Their exported rest-pose bounds do
     // not follow every bone, which caused the four citizens to flicker and
     // made Boy 2 / Girl 2 appear to alternate near the camera edge.
@@ -8641,7 +8655,7 @@ function createSheepShop() {
       sheepDisplay.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.castShadow = false;
-        obj.receiveShadow = false;
+        obj.receiveShadow = true;
         obj.frustumCulled = true;
       });
       shop.add(sheepDisplay);
@@ -8720,6 +8734,8 @@ function useLoom(){
     document.exitPointerLock?.();
     document.body.classList.add("dressing");
     e("#fittingCanvas").setAttribute("aria-label",loomText("title"));
+    mt.fitting.scene.environment=i.environment;
+    mt.fitting.scene.environmentIntensity=.065;
     mt.fitting.open(mt.player,mt.wardrobe??=closet(),i);
   }
 }
@@ -8739,7 +8755,8 @@ function loomFrame(dt,now){
   if(step.stride>26){step.stride%=26;if(y&&v>0)footstep(m,M,"stone",false);}
   if(cam.aspect!==r.aspect){cam.aspect=r.aspect;cam.updateProjectionMatrix();}
   cam.rotation.set(t.MathUtils.clamp(I,-1.1,.98),B-Math.PI,0,"YXZ");
-  room.animate(now);
+  room.scene.environment=i.environment;
+  room.animate(now,ut.worldTime);
   room.arrow.visible=p.z>0&&Math.abs(p.x)<83;
   const action=loomAction(),prompt=e("#sheepPrompt");
   prompt.classList.toggle("hidden",!action||!!mt.crossing);
@@ -8809,6 +8826,8 @@ function enterTunnel(source,saved=null){
   // The surface clock pauses here, including when restoring a night save.
   const sun=Math.sin(Math.PI*t.MathUtils.clamp(((ut.worldTime??.29)-.03)/.76,0,1));
   mt.tunnelWorld.daylight=Math.min(1,sun/.34);
+  mt.tunnelWorld.scene.environment=i.environment;
+  mt.tunnelWorld.scene.environmentIntensity=.012+.018*mt.tunnelWorld.daylight;
   tunnelControls();
   if(!saved){B=source?0:Math.PI;I=-.08;}
   mt.player.userData.gearPose?.({dt:0,disabled:true,ctx:m,idle:0,swing:0,phase:0});
@@ -11763,8 +11782,14 @@ function _e(o, n) {
           const strength=data.campTorch ? Math.max(.62*evening,z) : z;
           if(strength<.01) continue;
           const light=mt.torchPool[lightIndex++];
-          data.glow.getWorldPosition(light.position);
-          light.intensity=(data.sconce?192:data.campTorch?410:310)*strength*(.92+.08*Math.sin(13*n+data.phase));
+          (data.campTorch&&mt.hearth?mt.hearth.flame:data.glow).getWorldPosition(light.position);
+          if(data.campTorch)light.position.y+=16;
+          const beat=n*10+data.phase;
+          light.position.x+=Math.sin(beat)*2.3;
+          light.position.y+=Math.cos(beat*1.29)*2.6;
+          light.position.z+=Math.sin(beat*.83)*1.8;
+          light.color.setHex(data.campTorch?0xff963e:0xffab58);
+          light.intensity=(data.sconce?246:data.campTorch?700:410)*strength*(.95+.065*Math.sin(beat)+.042*Math.sin(1.6*beat));
           if(lightIndex===mt.torchPool.length) break;
         }
         for (const t of mt.cityTorches || []) {
@@ -11796,7 +11821,9 @@ function _e(o, n) {
           o = mt.float?0:Math.max(0.78*evening,z,shelter)*(1+1.18*shelter);
         mt.handLight.distance=510-170*shelter;
         t.userData.glow.getWorldPosition(mt.handLight.position);
-        mt.handLight.intensity=490*o*e;
+        mt.handLight.position.x+=2.1*Math.sin(12*n);
+        mt.handLight.position.z+=1.6*Math.cos(9*n);
+        mt.handLight.intensity=480*o*e;
         (t.userData.glow.intensity = 490 * o * e),
           (t.visible = o > 0.02 && t.parent.visible && !G);
       }
@@ -11808,52 +11835,9 @@ function _e(o, n) {
         mt.courtMarble.emissive.setRGB(.26*z,.235*z,.185*z);
       }
       geo.updateVista(mt.distantMountains, l, v, s, n);
-      // Strong blue daylight sky.  The distant mountain meshes use their own
-      // fog-free materials, so their authored colours remain untouched.
-      const D = Ye(1516347, 4034513, l).lerp(new t.Color(4886441), 0.18 * v),
-        S = Ye(3687517, 7715304, l).lerp(new t.Color(9432036), 0.26 * v),
-        b = Ye(4936551, 13032941, l).lerp(new t.Color(14542066), 0.34 * v);
-      if (
-        (p &&
-          (p.uniforms.top.value.copy(D),
-          p.uniforms.middle.value.copy(S),
-          p.uniforms.bottom.value.copy(b)),
-        i.background.copy(D.clone().lerp(S, 0.5)),
-        i.fog.color.copy(b.clone().lerp(S, 0.35)),
-        h)
-      ) {
-        const e = (s - 0.25) * Math.PI * 2;
-        h.position.set(
-          1500 * Math.cos(e),
-          150+1250*l,
-          850 * Math.sin(e),
-        ),
-          h.target.position.copy(mt.journey?.skyline?mt.journey.sunTarget:mt.player.position),
-          h.position.add(h.target.position),
-          (h.intensity = 0.34 + 2.72 * l),
-          h.color.copy(
-            Ye(10200776, 16769187, l).lerp(new t.Color(16756088), 0.5 * v),
-          );
-        const needsSunShadow =
-          !IS_MOBILE_DEVICE && l > 0.16 && performanceState.slowFrameFor <= 1.4;
-        h.shadow.intensity = needsSunShadow ? .77*t.MathUtils.smoothstep(l,.16,.31) : 0;
-        if (lightingPerformance.sunShadowEnabled !== needsSunShadow) {
-          lightingPerformance.sunShadowEnabled = needsSunShadow;
-          // Retain the compiled shadow layout. Freeze the map at night.
-          c.shadowMap.needsUpdate = needsSunShadow;
-          lightingPerformance.nextSunShadowUpdateAt = 0;
-        }
-        if (
-          needsSunShadow && !specialSlingAttack.active &&
-          n * 1000 >= lightingPerformance.nextSunShadowUpdateAt
-        ) {
-          const playerInsideCity = !!mt.player &&
-            playerInCity(-70);
-          lightingPerformance.nextSunShadowUpdateAt =
-            n * 1000 + (playerInsideCity ? 520 : 360);
-          c.shadowMap.needsUpdate = true;
-        }
-      }
+      mt.lighting?.frame(s,n,mt.journey?.skyline?mt.journey.sunTarget:mt.player.position,
+        caveDepth(mt.player.position),performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0,
+        specialSlingAttack.active);
       if (mt.stars?.material?.uniforms) {
         let starAmount = 0;
         if (s >= 0.64 && s < 0.78)
@@ -11875,11 +11859,6 @@ function _e(o, n) {
           panoramaLight * (1 - 0.18 * v),
         );
         mt.eastPanorama.material.opacity = 0.82 + 0.16 * l;
-      }
-      if (d) {
-        d.intensity = 0.66 + 1.56 * l;
-        d.color.copy(Ye(5400719, 13098736, l));
-        d.groundColor.copy(Ye(3813680, 6243373, l));
       }
       m &&
         w &&
@@ -13290,6 +13269,7 @@ function _e(o, n) {
       }
     })(),
     mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0),
+    mt.lighting?.flock(mt.sheep,mt.player.position,n,performanceState.mobileThermalTier||0),
     updateRockRespawns(frameNow),
     mt.sheep.length <= 0 && !ut.flockLost && triggerFlockGameOver(),
     ut.hp <= 0 && !ut.flockLost &&
@@ -13396,17 +13376,17 @@ function frameDue(clock,stamp,interval){
 // gameplay object itself (sight, collision and AI still work behind David).
 const pedestrianFrustum=new t.Frustum(),viewProjection=new t.Matrix4(),actorSphere=new t.Sphere();
 function cullResidents(){
-  if(mt.tunnel||(!n&&!mt.cityCitizens.length))return;
+  if(mt.tunnel||!mt.player)return;
   r.updateMatrixWorld();
   pedestrianFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse));
-  if(n){
+  {
     for(const sheep of mt.sheep){
       const data=sheep.userData,model=data.importedSheepModel;
       if(!model)continue;
       actorSphere.center.copy(sheep.position);
       actorSphere.center.y+=22;
       actorSphere.radius=63;
-      const max=performanceState.mobileThermalTier>=2?1050:1250;
+      const max=n?(performanceState.mobileThermalTier>=2?1050:1250):mt.journey?.skyline?6800:2600;
       model.visible=sheep===mount || (mt.player.position.distanceToSquared(sheep.position)<max*max &&
         pedestrianFrustum.intersectsSphere(actorSphere));
     }

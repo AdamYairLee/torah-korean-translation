@@ -247,7 +247,25 @@ function footprint(buildings){
         bytes[k]=Math.min(bytes[k],255-130*Math.exp(-(a*a+b*b)/110));
       }
   }
-  const tex=new T.DataTexture(bytes,width,height,T.RedFormat);
+  // Green stores an eight-direction sky visibility integral. The first
+  // occupied distance in each sector approximates the local horizon.
+  // Bake once for the city, alongside the higher-frequency footprint.
+  const rg=new Uint8Array(bytes.length*2);
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const k=j*width+i;rg[k*2]=bytes[k];
+    let blocked=0;
+    if(i>=20&&i<width-20&&j>=20&&j<height-20&&bytes[k]>125){
+      for(const offset of [1,-1,width,-width,width-1,width+1,1-width,-1-width]){
+        if(bytes[k+offset*3]<=125)blocked+=1;
+        else if(bytes[k+offset*7]<=125)blocked+=.83;
+        else if(bytes[k+offset*12]<=125)blocked+=.60;
+        else if(bytes[k+offset*19]<=125)blocked+=.34;
+      }
+    }
+    rg[2*k+1]=255-17*blocked;
+  }
+  const tex=new T.DataTexture(rg,width,height,T.RGFormat);
+
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
   return tex;
 }
@@ -312,7 +330,7 @@ function dressBuildings(world,quarter,desktop) {
   stoneFinish(masonry,!desktop);
   world.jerusalem.traverse(mesh=>{
     if(mesh.material?.userData?.quarried){
-      mesh.material=masonry;mesh.renderOrder=-2;
+      mesh.material=masonry;mesh.renderOrder=-2;mesh.castShadow=mesh.receiveShadow=true;
     }
   });
   fittings(world.jerusalem.getObjectByName("Royal portico"),false);
@@ -396,8 +414,8 @@ function dressBuildings(world,quarter,desktop) {
   for(const part of quarter.proceduralGroup.children) {
     if (quarter.stoneMaterials.includes(part.material)) {
       if(part.userData.lod)houses.push(part);
-      part.castShadow=desktop;
-      part.receiveShadow=desktop;
+      part.castShadow=true;
+      part.receiveShadow=true;
     }
   }
   return (night,p,tier,sec)=>{
@@ -497,15 +515,17 @@ function dressWilderness(ground,mobile,quarter,colliders) {
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.53+fines.r+.27*ripple.y),stream);
           }
         }
+        float laneSky=1.;
         if(paved>0.){
           flags=${mobile?"textureGrad(paving,street.xy,pavingX,pavingY)":"texture2D(paving,street.xy)"};
           vec3 stone=flags.b*mix(vec3(.384,.271,.166),vec3(.514,.403,.277),street.w);
-          float ao=${mobile?"textureLod(footprint,plan/vec2(3072.,6144.)+.5,0.)":"texture2D(footprint,plan/vec2(3072.,6144.)+.5)"}.r;
+          vec2 streetAO=${mobile?"textureLod(footprint,plan/vec2(3072.,6144.)+.5,0.)":"texture2D(footprint,plan/vec2(3072.,6144.)+.5)"}.rg;
+          laneSky=streetAO.g;
           float patina=${mobile?"textureGrad(mineral,plan*.019,fieldX*.019,fieldY*.019)":"texture2D(mineral,plan*.019)"}.r;
           float inset=smoothstep(.12,.54,flags.b);
           stone*=mix(vec3(.72,.68,.63),vec3(1.04),inset);
           stone*=mix(vec3(1.08,1.,.93),vec3(.94,1.,1.11),smoothstep(.64,.93,flags.a));
-          stone*=mix(vec3(.84,.75,.66),vec3(1.16,1.17,1.17),patina)*ao;
+          stone*=mix(vec3(.84,.75,.66),vec3(1.16,1.17,1.17),patina)*mix(.46,1.,streetAO.r);
           diffuseColor.rgb=mix(diffuseColor.rgb,earth*stone,paved);
         }
       `).replace("#include <roughnessmap_fragment>",`
@@ -521,6 +541,10 @@ function dressWilderness(ground,mobile,quarter,colliders) {
         vec3 bed=normalize(flatBed+mat3(viewMatrix)*vec3(slopes.x,0.,slopes.y)*1.31);
         normal=normalize(mix(normal,bed,paved));
       `).replace("#include <shadowmap_pars_fragment>",softSun)
+      .replace("#include <aomap_fragment>",`
+        #include <aomap_fragment>
+        reflectedLight.indirectDiffuse*=mix(1.,laneSky,paved);
+        reflectedLight.indirectSpecular*=mix(1.,laneSky,paved);`)
       .replace("#include <opaque_fragment>",`
         outgoingLight=mix(outgoingLight,drySky,.32*airDepth);
         if(stream>0.){
@@ -602,7 +626,8 @@ function waterSurfaces(world){
           bottom+=.075*pow(max(0.,1.-abs(flowA.z-flowB.z)),8.);
           float fresnel=.18+.7*pow(1.-max(dot(N,V),0.),4.);
           vec3 sky=mix(vec3(.27,.42,.53),vec3(.68,.84,.97),max(0.,R.y));
-          vec3 sun=normalize(vec3(cos(waterState.z),.52,sin(waterState.z)));
+          float elevation=sin(waterState.z);
+          vec3 sun=normalize(vec3(cos(waterState.z),.075+.93*elevation,.13+.48*elevation));
           float glint=pow(max(0.,dot(R,sun)),92.);
           outgoingLight=mix(bottom,sky,fresnel)+glint*vec3(1.6,1.24,.84)+.09*ripple;
           outgoingLight*=mix(vec3(.095,.16,.24),vec3(1.),day);
@@ -638,7 +663,7 @@ function waterSurfaces(world){
         surface.visible=!!world.purchasedFirstTemple;
         if(!surface.visible)continue;
       }
-      env.value.set(sec,1-night*(kind===2?.53:1),(world.dayFraction??.4)*Math.PI*2,kind);
+      env.value.set(sec,1-night*(kind===2?.53:1),T.MathUtils.clamp(((world.dayFraction??.4)-.03)/.76,0,1)*Math.PI,kind);
       const v=contact.value;v.z=0;
       if(kind===2 || p.distanceToSquared(center)>1100**2 || tier>1)continue;
       if(kind===0)v.set(center.x-43,center.z,.68);
@@ -870,6 +895,68 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     batch.setMatrixAt(batch.count,dummy.matrix);
     batch.setColorAt(batch.count++,color.setHex(tint).multiplyScalar(intensity));
   }
+  // One additional instanced draw for both feet and short penumbrae away
+  // from moving lights. All coordinates are snapped to the walkable surface.
+  const tracks=batch("Foot and fire contact",mobile?40:76,soft);
+  tracks.material=shadows.material;tracks.setColorAt(0,new T.Color(0xffffff));
+  batches.push(tracks);
+  const spinAxis=new T.Quaternion(),sole=new T.Vector3();
+  let owner=null,feet=[],nextFootLookup=0;
+  function mark(x,y,z,width,length,alpha,yaw,flat){
+    if(tracks.count>=tracks.instanceMatrix.count || alpha<.012)return;
+    if(flat)normal.set(0,1,0);
+    else normal.set(groundAt(x-6,z)-groundAt(x+6,z),12,groundAt(x,z-6)-groundAt(x,z+6)).normalize();
+    dummy.quaternion.setFromUnitVectors(up,normal).multiply(spinAxis.setFromAxisAngle(up,yaw));
+    put(tracks,x,y+.64,z,width,length,0xffffff,alpha);
+  }
+  function groundShades(hero,sec,tier){
+    if(!hero)return;
+    if(owner!==hero||(!feet[0]&&sec>nextFootLookup)){
+      owner=hero;feet=['L_Foot','R_Foot'].map(k=>hero.getObjectByName(k));nextFootLookup=sec+1;
+    }
+    const p=hero.position;
+    if(hero.visible)for(const joint of feet){
+      if(!joint)continue;
+      joint.getWorldPosition(sole);
+      const {x,y,z}=sole,h=floorAt(x,z,p.y),drop=Math.max(0,y-h-2.4);
+      if(drop<12&&Math.abs(h-p.y+footOffset)<14)
+        mark(x,h,z,14,22,1.31*(1-drop/12),hero.rotation.y,h>groundAt(x,z)+1);
+    }
+    function project(actor,height,width){
+      if(!actor?.visible||actor.position.distanceToSquared(p)>(tier?225:450)**2)return;
+      const {x,y,z}=actor.position;
+      const terrain=groundAt(x,z),h=actor===hero?floorAt(x,z,y):terrain;
+      const raised=h>terrain+1;
+      if(Math.abs(y-h-(actor===hero?footOffset:0))>18)return;
+      let best=.045,axisX=0,axisZ=0,extent=0;
+      function candidate(light){
+        if(!light?.intensity)return;
+        const u=x-light.position.x,v=z-light.position.z,d=Math.hypot(u,v);
+        if(d<5||d>light.distance)return;
+        const rise=light.position.y-h;
+        if(rise<6)return;
+        const power=light.intensity*(1-T.MathUtils.smoothstep(d,75,light.distance*.76))/(340+d*1.9);
+        if(power<=best)return;
+        best=power;axisX=u/d;axisZ=v/d;extent=Math.min(height*1.62,d*height/Math.max(18,rise-height*.44));
+      }
+      candidate(world.handLight);
+      for(const light of world.torchPool||[])candidate(light);
+      if(!extent&&actor!==hero&&world.sunAmount>.05){
+        const dir=world.sunVector;
+        axisX=-dir.x;axisZ=-dir.z;
+        extent=height/Math.max(.39,dir.y);best=.53*world.sunAmount;
+      }
+      if(extent<2)return;
+      const length=extent*Math.hypot(axisX,axisZ);
+      const u=x+axisX*extent*.48,v=z+axisZ*extent*.48;
+      const level=raised?h:groundAt(u,v);
+      if(Math.abs(level-h)>height*.52)return;
+      mark(u,level,v,width*1.4,width*1.3+length*1.56,Math.min(.9,best),Math.atan2(axisX,axisZ),raised);
+    }
+    project(hero,57,25);
+    for(const a of world.sheep)project(a,31,34);
+    for(const a of world.enemies)project(a,41,33);
+  }
   let cutoff;
   function contact(actor,radius,limit,p) {
     if(!actor?.visible || shadows.count>=limit) return;
@@ -962,14 +1049,28 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     for(const mesh of batches) mesh.count=0;
     const limit=tier>1?5:tier?9:shadows.instanceMatrix.count;
     cutoff=tier>1?420:tier?570:mobile?760:1050;
-    shadows.material.opacity=0.69-0.28*night;
-    contact(player,86,limit,p);
-    for(const actor of world.sheep) contact(actor,92,limit,p);
+    shadows.material.opacity=0.76-0.16*night;
+    contact(player,66,limit,p);
+    groundShades(player,sec,tier);
+    for(const actor of world.sheep) contact(actor,78,limit,p);
     for(const actor of world.cityCitizens) contact(actor,72,limit,p);
     for (const priest of world.kohanim || []) contact(priest,78,limit,p);
     for(const actor of world.enemies) contact(actor,94,limit,p);
     dummy.quaternion.copy(camera.quaternion);
     putHand(sec,tier);
+    if(world.hearth&&world.goalSite?.visible){
+      const power=Math.max(night,.62*T.MathUtils.smoothstep(world.dayFraction??0,.638,.655));
+      world.hearth.flame.getWorldPosition(center);
+      if(power>.01&&center.distanceToSquared(p)<(mobile?720:1200)**2){
+        const count=mobile?3:6;
+        for(let j=0;j<count;j++){
+          const a=j*2.4,u=sec*9+j*5.1,h=30+5*Math.cos(u)+6*Math.sin(sec*5+j);
+          put(flames,center.x+Math.cos(a)*6+1.5*Math.cos(u),center.y-13+h*.5,center.z+Math.sin(a)*6,
+           18,h,0xffd698,power*.94);
+        }
+        put(halos,center.x,center.y,center.z,109,90,0xff6e25,power*(.7+.08*Math.sin(sec*9)));
+      }
+    }
     const fire=world.altarFire;
     if(fire && fire.distanceToSquared(p)<(tier>1?1100:2300)**2) {
       const tongues=tier?4:mobile?6:10;
@@ -997,7 +1098,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       if (amount<0.02) continue;
       data.flame.getWorldPosition(center);
       const pulse=0.84+0.18*Math.sin(12*sec+data.phase)+0.08*Math.cos(23*sec);
-      const size=data.sconce?.52:1;
+      const size=data.sconce?.52:data.campTorch?1.23:1;
       put(halos,center.x,center.y,center.z,106*size,116*size,0xff822b,pulse*amount*0.65);
       put(flames,center.x+2*Math.sin(sec*9+data.phase),center.y+size*(19*pulse-15),center.z,33*size,38*size*pulse,0xffb873,amount);
     }
