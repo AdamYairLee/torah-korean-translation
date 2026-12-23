@@ -102,6 +102,20 @@ export function journey(mode,game){
     get showCamp(){return this.camp||step==='reward'||step==='finale'},
     call,fire,herd,hunt,won,finish,frame,contact,exit,report:()=>{hit=true},
     sunTarget:new V(0,220,-1550),
+    pointerLock(active){
+      ui.back.textContent=(active?'Esc · ':'')+tr('menu');
+    },
+    frameWolf(eye,look){
+      if(!wolf?.parent)return;
+      // Keep the wolf beside David's silhouette. Do not touch the sling sight.
+      const d=gap(wolf.position,p),u=ease(d,70,255);
+      const a=follow(angle(p,wolf.position),game.yaw,u);
+      const x=Math.sin(a),z=Math.cos(a),reach=68+58*u,side=105-21*u;
+      eye.set(p.x-reach*x-side*z,p.y+64-20*u,p.z-reach*z+side*x);
+      eye.y=Math.max(eye.y,ground(eye.x,eye.z)+28);
+      const lead=Math.min(240,d*.68);
+      look.set(p.x+lead*x,T.MathUtils.lerp(p.y,wolf.position.y+19,lead/Math.max(1,d)),p.z+lead*z);
+    },
     bound(move){
       // Keep objectives within walking distance even if the player heads off course.
       const range=this.camp?920:step==='well'?1110:step==='pick'?155:this.weapons?290:405;
@@ -279,7 +293,7 @@ export function journey(mode,game){
     const u=ease(age,0,1.15);
     ui.veil.style.opacity=age<6?1-u:age<8?ease(age,6.75,8):1-ease(age,8,9.35);
     if(age<8){
-      const a=1.95-age*.138,reach=116+age*7;
+      const a=1.68-age*.089,reach=116+age*7;
       shotCamera(new V(p.x+Math.sin(a)*reach,p.y+17+age*2,p.z+Math.cos(a)*reach),new V(p.x,p.y-13,p.z));
     }else{
       const t=ease(age,8,28);

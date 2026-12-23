@@ -10441,6 +10441,7 @@ for(const type of ["pointerup","click"])
   }),
   document.addEventListener("pointerlockchange", () => {
     const t = document.pointerLockElement === c?.domElement;
+    mt.journey?.pointerLock(t);
     e("#reconnectHint")?.classList.toggle("show", S && !b && !t);
     // Losing pointer lock must never pause or stop the simulation. Browsers can
     // release pointer lock when a notification/overlay is updated, which used
@@ -12333,6 +12334,7 @@ function _e(o, n) {
         const aim=b.sub(r.position).normalize().multiplyScalar(90);
         r.position.lerp(eye,f);b.copy(r.position).add(aim).lerp(focus,f);
       }
+      if(mt.journey&&!G)mt.journey.frameWolf(r.position,b);
       if (
         (r.lookAt(b),
         (() => {

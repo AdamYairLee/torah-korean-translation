@@ -53,6 +53,11 @@ for(const lang of ['ko','en','he'])for(const mobile of [false,true]){
     assert.equal(mt.enemies.length,shot===2?1:0);
   }
   expect('wolf');tick(55);expect('defend');session.fire(.6);tick(83);expect('club');
+  // At striking distance the wolf must not disappear behind the player.
+  const look=new V();
+  session.frameWolf(camera.position,look);camera.lookAt(look);camera.updateMatrixWorld();
+  const beast=mt.enemies[0].position.clone();beast.y+=19;
+  assert.ok(Math.abs(p.clone().project(camera).x-beast.project(camera).x)>.24);
   game.rod=true;tick();session.won(mt.enemies[0]);expect('camp');
   game.resting=true;tick();expect('rest');session.finish();expect('reward');
   tick(620);expect('finale');assert.ok(session.skyline);assert.ok(mt.seat);
