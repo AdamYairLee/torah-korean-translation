@@ -202,7 +202,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
   let lightStaff;
-  return function pose({dt,rod,swing,phase,moving,running,idle,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0}){
     club.scale.y=1;
     const original=staff.userData.optimizedModel;
     if(original){
@@ -305,6 +305,23 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       pluckDirection.set(.86,-.21,-.39).applyQuaternion(g.quaternion);
       reach("R",target,pluckDirection,tipR);
       reach("L",brace.set(12,6,1).applyMatrix4(g.matrix),holdDirection.set(-.22,-.5,1));
+    }
+    if(pet&&palms.R){
+      // Flex at the waist and chest independently, keeping both feet planted.
+      const axis=V(1,0,0).applyQuaternion(root.getWorldQuaternion(new T.Quaternion()));
+      for(const [joint,amount] of [[rig.Spine01,.42],[rig.Spine02,.3],[rig.Head,-.12]]){
+        if(!joint)continue;
+        posed.push([joint,joint.quaternion.clone()]);
+        const lateral=axis.clone().applyQuaternion(joint.parent.getWorldQuaternion(new T.Quaternion()).invert());
+        joint.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(lateral,amount*pet.bend));
+      }
+      // Follow the moving crown in rig coordinates, with two short strokes.
+      const contact=root.worldToLocal(pet.head.clone());
+      contact.z+=8*Math.sin(pet.time*5);contact.y+=3;
+      const palm=local(palms.R).lerp(contact,pet.bend);
+      staff.visible=false;
+      reach("R",palm,V(0,-.45,1),palms.R,true);
+      return;
     }
     staff.visible=!music&&!seated;
     if(!music&&!seated){

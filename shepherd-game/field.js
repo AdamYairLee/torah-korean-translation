@@ -136,7 +136,13 @@ export function fieldMap(quarter,stairs,route,state){
       c.fillStyle="#53351f";c.beginPath();c.arc(x,y,4,Math.PI,2*Math.PI);c.fill();
     }
     for(const p of geo.markers)mark(p,3.6,"#c17537");
-    for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<84&&Math.abs(b)<104)well(c,a,b,5.1);}
+    for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<84&&Math.abs(b)<104){
+        const pulse=mt.journey?.blink&&w===mt.wells[0];
+        c.save();
+        if(pulse){c.shadowBlur=6;c.shadowColor="#fff8c5";c.globalAlpha=.25+.75*(mt.journey.blinkSize-4.6)/5.4;}
+        well(c,a,b,pulse?mt.journey.blinkSize:5.1);
+        c.restore();
+      }}
     for(const p of hills.sites){
       const [x,y]=project(p,hero,yaw);
       if(Math.abs(x)>94||Math.abs(y)>119)continue;
@@ -152,10 +158,12 @@ export function fieldMap(quarter,stairs,route,state){
     for(const enemy of mt.enemies)if(enemy.userData.hp>0)mark(enemy.position,3.5,"#d5321f","#61160d");
     const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/73,Math.abs(dy)/94);
     const x=dx/k,y=dy/k;
+    if(!mt.journey||mt.journey.showCamp){
     c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
     c.beginPath();c.arc(0,0,6,0,2*Math.PI);
     if(k>1){c.moveTo(5,-4);c.lineTo(11,0);c.lineTo(5,4);}
     c.lineWidth=5;c.strokeStyle="#774917";c.stroke();c.lineWidth=2.7;c.strokeStyle="#ffe761";c.stroke();c.restore();
+    }
     const [px,py]=project(player,hero,yaw);
     c.save();c.translate(px,py);
     c.beginPath();c.moveTo(0,-12);c.lineTo(-6,7);c.lineTo(0,4);c.lineTo(6,7);

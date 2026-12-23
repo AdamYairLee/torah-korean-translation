@@ -21,7 +21,7 @@ export function finishHuman(model,mobile){
   });
   return model;
 }
-import {equipDavid} from "./gear.js?v=3.23.0";
+import {equipDavid} from "./gear.js?v=3.28.0";
 import { GLTFLoader } from "./GLTFLoader.js";
 
 const MOBILE_DAVID_MODELS = new Set([

@@ -1,0 +1,66 @@
+#titleScreen .journey-links{display:flex;gap:.32em}
+body #titleScreen .title-wrap .title-actions .journey-links button{flex:1;padding:0 .15em;text-align:center;white-space:nowrap;font-size:clamp(12px,min(1.58vw,2.2vh),22px)}
+@media(max-height:520px){
+ body #titleScreen .title-wrap .title-actions button,body.mobile-device #titleScreen .title-wrap .title-actions button{height:7.5vh;min-height:23px}
+ #titleScreen .title-actions{gap:.6vh}
+ body #titleScreen .title-wrap .title-actions .journey-links button{font-size:clamp(10px,1.75vw,15px)}
+}
+#journey{position:fixed;inset:0;pointer-events:none;z-index:9000;display:grid;place-items:center;color:#fff6d7;--gold:#ffe59c}
+#journey [hidden]{display:none!important}
+#journey button{min-width:0;width:auto;height:auto;pointer-events:auto;font:bold clamp(13px,2vh,21px)/1.25 Georgia,serif;color:#ffedc6;background:linear-gradient(#49321beb,#211406ed);border:1px solid #c5a46c;padding:.6em 1.13em;border-radius:4px;box-shadow:0 2px 8px #160e0680}
+#journey button:hover,#journey button:focus-visible{background:#774727;outline:1px solid #ffe39a}
+#journeyExit{position:absolute;top:max(2vh,env(safe-area-inset-top));z-index:2}
+#journeyExit:not(.last){opacity:.9}
+#journeyExit.last{top:auto;bottom:10%;animation:rise 1.2s both}
+#journey .scroll{position:absolute;inset-inline-start:5vw;width:min(44vw,590px);text-align:center;filter:drop-shadow(5px 14px 16px #150c078f);animation:unwind .92s cubic-bezier(.21,.68,.31,1) both}
+#journey .leaf{position:relative;padding:clamp(20px,5vh,68px) 8% 4%;color:#3b230f;text-shadow:0 1px #fff1cf85;font:600 clamp(16px,min(1.57vw,2.8vh),27px)/1.62 Georgia,serif;background:linear-gradient(#42240384,transparent 11%,#fff1c11c 55%,transparent 87%,#6f44166b),var(--vellum) center/100% 100%;box-shadow:inset 0 0 24px #834a1085;clip-path:polygon(1% 0,99% 0,100% 14%,99.4% 24%,100% 44%,99% 54%,99.8% 80%,99% 100%,0 100%,.9% 75%,0 67%,.6% 60%,0 35%,1% 10%)}
+#journey .leaf:after{content:"";position:absolute;inset:3.5% 4%;border:3px double #80511972;pointer-events:none}
+#journey .leaf p{margin:0 0 1em;white-space:pre-line;text-wrap:pretty}
+#journey .leaf h2{font:900 1.76em/1.45 Georgia,serif;text-wrap:balance;margin:.6em 0 .95em;color:#392110}
+#journey .leaf button{margin:0 0 .7em}
+#journey .roller{display:block;height:clamp(14px,2.9vh,36px);width:106%;margin:-4px -3%;position:relative;z-index:1;border-radius:6px;background:linear-gradient(#392007,#b88146 16%,#eed392 33%,#ba8140 58%,#5c3612 88%,#241103);border:1px solid #452208;box-shadow:0 2px 4px #2f150a91}
+.roller:before,.roller:after{content:"";position:absolute;width:4%;height:144%;top:-23%;border-radius:40%;background:linear-gradient(#391a0d,#a35d20 27%,#d2a467 38%,#733612 67%,#2f1205);box-shadow:inset 3px 0 1px #2c170979,inset -3px 0 1px #17050090}
+.roller:before{left:-1%}.roller:after{right:-1%}
+#journey .stone{width:85%;text-align:center;font:1000 clamp(28px,6.1vw,110px)/1.26 Georgia,serif;letter-spacing:-.035em;white-space:pre-line;text-wrap:balance;background:linear-gradient(#ffedc080,#bb803828 65%,#532b093d),url(assets/terrain/judean_wilderness_diffuse_2k.jpg) center/410px;color:transparent;background-clip:text;-webkit-background-clip:text;-webkit-text-stroke:1px #ffe9b5;filter:brightness(1.42) drop-shadow(0 2px #805427) drop-shadow(0 2px #40200c) drop-shadow(0 5px 6px #110700);animation:rise 1.45s both}
+#journey .stone.final{font-size:clamp(21px,min(3.45vw,6.1vh),70px);line-height:1.46}
+body.inJourney #journey:has(.final){background:radial-gradient(ellipse,#170c0542,#12090459);transition:background 1s}
+#journey .cue{position:absolute;bottom:6%;text-align:center;width:fit-content;max-width:60%;padding:.68em 2em;box-sizing:border-box;border-block:1px solid #deb46f80;background:linear-gradient(90deg,transparent,#140e08df 7% 93%,transparent);font:bold clamp(16px,2.6vh,30px)/1.36 Georgia,serif;text-shadow:0 1px 4px #110806;text-wrap:balance}
+#journey .cue small{display:block;color:var(--gold);font-size:.87em;line-height:1.4;margin-top:.26em}
+#journey .cue small:empty{display:none}
+#journey .cue b{color:var(--gold);margin-inline-start:.6em;direction:ltr;display:inline-block}
+#journey .veil{position:absolute;inset:0;background:#160e09;opacity:0;z-index:-1}
+#journey .pin{position:absolute;top:0;left:0;color:var(--gold);font-size:clamp(18px,3.4vh,36px);text-shadow:0 2px 4px #261403,0 0 .3em #713100}
+body.inJourney :is(#mobileView,#mobilePauseBtn,#notice,#worldRegionLabel,#pocket,#sheepPrompt,#marketPrompt,#mission,#beltPreview,#reconnectHint,#fullscreenHint,#skillToast,#practicePrompt,#cameraModeNotice),
+body.cinematic :is(#hud,#mobileControls){display:none!important}
+body.inJourney #minimapScroll{pointer-events:none}
+body.inJourney .teach{animation:signal 1.3s ease-in-out infinite}
+@media(max-height:540px),(max-width:830px){
+ #journey .scroll{width:56vw;inset-inline-start:3vw;bottom:6%}
+ #journey .leaf{font-size:clamp(12px,min(2.12vw,3.7vh),18px);line-height:1.33;padding:4.6% 6% 3%}
+ #journey .leaf p{margin:0 0 .5em}
+ #journey button{padding:.35em .75em}
+ #journey .cue{max-width:54vw;font-size:clamp(13px,3.85vh,20px);padding:.45em 1em;bottom:3%}
+ #journeyExit{top:1vh}
+}
+body.mobile-device #journey .cue{max-width:45vw;bottom:3%;padding-inline:1em}
+body.inJourney #missionResult span{white-space:normal;text-align:center}
+body.inJourney #missionResult{max-width:88vw}
+@media(orientation:portrait){
+ #journey .scroll{width:88vw;inset-inline-start:6vw;bottom:7%}
+ #journey .leaf{font-size:clamp(13px,3.7vw,20px)}
+ #journey .stone.final{font-size:5vw}
+}
+@keyframes unwind{0%{transform:scaleY(.05)}100%{transform:scaleY(1)}}
+@keyframes rise{0%{opacity:0;transform:translateY(.23em)}100%{opacity:1;transform:none}}
+@keyframes signal{50%{outline:2px solid #fff5bc;box-shadow:0 0 18px #ffc665}}
+@media(prefers-reduced-motion:reduce){#journey *{animation-duration:.01s!important}}
+#journey[hidden]{display:none!important}
+body.inJourney #installBanner,body.inJourney #installHelp{display:none!important}
+body.inJourney:not(.mobile-device) #charge{bottom:23%}
+body.inJourney #journey .cue{bottom:3.2%}
+body.inJourney:not(.mobile-device) #journeyExit:not(.last){font-size:clamp(12px,1.8vh,18px)}
+
+body.inJourney #missionResult{width:max-content;max-width:min(86vw,980px);text-align:center}
+body.inJourney #missionResult span{font-size:clamp(15px,2vw,28px);text-wrap:balance}
+body.inJourney #missionResult strong{font-size:clamp(27px,5vw,65px)}
+body.inJourney #journey .stone.final{filter:brightness(1.28) drop-shadow(0 2px #654221) drop-shadow(0 2px #342010) drop-shadow(0 3px 4px #140600)}
