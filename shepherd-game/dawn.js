@@ -229,13 +229,20 @@ function start(){
  }
  function end(){
   if(ended)return;ended=true;clearTimeout(timer);
+  root.querySelector('.title-wrap').classList.remove('title-3d');
   cancelAnimationFrame(id);observer.disconnect();language.disconnect();
   window.removeEventListener('resize',resize);root.removeEventListener('pointermove',point);
   for(const m of [text,ground]){m.geometry.dispose();m.material.dispose()}
   backing.material.dispose();bg.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
  }
- const observer=new MutationObserver(()=>{if(!root.classList.contains('active'))end()});
- observer.observe(root,{attributes:true,attributeFilter:['class']});
+ // Character selection is reversible. Release the title renderer only
+ // when the game begins loading, before allocating the world renderer.
+ const loading=document.querySelector('#gameLoading');
+ const observer=new MutationObserver(()=>{
+  if(!loading.classList.contains('hidden'))end();
+  else if(root.classList.contains('active'))resize();
+ });
+ for(const screen of [root,loading])observer.observe(screen,{attributes:true,attributeFilter:['class']});
  const language=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(resize,0)});
  language.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  root.addEventListener('pointermove',point);window.addEventListener('resize',resize);
