@@ -406,7 +406,7 @@ export function buildVista(terrain,mobile=false) {
     shader.fragmentShader=rimShade+vary.replace('uniform vec4 air;','')+'uniform sampler2D dust;\n'+shader.fragmentShader.replace("#include <opaque_fragment>",`
       float dist=length(cameraPosition-hill);
       float east=smoothstep(5300.,8300.,hill.x);
-      vec3 sun=normalize(vec3(1.5*cos(air.z),.15+air.x*1.25,.85*sin(air.z)));
+      vec3 sun=normalize(vec3(cos(air.z),.075+.93*air.x,.48*air.x+.13));
       vec3 n=normalize(hillN);
       vec3 grain=texture2D(dust,(hill.xz+hill.y*vec2(.32,.78))*.00183).rgb;
       float fold=sin(hill.y*.079+hill.x*.009+grain.r*23.+3.*sin(.013*hill.z));
@@ -444,7 +444,7 @@ export function buildVista(terrain,mobile=false) {
           #include <project_vertex>
           hill=position;
           float dist=length(mvPosition.xyz);
-          vec3 sun=normalize(vec3(1.5*cos(air.z),.15+air.x*1.25,.85*sin(air.z)));
+          vec3 sun=normalize(vec3(cos(air.z),.075+.93*air.x,.48*air.x+.13));
           float diffuseTerm=.32+.76*max(0.,dot(sun,normal));
           vec3 sky=mix(vec3(.38,.42,.48),vec3(.34,.28,.33),smoothstep(5300.,8300.,position.x));
           sky=mix(sky,vec3(.78,.36,.17),.57*air.y);
@@ -537,7 +537,7 @@ export function buildVista(terrain,mobile=false) {
   return belts;
 }
 export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
-  if(mesh)mesh.userData.air.set(day,dusk,(phase-.25)*Math.PI*2,seconds);
+  if(mesh)mesh.userData.air.set(day,dusk,Math.min(1,Math.max(0,(phase-.03)/.76))*Math.PI,seconds);
 }
 
 // Retain the carving atlas and normals. Sample the existing six displaced
@@ -730,6 +730,16 @@ export function slopeLight(shader){
   shader.fragmentShader=vary+shader.fragmentShader.replace(
     /#include <lights_lambert_fragment>[\s\S]*?#include <envmap_fragment>/,`
       float reliefLight=dot(normal-nonPerturbedNormal,lightAxis);
-      vec3 outgoingLight=incident*diffuseColor.rgb*clamp(1.+1.3*reliefLight,.43,1.78);
+      vec3 shadedIncident=incident;
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+       if(receiveShadow && directionalLightShadows[0].shadowIntensity>0.){
+         DirectionalLightShadow sunShadow=directionalLightShadows[0];
+         float sunVisibility=getShadow(directionalShadowMap[0],sunShadow.shadowMapSize,sunShadow.shadowIntensity,
+           sunShadow.shadowBias,sunShadow.shadowRadius,vDirectionalShadowCoord[0]);
+         vec3 directSun=directionalLights[0].color*max(0.,dot(nonPerturbedNormal,directionalLights[0].direction))*RECIPROCAL_PI;
+         shadedIncident=max(incident*.18,incident-directSun*(1.-sunVisibility));
+       }
+      #endif
+      vec3 outgoingLight=shadedIncident*diffuseColor.rgb*clamp(1.+1.3*reliefLight,.43,1.78);
     `);
 }

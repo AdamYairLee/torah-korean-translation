@@ -11,7 +11,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth} from "./basin.js?v=3.26.0";
+import {earth} from "./basin.js?v=3.29.0";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -188,7 +188,7 @@ function townModel(site,collide,mobile,label,stone){
  for(const parts of [walls,beams,far]){
   const g=mergeGeometries(parts);for(const part of parts)part.dispose();
   const mesh=new T.Mesh(g,parts===beams?materials:stone);
-  mesh.receiveShadow=true;mesh.castShadow=!mobile&&parts===walls;
+  mesh.receiveShadow=true;mesh.castShadow=parts===walls;
   if(parts===far)lod.addLevel(mesh,mobile?1440:2300);else near.add(mesh);
  }
  const textiles=new T.Mesh(mergeGeometries(shades),new T.MeshStandardMaterial({vertexColors:true,roughness:.91,side:T.DoubleSide}));
@@ -369,5 +369,5 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
- return {frame,cities,cells};
+ return {frame,cities,cells,rock,material};
 }

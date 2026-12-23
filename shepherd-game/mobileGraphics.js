@@ -46,7 +46,7 @@ export function mobileDavid(mesh){
   geom.setAttribute("restPoint",new T.BufferAttribute(rest,3));
   const surface=new T.Mesh(geom,mesh.material);
   surface.name="DavidMobileSurface";
-  surface.frustumCulled=false;
+  surface.frustumCulled=false;surface.receiveShadow=true;surface.castShadow=true;
   // Layers affect this draw only. Keep updating all bones and descendants.
   mesh.layers.disableAll();
   mesh.add(surface);
