@@ -1,11 +1,11 @@
-const CACHE_VERSION = "protect-the-flock-v3.27.1";
+const CACHE_VERSION = "protect-the-flock-v3.28.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./game.css",
+  "./game.css", "./journey.css", "./journey.js", "./journeyText.js",
   "./i18n.js",
   "./install-pwa.js",
   "./gd-sdk.js",
