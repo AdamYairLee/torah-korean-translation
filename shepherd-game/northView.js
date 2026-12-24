@@ -1,3 +1,4 @@
+import {terrainField,finishTerrain} from "./strata.js?v=3.30.0";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
@@ -11,7 +12,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth} from "./basin.js?v=3.29.0";
+import {earth} from "./basin.js?v=3.30.0";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -61,7 +62,9 @@ export function tile(ix,iz,step){
  }
  const g=new T.BufferGeometry();
  for(const [name,b,k] of [['position',p,3],['normal',n,3],['color',colors,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(b,k));
- g.setIndex(idx);g.computeBoundingSphere();return g;
+ g.setIndex(idx);g.computeBoundingSphere();
+ terrainField(g,ground,(x,y,z)=>.14+.52*ease(-z,4380,7730)*(1-ease(x,9500,14100))+.41*(1-ease(margin(x,z),10,260)));
+ return g;
 }
 export function riverMesh(g,water){
  const a=g.attributes.position,idx=g.index.array;
@@ -306,6 +309,7 @@ export function highlands(scene,mt,collide,mobile,label){
  const cities=towns.map(site=>{const c=townModel(site,collide,mobile,label,stone);scene.add(c);c.visible=false;return c});
  const material=new T.MeshStandardMaterial({vertexColors:true,map:mt.terrain.material.map,normalMap:mt.terrain.material.normalMap,roughness:.87});
  material.normalScale.set(.68,.68);
+ finishTerrain(material,mobile,"north");
  // The inaccessible eastern horizon never needs the close normal pass.
  const backdrop=new T.MeshLambertMaterial({vertexColors:true,map:material.map});
  const cells=new Map(),water=waters(scene,collide,mobile);
@@ -364,6 +368,8 @@ export function highlands(scene,mt,collide,mobile,label){
     b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,q.i,q.j,b.step));b.obj.add(b.detail);
    }
   }
+  for(const b of cells.values())b.obj.castShadow=b.step===1||!mobile&&b.gap<3290;
+  mt.distantMountains?.userData.northCoverage?.(cells);
   for(const b of cells.values())if(b.detail){
    b.detail.visible=b.gap<(mobile?3080:3610);if(b.detail.visible)b.detail.userData.frame(p,eye,slow);
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}

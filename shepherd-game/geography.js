@@ -134,6 +134,9 @@ function elevation(x,z) {
     const branch=noise(x*.005,z*.005,31);
     const channel=abs(noise(x*.0017+branch*.22,z*.0027+fold*.27,2));
     const bed=y*.108+fold*2.3+branch;
+    const groove=abs(noise(x*.0015+.29*fold,z*.0018+.21*branch,112));
+    // Ease gullies into the sandy approach and the northern pass.
+    y+=relief*(1-s(abs(z),2130,2860))*s(abs(x),2280,3090)*(21*fold-43*(1-s(groove,.02,.26))+6*Math.tanh(2*sin(bed*.67)));
     y+=relief*(43*fold+15*branch+7*noise(x*.012,z*.014,21)
       +18*channel-26*bell(5*channel)+3.6*Math.tanh(2.7*sin(bed)));
   }
@@ -252,6 +255,64 @@ export const rimShade=`
     return mix(tint*(.16+.66*grain)*light,sky,.7*smoothstep(410.,6060.,d));
   }
 `;
+// Replacement for the pieces beyond the streaming radius. Use the same
+// north.vertex() grid, with every boundary sample and a sparse interior.
+// A sector rebuild only moves indices when a resident tile changes state.
+function ridgeFallback(group,material){
+ const cache=new Map(),zones=[];
+ function sample(i,j){
+   const key=i+4096*j;
+   if(cache.has(key))return cache.get(key);
+   const v=north.vertex(i,j,ground);cache.set(key,v);return v;
+ }
+ for(let x0=-5;x0<12;x0+=4){
+   const p=[],c=[],ids=new Map(),list=[];
+   function vertex(i,j){
+     const key=i+4096*j;if(ids.has(key))return ids.get(key);
+     const idx=p.length/3,y=sample(i,j);
+     p.push(i*north.unit,y,-3800-j*north.unit);
+     const l=.84+.16*noise(i*.073,j*.079,67);
+     c.push(.57*l,.38*l,.21*l);ids.set(key,idx);return idx;
+   }
+   for(let row=0;row<5;row++)for(let col=x0;col<Math.min(x0+4,12);col++){
+     const indices=[],put=(u,v)=>vertex(60*col+u,60*row+v);
+     for(let j=0;j<60;j+=12)for(let i=0;i<60;i+=12){
+       const a=put(i,j),b=put(i+12,j),d=put(i+12,j+12),e=put(i,j+12);
+       if(i*j&&i<48&&j<48){indices.push(a,b,d,a,d,e);continue}
+       const ring=[a],mid=put(i+6,j+6);
+       if(!j)for(let k=1;k<12;k++)ring.push(put(i+k,j));
+       ring.push(b);if(i===48)for(let k=1;k<12;k++)ring.push(put(i+12,j+k));
+       ring.push(d);if(j===48)for(let k=11;k>0;k--)ring.push(put(i+k,j+12));
+       ring.push(e);if(!i)for(let k=11;k>0;k--)ring.push(put(i,j+k));
+       ring.forEach((v,k)=>indices.push(mid,v,ring[(k+1)%ring.length]));
+     }
+     list.push({id:row*100+col,indices});
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+   g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+   g.setAttribute('water',new T.Float32BufferAttribute(new Float32Array(p.length/3),1));
+   g.setIndex(list.flatMap(v=>v.indices));g.computeVertexNormals();g.computeBoundingSphere();
+   g.index.setUsage(T.DynamicDrawUsage);
+   const mesh=new T.Mesh(g,material);mesh.name='Northern ridge continuation';group.add(mesh);
+   zones.push({g,list,mask:0});
+ }
+ group.userData.northCoverage=cells=>{
+   for(const sector of zones){
+     let mask=0;
+     const {g,list}=sector;
+     for(let j=0;j<list.length;j++)if(cells.get(list[j].id)?.obj.visible)mask|=1<<j;
+     if(sector.mask===mask)continue;
+     sector.mask=mask;
+     let out=0;
+     for(let j=0;j<list.length;j++)if(!(mask&(1<<j))){
+       g.index.array.set(list[j].indices,out);out+=list[j].indices.length;
+     }
+     g.setDrawRange(0,out);g.index.needsUpdate=true;
+   }
+ };
+}
+
 export function buildVista(terrain,mobile=false) {
   const positions=[],colors=[],indices=[],water=[];
   const tint=new T.Color();
@@ -287,14 +348,14 @@ export function buildVista(terrain,mobile=false) {
     const rain=abs(noise(x*.0016+spur*.24,51,z*.00125));
     const far=295+411*s(d,0,5700)+110*north-248*east+
       254*fold+91*spur+204*rain-139*bell(rain*6)+
-      124*sin(.003*d+2.1*fold+1.8*spur)+37*noise(x*.009,2,z*.007);
+      105*noise(.0012*x+fold*.42,.0015*z+spur*.3,59)+37*noise(x*.009,2,z*.007);
     const y=x===HALF&&z>HALF?slopeEnd(z):mix(ground(x,z),far,s(d,0,1190));
     const tint=north>.5?0x989678:south>.5?0xc7a075:0xb5a17e;
     return point(x,z,y,tint,.95+.13*fold+.17*spur-.16*bell(rain*7));
   }
   // Match the fine river tiles on the south-east edge. The ridges on the
   // other side are spaced much farther apart, especially near the horizon.
-  const northRim=new Map();
+  
   for(const side of [-1,1,0]){
     let last;
     for(const [i,d] of [HALF,...extension].entries()) {
@@ -303,7 +364,7 @@ export function buildVista(terrain,mobile=false) {
         const p=j===n?HALF:2*HALF*j/n-HALF;
         return side?highlands(p,side*d):highlands(-d,p);
       });
-      if(side<0)northRim.set(d-HALF,row[n]);
+
       if(side===1 && last){
         const first=last.pop(),end=row.pop();
         // Stitch the interior first. The two remaining triangles span the
@@ -355,26 +416,34 @@ export function buildVista(terrain,mobile=false) {
     if(j%40===0)for(let k=7;k>0;k--)loop.push(distant(i+k,j));
     loop.forEach((v,k)=>indices.push(center,v,loop[(k+1)%loop.length]));
   }
-  // The eastern view is now playable. Stitch three belts of off-map
-  // highlands to the full-resolution outer rows and retain the old west.
-  for(const side of [-1,1,0]){
+  // Southern and eastern rims. Turn the NE corner only at the north
+  // valley's true outside edge; never leave a triangular flap in the sky.
+  const distances=[0,...extension.map(v=>v-HALF)];
+  for(const side of [1,0]){
     let last;
-    const distances=[0,...extension.map(v=>v-HALF)];
     for(const [i,d] of distances.entries()){
       const count=side?rift.nx:rift.nz;
       const n=i===0?count:d<600?count/4:d<2200?count/10:count/20;
-      const row=Array.from({length:n+1},(_,j)=>{
-        const a=j/n;
-        if(side<0&&j===0)return northRim.get(d);
-        const x=side?HALF+a*19000+(side<0?a:2*a-1)*d:22800+d;
-        const z=side?3800+side*(7600+d):-HALF+a*15200+(2*a-1)*d;
-        const base=rift.floor(x,z);
+      function plateau(x,z,base){
         const fold=noise(x*.00083,z*.0013,3),rib=noise(x*.004,z*.003,9);
         const cut=abs(noise(x*.001+fold*.35,z*.0014,13));
-        let y=mix(base,520+500*fold+170*rib-360*bell(cut*6),s(d,0,4600));
-        if(side<0)y=mix(y,rift.level+46+rib*45,s(x,15000,17700)*(1-s(x,19300,22400))*(1-s(d,0,2800))*s(d,0,540));
+        const y=mix(base,360+546*fold+121*rib-390*bell(cut*5)+344*noise(x*.00041,z*.00038,75),s(d,0,4600));
         return point(x,z,y,x>20000?0xad8479:0xb79570,1+.19*fold+.12*rib);
+      }
+      const row=Array.from({length:n+1},(_,j)=>{
+        const a=j/n,x=side?HALF+a*19000+(2*a-1)*d:22800+d;
+        const z=side?11400+d:-HALF+a*(15200+d);
+        return plateau(x,z,rift.floor(x,z));
       });
+      if(!side){
+        const extra=[];
+        for(let j=300;j>0;j-=i===0?1:10){
+          const z=-3800-j*rift.unit;
+          extra.push(plateau(22800+d,z,north.vertex(720,j,ground)+d*.23));
+        }
+        // Stitch independently so both sides meet at exactly z=-3800.
+        extra.push(row[0]);if(last)stitch(last.extra,extra);row.extra=extra;
+      }
       stitch(last,row);last=row;
     }
   }
@@ -534,6 +603,7 @@ export function buildVista(terrain,mobile=false) {
       batches.push({list:groups[key-1000],geometry:shape,mask:0});
     }
   }
+  ridgeFallback(belts,mat);
   return belts;
 }
 export function updateVista(mesh,day,dusk,phase=.5,seconds=0) {
@@ -648,7 +718,7 @@ export function tileGround(mesh) {
     const outer=(col===0||col===CELLS-size);
     const cell=new T.Mesh(geometry,(outer&&mesh.userData.hillside)||mesh.material);
     cell.name="Jerusalem terrain";
-    cell.receiveShadow=mesh.receiveShadow;
+    cell.receiveShadow=mesh.receiveShadow;cell.castShadow=false;
     cell.renderOrder=2;
     // At distance, collapse only the interiors of 2x2 patches. Border
     // fans preserve every shared vertex. Never decimate entrances or walls.
@@ -683,6 +753,7 @@ export function tileGround(mesh) {
       const dx=Math.max(0,box.min.x-x,x-box.max.x),dz=Math.max(0,box.min.z-z,z-box.max.z);
       const limit=r+(cell.geometry===geometry?136:0);
       cell.geometry=dx*dx+dz*dz<limit*limit?geometry:low;
+      cell.castShadow=dx*dx+dz*dz<(r>800?2410:1040)**2;
     };
     tiles.push(cell);
     root.add(cell);

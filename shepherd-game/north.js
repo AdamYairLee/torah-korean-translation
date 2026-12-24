@@ -1,3 +1,4 @@
+import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
 import {channel,banks,lakeY} from "./jordan.js?v=3.26.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
@@ -39,7 +40,14 @@ export const seaY=lakeY;
 export const waterY=(-26-715)*1.28;
 function shape(x,z){
  let y=(dem(x,z)-715)*1.28;
- const crag=sin(.018*x+.012*z)*4+cos(.024*z-.013*x)*3+sin(.061*x-.041*z)*1.7;
+ const warp=noise(x*.0016,z*.0012,92);
+ const fold=noise(x*.0035+.41*warp,z*.0021,79);
+ const channel=abs(noise(x*.0016+fold*.21,z*.0019+warp*.28,73));
+ const crag=4*noise(x*.014,z*.012,89)+6*fold;
+ // Keep the measured ridge silhouette and protect roads, camps and springs.
+ const wild=ease(abs(x-road(z)),135,510)*ease(-z,4000,5800)*(1-ease(x,8200,12300));
+ y+=wild*(33*warp+15*fold-48*(1-ease(channel,.012,.25))+
+       4.2*Math.tanh(2.4*sin(y*.09+.021*x+fold)));
  y+=crag*(.32+.68*ease(abs(x-road(z)),40,130));
  for(const site of towns){
    const v=abs(z-site.z);if(v>880)continue;

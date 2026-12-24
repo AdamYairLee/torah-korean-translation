@@ -1,14 +1,16 @@
+import {outcrops as weatheredStone} from "./limestone.js?v=3.4.0";
+import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.29.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.29.0";
+import {highlands} from "./northView.js?v=3.30.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.29.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.30.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -27,7 +29,7 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.29.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2198,7 +2200,16 @@ async function runGameStartup(e) {
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
+  terrainField(mt.terrain.geometry,geo.ground,(x,y,z)=>
+    .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));
+  finishTerrain(mt.terrain.material,IS_MOBILE_DEVICE,"central");
   mt.landTiles=geo.tileGround(mt.terrain);
+  mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
+    if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
+    if(z< -3800)return x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
+      !north.camps.some(p=>Math.abs(p[0]-x)<289&&Math.abs(p[1]-z)<289)&&north.basin(x,z)>230;
+    return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
+  },weatheredStone);
   mt.dog??=new Sheepdog(IS_MOBILE_DEVICE);i.add(mt.dog);
   mt.guide=createGuide(isSheepBlockedAt);
   if(!lessonMode)mt.guide.build();
@@ -2254,7 +2265,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.29.0",
+  Wt = "3.30.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -12124,6 +12135,7 @@ function _e(o, n) {
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
         performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
+      mt.scree?.update(o.position.x,o.position.z);
       mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);

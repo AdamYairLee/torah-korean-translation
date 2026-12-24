@@ -1,0 +1,247 @@
+// Terrain finishing for WebGL2. All four slices share one texture unit.
+// RG = surface slopes, B = linear reflectance detail, A = micro-roughness.
+import * as T from './three.module.js';
+import {seed,stoneNoise} from './limestone.js?v=3.4.0';
+const {sin,cos,abs,min,max,floor,hypot}=Math;
+const {smoothstep:s,clamp}=T.MathUtils;
+const atlases=new Map();
+export function strataAtlas(mobile){
+ const n=mobile?128:256;
+ if(atlases.has(n))return atlases.get(n);
+ const mask=n-1,len=n*n,texels=new Uint8Array(16*len);
+ const at=(x,y)=>(x&mask)+n*(y&mask);
+ const byte=x=>clamp(Math.round(255*x),0,255);
+ const h=new Float32Array(len),tone=h.slice(),rough=h.slice();
+ for(let l=0;l<4;l++){
+   const rand=seed(7330+l*571);
+   for(let k=0;k<len;k++){
+     const grain=rand()-.5;
+     h[k]=grain*(l===0?.114:.078);
+     tone[k]=.52+grain*.19;
+     rough[k]=[.93,.76,.84,.96][l]+grain*.075;
+   }
+   // Toroidal multiscale sediment and pores, including the wrap edges.
+   for(let pitch=n/4;pitch>=2;pitch/=2){
+     const side=n/pitch,grid=Float32Array.from({length:side*side},()=>rand()-.5);
+     const get=(x,y)=>grid[(x%side)+side*(y%side)];
+     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+       const x=floor(i/pitch),y=floor(j/pitch),a=s(i/pitch-x,0,1),b=s(j/pitch-y,0,1);
+       const q=(1-b)*((1-a)*get(x,y)+a*get(x+1,y))+b*((1-a)*get(x,y+1)+a*get(x+1,y+1));
+       const k=at(i,j);
+       h[k]+=q*(l===1?.43:.15);tone[k]+=.134*q;rough[k]+=.045*q;
+     }
+   }
+   if(l===1){
+     // Fractured plates with pitted edges. Slightly warp the fracture network.
+     const pts=Array.from({length:35},()=>[rand(),rand(),rand()]);
+     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+       const k=at(i,j),x=i/n+h[k]*.032,y=j/n+h[k]*.023;
+       let a=5,b=5,shade=0;
+       for(let z=0;z<pts.length;z++){
+         const p=pts[z],dx=abs(x-p[0]),dy=abs(y-p[1]);
+         const d=min(dx,1-dx)**2+1.54*min(dy,1-dy)**2;
+         if(d<a){b=a;a=d;shade=p[2]}else if(d<b)b=d;
+       }
+       const joint=(1-s(Math.sqrt(b)-Math.sqrt(a),.0008,.014))*(.51+.49*shade);
+       h[k]+=.31*shade-.46*joint;tone[k]+=.17*shade-.30*joint;rough[k]+=.16*joint;
+     }
+   }else{
+     // Flat, angular flakes, small quartz grains and sparse broken straw.
+     const count=[1050,0,580,1000][l];
+     for(let q=0;q<count;q++){
+       const angle=rand()*6.283,dx=cos(angle),dy=sin(angle);
+       const a=rand()*n,b=rand()*n,r=(l===0?.002+rand()**3*.012:l===2?.005+rand()**3*.041:.006+rand()*.029)*n;
+       const w=l===3?.66:max(.72,r*(.4+.53*rand())),c=rand()-.35;
+       for(let j=-Math.ceil(r+1);j<=r+1;j++)for(let i=-Math.ceil(r+1);i<=r+1;i++){
+         const x=abs(i*dx+j*dy)/r,y=abs(i*dy-j*dx)/w;
+         const d=max(x,y,(x+y)*.71);if(d>1.14)continue;
+         const k=at(floor(a+i),floor(b+j)),cap=1-s(d,.56,1.12);
+         h[k]+=(l===3?.13:l===2?.39:.19)*cap;
+         tone[k]+=(.11+c*.35)*cap-.15*(1-cap);rough[k]-=.119*cap;
+       }
+     }
+   }
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+     const k=at(x,y),idx=4*(k+l*len),strength=mobile?.53:.81;
+     texels[idx]=byte(.5+strength*(h[at(x-1,y)]-h[at(x+1,y)]));
+     texels[idx+1]=byte(.5+strength*(h[at(x,y-1)]-h[at(x,y+1)]));
+     texels[idx+2]=byte(tone[k]);texels[idx+3]=byte(rough[k]);
+   }
+ }
+ const tex=new T.DataArrayTexture(texels,n,n,4);
+ tex.name='Loess / limestone / talus / dry pasture';tex.wrapS=tex.wrapT=T.RepeatWrapping;
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+ tex.generateMipmaps=true;tex.needsUpdate=true;atlases.set(n,tex);
+ return tex;
+}
+
+// Use the actual height field beyond each tile's border. A convex crest sees
+// the whole sky. Each enclosing slope reduces only the indirect light.
+export function exposure(y,n,e,w,b,r){
+ const occlusion=(max(0,n-y)+max(0,e-y)+max(0,w-y)+max(0,b-y))/r;
+ return 1-.53*s(occlusion,.18,3.85);
+}
+export function terrainField(g,getY,humid){
+ const p=g.attributes.position,data=new Uint8Array(4*p.count);
+ for(let j=0;j<p.count;j++){
+   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),r=84;
+   const ao=exposure(y,getY(x-r,z),getY(x+r,z),getY(x,z-r),getY(x,z+r),r);
+   const broad=stoneNoise(x*.0028,z*.0036,177);
+   const variation=stoneNoise(x*.0081+.4*broad,z*.007,123);
+   data[4*j]=255*ao;
+   data[4*j+1]=255*clamp(humid(x,y,z)+.1*broad+.26*(1-ao),0,1);
+   data[4*j+2]=128+119*broad;
+   data[4*j+3]=128+119*variation;
+ }
+ g.setAttribute('soil',new T.Uint8BufferAttribute(data,4,true));
+}
+const vary='varying vec3 strataPos, strataN; varying vec4 soilInfo;\n';
+const fragment=`
+uniform highp sampler2DArray alluvium;
+void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out float shade, float weight){
+ vec3 p=strataPos;
+ vec3 n=normalize(strataN);
+ float slope=1.-max(0.,n.y);
+ float dist=length(vViewPosition);
+ float closeRange=1.-smoothstep(350.,DETAIL_LIMIT,dist);
+ vec3 axes=n*n; axes*=axes;axes/=max(.001,dot(axes,vec3(1.)));
+ vec2 plan=p.xz;
+ vec2 climate=soilInfo.zw;
+ vec2 fines=texture2D(map,mat2(.0029,.0012,-.0012,.0029)*plan+.071*climate).rg;
+ float patchiness=climate.x*.61+fines.r*.90+climate.y*.21-.15;
+ float altitude=smoothstep(-1740.,440.,p.y);
+ float wet=clamp(soilInfo.y+(.5-climate.x)*.17,0.,1.);
+ // Dipping ledges aligned with the height function; phase modulation prevents
+ // identical stripes running around every ridge.
+ float plane=p.y+.034*p.x-.017*p.z+16.*(climate.x-.5)+7.*(fines.r-.35)+3.*climate.y;
+ float lamina=sin(plane*.074)+.32*sin(plane*.174+climate.y);
+ float inset=1.-smoothstep(.03,.32,abs(lamina+.39));
+ float bluff=smoothstep(.039,.32,slope+.083*(patchiness-.5));
+ float wall=clamp(bluff+.12*lamina*bluff*(1.-bluff),0.,1.);
+ float talus=smoothstep(.34,.86,climate.y+.72*slope+.51*(1.-soilInfo.x)+.31*(fines.g-.33));
+ float grass=smoothstep(.34,.91,wet+.14*altitude+.32*(patchiness-.45))*(1.-bluff);
+ vec4 w=vec4((1.-wall)*(1.-talus)*(1.-grass),wall,(1.-wall)*talus*(1.-grass),grass*(1.-wall));
+ w/=max(.001,dot(w,vec4(1.)));
+ // Only the planar ground layers use XZ; on cliffs their weights vanish.
+ vec2 uv=plan*.0091+.104*climate;
+ vec3 v=p/vec3(174.,134.,174.)+vec3(.1*climate.x,.05*climate.y,.11*climate.y);
+ mat2 rot=mat2(.83,.43,-.43,.83);
+ vec2 ux=dFdx(uv),uy=dFdy(uv);
+ vec3 vx=dFdx(v),vy=dFdy(v);
+ // Fade to the mean of each layer before skipping the detailed samples.
+ // Compute derivatives before the branches, including on tile-based GPUs.
+ vec4 sand=vec4(.5,.5,.52,.93),stones=vec4(.5,.5,.54,.81),straw=vec4(.5,.5,.54,.92);
+ vec4 top=vec4(.5,.5,.57,.78),yz=top,xy=top;
+ if(weight>.001 && closeRange>0.){
+   if(w.x>.005)sand=mix(sand,textureGrad(alluvium,vec3(uv,0.),ux,uy),closeRange);
+   if(w.z>.005)stones=mix(stones,textureGrad(alluvium,vec3(rot*uv,2.),rot*ux,rot*uy),closeRange);
+   if(w.w>.005)straw=mix(straw,textureGrad(alluvium,vec3(uv*.92+vec2(.39,.17),3.),ux*.92,uy*.92),closeRange);
+   if(w.y>.005){
+     if(axes.y>.005)top=mix(top,textureGrad(alluvium,vec3(v.xz,1.),vx.xz,vy.xz),closeRange);
+     if(axes.x>.005)yz=mix(yz,textureGrad(alluvium,vec3(v.zy,1.),vx.zy,vy.zy),closeRange);
+     if(axes.z>.005)xy=mix(xy,textureGrad(alluvium,vec3(v.xy,1.),vx.xy,vy.xy),closeRange);
+   }
+ }
+ vec4 bed=yz*axes.x+top*axes.y+xy*axes.z;
+ vec4 levels=vec4(sand.b,bed.b,stones.b,straw.b);
+ vec3 loam=vec3(.95,.84,.74),chalk=vec3(1.14,1.13,1.11);
+ vec3 scree=vec3(.91,.865,.79),hay=vec3(.79,.92,.62);
+ float thread=sin(plane*.38+1.2*climate.x+.45*sin(plane*.136));
+ float layer=.98+.10*lamina-(.17+.23*climate.y)*inset+.092*climate.y+.058*thread;
+ vec3 albedo=loam*w.x*sand.b+chalk*w.y*bed.b*layer+scree*w.z*stones.b+hay*w.w*straw.b;
+ float drift=clamp(.73+fines.r*.68+.18*(climate.x-.5),.6,1.22);
+ vec3 tint=mix(vColor.rgb,vec3(.62,.475,.32),.22);
+ tint=mix(tint,vec3(.644,.504,.354),wall*.53);
+ vec3 dry=albedo*tint*drift*(1.-wet*.18);
+ color=mix(color,dry,weight);
+ vec2 horizontal=(sand.rg-.5)*w.x+(stones.rg-.5)*w.z+(straw.rg-.5)*w.w;
+ vec3 crossBed=vec3(0.,yz.g-.5,yz.r-.5)*axes.x+vec3(xy.rg-.5,0.)*axes.z+vec3(top.r-.5,0.,top.g-.5)*axes.y;
+ vec3 bump=vec3(horizontal.x,0.,horizontal.y)+w.y*(crossBed+vec3(0.,.094*cos(plane*.074),0.));
+ perturbation=(bump-n*dot(n,bump))*weight*(.48+1.19*closeRange);
+ rough=clamp(dot(vec4(sand.a,bed.a,stones.a,straw.a),w)-wet*.18,.48,.99);
+ shade=mix(1.,soilInfo.x*(1.-.22*inset*wall)*(.89+.17*dot(w,levels)),weight);
+}
+`;
+export function finishTerrain(mat,mobile,region){
+ const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+ const atlas=strataAtlas(mobile);
+ mat.customProgramCacheKey=()=>key+'-strata-'+region+mobile;
+ mat.onBeforeCompile=function(q,renderer){
+   prev.call(this,q,renderer);
+   q.uniforms.alluvium={value:atlas};
+   q.vertexShader=vary+'attribute vec4 soil;\n'+q.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nstrataPos=position;strataN=normal;soilInfo=soil;');
+   const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
+     '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
+     'smoothstep(-1870.,-1814.,strataPos.y)';
+   q.fragmentShader=vary+q.fragmentShader.replace('void main() {',fragment.replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+     vec3 mineralSlope; float mineralRough, mineralAO;
+     float mineralWeight=${weight};
+     mineralMix(diffuseColor.rgb,mineralSlope,mineralRough,mineralAO,mineralWeight);`)
+    .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,mineralRough,mineralWeight);`)
+    .replace('#include <clearcoat_normal_fragment_begin>',`normal=normalize(normal+mat3(viewMatrix)*mineralSlope);
+      #include <clearcoat_normal_fragment_begin>`)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse*=mineralAO;
+      reflectedLight.indirectSpecular*=mineralAO;`);
+ };
+}
+
+// Fixed-capacity batches of embedded fragments. Deterministic world cells
+// keep the scatter in place across direction changes and streaming borders.
+export function screeField(scene,mobile,ground,eligible,outcrops){
+ const batch=[],pose=new T.Object3D(),up=new T.Vector3(0,1,0),slope=new T.Vector3();
+ const shade=new T.Color(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.87});
+ for(let j=0;j<3;j++){
+   const random=seed(7091+j*83),blocks=outcrops(random);
+   blocks.rock(0,-1,0,9,5.7,6.4,.47,mobile?6:8,mobile?3:4,.52+.09*j,-100);
+   blocks.rock(7,-.7,3,4.2,3,3,.54,6,3,.66,-100);
+   for(let k=0;k<(mobile?1:2);k++){
+     const a=random()*6.283,d=7+random()*7;
+     blocks.rock(d*cos(a),-.5,d*sin(a),2.6,1.92,2.3,.4+.21*random(),5,3,.73,-100);
+   }
+   const mesh=new T.InstancedMesh(blocks.geometry(),material,mobile?68:164);
+   mesh.castShadow=!mobile;mesh.receiveShadow=true;mesh.count=0;mesh.visible=false;
+   mesh.name='Limestone fall '+j;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   mesh.setColorAt(0,shade);batch.push(mesh);scene.add(mesh);
+ }
+ const size=177,range=mobile?406:641;
+ let oldX=Infinity,oldZ=Infinity;
+ function update(x,z){
+   if((x-oldX)**2+(z-oldZ)**2<68**2)return;
+   oldX=x;oldZ=z;
+   for(const m of batch)m.count=0;
+   for(let j=floor((z-range)/size);j<=floor((z+range)/size);j++){
+     for(let i=floor((x-range)/size);i<=floor((x+range)/size);i++){
+       const random=seed((Math.imul(i,94536833)^Math.imul(j,19349663))>>>0);
+       const cx=(i+random())*size,cz=(j+random())*size;
+       if(!eligible(cx,cz))continue;
+       const grade=hypot(ground(cx+30,cz)-ground(cx-30,cz),ground(cx,cz+30)-ground(cx,cz-30))/60;
+       const slopeWeight=s(grade,.08,.68);
+       const count=1+floor((1.62+4.7*slopeWeight)*random());
+       for(let k=0;k<count;k++){
+         const a=random()*6.28,d=13+random()*69,u=cx+d*cos(a),v=cz+.67*d*sin(a);
+         const mesh=batch[floor(random()*3)],magnitude=(.16+random()**2*(.74+.62*slopeWeight));
+         const rot=random()*6.28,hue=.63+random()*.61;
+         const distance=hypot(u-x,v-z);
+         if(distance>=range||mesh.count>=mesh.instanceMatrix.count||!eligible(u,v))continue;
+         slope.set(ground(u-6,v)-ground(u+6,v),12,ground(u,v-6)-ground(u,v+6)).normalize();
+         if(slope.y<.42)continue;
+         const scale=magnitude*(1-s(distance,.73*range,range));
+         pose.position.set(u,ground(u,v)-.76*scale,v);
+         pose.quaternion.setFromUnitVectors(up,slope);pose.rotateY(rot);
+         pose.scale.set(scale,.93*scale,scale*.85);pose.updateMatrix();
+         mesh.setMatrixAt(mesh.count,pose.matrix);
+         mesh.setColorAt(mesh.count++,shade.setRGB(hue,.89*hue,.74*hue));
+       }
+     }
+   }
+   for(const m of batch){
+     m.visible=m.count>0;
+     if(m.visible){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
+   }
+ }
+ return {batch,update};
+}

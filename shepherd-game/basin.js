@@ -1,7 +1,8 @@
+import {terrainField,finishTerrain} from "./strata.js?v=3.30.0";
 import {wetlands} from "./marsh.js?v=3.26.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {unit,rim,vertex,floor,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.26.0";
+import {unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.26.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -37,6 +38,16 @@ export function tile(col,row,fine){
  g.setAttribute("color",new T.Float32BufferAttribute(c,3));
  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
  g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+ // Use the same neighbours for the border normals of coarse and fine tiles.
+ const normals=g.attributes.normal,v=V();
+ for(const [key,id] of ids){
+   const i=key%41,j=Math.floor(key/41),u=N*col+i,w=N*row+j;
+   if(!fine&&i>0&&i<40&&j>0&&j<40)continue;
+   v.set(vertex(max(0,u-1),w)-vertex(min(600,u+1),w),2*unit,vertex(u,max(0,w-1))-vertex(u,min(480,w+1))).normalize();
+   normals.setXYZ(id,v.x,v.y,v.z);
+ }
+ terrainField(g,floor,(x,y,z)=>.044+.13*(1-s(abs(z-wadi(x)),50,221))+
+   .69*(1-s(shore(x,z),50,310))*(1-s(z,320,890)));
  for(let k=0;k<idx.length;k+=3){
    const a=idx[k],b=idx[k+1],d=idx[k+2];
    if(max(wet[a],wet[b],wet[d])>0)water.push(a,b,d);
@@ -72,27 +83,22 @@ function materials(terrain,mobile,air,rings){
   q.vertexShader='varying vec3 site;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsite=position;');
   q.fragmentShader='varying vec3 site; uniform vec4 air;\n'+q.fragmentShader
    .replace('#include <map_fragment>',`
-     vec3 plateau=diffuseColor.rgb*texture2D(map,vMapUv).rgb;
      float northMix=1.-smoothstep(-5700.,-3860.,site.z);
      vec2 st=site.xz+site.y*vec2(.16,.38);
      float gravel=texture2D(map,st*.00258).r;
-     float fines=texture2D(map,mat2(.005,.008,-.008,.005)*st+gravel*.033).r;
-     float band=site.y*.138+.015*site.x+2.*sin(site.z*.007)+gravel*5.;
-     float bed=.7*sin(band)+.3*sin(2.33*band+fines*5.);
-     float face=smoothstep(.02,.38,1.-normalize(cross(dFdx(site),dFdy(site))).y);
-     float crust=(1.-smoothstep(1.,18.,abs(site.y+1860.)+4.*bed+11.*fines-3.))*smoothstep(380.,1290.,site.z);
-     diffuseColor.rgb*=clamp(.073+gravel*.68+.52*fines+bed*face*.065,.11,.82);
-     if(site.x>16600. && site.z<750. && abs(site.y+1860.)<36.){
-       float moist=1.-smoothstep(.3,5.,abs(site.y+1860.)+fines*2.-gravel);
-       float clump=smoothstep(.26,.61,.61*gravel+.6*fines+.07*sin(site.x*.06+site.z*.08));
-       float fringe=(1.-smoothstep(5.,29.,site.y+1860.+5.*bed))*(1.-smoothstep(360.,750.,site.z));
+     float coast=texture2D(map,mat2(.005,.008,-.008,.005)*st+gravel*.033).r;
+     diffuseColor.rgb*=.073+gravel*.68+.52*coast;
+     if(site.x>15600. && site.y< -1810.){
+       float crust=(1.-smoothstep(1.,18.,abs(site.y+1860.)+11.*coast-3.))*smoothstep(380.,1290.,site.z);
+       float moist=1.-smoothstep(.3,5.,abs(site.y+1860.)+coast*2.-gravel);
+       float clump=smoothstep(.26,.61,.61*gravel+.6*coast+.07*sin(site.x*.06+site.z*.08));
+       float fringe=(1.-smoothstep(5.,29.,site.y+1860.))*(1.-smoothstep(360.,750.,site.z));
        diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.74,.72,.43),vec3(.43,.7,.34),clump),.52*fringe);
        diffuseColor.rgb*=1.-.41*moist;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.51,.46)*(.57+1.05*coast),crust*.94);
      }
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.51,.46)*(.57+1.05*fines),crust*.94);
-     diffuseColor.rgb=mix(diffuseColor.rgb,plateau,northMix);
    `).replace('#include <opaque_fragment>',`
-     float seam=1.-smoothstep(3800.,4080.,site.x);
+     float seam=(1.-smoothstep(3800.,4080.,site.x))*smoothstep(1210.,3600.,length(vViewPosition));
      float dist=length(vViewPosition);
      vec3 glow=mix(vec3(.012,.021,.05),vec3(.37,.412,.49),air.x);
      vec3 light=mix(vec3(.035,.057,.12),vec3(.92,.88,.84),air.x)+vec3(.42,.16,.05)*air.y;
@@ -193,7 +199,7 @@ function details(a,b,mobile,material){
    const d=shore(x,z);if(d<0)continue;
    const size=.8+rand()**3*7;
    if(rand()<.2&&d>202)reeds(x,z,4+rand()*8,false);
-   for(let j=0;j<4;j++)shard(x+rand()*44,z+rand()*38,size*(.4+rand()),size*.65,d<195&&z>610?0xeee7d9:rand()>.5?0xa78569:0x94765f);
+   if(d<195)for(let j=0;j<4;j++)shard(x+rand()*44,z+rand()*38,size*(.4+rand()),size*.65,d<195&&z>610?0xeee7d9:rand()>.5?0xa78569:0x94765f);
  }
  if(a>=8)for(let k=0;k<(mobile?101:184);k++){
    const z=(b+rand())*span-rim;if(z>10280)continue;
@@ -219,6 +225,7 @@ export function landscape(scene,terrain,mobile){
  const root=new T.Group();root.name='Judean Desert and Jordan Rift';scene.add(root);
  const rings=Array.from({length:4},()=>new T.Vector4());
  const {rock,water}=materials(terrain,mobile,terrain.userData.air,rings);
+ finishTerrain(rock,mobile,"east");
  const gravel=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  const live=new Map(),rushes=wetlands(scene,mobile);
  let px=-99999,pz=-99999;
@@ -246,6 +253,7 @@ export function landscape(scene,terrain,mobile){
        q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
+     q.land.castShadow=fine||!mobile&&d<2450**2;
      if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;
    }

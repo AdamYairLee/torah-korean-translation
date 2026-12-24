@@ -46,6 +46,45 @@ export function confine(p){
 // Side gullies leave isolated spurs, exposing gently dipping bedding.
 export const wadi=x=>-690+493*sin((x-3800)*.00077)+208*sin((x-3800)*.00169)+
   2950*s(x,8900,17300);
+// Offset feeder basins, listed by confluence, bank, reach, upstream drift
+// and incision. They merge into the broad walkable wash instead of cutting
+// across it. These are authored game features, not surveyed valley locations.
+const feeders=[
+ [5930,1,1550,.54,112],[6940,-1,2630,.34,146],[8220,1,2880,.46,168],
+ [9130,-1,1730,.76,133],[10310,1,3950,.62,201],[11400,-1,3370,.41,218],
+ [12650,1,2100,.52,178],[14040,-1,3980,.63,160],[15020,1,2930,.61,166]
+];
+function erosion(x,z,offset,fold,branch,ripple,bed,raw){
+ const side=abs(offset),bank=offset<0?-1:1;
+ const shield=s(x,4230,5850)*(1-s(x,14600,16430));
+ const bend=noise(x*.00132,3.2*bank,84);
+ const width=117+49*bend+23*branch;
+ const bankDist=side-width;
+ const seam=bankDist+64*fold+21*branch+11*ripple;
+ // Broken caprock, foot scree and a sloping, softer intermediate bed.
+ const steep=s(seam,94,231+39*bend);
+ const profile=.22*s(bankDist,0,184)+.38*steep+.24*s(seam,172,446)+.16*s(seam,324,730);
+ const shoulder=bed+(266+65*fold+49*bend+29*branch)*profile;
+ const edge=s(side,366,884);
+ let y=mix(shoulder,raw,edge);
+ let cut=0;
+ for(const [mouth,sign,len,drift,depth] of feeders){
+   if(sign!==bank||side>len||x>mouth+580||x<mouth-len*drift-1310)continue;
+   const t=side/len;
+   const u=x-mouth+drift*side+(123*fold+52*branch+9*ripple)*s(side,0,440);
+   const radius=54+217*(1-t)+31*branch;
+   const channel=1-s(abs(u),radius*.11,radius*1.32);
+   const fork=1-s(abs(u+(side-.39*len)*.59),17,161);
+   const overlap=max(channel,.71*fork*s(t,.35,.59));
+   cut=max(cut,depth*overlap*s(bankDist,0,435)*(1-s(t,.65,1)));
+ }
+ y-=min(cut,max(0,y-bed-12));
+ // Beds rise gently across the valley, with unequal intervals and strength.
+ const plane=y+.034*x-.017*z+10*fold+4*branch;
+ const layer=sin(plane*.074)+.32*sin(plane*.174+.5*fold);
+ y+=s(bankDist,25,181)*(7.1*Math.tanh(2.7*layer)+3.2*layer+2.3*ripple);
+ return mix(raw,y,shield);
+}
 function height(x,z,row,start){
  const dx=x-rim;
  if(dx<=.001)return start;
@@ -61,7 +100,7 @@ function height(x,z,row,start){
  const branch=noise(.0015*x,.0021*z,51);
  const fold=noise(x*.00068+branch*.12,z*.00095,5);
  const u=abs(noise(x*.00093+.23*fold,z*.00127+.14*branch,3));
- const side=abs(z-wadi(x));
+ const offset=z-wadi(x),side=abs(offset);
  const ravine=s(side,106,610+115*branch);
  const hills=138*fold+54*branch+48*sand+16*ripple-117*bell(u*5)+94*u;
  const base=139-1280*t-248*s(t,.36,.58)-386*s(t,.72,.89);
@@ -69,6 +108,7 @@ function height(x,z,row,start){
  let y=mix(mix(bed,base+71+hills,ravine),level+65+.48*d+hills,rift);
  const strata=y*.071+.0021*x+3.1*fold+1.7*branch;
  y+=ravine*(4.1*Math.tanh(3*sin(strata))+4.5*sin(strata*.46));
+ if(x<16500&&x>4230)y=erosion(x,z,offset,fold,branch,ripple,bed,y);
  y=mix(beach,max(level+18+.032*d+14*branch+6*ripple,y),s(d,140,2040-790*rift));
  return dx<1640?mix(start,y,s(dx,0,1640))+sin(dx*Math.PI/1640)*(hills*.25-dx*.055):y;
 }
@@ -79,7 +119,9 @@ export function setRim(west){
 }
 export function vertex(i,j){
  const k=i+j*(nx+1),h=heights[k];
- return Number.isNaN(h)?heights[k]=height(rim+i*unit,j*unit-rim,rows[j],starts[j]):h;
+ if(Number.isNaN(h))heights[k]=height(rim+i*unit,j*unit-rim,rows[j],starts[j]);
+ // A first read must round exactly like subsequent Float32 cache reads.
+ return heights[k];
 }
 export function floor(x,z){
  const a=clamp((x-rim)/unit,0,nx),b=clamp((z+rim)/unit,0,nz);
