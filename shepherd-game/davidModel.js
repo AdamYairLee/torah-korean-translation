@@ -151,7 +151,7 @@ export function createDavidModel({
         const x=Math.abs(rest[3*a]+rest[3*b]+rest[3*c])/3;
         const y=(rest[3*a+1]+rest[3*b+1]+rest[3*c+1])/3;
         const z=(rest[3*a+2]+rest[3*b+2]+rest[3*c+2])/3;
-        const group=y < -46.5?shoes:y>74+T.MathUtils.clamp(z*.49,-9,6.9)?wrap:
+        const group=y < -42.8?shoes:y>74+T.MathUtils.clamp(z*.49,-9,6.9)?wrap:
           y>59.4||(x>32&&y<16.2&&y>0)?face:original;
         group.push(a,b,c);
       }
@@ -724,6 +724,8 @@ export function createDavidModel({
   // 모델을 교체하지 않으므로 이동 상태가 바뀌어도 외형과 재질은 유지된다.
   // 로드에 실패하면 위 절차형 캐릭터가 그대로 안전한 대체 모델로 남는다.
   const fallbackChildren = [...bodyRoot.children];
+  let finishAvatar;
+  player.userData.avatarReady=new Promise(done=>{finishAvatar=done});
   new GLTFLoader().load(
     davidAssetPath("./assets/models/david_animated_optimized.glb")+"?v=3.12.0",
     (gltf) => {
@@ -801,6 +803,7 @@ export function createDavidModel({
           };
         } catch(error) {
           console.warn("Keeping the built-in shepherd",error);
+          finishAvatar(false);
           wardrobe.length=0;
           return;
         }
@@ -817,6 +820,7 @@ export function createDavidModel({
       if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
       dress();
       player.userData.importedAvatar = importedRoot;
+      finishAvatar(true);
       player.userData.importedAvatarBaseY = importedRoot.position.y;
 
       const prepareLoopingClip = (sourceClip, removeForwardMotion = false) => {
@@ -1009,6 +1013,7 @@ export function createDavidModel({
     },
     undefined,
     (error) => {
+      finishAvatar(false);
       console.warn(
         "애니메이션 다비드 모델을 불러오지 못해 기존 절차형 모델을 사용합니다.",
         error,

@@ -9,7 +9,7 @@ const SHELL_FILES = [
   "./i18n.js",
   "./install-pwa.js",
   "./gd-sdk.js",
-  "./living.js", "./portrait.js", "./game.js", "./daylight.js", "./strata.js", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js",
+  "./riftWorker.js", "./living.js", "./portrait.js", "./game.js", "./daylight.js", "./strata.js", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",

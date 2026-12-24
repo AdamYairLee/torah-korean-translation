@@ -27,10 +27,10 @@ import * as passage from "./tsinor.js?v=3.27.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
-import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
+import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.31.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.32.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -1242,6 +1242,8 @@ async function presentFrame(){
   await paintFrame();
 }
 async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
+  // Compile the dressed mesh, including its mobile surface, before play.
+  if(mt.player?.userData.avatarReady)await settleWithin(mt.player.userData.avatarReady,4200,"David rig");
   // Put the camera at David's actual starting point before compiling.
   _e(1/60,performance.now()/1000);
   if(mt.player&&!mt.player.userData.powerAura){
@@ -2212,10 +2214,10 @@ async function runGameStartup(e) {
   },weatheredStone);
   mt.dog??=new Sheepdog(IS_MOBILE_DEVICE);i.add(mt.dog);
   mt.guide=createGuide(isSheepBlockedAt);
-  if(!lessonMode)mt.guide.build();
+  if(!lessonMode)mt.guide.build(mt.goalSite?.position);
   mt.guideDirty=false;
   mt.huntGuide=createGuide(predatorBlocked);
-  if(!lessonMode)mt.huntGuide.build();
+  if(!lessonMode)mt.huntGuide.build(mt.goalSite?.position);
   mt.torchPool=Array.from({length:lightingPerformance.maxLocalPointLights},()=>{
     const light=new t.PointLight(0xffae61,0,430,1.25);
     i.add(light);
@@ -12409,7 +12411,14 @@ function _e(o, n) {
       }
       const n = mt.player;
       const night = Ze(ut.worldTime).name==="밤";
-      if(!mt.journey&&mt.guideDirty) {mt.guide.build();mt.huntGuide?.build();mt.guideDirty=false;}
+      if(!mt.journey){
+        if(mt.guideDirty){
+          mt.guide.refresh(mt.goalSite?.position);
+          mt.huntGuide?.refresh(mt.goalSite?.position);
+          mt.guideDirty=false;
+        }
+        mt.guide.advance();mt.huntGuide?.advance();
+      }
       const waterStop=mt.wellGroup&&watering.source(mt,n.position,IS_MOBILE_DEVICE);
       if(mt.boarded)return;
       if(waterStop&&!waterStop.river)watering.settle(waterStop,mt.sheep);

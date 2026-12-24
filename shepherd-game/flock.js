@@ -26,7 +26,52 @@ export function createGuide(blocked){
   const edges=new Uint8Array(count),dist=new Int16Array(count),queue=new Int32Array(count);
   const directions=[1,size,-1,-size];
   let last=-1,nextUpdate=0;
-  function build(){
+  // Only moving camp furniture invalidates the central navigation lattice.
+  // Rebuild both incident directions in a back buffer. An interrupted job
+  // restarts from the last committed camp, never from a partial patch.
+  const scratch=new Uint8Array(count);
+  let camp=null,work=null;
+  const copy=p=>p?{x:p.x,z:p.z}:null;
+  function refresh(position){
+    const target=copy(position),rows=[];
+    for(const p of [camp,target]){
+      if(!p)continue;
+      // Tent centre 208 + half diagonal 130 + clearance 27 + edge 64.
+      const x0=Math.max(0,Math.floor((p.x-448)/step)+mid);
+      const x1=Math.min(size-1,Math.ceil((p.x+448)/step)+mid);
+      if(x1<x0)continue;
+      const lo=Math.max(0,Math.floor((p.z-448)/step)+mid);
+      const hi=Math.min(size-1,Math.ceil((p.z+448)/step)+mid);
+      for(let z=lo;z<=hi;z++)rows.push([z*size+x0,z*size+x1]);
+      if(camp&&target&&camp.x===target.x&&camp.z===target.z)break;
+    }
+    scratch.set(edges);
+    work={rows,target,row:0,col:0};
+  }
+  function advance(ms=.72){
+    if(!work)return false;
+    const until=performance.now()+ms;
+    while(work.row<work.rows.length){
+      const [left,right]=work.rows[work.row],j=left+work.col++;
+      const a=points[j],free=!closed(a.x,a.z,27);
+      for(let d=0;d<2;d++){
+        const k=j+directions[d];
+        if((d===0&&k%size===0)||k>=count)continue;
+        const b=points[k];
+        if(free&&!closed(b.x,b.z,27)&&clear(a,b,25)){
+          scratch[j]|=1<<d;scratch[k]|=4<<d;
+        }else{
+          scratch[j]&=~(1<<d);scratch[k]&=~(4<<d);
+        }
+      }
+      if(j===right){work.row++;work.col=0}
+      if(performance.now()>=until)return true;
+    }
+    edges.set(scratch);camp=work.target;work=null;last=-1;
+    return false;
+  }
+  function build(position){
+    camp=copy(position);work=null;
     const free=points.map(p=>!closed(p.x,p.z,27));
     edges.fill(0);
     for(let j=0;j<count;j++){
@@ -187,7 +232,7 @@ export function createGuide(blocked){
     path.push(points[start]);
     return path.reverse();
   }
-  return {build,steer,closed,route,clear};
+  return {build,refresh,advance,steer,closed,route,clear};
 }
 export function gather(index,count){
   const outer=count>11 && index>=10;

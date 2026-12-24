@@ -97,3 +97,51 @@ for(const mobile of [false,true]){
    assert.ok(color.array.some(c=>c<235)&&color.array.every(c=>c>=176));
  }
 }
+
+// Repeated asynchronous furniture arrivals may interrupt an earlier move.
+// Compare detours at both sites against a fresh full lattice.
+const {createGuide}=await import('../flock.js');
+let site={x:1920,z:1600},probes=0;
+const blocked=({x,z},pad)=>{
+ probes++;
+ return Math.abs(x-site.x)<120+pad&&Math.abs(z-site.z)<172+pad;
+};
+const guide=createGuide(blocked);
+guide.build(site);
+const full=probes;
+for(const next of [{x:-2280,z:780},{x:3600,z:2800},{x:7200,z:90},{x:2304,z:-1500}]){
+ const old=site;probes=0;
+ site={x:0,z:0};guide.refresh(site);
+ assert.ok(guide.advance(0));
+ site=next;guide.refresh(site);
+ let ticks=0;
+ while(guide.advance(.4))assert.ok(++ticks<1100);
+ assert.ok(probes<full*.1);
+ const other=createGuide(blocked);other.build(site);
+ for(const {x,z} of [old,site]){
+  for(let j=-144;j<=144;j+=48){
+    const a={x:x-340,z:z+j},b={x:x+320,z:z-j};
+    assert.deepEqual(guide.route(a,b),other.route(a,b));
+  }
+ }
+}
+
+// Transferred land, water, index and signed normalized attributes should
+// agree bit-for-bit with the no-worker renderer, including the shoreline.
+const {tile}=await import('../basin.js');
+let reply;
+globalThis.postMessage=(value,buffers)=>{reply=structuredClone(value,{transfer:buffers})};
+await import('../riftWorker.js');
+for(const [col,row,fine] of [[11,5,true],[11,5,false],[0,0,false]]){
+ globalThis.onmessage({data:{col,row,fine}});
+ const reference=tile(col,row,fine);
+ for(const [packet,g] of [[reply.land,reference.g],[reply.water,reference.waterGeo]]){
+   if(!g){assert.equal(packet,null);continue}
+   assert.deepEqual(packet.index,g.index.array);
+   for(const [name,values,size,normalized] of packet.attrs){
+     const a=g.attributes[name];
+     assert.equal(a.itemSize,size);assert.equal(a.normalized,normalized);
+     assert.deepEqual(values,a.array);
+   }
+ }
+}

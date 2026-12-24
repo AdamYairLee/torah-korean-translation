@@ -221,6 +221,42 @@ function details(a,b,mobile,material){
  shape.setIndex(idx);shape.computeVertexNormals();shape.computeBoundingSphere();
  return new T.Mesh(shape,material);
 }
+// Keep the old LOD or the continuous horizon until a replacement is ready.
+// Only one job may be outstanding, even when a new game replaces the scene.
+let terrainWorker,job,offline=false;
+function fromWorker(data){
+ if(!data)return;
+ const g=new T.BufferGeometry();
+ for(const [name,values,size,normalized] of data.attrs)
+   g.setAttribute(name,new T.BufferAttribute(values,size,normalized));
+ g.setIndex(new T.BufferAttribute(data.index,1));
+ g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(data.center),data.radius);
+ return g;
+}
+function requestTile(id,col,row,fine){
+ if(offline||typeof Worker==='undefined')return tile(col,row,fine);
+ if(job){
+   if(!job.result)return null;
+   const completed=job;job=null;
+   if(completed.id===id&&completed.fine===fine){
+     const data=completed.result;
+     return {g:fromWorker(data.land),waterGeo:fromWorker(data.water)};
+   }
+ }
+ function stop(){
+   offline=true;terrainWorker?.terminate();terrainWorker=job=null;
+ }
+ try{
+   if(!terrainWorker){
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.32.0',import.meta.url),{type:'module'});
+     terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
+     terrainWorker.onerror=terrainWorker.onmessageerror=stop;
+   }
+   terrainWorker.postMessage({col,row,fine});
+   job={id,fine,timer:setTimeout(stop,8000)};
+   return null;
+ }catch{stop();return tile(col,row,fine)}
+}
 export function landscape(scene,terrain,mobile){
  const root=new T.Group();root.name='Judean Desert and Jordan Rift';scene.add(root);
  const rings=Array.from({length:4},()=>new T.Vector4());
@@ -256,7 +292,9 @@ export function landscape(scene,terrain,mobile){
      let q=live.get(id);
      const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
      if(!q||fine!==q.high){
-       if(d>650**2&&budget<=0){
+       const urgent=d<=190**2;
+       const made=urgent?tile(i,j,fine):budget>0?requestTile(id,i,j,fine):null;
+       if(!made){
          if(q)q.keep=true;
          pending=true;continue;
        }
@@ -265,7 +303,7 @@ export function landscape(scene,terrain,mobile){
        if(q.land){root.remove(q.land);q.land.geometry.dispose();}
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
-       const {g,waterGeo}=tile(i,j,fine);
+       const {g,waterGeo}=made;
        q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
