@@ -1,16 +1,16 @@
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
-import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.2";
-import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.30.2";
+import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.31.0";
+import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.31.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.30.2";
+import {highlands} from "./northView.js?v=3.31.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.30.2";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.31.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -24,12 +24,12 @@ import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.27.0";
 import * as passage from "./tsinor.js?v=3.27.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
-import * as town from "./town.js?v=3.10.0";
+import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.2";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.31.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2262,7 +2262,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.30.2",
+  Wt = "3.31.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4094,6 +4094,35 @@ function pe(e, o, n, s, a, i, r, c, l = 0, h = 1) {
   z.position.set(s, v, a), (z.rotation.y = l), (z.castShadow = !0), e.add(z);
   const D = new t.Mesh(new t.BoxGeometry(i + 24, 18, 98), ge(13678991));
   D.position.set(s, v + 48, a), (D.rotation.y = l), e.add(D);
+  // Bonded voussoir-like facing above the opening. Relief stays on the
+  // original lintel and flanking towers, away from the stair landings.
+  function facing(u,Y,z,w,H,d,tone){
+    const q=new t.Mesh(new t.BoxGeometry(w,H,d),ge(tone));
+    q.position.set(s+m*u+z*wAxis,Y,a+f*u+z*M);
+    q.rotation.y=l;q.castShadow=q.receiveShadow=true;e.add(q);
+  }
+  const wAxis=w,stones=Math.max(5,2*Math.floor(i/62)+1);
+  for(const k of [-1,1]){
+    for(let j=0;j<stones;j++){
+      const off=j-(stones-1)*.5;
+      facing(off*i/stones,v-12*h,k*(43*h+1),i/stones-.48,(off===0?55:46)*h,off===0?11:7,
+        j%3?0xc9a87d:0xe2c49d);
+    }
+    const face=k*(u*.5+6.5);
+    for(const side of [-1,1]){
+      const x=side*(i+d)*.5;
+      for(const rise of [0,1]){
+        facing(x,v-(rise?96:18)*h,face,d+3,8*h,9,0xe0be91);
+      }
+      for(const dx of [-.235,0,.235]){
+        const y=v-55*h;
+        const slit=new t.Mesh(new t.BoxGeometry(9*h,29*h,3),ge(0x352922));
+        slit.position.set(s+m*(x+d*dx)+wAxis*(face+k*1.3),y,a+f*(x+d*dx)+M*(face+k*1.3));
+        slit.rotation.y=l;e.add(slit);
+        facing(x+d*dx,y+16*h,face,19*h,5*h,7,0xd3b991);
+      }
+    }
+  }
   // A lintel supports feet from above, while the passage below stays open.
   Ot(o + s, n + a, i + 24, 98, l, "lintel", v - 41 * h, v + 57);
   for (const o of [-1, 1]) {

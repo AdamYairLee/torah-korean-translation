@@ -1,4 +1,4 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.30.2";
+import {terrainField,finishTerrain} from "./strata.js?v=3.31.0";
 import {wetlands} from "./marsh.js?v=3.26.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";

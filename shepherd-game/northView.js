@@ -1,18 +1,18 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.30.2";
+import {terrainField,finishTerrain} from "./strata.js?v=3.31.0";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {ground} from './geography.js?v=3.26.0';
 import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring} from './north.js?v=3.26.0';
-import {carve,stoneFinish} from './masonry.js?v=3.9.0';
+import {carve,stoneFinish} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth} from "./basin.js?v=3.30.2";
+import {earth} from "./basin.js?v=3.31.0";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -152,6 +152,11 @@ function townModel(site,collide,mobile,label,stone){
   for(const k of [-1,1]){
    part(k*w/2,0,12,d,-5,h+5);part(k*(w+57)/4,d/2,(w-57)/2,12,-5,h+5);
    part(k*(w/2-4),0,9,d+12,h+7,14);
+   part(k*(w/2-4),0,11,d+13,h+21,3,'house',false);
+   // A timber shutter and pegged rails stand proud of the side wall.
+   part(k*(w/2+6.4),0,2,24,41,27,'beam',false);
+   for(const rise of [44,61])part(k*(w/2+7.6),0,2,25,rise,3,'beam',false);
+   part(k*(w/2+6),0,8,30,37,4,'house',false);
   }
   // A sunken stair sill, ochre awnings with striped hems, and storage jars.
   part(0,0,w-11,d-11,-3,4,"house",false);

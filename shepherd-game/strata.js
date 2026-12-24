@@ -2,6 +2,9 @@
 // RG = surface slopes, B = linear reflectance detail, A = micro-roughness.
 import * as T from './three.module.js';
 import {seed,stoneNoise} from './limestone.js?v=3.4.0';
+// Optional driver fallback. No settings, device identifiers or save data
+// are stored. The normal path is restored on URLs without this parameter.
+const compat=new URLSearchParams(globalThis.location?.search).get('terrain')==='compat';
 const {sin,cos,abs,min,max,floor,hypot}=Math;
 const {smoothstep:s,clamp}=T.MathUtils;
 const atlases=new Map();
@@ -105,7 +108,10 @@ export function terrainField(g,getY,humid){
  g.setAttribute('slopePlane',new T.Int8BufferAttribute(plane,3,true));
  g.setAttribute('soil',new T.Uint8BufferAttribute(data,4,true));
 }
-const vary='varying vec3 strataPos, strataN; varying vec4 soilInfo;\n';
+const vary='varying highp vec3 strataPos, strataN; varying vec4 soilInfo;\n';
+// Keep the sample coordinates identical between the driver paths.
+const detail=(st,dx,dy)=>compat?`textureLod(alluvium,${st},groundMip)`:
+                                 `textureGrad(alluvium,${st},${dx},${dy})`;
 const fragment=`
 uniform highp sampler2DArray alluvium;
 void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out float shade, float weight){
@@ -125,7 +131,7 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  // broad ledge, thin fissure and fine grain separately in screen space.
  float bluff=smoothstep(.039,.32,slope+.083*(patchiness-.5));
  float plane=p.y+.034*p.x-.017*p.z+24.*(climate.x-.5)+11.*(fines.r-.35)+12.*climate.y;
- float pixelSpan=fwidth(plane);
+ float pixelSpan=${compat?'dist*.003':'fwidth(plane)'};
  float exposureMask=smoothstep(.108,.34,slope)*smoothstep(.12,.74,.49*climate.y+.51*patchiness);
  float bedding=exposureMask*(1.-smoothstep(110.,BED_LIMIT,dist));
  float broad=bedding*(1.-smoothstep(3.,11.,pixelSpan));
@@ -142,20 +148,31 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  vec2 uv=plan*.0091+.104*climate;
  vec3 v=p/vec3(174.,134.,174.)+vec3(.1*climate.x,.05*climate.y,.11*climate.y);
  mat2 rot=mat2(.83,.43,-.43,.83);
- vec2 ux=dFdx(uv),uy=dFdy(uv);
- vec3 vx=dFdx(v),vy=dFdy(v);
+ // Derivatives in view-relative space keep the same footprint at the
+ // river (~18,000 units east) and the central origin, including grazing rays.
+ #ifdef SHEPHERD_COMPAT
+ float footprint=dist*.000014/max(.27,abs(dot(mat3(viewMatrix)*n,normalize(vViewPosition))));
+ float groundMip=max(0.,log2(max(1.,footprint*float(textureSize(alluvium,0).x))));
+ #else
+ vec3 dx=(dFdx(-vViewPosition)*mat3(viewMatrix));
+ vec3 dy=(dFdy(-vViewPosition)*mat3(viewMatrix));
+ vec2 ux=dx.xz*.0091+.104*dFdx(climate),uy=dy.xz*.0091+.104*dFdy(climate);
+ vec3 vx=dx/vec3(174.,134.,174.),vy=dy/vec3(174.,134.,174.);
+ float footprint=max(length(ux),length(uy));
+ #endif
+ float resolve=1.-smoothstep(.008,.055,footprint);
  // Fade to the mean of each layer before skipping the detailed samples.
  // Compute derivatives before the branches, including on tile-based GPUs.
  vec4 sand=vec4(.5,.5,.52,.93),stones=vec4(.5,.5,.54,.81),straw=vec4(.5,.5,.54,.92);
  vec4 top=vec4(.5,.5,.57,.78),yz=top,xy=top;
  if(weight>.001 && closeRange>0.){
-   if(w.x>.005)sand=mix(sand,textureGrad(alluvium,vec3(uv,0.),ux,uy),closeRange);
-   if(w.z>.005)stones=mix(stones,textureGrad(alluvium,vec3(rot*uv,2.),rot*ux,rot*uy),closeRange);
-   if(w.w>.005)straw=mix(straw,textureGrad(alluvium,vec3(uv*.92+vec2(.39,.17),3.),ux*.92,uy*.92),closeRange);
+   if(w.x>.005)sand=mix(sand,${detail('vec3(uv,0.)','ux','uy')},closeRange);
+   if(w.z>.005)stones=mix(stones,${detail('vec3(rot*uv,2.)','rot*ux','rot*uy')},closeRange);
+   if(w.w>.005)straw=mix(straw,${detail('vec3(uv*.92+vec2(.39,.17),3.)','ux*.92','uy*.92')},closeRange);
    if(w.y>.005){
-     if(axes.y>.005)top=mix(top,textureGrad(alluvium,vec3(v.xz,1.),vx.xz,vy.xz),closeRange);
-     if(axes.x>.005)yz=mix(yz,textureGrad(alluvium,vec3(v.zy,1.),vx.zy,vy.zy),closeRange);
-     if(axes.z>.005)xy=mix(xy,textureGrad(alluvium,vec3(v.xy,1.),vx.xy,vy.xy),closeRange);
+     if(axes.y>.005)top=mix(top,${detail('vec3(v.xz,1.)','vx.xz','vy.xz')},closeRange);
+     if(axes.x>.005)yz=mix(yz,${detail('vec3(v.zy,1.)','vx.zy','vy.zy')},closeRange);
+     if(axes.z>.005)xy=mix(xy,${detail('vec3(v.xy,1.)','vx.xy','vy.xy')},closeRange);
    }
  }
  vec4 bed=yz*axes.x+top*axes.y+xy*axes.z;
@@ -175,7 +192,7 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  vec2 horizontal=(sand.rg-.5)*w.x+(stones.rg-.5)*w.z+(straw.rg-.5)*w.w;
  vec3 crossBed=vec3(0.,yz.g-.5,yz.r-.5)*axes.x+vec3(xy.rg-.5,0.)*axes.z+vec3(top.r-.5,0.,top.g-.5)*axes.y;
  vec3 bump=vec3(horizontal.x,0.,horizontal.y)+w.y*(crossBed+vec3(0.,.074*broad*cos(plane*.074),0.));
- perturbation=(bump-n*dot(n,bump))*weight*(.48+1.19*closeRange);
+ perturbation=(bump-n*dot(n,bump))*weight*resolve*(.45+1.04*closeRange);
  rough=clamp(dot(vec4(sand.a,bed.a,stones.a,straw.a),w)-wet*.18,.48,.99);
  shade=mix(1.,mix(1.,soilInfo.x,.56+.44*closeRange)*(1.-.13*inset*wall)*(.89+.17*dot(w,levels)),weight);
 }
@@ -183,10 +200,23 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
 export function finishTerrain(mat,mobile,region){
  const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
  const atlas=strataAtlas(mobile);
- mat.customProgramCacheKey=()=>key+'-strata-'+region+mobile;
+ mat.customProgramCacheKey=()=>key+'-strata-'+region+mobile+compat;
  mat.onBeforeCompile=function(q,renderer){
    prev.call(this,q,renderer);
    q.uniforms.alluvium={value:atlas};
+   if(region!=='central'){
+     // XZ terrain uses explicit world-space slopes. A tangent frame
+     // derived from tiny UV differences is unstable at long view ranges.
+     // Both BC5 and ASTC store the two horizontal slopes in R and G.
+     const sign=region==='north'?'1.':'-1.';
+     q.fragmentShader=q.fragmentShader.replace('#include <normal_fragment_maps>',`
+       vec2 microGrad=texture2D(normalMap,vNormalMapUv).rg*2.-1.;
+       vec3 grainNormal=vec3(microGrad.x,0.,${sign}*microGrad.y);
+       vec3 geoN=normalize(strataN);
+       float clarity=1.-smoothstep(115.,630.,length(vViewPosition));
+       grainNormal-=geoN*dot(geoN,grainNormal);
+       normal=normalize(normal+mat3(viewMatrix)*grainNormal*normalScale.x*.68*clarity);`);
+   }
    q.vertexShader=vary+'attribute vec4 soil; attribute vec3 slopePlane;\n'+q.vertexShader
     .replace('#include <beginnormal_vertex>',`
       #include <beginnormal_vertex>
@@ -198,7 +228,7 @@ export function finishTerrain(mat,mobile,region){
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
-   q.fragmentShader='#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
+   q.fragmentShader=(compat?'#define SHEPHERD_COMPAT\n':'')+'#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 mineralSlope; float mineralRough, mineralAO;
      float mineralWeight=${weight};

@@ -452,7 +452,7 @@ export function buildVista(terrain,mobile=false) {
   g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   g.setAttribute("water",new T.Float32BufferAttribute(water,1));
   g.setIndex(indices);g.computeVertexNormals();
-  const mat=new T.MeshBasicMaterial({vertexColors:true,fog:false});
+  const mat=new T.MeshBasicMaterial({vertexColors:true,fog:true});
   const mesh=new T.Mesh(g,mat),air=mesh.userData.air=new T.Vector4(1,0,0,0);
   // Match the playable surface at the perimeter, including its normal and
   // colour. The outer belts have their own distance haze, independent of fog.
@@ -541,7 +541,16 @@ export function buildVista(terrain,mobile=false) {
 
   mat.onBeforeCompile=q=>{
     shade(q);
-    q.fragmentShader=q.fragmentShader.replace("#include <opaque_fragment>",`
+    q.fragmentShader=q.fragmentShader.replace("#include <fog_fragment>",`
+      // The last streamed northern tile and its replacement share one
+      // extinction curve. Keep the lighter haze to the south and west.
+      vec3 airOnly=gl_FragColor.rgb;
+      #include <fog_fragment>
+      float riverAir=smoothstep(2650.,3850.,-hill.z);
+      float eastAir=smoothstep(3800.,5250.,hill.x);
+      float atm=mix(.54,.42,eastAir);
+      gl_FragColor.rgb=mix(airOnly,gl_FragColor.rgb,mix(atm,1.,riverAir));
+    `).replace("#include <opaque_fragment>",`
       float distEast=length(cameraPosition-hill);
       float hazeEast=smoothstep(3800.,4800.,hill.x);
       vec3 horizon=mix(vec3(.018,.03,.062),vec3(.43,.49,.58),air.x);

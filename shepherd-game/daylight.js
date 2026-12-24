@@ -6,7 +6,7 @@ const chunks=T.ShaderChunk;
 const start=chunks.lights_fragment_begin;
 const block=start.slice(start.indexOf('#if ( NUM_DIR_LIGHTS'),start.indexOf('#if ( NUM_RECT_AREA_LIGHTS'));
 function sunSample(k){
- return `getShadow(directionalShadowMap[${k}],directionalLightShadows[${k}].shadowMapSize,
+ return `shepherdSun(directionalShadowMap[${k}],directionalLightShadows[${k}].shadowMapSize,
  directionalLightShadows[${k}].shadowIntensity,directionalLightShadows[${k}].shadowBias,
  directionalLightShadows[${k}].shadowRadius,vDirectionalShadowCoord[${k}])`;
 }
@@ -18,6 +18,36 @@ function movingSample(j){
    shadowCSM=min(shadowCSM,${sunSample(j)});
  }`;
 }
+// The scenery uses packed RGBA depth. Fetch whole texels and reconstruct
+// soft visibility in high precision. Interpolating the packed bytes or
+// deriving a mip inside a divergent cascade branch creates contour bands.
+chunks.shadowmap_pars_fragment+=`
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+ #ifdef SHEPHERD_GROUND
+ float shepherdSun(highp sampler2D page, vec2 size, float strength, float bias, float radius, vec4 projected){
+   highp vec3 p=projected.xyz/projected.w;
+   highp vec2 centre=p.xy*size;
+   if(any(lessThan(centre,vec2(2.)))||any(greaterThan(centre,size-2.))||p.z<=0.||p.z>=1.)return 1.;
+   ivec2 cell=ivec2(floor(centre));
+   vec2 f=fract(centre)-.5;
+   // Quadratic B-spline PCF. At half cells the outer weight reaches zero.
+   vec2 lo=.5*(.5-f)*(.5-f), hi=.5*(.5+f)*(.5+f);
+   vec2 mid=1.-lo-hi;
+   float cover=0.;
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+     float wx=x<0?lo.x:(x>0?hi.x:mid.x);
+     float wy=y<0?lo.y:(y>0?hi.y:mid.y);
+     float stored=unpackRGBAToDepth(texelFetch(page,cell+ivec2(x,y),0));
+     cover+=wx*wy*step(stored,p.z+bias);
+   }
+   float border=max(abs(p.x-.5),abs(p.y-.5));
+   return 1.-strength*cover*(1.-smoothstep(.428,.497,border));
+ }
+ #else
+ #define shepherdSun getShadow
+ #endif
+#endif
+`;
 if(block.includes('directionalLightShadow')){
  chunks.lights_fragment_begin=start.replace(block,`
  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHTS >= 2 && NUM_DIR_LIGHTS <= 3 && NUM_DIR_LIGHT_SHADOWS == NUM_DIR_LIGHTS && defined(RE_Direct)
@@ -27,6 +57,9 @@ if(block.includes('directionalLightShadow')){
     #if NUM_DIR_LIGHTS == 2
     if(directionalLights[1].color.r==0.){
       shadowCSM=${sunSample(0)};
+      #ifdef SHEPHERD_COMPAT
+       shadowCSM=mix(shadowCSM,1.,mineralWeight);
+      #endif
       ${movingSample(1)}
     }else{
     #endif
@@ -38,6 +71,9 @@ if(block.includes('directionalLightShadow')){
     #if NUM_DIR_LIGHTS == 2
     }
     #else
+    #ifdef SHEPHERD_COMPAT
+     shadowCSM=mix(shadowCSM,1.,mineralWeight);
+    #endif
     ${movingSample(2)}
     #endif
     #ifdef SHEPHERD_GROUND
@@ -83,6 +119,7 @@ export function unpackNormal(buffer,n,astc){
  return tex;
 }
 export async function terrainNormal(renderer,mobile){
+ if(new URLSearchParams(globalThis.location?.search).get('terrain')==='compat')return null;
  const astc=renderer.extensions.has('WEBGL_compressed_texture_astc');
  if(!astc&&!renderer.extensions.has('EXT_texture_compression_rgtc'))return null;
  const n=mobile?512:1024,abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6500);
