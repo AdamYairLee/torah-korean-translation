@@ -1,6 +1,7 @@
+import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.32.0";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
 import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.31.0";
-import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.31.0";
+import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.32.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
@@ -10,7 +11,7 @@ import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.31.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.32.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -35,7 +36,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.29.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.32.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -1246,6 +1247,8 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
   if(mt.player&&!mt.player.userData.powerAura){
     createSpecialSlingEnergy();hideSpecialSlingVisuals();
   }
+  // Avoid a shader/link burst at the first shallow water crossing.
+  if(mt.player?.userData.bodyRoot)damp(mt.player,0,true);
   const [scene,camera]=playView();
   try{
     await settleWithin(compileWorld(c,scene,camera),n?5500:14000,"GPU shader warmup");
@@ -2228,6 +2231,7 @@ async function runGameStartup(e) {
   if(lessonMode!=="about")mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points,mt);
   if(lessonMode)setupJourney();
   mt.lighting=daylight(c,i,h,d,p,mt,IS_MOBILE_DEVICE);
+  settleScenery(i,mt,performanceState.cityStaticBatches);
   setLoadingStage(94, "graphics");
   await paintFrame();
   await finishStartupWarmup(
@@ -2262,7 +2266,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.31.0",
+  Wt = "3.32.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -5032,7 +5036,7 @@ function loadLionModel() {
             }
           }
         });
-        prepareImportedAnimalModel(model);
+        animalCoat(prepareImportedAnimalModel(model),"lion");
         resolve(model);
       },
       undefined,
@@ -5160,7 +5164,7 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
   // Bone matrices are the expensive part for a flock. Near animals remain
   // fluid, while distant/off-action animals update at a progressively lower
   // cadence without changing their AI or travel speed.
-  const interval = n
+  const interval = rig.type==="sheep" && distance<240 ? (n?30:14) : n
     ? distance < 320
       ? 50
       : distance < 700
@@ -5174,7 +5178,7 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
   if (now < rig.nextUpdateAt) return;
   const step = Math.min(0.18, Math.max(0.016, (now - (rig.lastUpdateAt || now - interval)) / 1000));
   rig.lastUpdateAt = now;
-  rig.nextUpdateAt = now + interval + ((owner.id || 0) % 4) * 4;
+  rig.nextUpdateAt = now + interval + (interval<=30?0:((owner.id || 0) % 4) * 4);
   const blend=1-Math.exp(-step*9);
   rig.speed=(rig.speed||0)+((moving?intensity:0)-(rig.speed||0))*blend;
   rig.weight=(rig.weight||0)+((moving?1:0)-(rig.weight||0))*blend;
@@ -5244,7 +5248,7 @@ function loadFoxModel() {
       modelAssetPath("./assets/models/animals/fox_rigged_game.glb"),
       (gltf) => {
         const model = gltf.scene;
-        foxModelTemplate = prepareImportedAnimalModel(model);
+        foxModelTemplate = animalCoat(prepareImportedAnimalModel(model),"fox");
         resolve(foxModelTemplate);
       },
       undefined,
@@ -5264,7 +5268,7 @@ function loadWolfModel() {
     new GLTFLoader().load(
       modelAssetPath("./assets/models/animals/wolf_rigged_game.glb"),
       (gltf) => {
-        const scene = prepareImportedAnimalModel(gltf.scene);
+        const scene = animalCoat(prepareImportedAnimalModel(gltf.scene),"wolf");
         scene.animations = gltf.animations || [];
         wolfModelTemplate = scene;
         resolve(scene);
@@ -5279,6 +5283,7 @@ function loadWolfModel() {
   });
   return wolfModelPromise;
 }
+let sheepLevels=null;
 function loadSheepModel() {
   if (sheepModelTemplate) return Promise.resolve(sheepModelTemplate);
   if (sheepModelPromise) return sheepModelPromise;
@@ -5287,7 +5292,10 @@ function loadSheepModel() {
     const loader=new GLTFLoader();
     import("./meshopt_decoder.module.js").then(({MeshoptDecoder})=>{
        if(!MeshoptDecoder.supported)throw Error("Meshopt unavailable");
-       return loader.setMeshoptDecoder(MeshoptDecoder).loadAsync(original.replace("_rigged_game.glb","-329.glb"));
+       return Promise.all([
+         loader.setMeshoptDecoder(MeshoptDecoder).loadAsync(original.replace("_rigged_game.glb","-329.glb")),
+         loadLevels(MeshoptDecoder,original.replace("_rigged_game.glb","-lod-332.bin"))
+       ]).then(([gltf,levels])=>{sheepLevels=levels;return gltf});
     }).catch(()=>loader.loadAsync(original)).then((gltf)=>{
         const scene = prepareImportedAnimalModel(gltf.scene);
         sheepModelTemplate = scene;
@@ -5330,6 +5338,7 @@ function applySheepModel(sheep) {
       sheep.userData.importedSheepModel = model;
       sheep.userData.importedSheepBaseY = model.position.y;
       sheep.userData.animalRig = createRiggedAnimalAnimation(model, "sheep");
+      sheep.userData.fleece=fitFleece(sheep,model,sheepLevels,IS_MOBILE_DEVICE);
     })
     .catch(() => {
       fallbackChildren.forEach((child) => {
@@ -8179,12 +8188,12 @@ function Te() {
     (e("#thirstValue").textContent = Math.round(ut.thirst));
 }
 function Le() {
-  (r.aspect = innerWidth / innerHeight),
-    r.updateProjectionMatrix(),
-    c.setSize(innerWidth, innerHeight),
-    c.setPixelRatio(
-      performanceState.currentPixelRatio || targetPixelRatio(false, false, false),
-    );
+  const w=innerWidth,h=innerHeight;
+  if(!w||!h)return;
+  r.aspect=w/h;r.updateProjectionMatrix();
+  const ratio=performanceState.currentPixelRatio||targetPixelRatio();
+  if(c.domElement.width!==Math.floor(w*ratio)||c.domElement.height!==Math.floor(h*ratio))
+    c.setSize(w,h);
 }
 function Ce(t) {
   return [
@@ -11379,16 +11388,14 @@ function updateAdaptiveRendering(now) {
   // Reallocating the phone's drawing buffer on a district boundary (or
   // while pressure crosses a threshold) can stall the whole frame. Let
   // the hysteretic thermal tiers own buffer resizes, independent of location.
-  const targetRatio = n ? targetPixelRatio(false,false,false)
-    : targetPixelRatio(consistentlySlow,onOliveMount,insideCity);
-  // Avoid oscillating the drawing buffer on a district boundary or on a
-  // single good sample after a GPU stall. Keep the original budgets.
-  const stableRatio=performanceState.proposedRatio===targetRatio;
-  performanceState.proposedRatio=targetRatio;
-  const allowResize=n||stableRatio||targetRatio<performanceState.currentPixelRatio-.13;
-  if (allowResize && !specialSlingAttack.active && Math.abs(targetRatio - performanceState.currentPixelRatio) > 0.01) {
-    performanceState.currentPixelRatio = targetRatio;
-    c.setPixelRatio(targetRatio);
+  // Area transitions still select foliage, fog and geometry budgets.
+  // Resizing the backbuffer also synchronizes queued GPU work. Only act
+  // on sustained pressure, with a much longer recovery than attack.
+  const ratio=chooseResolution(performanceState,now,targetPixelRatio(!n&&consistentlySlow,false,false),
+    n,specialSlingAttack.active||!!mt.crossing);
+  if(ratio!==performanceState.currentPixelRatio){
+    performanceState.currentPixelRatio=ratio;
+    c.setPixelRatio(ratio);
   }
   // More haze is used only when the frame rate remains low. This masks the
   // shorter detail range and softens distant flock/background silhouettes at
@@ -11976,7 +11983,7 @@ function _e(o, n) {
       const props=performanceState.occlusionProps ??= [];
       props.length=0;
       mt.jerusalem.traverse(mesh=>{
-        if(mesh.isMesh && !mesh.userData.cityStaticBatch && !mesh.userData.neverOcclude &&
+        if(mesh.isMesh && !mesh.isInstancedMesh && !mesh.userData.cityStaticBatch && !mesh.userData.neverOcclude &&
            !mesh.userData.distanceHidden && mesh.geometry?.parameters?.height<260)props.push(mesh);
       });
       const s = raycaster.intersectObjects(props,false);
@@ -12047,6 +12054,7 @@ function _e(o, n) {
           .addScaledVector(i, strafeInput)
           .lengthSq() > 0;
       o.userData.restoreFallPose?.();
+      o.userData.drape?.(e,hasMovementInput?(running?1:.55):0,o.userData.walkPhase,!!mount);
       o.userData.updateLocomotionAnimation?.(
         e,
         hasMovementInput && !mount,
@@ -13432,6 +13440,8 @@ function cullResidents(){
       const max=n?(performanceState.mobileThermalTier>=2?1050:1250):mt.journey?.skyline?6800:2600;
       model.visible=sheep===mount || (mt.player.position.distanceToSquared(sheep.position)<max*max &&
         pedestrianFrustum.intersectsSphere(actorSphere));
+      if(model.visible) data.fleece?.(r.position.distanceToSquared(actorSphere.center),
+        performanceState.mobileThermalTier,data.animalRig,sheep===mount);
     }
   }
   for(const person of mt.cityCitizens){

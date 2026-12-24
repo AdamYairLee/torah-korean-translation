@@ -231,22 +231,28 @@ export function landscape(scene,terrain,mobile){
  // Spread distant LOD changes over frames while travelling. The vista
  // retains the unbuilt sectors and the previous mesh stays in place until
  // the replacement is complete. Teleports and the walkable ring are eager.
+ // Reuse a single queue. A large relocation previously built the entire
+ // eastern view in one tick, including distant low resolution tiles.
+ const queue=Array.from({length:12*15},(_,id)=>({id,i:id%15,j:Math.floor(id/15),d:0}));
  let px=-99999,pz=-99999,pending=false;
  function update(x,z){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;
    const travelSq=(x-px)**2+(z-pz)**2;
    if(!pending&&travelSq<72**2)return;
-   let budget=travelSq>390**2?Infinity:1;
-   if(travelSq>=72**2){px=x;pz=z}
+   let budget=1;
+   if(travelSq>=72**2){
+     px=x;pz=z;
+     for(const q of queue){
+       const dx=max(0,abs(x-rim-(q.i+.5)*span)-span/2),dz=max(0,abs(z+rim-(q.j+.5)*span)-span/2);
+       q.d=dx*dx+dz*dz;
+     }
+     queue.sort((a,b)=>a.d-b.d);
+   }
    pending=false;
-   for(const [id,q] of live)q.keep=false;
+   for(const q of live.values())q.keep=false;
    const range=mobile?4500:5420;
-
-   for(let j=0;j<12;j++)for(let i=0;i<15;i++){
-     const dx=max(0,abs(x-rim-(i+.5)*span)-span/2),dz=max(0,abs(z+rim-(j+.5)*span)-span/2);
-     const d=dx*dx+dz*dz;if(d>range*range)continue;
-     const id=j*15+i;
-
+   for(const {id,i,j,d} of queue){
+     if(d>range*range)break;
      let q=live.get(id);
      const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
      if(!q||fine!==q.high){
@@ -312,11 +318,11 @@ export function landscape(scene,terrain,mobile){
 // The world-space waterline is evaluated after skinning, including mobile
 // CPU-skinned garments. Keep the wet edge briefly as the player stands up.
 const prepared=new WeakSet();
-export function damp(hero,dt){
+export function damp(hero,dt,prepareOnly=false){
  const data=hero.userData,p=hero.position;
  const submerged=depth(p.x,p.z)>.04&&p.y-30<=waterLevel(p.z);
- if(!submerged&&!data.wet)return;
- if(submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
+ if(!prepareOnly&&!submerged&&!data.wet)return;
+ if(prepareOnly||submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
    data.wetLook=data.currentAttire?.();
    data.bodyRoot.traverseVisible(o=>{
      if(!o.isMesh||!o.layers.isEnabled(0))return;
@@ -340,6 +346,7 @@ export function damp(hero,dt){
      }
    });
  }
+ if(prepareOnly)return;
  data.wet=submerged?1:max(0,data.wet-dt*.42);
  (data.waterLine??=new T.Vector2()).set(waterLevel(p.z)+1.6,data.wet);
 }
