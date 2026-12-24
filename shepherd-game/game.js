@@ -3635,8 +3635,15 @@ function loadCampProp(camp, config) {
 // Camp solids travel with the camp. Replace their grid entries as a unit so
 // that neither a late GLB nor a save restore leaves a second, invisible camp.
 function clearCampShapes(){
-  for(let j=z.length-1;j>=0;j--)if(z[j].type==="camp")z.splice(j,1);
+  // The collision buckets still invalidate. A remote camp must not also
+  // invalidate the entire Jerusalem street graph on the next city visit.
+  let reuse=citizenGrid?.revision===collisionRevision;
+  for(let j=z.length-1;j>=0;j--)if(z[j].type==="camp"){
+    if(reuse&&Kt(z[j].x,z[j].z,340))reuse=false;
+    z.splice(j,1);
+  }
   collisionRevision++;
+  if(reuse)citizenGrid.revision=collisionRevision;
   mt.troughs=[];
 }
 function campPoint(x,z){
@@ -3650,7 +3657,9 @@ function groundFurniture(){
   const yaw=camp.rotation.y;
   function solid(x,localZ,w,d,a,height){
     const p=campPoint(x,localZ);
+    const reuse=citizenGrid?.revision===collisionRevision&&!Kt(p.x,p.z,340);
     Ot(p.x,p.z,w,d,yaw+a,"camp",-Infinity,te(p.x,p.z)+height);
+    if(reuse)citizenGrid.revision=collisionRevision;
     return z.at(-1);
   }
   for(const b of mt.campStonePlacements)solid(b.x,b.z,38,18,b.rotation,22);
