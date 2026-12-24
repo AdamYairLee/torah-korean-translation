@@ -185,7 +185,7 @@ const chalk=new T.Color(0xe9cfaa),lichen=new T.Color(0x859957),shale=new T.Color
 export function surfaceTint(color,x,z) {
   const [k,t,h]=channels(x,z);
   const wash=Math.min(k,t,h+Math.max(0,x-800));
-  const grain=sin(x*.035+z*.04)*sin(z*.015)+.6*cos(z*.008-x*.009);
+  const grain=noise(x*.0091,z*.0071,125)+.6*noise(x*.0026,z*.0029,83);
   const moisture=1-s(wash,45,220);
   const steep=Math.hypot(ground(x+18,z)-ground(x-18,z),ground(x,z+18)-ground(x,z-18))/36;
   color.lerp(chalk,.63*s(x,1500,3300)*s(z,200,2900));
@@ -722,27 +722,35 @@ export function tileGround(mesh) {
     cell.renderOrder=2;
     // At distance, collapse only the interiors of 2x2 patches. Border
     // fans preserve every shared vertex. Never decimate entrances or walls.
+    // A coarse edge adjacent to a protected city or cave patch needs
+    // its middle sample too, otherwise a T-junction opens in the hillside.
+    const detailed=(j,k)=>{
+      const id=(row+j+1)*stride+col+k+1;
+      const x=p.getX(id),z=p.getZ(id);
+      return abs(x)<1510&&abs(z)<3210 || nearCave(x,z,115);
+    };
     const coarse=[];
     for(let j=0;j<size;j+=2)for(let k=0;k<size;k+=2){
       const i=col+k,l=row+j,a=l*stride+i;
-      const x=p.getX(a+stride+1),z=p.getZ(a+stride+1);
-      if(abs(x)<1510&&abs(z)<3210 || nearCave(x,z,115)){
+      const west=!k||detailed(j,k-2),east=k===size-2||detailed(j,k+2);
+      const north=!j||detailed(j-2,k),south=j===size-2||detailed(j+2,k);
+      if(detailed(j,k)){
         for(const offset of [0,1,CELLS,CELLS+1]){
           const f=(l*CELLS+i+offset)*6;
           if(cutCell(i+offset%CELLS,l+Math.floor(offset/CELLS)))continue;
           for(let h=0;h<6;h++)coarse.push(source.index.array[f+h]);
         }
-      }else if(k&&j&&k<size-2&&j<size-2){
+      }else if(!west&&!east&&!south&&!north){
         coarse.push(a,a+stride*2,a+2,a+stride*2,a+stride*2+2,a+2);
       }else{
         const rim=[a];
-        if(!k)rim.push(a+stride);
+        if(west)rim.push(a+stride);
         rim.push(a+2*stride);
-        if(j===size-2)rim.push(a+2*stride+1);
+        if(south)rim.push(a+2*stride+1);
         rim.push(a+2*stride+2);
-        if(k===size-2)rim.push(a+stride+2);
+        if(east)rim.push(a+stride+2);
         rim.push(a+2);
-        if(!j)rim.push(a+1);
+        if(north)rim.push(a+1);
         rim.forEach((b,k)=>coarse.push(a+stride+1,b,rim[(k+1)%rim.length]));
       }
     }

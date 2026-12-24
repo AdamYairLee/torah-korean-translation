@@ -22168,6 +22168,8 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 	this.autoUpdate = true;
 	this.needsUpdate = false;
 
+	// Shepherd: optional subtree selection for independently cached depth passes.
+	this.supportsCasterRoot = true;
 	this.type = PCFShadowMap;
 	let _previousType = this.type;
 
@@ -22278,7 +22280,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 				_frustum = shadow.getFrustum();
 
-				renderObject( scene, camera, shadow.camera, light, this.type );
+				renderObject( shadow.casterRoot || scene, camera, shadow.camera, light, this.type );
 
 			}
 
@@ -22432,7 +22434,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 	function renderObject( object, camera, shadowCamera, light, type ) {
 
-		if ( object.visible === false ) return;
+		if ( object.visible === false || object === light.shadow.excludeRoot ) return;
 
 		const visible = object.layers.test( camera.layers );
 

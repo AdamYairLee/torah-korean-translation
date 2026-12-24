@@ -1,4 +1,4 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.30.1";
+import {terrainField,finishTerrain} from "./strata.js?v=3.30.2";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
@@ -12,7 +12,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth} from "./basin.js?v=3.30.1";
+import {earth} from "./basin.js?v=3.30.2";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -29,13 +29,13 @@ export function tile(ix,iz,step){
   const a=p.length/3;
   p.push(x,y,z);n.push(...normal);uv.push(x/7600+.012*sin(z*.001),z/7600+.013*cos(.002*x));
   const terraces=stoneNoise(x*.0032,z*.0047,114);
-  const patch=.88+.16*sin(.005*x+.003*z)+.13*sin(.014*z-.006*x)+.12*terraces;
+  const patch=.88+.16*stoneNoise(x*.0035,z*.004,152)+.13*stoneNoise(x*.008,z*.006,153)+.12*terraces;
   const path=1-ease(abs(x-road(z)),24,93);
   const field=ease(-z,4800,7590)*ease(normal.y,.65,.982)*(1-ease(x,11400,16000));
   color.copy(brown).lerp(green,min(1,field*patch)).lerp(stone,min(1,path*.81+(1-normal.y)*2));
   const city=towns.find(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.04);
   if(city)color.lerp(stone,.96);
-  if(!city){color.g*=1+.43*field; color.b*=1+.24*field;} color.multiplyScalar(.95+.08*sin(x*.047+z*.039)+.06*stoneNoise(x*.0062,z*.0058,127)+.05*terraces);
+  if(!city){color.g*=1+.43*field; color.b*=1+.24*field;} color.multiplyScalar(.95+.08*stoneNoise(x*.013,z*.011,154)+.06*stoneNoise(x*.0062,z*.0058,127)+.05*terraces);
   if(x>6800){
     const d=margin(x,z),breaks=33*sin(x*.016+.1*sin(z*.063))+24*sin(z*.027-x*.013);
     color.lerp(shoreTint,.86*(1-ease(d+breaks,28,213)));
