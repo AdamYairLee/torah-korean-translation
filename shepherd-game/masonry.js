@@ -17,7 +17,8 @@ function field(n,rng){
     return (a[l+b]*(1-x)+a[r+b]*x)*(1-y)+(a[l+t]*(1-x)+a[r+t]*x)*y;
   };
 }
-const cache=new Map();
+const cache=new Map(),reliefMaps=new WeakMap();
+export const reliefOf=map=>reliefMaps.get(map);
 export function cutStone(size,paved=false){
   const key=size*2+Number(paved);
   if(cache.has(key))return cache.get(key);
@@ -69,7 +70,25 @@ export function cutStone(size,paved=false){
     const scale=127/Math.sqrt(1+a*a+b*b);
     bytes[i*4]=Math.round(128+a*scale);bytes[i*4+1]=Math.round(128+b*scale);
   }
+  // Same periodic surface for direct relief and the diffuse sky visibility.
+  // Concavity at two radii darkens mortar and chips, never painted stains.
+  const cavity=new Uint8Array(count*2),mask=size-1;
+  for(let y=0,i=0;y<size;y++)for(let x=0;x<size;x++,i++){
+    let occluded=0;
+    for(const r of [Math.max(1,size>>8),Math.max(2,size>>6)]){
+      const mid=y*size,h=height[i]+.013;
+      occluded+=Math.max(0,height[mid+((x-r)&mask)]-h)+Math.max(0,height[mid+((x+r)&mask)]-h)
+       +Math.max(0,height[((y-r)&mask)*size+x]-h)+Math.max(0,height[((y+r)&mask)*size+x]-h);
+    }
+    cavity[i*2]=255*sat(.26+height[i]*1.46);
+    cavity[i*2+1]=255*Math.max(.37,1-occluded*.48);
+  }
+  const depth=new T.DataTexture(cavity,size,size,T.RGFormat);
+  depth.name=paved?'Flagstone height + visibility':'Ashlar height + visibility';
+  depth.wrapS=depth.wrapT=T.RepeatWrapping;depth.magFilter=T.LinearFilter;
+  depth.minFilter=T.LinearMipmapLinearFilter;depth.generateMipmaps=true;depth.needsUpdate=true;
   const map=new T.DataTexture(bytes,size,size);
+  reliefMaps.set(map,depth);
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
   map.name=paved?"Worn flags":"Dressed limestone";map.needsUpdate=true;
@@ -103,22 +122,38 @@ export function carve(w,h,d,hex,seed,kind="house",reduced=false){
   if(w>380&&d<48&&kind!=="wall")return treads(w,h,d,hex,seed);
   const rng=random(seed),x=w/2,y=h/2,z=d/2;
   const large=Math.min(w,d)>38&&h>45;
+  const cap=kind==="house"&&Math.min(w,d)===10&&h===6;
+  const tooth=kind==="wall"&&w===18&&h===42;
   const wall=kind==="wall",royal=kind==="royal";
   const hue=new T.Color(hex).lerp(new T.Color(royal?0xeadac2:0xd6c6af),.48);
   const factor=wall?1.48:royal?1.2:1;
   const size=252*factor,bed=167*factor;
   const offset=(rng()+rng())%1,start=Math.floor(rng()*10)/10;
-  // Merlons, roof edges and thin risers need twelve triangles, even up close.
-  if(kind==="remote"||reduced && (!large||h<48)){
+  // Taper merlons with two additional rings, keeping wall batches small.
+  // One horizontal segment per side is sufficient for a projecting cap.
+  if(tooth){
+    const g=new T.BoxGeometry(w,h,d,1,3,1),{position:p,uv,normal:n}=g.attributes;
+    const tint=new T.BufferAttribute(new Float32Array(p.count*3),3);
+    for(let j=0;j<p.count;j++){
+      const a=p.getX(j),b=p.getY(j),c=p.getZ(j);
+      const k=Math.round((b+y)*3/h);
+      const taper=[1,.90,1.04,.91][k],light=[.64,.84,.98,1.08][k];
+      const v=[-y,y-8,y-6,y-1.6*Math.abs(Math.sin(a+c+seed))][k];
+      p.setXYZ(j,a*taper,v,c*taper);
+      uv.setXY(j,(n.getX(j)?c:a)/size+offset,(n.getY(j)?-c:v)/bed+start+.061);
+      tint.setXYZ(j,hue.r*light,hue.g*light,hue.b*light);
+    }
+    g.computeVertexNormals();
+    return g.setAttribute('color',tint);
+  }
+  if(kind==="remote"||reduced && !cap&&(!large||h<48)){
     const g=new T.BoxGeometry(w,h,d),{position:p,normal:n,uv}=g.attributes;
     const tint=new T.BufferAttribute(new Float32Array(p.count*3),3);
     for(let i=0;i<p.count;i++){
       const a=p.getX(i),b=p.getY(i),c=p.getZ(i);
       const u=n.getX(i)?c:a,v=n.getY(i)?-c:b;
       uv.setXY(i,u/size+offset,v/bed+start+.047);
-      if(wall&&w===18&&h===42&&b>0){
-        p.setXYZ(i,a*.89,b-Math.abs(Math.sin(seed+a+c))*1.7,c*.92);
-      }
+
       const light=n.getY(i)>.9?.87:b<0?.74:1;
       tint.setXYZ(i,hue.r*light,hue.g*light,hue.b*light);
     }
@@ -149,6 +184,11 @@ export function carve(w,h,d,hex,seed,kind="house",reduced=false){
     }
   }
   if(!reduced&&Math.min(w,d)>11&&h>=5)rings.push(ring(y-Math.min(h*.21,1.6),0));
+  if(cap){
+    // Slightly flared coping. Chamfers break the corner silhouette without
+    // introducing any new collision ledge or raising the walkable top.
+    rings.push(ring(y-1.3,0));
+  }
   rings.push(ring(y,Math.min(bevel*.59,1.14)));
   for(let k=1;k<rings.length;k++){
     const lower=rings[k-1],upper=rings[k];
@@ -156,7 +196,7 @@ export function carve(w,h,d,hex,seed,kind="house",reduced=false){
       const j=(i+1)%8,first=positions.length/3;
       const along=[1,.71,0,-.71,-1,-.71,0,.71][i],across=[0,.71,1,.71,0,-.71,-1,-.71][i];
       for(const p of [lower[i],upper[i],upper[j],lower[j]]){
-        const ao=large?.44+.56*sat((p[1]+y)/(wall?94:49)):1;
+        const ao=cap?(p[1]===y?1.12:p[1]===-y?.65:.92):large?.44+.56*sat((p[1]+y)/(wall?94:49)):1;
         vertex(p,(p[0]*along+p[2]*across)/size+offset,start+(p[1]+y)*(large?Math.round(h*10/bed)/(10*h):1/bed),ao);
       }
       indices.push(first,first+1,first+2,first,first+2,first+3);
@@ -203,7 +243,9 @@ export function houses(group,items){
     const zone=zones.get(key);
     zone.main.push(geo.rotateY(yaw).translate(x,y,z));
     // Keep all roofs, parapets and stairs in the distant silhouette.
-    if(h>=40||Math.min(w,d)>25)zone.far.push(
+    if(h===24&&Math.min(w,d)===7){
+      zone.far.push(carve(w,32,d,tint,5691+j*71233,"remote",true).rotateY(yaw).translate(x,y+4,z));
+    }else if(h>=40||Math.min(w,d)>25)zone.far.push(
       carve(w,h,d,tint,5691+j*71233,"remote",true).rotateY(yaw).translate(x,y,z));
     else if(h>=30)zone.far.push(geo);
   }
@@ -228,7 +270,8 @@ export function stoneFinish(mat,mobile,instanced=false){
   mat.customProgramCacheKey=()=>instanced?"course-steps":"course-relief";
   mat.onBeforeCompile=shader=>{
     shader.uniforms.mineral={value:grainMap()};
-    shader.fragmentShader="uniform sampler2D mineral;\n"+shader.fragmentShader;
+    shader.uniforms.cutDepth={value:reliefOf(mat.normalMap)};
+    shader.fragmentShader="uniform sampler2D cutDepth, mineral;\n"+shader.fragmentShader;
     if(instanced){
       shader.vertexShader=shader.vertexShader.replace("#include <uv_vertex>",`
         #include <uv_vertex>
@@ -238,23 +281,43 @@ export function stoneFinish(mat,mobile,instanced=false){
         vNormalMapUv=spread/vec2(228.,164.)+instanceMatrix[3].xz*.007;`);
     }
     shader.fragmentShader=shader.fragmentShader.replace("#include <lights_fragment_begin>",localLights).replace("#include <map_fragment>",`
-      vec4 slab=texture2D(normalMap,vNormalMapUv);
+      vec2 baseUV=vNormalMapUv;
+      vec2 cut=texture2D(cutDepth,baseUV).rg;
+      vec2 uvX=dFdx(baseUV),uvY=dFdy(baseUV);
+      float reach=1.-smoothstep(105.,565.,length(vViewPosition));
+      ${mobile?'':`
+      // Project a shallow inset along the eye ray, clamped at grazing angles.
+      vec3 eyeRay=normalize(vViewPosition);
+      float fd=abs(dot(normalize(vNormal),eyeRay));
+      vec2 incline=vec2(dot(eyeRay,dFdx(-vViewPosition)),dot(eyeRay,dFdy(-vViewPosition)));
+      vec2 du=uvX*incline.x/max(.00001,dot(dFdx(vViewPosition),dFdx(vViewPosition)))+
+              uvY*incline.y/max(.00001,dot(dFdy(vViewPosition),dFdy(vViewPosition)));
+      baseUV+=clamp(du,vec2(-.008),vec2(.008))*(cut.x-.84)*reach*1.75*smoothstep(.07,.38,fd);
+      cut=textureGrad(cutDepth,baseUV,uvX,uvY).rg;`}
+      vec4 slab=textureGrad(normalMap,baseUV,uvX,uvY);
       float stoneValue=slab.b;
       #ifdef USE_INSTANCING_COLOR
         if(vColor.r<.32){
-          slab.rg=vec2(.5);stoneValue=.5+.68*texture2D(mineral,vNormalMapUv*vec2(5.,1.)).g;
+          cut=vec2(.76,1.);slab.rg=vec2(.5);stoneValue=.5+.68*texture2D(mineral,vNormalMapUv*vec2(5.,1.)).g;
         }
       #endif
       vec2 detail=texture2D(mineral,vNormalMapUv*vec2(6.6,4.4)).rb;
       float recess=1.-smoothstep(.14,.59,stoneValue);
-      stoneValue*=(.85+.32*detail.x)*(1.-.20*recess);
+      float bloom=texture2D(mineral,vNormalMapUv*.417).r;
+      stoneValue*=(.83+.29*detail.x+.12*bloom)*(1.-.11*recess);
+      stoneValue*=1.+reach*.24*(cut.x-.68);
+      diffuseColor.rgb*=mix(vec3(.88,.78,.70),vec3(1.05,1.04,1.),cut.y);
       diffuseColor.rgb*=mix(vec3(1.07,1.,.91),vec3(.93,.97,1.09),smoothstep(.69,.93,slab.a));
       diffuseColor.rgb*=mix(vec3(.93,.9,.87),vec3(1.04,1.07,1.11),detail.y);
       diffuseColor.rgb*=stoneValue*vec3(.935,.908,.88)+vec3(.014,.012,.009);
-    `).replace("#include <roughnessmap_fragment>","float roughnessFactor=slab.a;")
+    `).replace("#include <roughnessmap_fragment>","float roughnessFactor=clamp(slab.a+.14*(1.-cut.y)-.045*detail.y,.48,1.);")
       .replace("#include <normal_fragment_maps>",`
-      vec2 nxy=(slab.rg*2.-1.)*.94;
+      vec2 nxy=(slab.rg*2.-1.)*(.72+.34*reach);
       normal=normalize(tbn*vec3(nxy,sqrt(max(.02,1.-dot(nxy,nxy)))));
+      `).replace("#include <aomap_fragment>",`
+        #include <aomap_fragment>
+        reflectedLight.indirectDiffuse*=cut.y;
+        reflectedLight.indirectSpecular*=cut.y;
       `).replace("#include <shadowmap_pars_fragment>",softSun);
   };
   mat.needsUpdate=true;
@@ -296,7 +359,7 @@ export function grainMap(){
 }
 export function fittings(mesh,timber){
   if(!mesh)return;
-  const mat=mesh.material=new T.MeshLambertMaterial({vertexColors:!mesh.isInstancedMesh,side:mesh.material.side});
+  const mat=mesh.material=new T.MeshStandardMaterial({roughness:timber?.71:.84,vertexColors:!mesh.isInstancedMesh,side:mesh.material.side});
   mesh.receiveShadow=true;
   mat.customProgramCacheKey=()=>timber?"timber":"portico";
   mat.onBeforeCompile=shader=>{
@@ -312,7 +375,16 @@ export function fittings(mesh,timber){
       #include <color_fragment>
       vec2 pores=texture2D(fibre,fibreUV).rg;
       float wood=${timber?"1.":"smoothstep(.09,.22,diffuseColor.r-2.1*diffuseColor.g+.22)"};
-      diffuseColor.rgb*=mix(.72+.39*pores.x,.49+.75*pores.y,wood);`)
+      diffuseColor.rgb*=mix(.72+.39*pores.x,.49+.75*pores.y,wood);
+      float patina=mix(pores.x,pores.y,wood);
+      `).replace("#include <roughnessmap_fragment>",`
+        float roughnessFactor=clamp(roughness+.25*(.58-patina),.51,.98);
+      `).replace("#include <normal_fragment_maps>",`
+        vec3 vdx=dFdx(vViewPosition),vdy=dFdy(vViewPosition);
+        vec3 dirX=cross(vdy,normal),dirY=cross(normal,vdx);
+        float determinant=dot(vdx,dirX);
+        vec3 tilt=dFdx(patina)*dirX+dFdy(patina)*dirY;
+        normal=normalize(normal+.13*sign(determinant)*tilt/max(.0001,abs(determinant)));`)
       .replace("#include <shadowmap_pars_fragment>",softSun)
       .replace("#include <lights_fragment_begin>",localLights);
   };

@@ -1,8 +1,9 @@
+import {roofGoods} from './architecture.js?v=3.31.0';
 import {stoneNoise} from "./limestone.js?v=3.4.0";
 import {canopy,finish} from "./craft.js?v=3.9.0";
 import {drainX,drainFlow,rimShade} from "./geography.js?v=3.26.0";
-import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
-import {streetWear} from "./town.js?v=3.9.0";
+import {reliefOf,cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.31.0";
+import {streetWear} from "./town.js?v=3.31.0";
 import * as T from "./three.module.js";
 
 // These tileable textures share one allocation per style and no image downloads.
@@ -184,58 +185,6 @@ function streetDetails(quarter,desktop,groundAt) {
   };
 }
 
-// Keep the middle of each roof and the breaks in the parapets clear.
-function roofGoods(quarter){
-  const tubs=[],grain=[],mats=[],hoops=[];
-  const dummy=new T.Object3D();
-  quarter.houses.forEach(({x,z,width:w,depth:d,rotation:a,ground,height,district},j)=>{
-    if(j%5===2 || (x===486&&z===1489))return;
-    const c=Math.cos(a),s=Math.sin(a),sign=j%2?1:-1;
-    const u=sign*(w/2-28),v=d/2-30;
-    function add(parts,i,k,l,r,h,b,color,turn=0){
-      dummy.position.set(x+c*i+s*k,ground+height+10+l,z-s*i+c*k);
-      dummy.rotation.set(0,a+turn,0);
-      dummy.scale.set(r,h,b);
-      dummy.updateMatrix();
-      parts.push([dummy.matrix.clone(),color]);
-    }
-    const basket=j%3!==1;
-    add(tubs,u,v,8,11,16,11,basket?0xab7843:0xb26841);
-    for(const y of [5,11,16])add(hoops,u,v,y,8.5+y*.16,1,8.5+y*.16,0x73502d);
-    if(basket){
-      add(grain,u,v,16,10,4.4,10,0xe1b35e);
-      for(let k=0;k<8;k++)add(grain,u+6*Math.cos(k*2.4),v+6*Math.sin(k*2.4),19,1.9,1.2,1.4,k%2?0xc79049:0xffdc8a);
-    }else{
-      add(tubs,u,v,18,5,5,5,0x884827);
-      add(grain,u,v,21,4,.4,4,0x40281b);
-    }
-    if(w<124) return;
-    const leather=district==="craft"||j%3===0;
-    const tone=leather?0x8a5331:0xbd9158;
-    add(mats,-u,v,1,36,1.7,39,tone,.1);
-    if(leather){
-      for(const side of [-1,1])for(const end of [-1,1])
-        add(mats,-u+side*14,v+end*19,1,9,1.3,14,tone,-side*end*.34);
-    }else{
-      for(let k=-2;k<=2;k++)add(mats,-u+k*6,v,2.1,2,1,37,0x77412d,.1);
-      add(grain,-u,v,2.7,12,3,13,0xe2b363);
-    }
-  });
-  const mat=new T.MeshLambertMaterial({side:T.DoubleSide});
-  const batches=[];
-  for(const [list,g] of [[tubs,new T.CylinderGeometry(1,.72,1,10)],
-    [hoops,new T.TorusGeometry(1,.075,4,12).rotateX(Math.PI/2)],
-    [grain,new T.IcosahedronGeometry(1,0)],[mats,new T.BoxGeometry()]]){
-    const mesh=new T.InstancedMesh(g,mat,list.length);
-    mesh.name="Roof baskets, drying grain and hides";
-    list.forEach(([matrix,color],j)=>{mesh.setMatrixAt(j,matrix);mesh.setColorAt(j,new T.Color(color));});
-    mesh.computeBoundingSphere();
-    quarter.proceduralGroup.add(mesh);
-    batches.push(mesh);
-  }
-  return visible=>{for(const mesh of batches)mesh.visible=visible;};
-}
-
 // Bake footprints to a small single channel field. Contact darkening follows
 // rotated lots and stone stairs, also on phones without a shadow map.
 function footprint(buildings){
@@ -317,7 +266,7 @@ function streetPaving(ground,quarter,position,color,colliders,mobile){
 }
 
 function dressBuildings(world,quarter,desktop) {
-  const rooftops=roofGoods(quarter);
+  const rooftops=roofGoods(quarter,!desktop);
   const wall=limestone(), high=wall.clone();
   high.repeat.y=3;
   high.needsUpdate=true;
@@ -346,10 +295,10 @@ function dressBuildings(world,quarter,desktop) {
   const details=[], panes=[], dummy=new T.Object3D();
   quarter.houses.forEach((house,j)=>{
     const {doorX,doorZ,doorDirection:angle,ground,height}=house;
-    const c=Math.cos(angle),s=Math.sin(angle);
+    let c=Math.cos(angle),s=Math.sin(angle),cx=doorX,cz=doorZ,rot=angle;
     const box=(group,offset,y,depth,w,h,d,tint)=>{
-      dummy.position.set(doorX+offset*c+depth*s,ground+y,doorZ-offset*s+depth*c);
-      dummy.rotation.set(0,angle,0);
+      dummy.position.set(cx+offset*c+depth*s,ground+y,cz-offset*s+depth*c);
+      dummy.rotation.set(0,rot,0);
       dummy.scale.set(w,h,d);
       dummy.updateMatrix();
       group.push([dummy.matrix.clone(),tint]);
@@ -361,7 +310,11 @@ function dressBuildings(world,quarter,desktop) {
       box(details,offset,y+15,3,29,4,9,0xd5b788);
       for(const side of [-1,1])box(details,offset+side*10,y,3,3,28,8,0x67452c);
       box(details,offset,y,3.6,1.6,24,2,0x52331f);
-      if(j%3===1)for(const side of [-1,1]){
+      // Depth at the return, with a secondary rail and recessed lattice.
+      box(details,offset,y+(j%2?3:-2),3.3,18,1.5,2.7,0x503523);
+      if(desktop)for(const k of [-1,1])
+        box(details,offset+k*5,y,3.25,1,23,1.3,0x8a5e36);
+      if(j%3!==2)for(const side of [-1,1]){
         box(details,offset+side*17,y,3,9,25,3,0x825639);
         for(const k of [-1,1])box(details,offset+side*17,y+k*8,5,10,2,2,0x54301b);
       }
@@ -374,6 +327,26 @@ function dressBuildings(world,quarter,desktop) {
     if(height>175)for(const sign of [-1,1])windowAt(sign*house.frontage*.22,157);
     if(house.district==="court" || height>175)
       box(details,0,height-11,0,house.frontage*.84,4,4,0xe0c591);
+    // Bronze studs on the crossbars and deep reveals on side elevations.
+    const market=house.district==='market'||house.district==='craft';
+    for(const side of [-1,1])for(const n of [-1,1]){
+      box(details,n*(market?18:15),house.sill-ground+(market?40:38)+side*24,3.9,2,2,1.6,0xb98141);
+    }
+    for(const side of [1,2,3]){
+      rot=angle+side*Math.PI/2;c=Math.cos(rot);s=Math.sin(rot);
+      const radius=((side+house.side)%2?house.width:house.depth)/2;
+      const width=((side+house.side)%2?house.depth:house.width);
+      cx=house.x+s*radius;cz=house.z+c*radius;
+      const y=Math.min(height-25,64+8*((j+side)%3));
+      if(side===2||width>151)windowAt((j%3-1)*width*.14,y);
+      else{
+        for(let k=-1;k<=1;k++){
+          box(details,k*12,height-24,.6,6,10,2.3,0x392b24);
+        }
+        box(details,0,height-18,1.6,38,3,6,0xdcb885);
+      }
+      for(const sign of [-1,1])box(details,sign*width*.37,height-5,1.8,6,6,9,0x76482f);
+    }
   });
   function fixtures(parts,material) {
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,parts.length);
@@ -382,10 +355,29 @@ function dressBuildings(world,quarter,desktop) {
       mesh.setColorAt(index,new T.Color(color));
     });
     mesh.computeBoundingSphere();
+    let cx=Infinity,cz=Infinity,limit=0;
+    mesh.userData.local=(p,range)=>{
+      if(range===limit && (p.x-cx)**2+(p.z-cz)**2<65**2)return;
+      cx=p.x;cz=p.z;limit=range;
+      let n=0;
+      for(const [matrix,color] of parts){
+        const e=matrix.elements;
+        if((cx-e[12])**2+(cz-e[14])**2>range*range)continue;
+        mesh.setMatrixAt(n,matrix);mesh.setColorAt(n++,tint.setHex(color));
+      }
+      mesh.count=n;
+      if(!n)return;
+      mesh.computeBoundingSphere();
+      for(const [a,k] of [[mesh.instanceMatrix,16],[mesh.instanceColor,3]]){
+        a.clearUpdateRanges();a.addUpdateRange(0,k*n);a.needsUpdate=true;
+      }
+    };
+    const tint=new T.Color();
     quarter.proceduralGroup.add(mesh);
     return mesh;
   }
   const trims=fixtures(details,new T.MeshLambertMaterial());
+  trims.name="Window returns and cedar shutters";
   fittings(trims,false);
   const windows=fixtures(panes,new T.MeshBasicMaterial());
   windows.name="Evening windows";
@@ -427,11 +419,13 @@ function dressBuildings(world,quarter,desktop) {
       const threshold=(desktop?1740:tier?1090:1310)+(mesh.geometry===fine?80:0);
       mesh.geometry=(p.x-center.x)**2+(p.z-center.z)**2<threshold**2?fine:coarse;
     }
-    const distance=Math.hypot(p.x,p.z-1300);
 
-    trims.visible=distance<(tier>0?1550:2250);
-    windows.visible=trims.visible;
-    rooftops(trims.visible);
+
+    for(const part of [trims,windows]){
+      part.userData.local(p,desktop?1490:tier>0?740:1020);
+      part.visible=part.count>0;
+    }
+    rooftops(p,tier);
     const phase=world.dayFraction??.8;
     lamps.value.set(sec,night,phase<.35?phase+1:phase);
   };
@@ -465,7 +459,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
   ground.material.onBeforeCompile=shader=>{
     shader.uniforms.drySky=sky;
     shader.uniforms.air={value:ground.userData.air??new T.Vector4(1,0,0,0)};
-    shader.uniforms.paving={value:paving};
+    shader.uniforms.paving={value:paving};shader.uniforms.paveDepth={value:reliefOf(paving)};
     shader.uniforms.footprint={value:contact};
     shader.uniforms.mineral={value:grainMap()};
     shader.vertexShader="attribute vec2 drain; varying vec4 bedInfo; attribute float cityStone,cityWear; varying vec2 plan; varying vec4 street; varying float airDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",`
@@ -476,7 +470,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
       street=vec4(path/vec2(311.,237.),cityStone,cityWear);
       airDepth=smoothstep(640.,3950.,length(mvPosition.xyz))*(1.-.38*smoothstep(0.,590.,position.y));
     `);
-    shader.fragmentShader=rimShade+"varying vec4 bedInfo; uniform sampler2D paving,footprint,mineral;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
+    shader.fragmentShader=rimShade+"varying vec4 bedInfo; uniform sampler2D paveDepth,paving,footprint,mineral;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
       shader.fragmentShader.replace("#include <lights_fragment_begin>",localLights).replace("#include <map_fragment>",`
         vec4 flags=vec4(.5,.5,1.,1.);
         float paved=smoothstep(.14,.94,street.z);
@@ -523,7 +517,9 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           flags=${mobile?"textureGrad(paving,street.xy,pavingX,pavingY)":"texture2D(paving,street.xy)"};
           vec3 stone=flags.b*mix(vec3(.384,.271,.166),vec3(.514,.403,.277),street.w);
           vec2 streetAO=${mobile?"textureLod(footprint,plan/vec2(3072.,6144.)+.5,0.)":"texture2D(footprint,plan/vec2(3072.,6144.)+.5)"}.rg;
-          laneSky=streetAO.g;
+          vec2 surface=${mobile?"textureGrad(paveDepth,street.xy,pavingX,pavingY)":"texture2D(paveDepth,street.xy)"}.rg;
+          stone*=1.+(surface.r-.6)*.34*(1.-smoothstep(160.,595.,length(vViewPosition)));
+          laneSky=streetAO.g*surface.g;
           float patina=${mobile?"textureGrad(mineral,plan*.019,fieldX*.019,fieldY*.019)":"texture2D(mineral,plan*.019)"}.r;
           float inset=smoothstep(.12,.54,flags.b);
           stone*=mix(vec3(.72,.68,.63),vec3(1.04),inset);
@@ -1019,7 +1015,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
         dx*dx+dz*dz>(holder.visible?42:50)**2;
     }
   }
-  let next=0,lastTier=-1,lit=false;
+  let next=0,lastTier=-1,lit=false,anchorX=Infinity,anchorZ=Infinity;
   return function update(sec,camera,night,tier) {
     burn.value=(sec*9.2)%(Math.PI*2);
     const daylight=1-night,dusk=world.dusk??0;
@@ -1028,7 +1024,9 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     plume(sec,camera,night,tier);
     const hand=world.staffNightLight;
     const active=!!(hand?.visible && hand.userData.glow.intensity>0);
-    if(sec<next && active===lit && tier===lastTier) {
+    // A respawn or a scene change can outpace the mobile lighting timer.
+    const pos=world.player.position;
+    if(sec<next && active===lit && tier===lastTier && (pos.x-anchorX)**2+(pos.z-anchorZ)**2<65**2) {
       clearLens(camera);
       if(mobile)playerContacts(world.player,sec,tier,true);
       // Keep the small hand layer locked to the moving staff between
@@ -1049,6 +1047,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     lastTier=tier;
     next=sec+(mobile?(tier?0.09:0.05):0);
     const player=world.player,p=player.position;
+    anchorX=p.x;anchorZ=p.z;
     facades(night,p,tier,sec);
     if(cheap!==!!tier){
       cheap=!!tier;

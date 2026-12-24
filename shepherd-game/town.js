@@ -1,7 +1,7 @@
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {houses} from "./masonry.js?v=3.9.0";
-export {dressBlocks,parchment} from "./masonry.js?v=3.9.0";
+import {houses} from "./masonry.js?v=3.31.0";
+export {dressBlocks,parchment} from "./masonry.js?v=3.31.0";
 // The regional map keeps its old coordinates. Use one local metre for people,
 // their equipment, buildings and the clear space along streets.
 export const metre=40;
@@ -192,7 +192,21 @@ export function buildQuarter(T,group,quarter,footing,terrain,collide,steps){
         const u=axis?sign*(depth/2-1):end*(gap+part)/2;
         const v=axis?end*(gap+part)/2:sign*(depth/2-1);
         const px=x+Math.cos(a)*u+Math.sin(a)*v,pz=z-Math.sin(a)*u+Math.cos(a)*v;
-        blocks(stone,px,y+H+26,pz,axis?7:part,32,axis?part:7,a,color);
+        // Keep the landing height. Wrap each return with a recessed bed,
+        // two limestone capstones and a weathered toe below the coping.
+        const rail=(u,v,b,h,tint,thick,len)=>{
+          blocks(stone,x+Math.cos(a)*u+Math.sin(a)*v,y+H+b,z-Math.sin(a)*u+Math.cos(a)*v,
+            axis?thick:len,h,axis?len:thick,a,tint);
+        };
+        rail(u,v,22,24,color,7,part);
+        rail(u,v,35,2,0x896641,8,part);
+        const pieces=part>29?2:1;
+        const split=.44+.11*Math.sin(x*.042+v);
+        for(let j=0;j<pieces;j++){
+          const l=pieces===1?0:j?split:0,r=pieces===1?1:j?1:split;
+          const off=(.5*(l+r)-.5)*part;
+          rail(u+(axis?0:off),v+(axis?off:0),39,6,j?0xc1a27d:0xe4c89e,10,part*(r-l)-.29);
+        }
         collide(px,pz,axis?7:part,axis?part:7,a,"parapet",y+H+10,y+H+42);
       }
     }
