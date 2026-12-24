@@ -29655,6 +29655,10 @@ class WebGLRenderer {
 
 			renderListStack.push( currentRenderList );
 
+			// Shepherd r166 fix: identify this render before projectObject uploads.
+			// A cached shadow pass must not share its ID with the next pose.
+			this.info.render.frame ++;
+
 			if ( xr.enabled === true && xr.isPresenting === true ) {
 
 				const depthSensingMesh = _this.xr.getDepthSensingMesh();
@@ -29685,8 +29689,6 @@ class WebGLRenderer {
 			}
 
 			//
-
-			this.info.render.frame ++;
 
 			if ( _clippingEnabled === true ) clipping.beginShadows();
 

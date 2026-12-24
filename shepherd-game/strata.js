@@ -111,12 +111,18 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  float patchiness=climate.x*.61+fines.r*.90+climate.y*.21-.15;
  float altitude=smoothstep(-1740.,440.,p.y);
  float wet=clamp(soilInfo.y+(.5-climate.x)*.17,0.,1.);
- // Dipping ledges aligned with the height function; phase modulation prevents
- // identical stripes running around every ridge.
- float plane=p.y+.034*p.x-.017*p.z+16.*(climate.x-.5)+7.*(fines.r-.35)+3.*climate.y;
- float lamina=sin(plane*.074)+.32*sin(plane*.174+climate.y);
- float inset=1.-smoothstep(.03,.32,abs(lamina+.39));
+ // Only exposed, nearby rock carries readable bedding. Band-limit the
+ // broad ledge, thin fissure and fine grain separately in screen space.
  float bluff=smoothstep(.039,.32,slope+.083*(patchiness-.5));
+ float plane=p.y+.034*p.x-.017*p.z+24.*(climate.x-.5)+11.*(fines.r-.35)+12.*climate.y;
+ float pixelSpan=fwidth(plane);
+ float exposureMask=smoothstep(.108,.34,slope)*smoothstep(.12,.74,.49*climate.y+.51*patchiness);
+ float bedding=exposureMask*(1.-smoothstep(110.,BED_LIMIT,dist));
+ float broad=bedding*(1.-smoothstep(3.,11.,pixelSpan));
+ float fine=bedding*(1.-smoothstep(.7,3.4,pixelSpan));
+ float seamPhase=sin(plane*.074)+.32*sin(plane*.174+climate.y);
+ float lamina=seamPhase*broad;
+ float inset=(1.-smoothstep(.015,.36,abs(seamPhase+.39)))*fine;
  float wall=clamp(bluff+.12*lamina*bluff*(1.-bluff),0.,1.);
  float talus=smoothstep(.34,.86,climate.y+.72*slope+.51*(1.-soilInfo.x)+.31*(fines.g-.33));
  float grass=smoothstep(.34,.91,wet+.14*altitude+.32*(patchiness-.45))*(1.-bluff);
@@ -146,8 +152,8 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  vec4 levels=vec4(sand.b,bed.b,stones.b,straw.b);
  vec3 loam=vec3(.95,.84,.74),chalk=vec3(1.14,1.13,1.11);
  vec3 scree=vec3(.91,.865,.79),hay=vec3(.79,.92,.62);
- float thread=sin(plane*.38+1.2*climate.x+.45*sin(plane*.136));
- float layer=.98+.10*lamina-(.17+.23*climate.y)*inset+.092*climate.y+.058*thread;
+ float thread=fine*sin(plane*.38+1.2*climate.x+.45*sin(plane*.136));
+ float layer=.951+.071*lamina-(.105+.135*climate.y)*inset+.092*climate.y+.043*thread;
  vec3 albedo=loam*w.x*sand.b+chalk*w.y*bed.b*layer+scree*w.z*stones.b+hay*w.w*straw.b;
  float drift=clamp(.73+fines.r*.68+.18*(climate.x-.5),.6,1.22);
  vec3 tint=mix(vColor.rgb,vec3(.62,.475,.32),.22);
@@ -156,10 +162,10 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  color=mix(color,dry,weight);
  vec2 horizontal=(sand.rg-.5)*w.x+(stones.rg-.5)*w.z+(straw.rg-.5)*w.w;
  vec3 crossBed=vec3(0.,yz.g-.5,yz.r-.5)*axes.x+vec3(xy.rg-.5,0.)*axes.z+vec3(top.r-.5,0.,top.g-.5)*axes.y;
- vec3 bump=vec3(horizontal.x,0.,horizontal.y)+w.y*(crossBed+vec3(0.,.094*cos(plane*.074),0.));
+ vec3 bump=vec3(horizontal.x,0.,horizontal.y)+w.y*(crossBed+vec3(0.,.074*broad*cos(plane*.074),0.));
  perturbation=(bump-n*dot(n,bump))*weight*(.48+1.19*closeRange);
  rough=clamp(dot(vec4(sand.a,bed.a,stones.a,straw.a),w)-wet*.18,.48,.99);
- shade=mix(1.,soilInfo.x*(1.-.22*inset*wall)*(.89+.17*dot(w,levels)),weight);
+ shade=mix(1.,soilInfo.x*(1.-.13*inset*wall)*(.89+.17*dot(w,levels)),weight);
 }
 `;
 export function finishTerrain(mat,mobile,region){
@@ -174,7 +180,7 @@ export function finishTerrain(mat,mobile,region){
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
-   q.fragmentShader=vary+q.fragmentShader.replace('void main() {',fragment.replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
+   q.fragmentShader=vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 mineralSlope; float mineralRough, mineralAO;
      float mineralWeight=${weight};
