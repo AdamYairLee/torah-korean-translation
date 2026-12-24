@@ -1,4 +1,4 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.30.0";
+import {terrainField,finishTerrain} from "./strata.js?v=3.30.1";
 import {wetlands} from "./marsh.js?v=3.26.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
@@ -64,7 +64,7 @@ export function tile(col,row,fine){
 }
 const sand=new T.Color(0xb88964),marl=new T.Color(0xefd6ab),sage=new T.Color(0x869355),salt=new T.Color(0xfff9e6);
 export function earth(color,x,y,z){
-   const n=noise(x*.0018,z*.0021,23),bedding=sin(.086*y+.0013*x+n*1.7);
+   const n=noise(x*.0018,z*.0021,23),bedding=noise(.0048*x+.11*n,.0057*z,26);
    const d=shore(x,z),lake=s(z,360,1030);
    const crust=(1-s(d+22*n,25,179))*lake;
    const run=noise(x*.008,z*.0067,61),tussock=noise(x*.025,z*.031,51);

@@ -193,7 +193,7 @@ export function surfaceTint(color,x,z) {
   color.lerp(lichen,.34*bell((x-2430)/520)*(1-s(z,1100,2260)));
   color.lerp(shale,.47*s(steep,.22,.78));
   color.lerp(lichen,moisture*(.47+grain*.13)).lerp(dry,.72*(1-s(wash,5,56)));
-  color.multiplyScalar(1+.06*grain+.065*sin(.18*ground(x,z)+.003*z)*s(steep,.24,.72));
+  color.multiplyScalar(1+.06*grain+.063*noise(x*.0061,z*.0054,98)*s(steep,.24,.72));
   const patch=noise(x*.005,z*.005,5)+.48*noise(x*.014,z*.014,5);
   const groves=bell((x-2010)/595)*(1-s(z,1040,2560));
   color.lerp(lichen,.95*groves*s(patch,-1.1,.34));
@@ -478,7 +478,7 @@ export function buildVista(terrain,mobile=false) {
       vec3 sun=normalize(vec3(cos(air.z),.075+.93*air.x,.48*air.x+.13));
       vec3 n=normalize(hillN);
       vec3 grain=texture2D(dust,(hill.xz+hill.y*vec2(.32,.78))*.00183).rgb;
-      float fold=sin(hill.y*.079+hill.x*.009+grain.r*23.+3.*sin(.013*hill.z));
+      float fold=clamp((grain.r-.34)*2.4,-1.,1.);
       float irradiance=.32+.76*max(0.,dot(sun,n));
       float rim=smoothstep(3800.,4250.,max(abs(hill.x),abs(hill.z)));
       vec3 rock=vColor.rgb*(grain.r*.66+.20)*irradiance*(.92+.15*fold*(1.-n.y));

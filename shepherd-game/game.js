@@ -1,16 +1,16 @@
 import {outcrops as weatheredStone} from "./limestone.js?v=3.4.0";
-import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.0";
+import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.1";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.29.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.30.0";
+import {highlands} from "./northView.js?v=3.30.1";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.30.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.30.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -29,7 +29,7 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.1";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2265,7 +2265,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.30.0",
+  Wt = "3.30.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
