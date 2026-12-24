@@ -891,7 +891,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     if(flat)normal.set(0,1,0);
     else normal.set(groundAt(x-6,z)-groundAt(x+6,z),12,groundAt(x,z-6)-groundAt(x,z+6)).normalize();
     dummy.quaternion.setFromUnitVectors(up,normal).multiply(spinAxis.setFromAxisAngle(up,yaw));
-    put(tracks,x,y+.64,z,width,length,0xffffff,alpha);
+    put(tracks,x,y+(flat ? .10 : .35),z,width,length,0xffffff,alpha);
   }
   function groundShades(hero,sec,tier,heroOnly=false){
     if(!hero)return;
@@ -958,7 +958,9 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     else normal.set(groundAt(x-12,z)-groundAt(x+12,z),24,groundAt(x,z-12)-groundAt(x,z+12)).normalize();
     dummy.quaternion.setFromUnitVectors(up,normal);
     const size=radius*(1-gap/117);
-    put(shadows,x,floor+1.25,z,size,size*0.82,0xffffff,fade*(1-gap/100));
+    // A high contact decal can slice through toes, especially in the court.
+    const bias=actor===world.player?(actor.userData?.barefoot ? .14 : .48):.85;
+    put(shadows,x,floor+bias,z,size,size*0.82,0xffffff,fade*(1-gap/100));
   }
   // Fixed slots keep the contact patch, two soles and torch projection
   // moving with David between the less frequent mobile scenery updates.

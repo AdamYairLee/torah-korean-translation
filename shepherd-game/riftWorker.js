@@ -1,0 +1,18 @@
+// One in-flight tile. Transfer the typed arrays, never a scene or a material.
+import {tile} from './basin.js?v=3.32.0';
+self.onmessage=({data})=>{
+ const {col,row,fine}=data;
+ const {g,waterGeo}=tile(col,row,fine),buffers=[];
+ function pack(geometry){
+   if(!geometry)return null;
+   const attrs=[];
+   for(const [name,a] of Object.entries(geometry.attributes)){
+     attrs.push([name,a.array,a.itemSize,a.normalized]);buffers.push(a.array.buffer);
+   }
+   const index=geometry.index.array;
+   buffers.push(index.buffer);
+   const {center,radius}=geometry.boundingSphere;
+   return {attrs,index,center:center.toArray(),radius};
+ }
+ self.postMessage({land:pack(g),water:pack(waterGeo)},buffers);
+};

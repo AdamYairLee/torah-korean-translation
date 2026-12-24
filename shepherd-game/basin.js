@@ -221,6 +221,42 @@ function details(a,b,mobile,material){
  shape.setIndex(idx);shape.computeVertexNormals();shape.computeBoundingSphere();
  return new T.Mesh(shape,material);
 }
+// Keep the old LOD or the continuous horizon until a replacement is ready.
+// Only one job may be outstanding, even when a new game replaces the scene.
+let terrainWorker,job,offline=false;
+function fromWorker(data){
+ if(!data)return;
+ const g=new T.BufferGeometry();
+ for(const [name,values,size,normalized] of data.attrs)
+   g.setAttribute(name,new T.BufferAttribute(values,size,normalized));
+ g.setIndex(new T.BufferAttribute(data.index,1));
+ g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(data.center),data.radius);
+ return g;
+}
+function requestTile(id,col,row,fine){
+ if(offline||typeof Worker==='undefined')return tile(col,row,fine);
+ if(job){
+   if(!job.result)return null;
+   const completed=job;job=null;
+   if(completed.id===id&&completed.fine===fine){
+     const data=completed.result;
+     return {g:fromWorker(data.land),waterGeo:fromWorker(data.water)};
+   }
+ }
+ function stop(){
+   offline=true;terrainWorker?.terminate();terrainWorker=job=null;
+ }
+ try{
+   if(!terrainWorker){
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.32.0',import.meta.url),{type:'module'});
+     terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
+     terrainWorker.onerror=terrainWorker.onmessageerror=stop;
+   }
+   terrainWorker.postMessage({col,row,fine});
+   job={id,fine,timer:setTimeout(stop,8000)};
+   return null;
+ }catch{stop();return tile(col,row,fine)}
+}
 export function landscape(scene,terrain,mobile){
  const root=new T.Group();root.name='Judean Desert and Jordan Rift';scene.add(root);
  const rings=Array.from({length:4},()=>new T.Vector4());
@@ -231,26 +267,34 @@ export function landscape(scene,terrain,mobile){
  // Spread distant LOD changes over frames while travelling. The vista
  // retains the unbuilt sectors and the previous mesh stays in place until
  // the replacement is complete. Teleports and the walkable ring are eager.
+ // Reuse a single queue. A large relocation previously built the entire
+ // eastern view in one tick, including distant low resolution tiles.
+ const queue=Array.from({length:12*15},(_,id)=>({id,i:id%15,j:Math.floor(id/15),d:0}));
  let px=-99999,pz=-99999,pending=false;
  function update(x,z){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;
    const travelSq=(x-px)**2+(z-pz)**2;
    if(!pending&&travelSq<72**2)return;
-   let budget=travelSq>390**2?Infinity:1;
-   if(travelSq>=72**2){px=x;pz=z}
+   let budget=1;
+   if(travelSq>=72**2){
+     px=x;pz=z;
+     for(const q of queue){
+       const dx=max(0,abs(x-rim-(q.i+.5)*span)-span/2),dz=max(0,abs(z+rim-(q.j+.5)*span)-span/2);
+       q.d=dx*dx+dz*dz;
+     }
+     queue.sort((a,b)=>a.d-b.d);
+   }
    pending=false;
-   for(const [id,q] of live)q.keep=false;
+   for(const q of live.values())q.keep=false;
    const range=mobile?4500:5420;
-
-   for(let j=0;j<12;j++)for(let i=0;i<15;i++){
-     const dx=max(0,abs(x-rim-(i+.5)*span)-span/2),dz=max(0,abs(z+rim-(j+.5)*span)-span/2);
-     const d=dx*dx+dz*dz;if(d>range*range)continue;
-     const id=j*15+i;
-
+   for(const {id,i,j,d} of queue){
+     if(d>range*range)break;
      let q=live.get(id);
      const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
      if(!q||fine!==q.high){
-       if(d>650**2&&budget<=0){
+       const urgent=d<=190**2;
+       const made=urgent?tile(i,j,fine):budget>0?requestTile(id,i,j,fine):null;
+       if(!made){
          if(q)q.keep=true;
          pending=true;continue;
        }
@@ -259,7 +303,7 @@ export function landscape(scene,terrain,mobile){
        if(q.land){root.remove(q.land);q.land.geometry.dispose();}
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
-       const {g,waterGeo}=tile(i,j,fine);
+       const {g,waterGeo}=made;
        q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
@@ -312,11 +356,11 @@ export function landscape(scene,terrain,mobile){
 // The world-space waterline is evaluated after skinning, including mobile
 // CPU-skinned garments. Keep the wet edge briefly as the player stands up.
 const prepared=new WeakSet();
-export function damp(hero,dt){
+export function damp(hero,dt,prepareOnly=false){
  const data=hero.userData,p=hero.position;
  const submerged=depth(p.x,p.z)>.04&&p.y-30<=waterLevel(p.z);
- if(!submerged&&!data.wet)return;
- if(submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
+ if(!prepareOnly&&!submerged&&!data.wet)return;
+ if(prepareOnly||submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
    data.wetLook=data.currentAttire?.();
    data.bodyRoot.traverseVisible(o=>{
      if(!o.isMesh||!o.layers.isEnabled(0))return;
@@ -340,6 +384,7 @@ export function damp(hero,dt){
      }
    });
  }
+ if(prepareOnly)return;
  data.wet=submerged?1:max(0,data.wet-dt*.42);
  (data.waterLine??=new T.Vector2()).set(waterLevel(p.z)+1.6,data.wet);
 }

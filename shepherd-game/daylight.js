@@ -283,6 +283,7 @@ export function daylight(renderer,scene,main,fill,sky,world,mobile){
    sky.uniforms.solar.value.copy(sun);sky.uniforms.day.value=day;
    scene.background.copy(mid);scene.fog.color.copy(horizon).lerp(mid,.3);
    const enabled=height>.095;
+   let refreshed=false;
    for(let j=0;j<layers.length;j++){
      const a=layers[j],light=a.light,shadow=light.shadow;
      light.color.setHex(0x95b5ff).lerp(new C(0xfff1d8),day).lerp(new C(0xffad6a),warm);
@@ -290,7 +291,11 @@ export function daylight(renderer,scene,main,fill,sky,world,mobile){
      shadow.intensity=.94*smooth(height,.095,.30);
      const travelled=a.last.distanceToSquared(anchor);
      const urgent=travelled>(a.radius*.135)**2||sun.distanceToSquared(a.lastSun)>.002||!a.active;
-     if(!shadow.map||enabled&&(urgent||!busy&&(now>=a.next||(!j&&!hot&&travelled>(moving?(mobile?74:45):(mobile?23:10))**2)))){
+     // Budget one scenery shadow refresh per frame. Preserve immediate
+     // refresh after teleporting, first light or leaving the map bounds.
+     const defer=refreshed && a.active && shadow.map && travelled<(a.radius*.24)**2 && now<a.next+.08;
+     if(!defer&&(!shadow.map||enabled&&(urgent||!busy&&(now>=a.next||(!j&&!hot&&travelled>(moving?(mobile?74:45):(mobile?23:10))**2))))){
+       refreshed=true;
        snap(light,anchor,sun,2*a.radius/a.size);
        shadow.needsUpdate=renderer.shadowMap.needsUpdate=true;
        a.last.copy(anchor);a.lastSun.copy(sun);stats.updates[j]++;

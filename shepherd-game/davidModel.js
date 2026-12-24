@@ -1,3 +1,4 @@
+import {shapeDavid,fringes,barefoot} from "./portrait.js?v=3.32.0";
 import {formalWardrobe} from "./formal.js?v=3.16.1";
 import {mobileDavid} from "./mobileGraphics.js?v=3.29.0";
 import {fabric,millinery,wares,special} from "./attire.js?v=3.16.0";
@@ -64,10 +65,18 @@ export function createDavidModel({
   const wardrobe=[];
   let activeLook=wear,tailoring;
   player.userData.currentAttire=()=>activeLook;
+  const flow={value:new T.Vector3()};
+  let cords;
+  player.userData.drape=(dt,speed,phase,riding)=>{
+    const v=flow.value;
+    v.x+=((riding?.38:speed)-v.x)*(1-Math.exp(-dt*8));
+    v.y=phase;v.z=(v.z+dt)%628.31853;
+  };
   function updateLayers(){
     const [hat,,outfit]=activeLook,bare=!!player.userData.barefoot;
     for(const draw of draws)draw(hat,outfit>=7,bare);
     tailoring?.wear(outfit,bare);
+    if(cords)cords.visible=outfit<7;
   }
   function dress(){
     const look=preview||[wear[0],festive?special:wear[1],wear[2]];
@@ -75,7 +84,7 @@ export function createDavidModel({
     outer.color.setHex(wares[1][look[1]].tint);
     outerShade.color.setHex(look[1]===special?0xc99746:0xded4bf);
     tunic.color.setHex(wares[2][look[2]].tint);
-    for(const piece of wardrobe)piece.mesh.material=look[2]>=7?piece.plain:fabric(piece,look);
+    for(const piece of wardrobe)piece.mesh.material=fabric(piece,look[2]>=7?[look[0],0,0]:look);
   }
   player.userData.setFinery=enabled=>{
     if(enabled===festive)return;
@@ -142,11 +151,12 @@ export function createDavidModel({
         const x=Math.abs(rest[3*a]+rest[3*b]+rest[3*c])/3;
         const y=(rest[3*a+1]+rest[3*b+1]+rest[3*c+1])/3;
         const z=(rest[3*a+2]+rest[3*b+2]+rest[3*c+2])/3;
-        const group=y < -46.5?shoes:y>74+T.MathUtils.clamp(z*.49,-9,6.9)?wrap:
+        const group=y < -42.8?shoes:y>74+T.MathUtils.clamp(z*.49,-9,6.9)?wrap:
           y>59.4||(x>32&&y<16.2&&y>0)?face:original;
         group.push(a,b,c);
       }
       if(!shoes.length)return;
+      shapeDavid(g,rest,transform);
       g.setIndex(shoes.concat(original,face,wrap));
       const feet=shoes.length,neck=feet+original.length,cap=neck+face.length;
       draws.push((hat,formal,bare)=>{
@@ -162,12 +172,8 @@ export function createDavidModel({
       root.add(foot);
       const joint=bone.getWorldPosition(new T.Vector3()).applyMatrix4(inverse);
       foot.position.set(joint.x,-58,joint.z);
-      const pads=[];
-      const pad=(x,y,z,w,h,d)=>pads.push(new T.SphereGeometry(1,10,7).scale(w,h,d).translate(x,y,z));
-      pad(-side,4,3,6.6,4.25,11.1);
-      pad(-side*1.8,9,-.3,5.8,7.8,6);
-      for(let k=0;k<5;k++)pad(side*(k*2.55-5.7),2.3,13.4-k*.58,1.68-.1*k,2.1,3.45);
-      foot.add(new T.Mesh(mergeGeometries(pads),new T.MeshStandardMaterial({color:skin.color,roughness:.86})));
+      const sole=barefoot(side,document.body.classList.contains("mobile-device"));
+      foot.add(new T.Mesh(sole,new T.MeshStandardMaterial({color:skin.color,roughness:.76})));
       bone.attach(foot);
       bareParts.push(foot);
     }
@@ -718,6 +724,8 @@ export function createDavidModel({
   // 모델을 교체하지 않으므로 이동 상태가 바뀌어도 외형과 재질은 유지된다.
   // 로드에 실패하면 위 절차형 캐릭터가 그대로 안전한 대체 모델로 남는다.
   const fallbackChildren = [...bodyRoot.children];
+  let finishAvatar;
+  player.userData.avatarReady=new Promise(done=>{finishAvatar=done});
   new GLTFLoader().load(
     davidAssetPath("./assets/models/david_animated_optimized.glb")+"?v=3.12.0",
     (gltf) => {
@@ -777,7 +785,7 @@ export function createDavidModel({
       separateSandals(importedModel,importedRoot);
       importedModel.traverse(mesh=>{
         if(mesh.isSkinnedMesh && mesh.material.isMeshStandardMaterial)
-          wardrobe.push({mesh,plain:mesh.material});
+          wardrobe.push({mesh,plain:mesh.material,motion:flow,small:document.body.classList.contains("mobile-device")});
       });
       if(document.body.classList.contains("mobile-device")){
         // Three calls the scene hook after updating all bones and before
@@ -795,6 +803,7 @@ export function createDavidModel({
           };
         } catch(error) {
           console.warn("Keeping the built-in shepherd",error);
+          finishAvatar(false);
           wardrobe.length=0;
           return;
         }
@@ -807,9 +816,11 @@ export function createDavidModel({
       bodyRoot.add(importedRoot);
       rig={};
       importedModel.traverse(node=>{if(node.isBone)rig[node.name]=node;});
+      if(rig.Hip)cords=fringes(bodyRoot,rig.Hip,document.body.classList.contains("mobile-device"),flow);
       if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
       dress();
       player.userData.importedAvatar = importedRoot;
+      finishAvatar(true);
       player.userData.importedAvatarBaseY = importedRoot.position.y;
 
       const prepareLoopingClip = (sourceClip, removeForwardMotion = false) => {
@@ -1002,6 +1013,7 @@ export function createDavidModel({
     },
     undefined,
     (error) => {
+      finishAvatar(false);
       console.warn(
         "애니메이션 다비드 모델을 불러오지 못해 기존 절차형 모델을 사용합니다.",
         error,

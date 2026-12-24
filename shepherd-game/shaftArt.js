@@ -1,3 +1,4 @@
+import {fibers} from "./living.js?v=3.32.0";
 import {brocade} from "./formal.js?v=3.16.1";
 import {wares,special} from "./attire.js?v=3.16.0";
 import {fallTime} from "./bandit.js?v=3.27.0";
@@ -44,7 +45,14 @@ function palm(){
     const y=2.46-i*1.62,r=[.86,.9,.84,.74][i],s=1-i*.048;
     const path=new T.CatmullRomCurve3([[3.82,y,-.28],[2.86,y+.14,-2.02],
       [1.07,y+.18,-2.87],[-1.4*s,y+.12,-2.6],[-2.87*s,y,-.98],[-3.02*s,y-.18,.8*s]].map(p=>v(...p)));
-    add(new T.TubeGeometry(path,14,r,8,false),i%2?skin:light);
+    const digit=new T.TubeGeometry(path,14,r,8,false),a=digit.attributes.position;
+    for(let j=0;j<a.count;j++){
+      const u=Math.floor(j/9)/14,c=path.getPointAt(u);
+      const b=v().fromBufferAttribute(a,j).sub(c).multiplyScalar(1.05-.22*u+.059*Math.cos(u*5*Math.PI)).add(c);
+      a.setXYZ(j,b.x,b.y,b.z);
+    }
+    digit.computeVertexNormals();
+    add(digit,i%2?skin:light);
     oval(-3.02*s,y-.18,.8*s,r,r,r,light);
     oval(-3.03*s,y-.18,1.34*s,r*.73,r*.66,.29,0xd49771);
     oval(3.08,y,-1.65,1.08,r*1.08,1,skin);
@@ -111,7 +119,7 @@ export function sleeves(small=false){
   let key=-1;
   function attach(){
     const linen=cuts[0]??=sleeveCut(false,small);
-    const plain=new T.MeshStandardMaterial({vertexColors:true,roughness:.73});
+    const plain=new T.MeshStandardMaterial({vertexColors:true,roughness:.79,bumpMap:fibers(small),bumpScale:small?.016:.025});
     const mesh=new T.Mesh(linen.geometry,plain);mesh.name="DavidSleeve";
     arms.push({mesh,plain});return mesh;
   }
@@ -125,7 +133,7 @@ export function sleeves(small=false){
     for(const arm of arms){
       const {mesh,plain}=arm;
       if(inner===8&&!arm.silver){
-        const silver=plain.clone();
+        const silver=plain.clone();silver.bumpMap=null;
         // Preserve the torch's near-field light correction on the new material.
         silver.onBeforeCompile=plain.onBeforeCompile;
         silver.customProgramCacheKey=plain.customProgramCacheKey;

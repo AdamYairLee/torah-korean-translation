@@ -1,3 +1,4 @@
+import {portrait} from "./portrait.js?v=3.32.0";
 import * as T from "./three.module.js";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 
@@ -60,10 +61,10 @@ function tailor(piece){
  const g=piece.mesh.geometry,m=piece.plain.clone();
  if(!g.boundingBox)g.computeBoundingBox();
  const b=g.boundingBox;
- const state={loom:{value:new T.Vector4(1/(b.max.y-b.min.y),-(b.max.x+b.min.x)*.5,-b.min.y,-(b.max.z+b.min.z)*.5)},
+ const state={motion:piece.motion??{value:new T.Vector3()},loom:{value:new T.Vector4(1/(b.max.y-b.min.y),-(b.max.x+b.min.x)*.5,-b.min.y,-(b.max.z+b.min.z)*.5)},
    dyes:{value:new T.Vector3()},mantle:{value:new T.Color()},innerTone:{value:new T.Color()}};
  m.name="David · loom";
- m.customProgramCacheKey=()=>"david-loom-315";
+ m.customProgramCacheKey=()=>"david-loom-332";
  m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,state);
    s.vertexShader="uniform vec4 loom; varying vec3 cloth;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n cloth=(position+loom.yzw)*loom.x;");
@@ -102,11 +103,12 @@ function tailor(piece){
        diffuseColor.rgb=mix(diffuseColor.rgb,innerTone*lightness,base*linen);
      }`).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.34,foil);")
       .replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.35,foil);");
+   portrait(s,state,piece.small);
  };
  piece.state=state;return m;
 }
 export function fabric(piece,[hat,coat,tunic]){
- if(!coat&&!tunic)return piece.plain;
+
  const material=piece.tailored??=tailor(piece),u=piece.state;
  u.dyes.value.set(hat,coat,tunic);
  u.mantle.value.setHex(wares[1][coat].tint);
@@ -143,7 +145,14 @@ function makeHat(id,small){
  for(let i=0;i<24;i++){
    const a=i*tau/24;
    const geom=new T.SphereGeometry(1,small?6:9,small?4:6).scale(4.2,5.6+1.1*Math.sin(i*17),4.4);
-   geom.rotateZ(.34*Math.sin(3*i));geom.translate(20.4*Math.sin(a),84.3+.2*Math.cos(a)+Math.sin(i*78),20.5*Math.cos(a));
+   const lock=geom.attributes.position;
+   for(let k=0;k<lock.count;k++){
+     const y=lock.getY(k);
+     lock.setX(k,lock.getX(k)+.63*Math.sin(.74*y+i));
+     lock.setZ(k,lock.getZ(k)+.54*Math.cos(.78*y+2*i));
+   }
+   geom.computeVertexNormals();
+   geom.rotateZ(.34*Math.sin(3*i));geom.translate(19.9*Math.sin(a),83.3+.2*Math.cos(a)+.77*Math.sin(i*78),20.1*Math.cos(a));
    add(geom,[0x76270f,0x892d12,0x68200d,0x9d3817][i%4]);
  }
  if(id===4||id===6){
@@ -181,6 +190,9 @@ function makeHat(id,small){
    s.fragmentShader="varying vec3 felt;\n"+s.fragmentShader.replace("#include <color_fragment>",`
      #include <color_fragment>
      float h=atan(felt.x,felt.z)*112.;
+     float curl=sin(h*.61+3.*sin(felt.y*1.81+sin(h*.16)));
+     float fine=1.-smoothstep(1.3,4.,fwidth(h));
+     diffuseColor.rgb*=1.+fine*.21*curl*(1.-smoothstep(84.,90.,felt.y));
      float v=felt.y*4.1;
      float strand=sin(h+2.*cos(v))*cos(v);
      diffuseColor.rgb*=1.+.13*strand*(1.-smoothstep(1.6,5.,fwidth(h)));
