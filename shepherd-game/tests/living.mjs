@@ -62,8 +62,15 @@ for(const mobile of [false,true]){
  const {position:p,skinWeight:w}=m.geometry.attributes,v=new T.Vector3(),rest=new Float32Array(p.count*3);
  for(let j=0;j<p.count;j++)v.fromBufferAttribute(p,j).applyMatrix4(mat).toArray(rest,3*j);
  shapeDavid(m.geometry,rest,mat);
+ const joined=new Map();
  let max=0;
  for(let j=0;j<p.count;j++){
+   if(rest[3*j+1]<-14&&rest[3*j+1]>-28&&Math.abs(rest[3*j])<24){
+     const key=[p.getX(j),p.getY(j),p.getZ(j)].join(',');
+     const bones=Array.from({length:4},(_,i)=>[m.geometry.attributes.skinIndex.getComponent(j,i),w.getComponent(j,i)]);
+     if(joined.has(key))assert.deepEqual(bones,joined.get(key));
+     joined.set(key,bones);
+   }
    max=Math.max(max,v.fromBufferAttribute(p,j).applyMatrix4(mat).distanceTo(new T.Vector3().fromArray(rest,3*j)));
    assert.ok(Math.abs(w.getX(j)+w.getY(j)+w.getZ(j)+w.getW(j)-1)<.015);
  }

@@ -55,7 +55,31 @@ export function shapeDavid(g,rest,transform){
  for(const [i,x,y,z,a,b,c,d] of updates){
    n.setXYZ(i,x,y,z);w.setXYZW(i,a,b,c,d);
  }
- p.needsUpdate=n.needsUpdate=w.needsUpdate=true;
+ // UV islands duplicate vertices at the same bind point. Independent
+ // one-ring smoothing there opens cracks when the knee flexes. Keep UVs
+ // and normals split but share the exact joint indices and weight bytes.
+ const seams=new Map();
+ for(const i of adj.keys()){
+   const key=p.getX(i)+','+p.getY(i)+','+p.getZ(i);
+   const source=seams.get(key);
+   if(source===undefined){
+     seams.set(key,i);
+     if(w.normalized&&w.array instanceof Uint8Array){
+       let total=0,biggest=i*4;
+       for(let k=i*4;k<i*4+4;k++){
+         total+=w.array[k];
+         if(w.array[k]>w.array[biggest])biggest=k;
+       }
+       w.array[biggest]+=255-total;
+     }
+   }else{
+     for(let k=0;k<4;k++){
+       w.setComponent(i,k,w.getComponent(source,k));
+       ids.setComponent(i,k,ids.getComponent(source,k));
+     }
+   }
+ }
+ p.needsUpdate=n.needsUpdate=w.needsUpdate=ids.needsUpdate=true;
 }
 
 export function portrait(shader,state,small){
