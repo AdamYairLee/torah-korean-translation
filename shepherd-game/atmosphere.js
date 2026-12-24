@@ -1,3 +1,4 @@
+import {stoneNoise} from "./limestone.js?v=3.4.0";
 import {canopy,finish} from "./craft.js?v=3.9.0";
 import {drainX,drainFlow,rimShade} from "./geography.js?v=3.26.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
@@ -174,6 +175,8 @@ function streetDetails(quarter,desktop,groundAt) {
       }
       mesh.visible=mesh.count>0;
       if(mesh.visible) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceColor.clearUpdateRanges();
         mesh.instanceMatrix.needsUpdate=true;
         mesh.instanceColor.needsUpdate=true;
       }
@@ -442,7 +445,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
     const x=position.getX(j),z=position.getZ(j);
     drain[j*2]=x-drainX(z);
     drain[j*2+1]=drainFlow(z);
-    const band=Math.sin(x*0.009+Math.sin(z*0.013)*2+z*0.004);
+    const band=stoneNoise(.0045*x,.0041*z,201);
     tint.fromBufferAttribute(color,j).lerp(rock,0.58*slope).multiplyScalar(1+0.073*band);
     color.setXYZ(j,tint.r,tint.g,tint.b);
   }
@@ -495,7 +498,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           `:`          vec2 uv=(plan+bedInfo.z*vec2(.16,.38))*.00258;
           vec3 gravel=texture2D(map,uv).rgb;
           vec3 fines=texture2D(map,mat2(.0063,.0081,-.0081,.0063)*plan+gravel.r*.024).rgb;
-          float vein=sin(bedInfo.z*.22+.018*plan.x+gravel.r*9.+fines.r);
+          float vein=clamp(2.7*(gravel.r-fines.r),-1.,1.);
           strata=smoothstep(.036,.33,bedInfo.w);
           float patina=clamp(.54+.9*(gravel.r-fines.r)+.2*strata*vein,.12,.88);
           float tone=mix(fines.r,gravel.r,patina);
@@ -894,7 +897,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     dummy.quaternion.setFromUnitVectors(up,normal).multiply(spinAxis.setFromAxisAngle(up,yaw));
     put(tracks,x,y+.64,z,width,length,0xffffff,alpha);
   }
-  function groundShades(hero,sec,tier){
+  function groundShades(hero,sec,tier,heroOnly=false){
     if(!hero)return;
     if(owner!==hero||(!feet[0]&&sec>nextFootLookup)){
       owner=hero;feet=['L_Foot','R_Foot'].map(k=>hero.getObjectByName(k));nextFootLookup=sec+1;
@@ -938,7 +941,9 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
       if(Math.abs(level-h)>height*.52)return;
       mark(u,level,v,width*1.4,width*1.3+length*1.56,Math.min(.9,best),Math.atan2(axisX,axisZ),raised);
     }
-    project(hero,57,25);
+    if(hero.visible)project(hero,57,25);
+    if(mobile)reserve(tracks,3);
+    if(heroOnly)return;
     for(const a of world.sheep)project(a,31,34);
     for(const a of world.enemies)project(a,41,33);
   }
@@ -958,6 +963,29 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     dummy.quaternion.setFromUnitVectors(up,normal);
     const size=radius*(1-gap/117);
     put(shadows,x,floor+1.25,z,size,size*0.82,0xffffff,fade*(1-gap/100));
+  }
+  // Fixed slots keep the contact patch, two soles and torch projection
+  // moving with David between the less frequent mobile scenery updates.
+  function reserve(batch,n){
+    while(batch.count<n)put(batch,0,0,0,0,0,0,0);
+  }
+  function playerContacts(player,sec,tier,heroOnly){
+    const groundCount=shadows.count,footCount=tracks.count;
+    shadows.count=tracks.count=0;
+    contact(player,66,1,player.position);
+    if(mobile)reserve(shadows,1);
+    groundShades(player,sec,tier,heroOnly);
+    if(heroOnly){
+      shadows.count=groundCount;tracks.count=footCount;
+      for(const mesh of [shadows,tracks]){
+        const count=mesh===shadows?1:3;
+        for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0,count*attr.itemSize);
+          attr.needsUpdate=true;
+        }
+      }
+    }
   }
   function putHand(sec,tier) {
     // Reserve slots for the hand first, even on the lowest thermal tier.
@@ -1002,6 +1030,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     const active=!!(hand?.visible && hand.userData.glow.intensity>0);
     if(sec<next && active===lit && tier===lastTier) {
       clearLens(camera);
+      if(mobile)playerContacts(world.player,sec,tier,true);
       // Keep the small hand layer locked to the moving staff between
       // lower-frequency updates of city torches and ground effects.
       if(active) {
@@ -1035,8 +1064,7 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     const limit=tier>1?5:tier?9:shadows.instanceMatrix.count;
     cutoff=tier>1?420:tier?570:mobile?760:1050;
     shadows.material.opacity=0.76-0.16*night;
-    contact(player,66,limit,p);
-    groundShades(player,sec,tier);
+    playerContacts(player,sec,tier,false);
     for(const actor of world.sheep) contact(actor,78,limit,p);
     for(const actor of world.cityCitizens) contact(actor,72,limit,p);
     for (const priest of world.kohanim || []) contact(priest,78,limit,p);
@@ -1090,6 +1118,8 @@ export function installAtmosphere(scene,world,quarter,mobile,groundAt,floorAt,fo
     for(const mesh of batches) {
       mesh.visible=mesh.count>0;
       if(mesh.visible) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceColor.clearUpdateRanges();
         mesh.instanceMatrix.needsUpdate=true;
         mesh.instanceColor.needsUpdate=true;
       }

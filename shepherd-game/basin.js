@@ -1,4 +1,4 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.30.1";
+import {terrainField,finishTerrain} from "./strata.js?v=3.30.2";
 import {wetlands} from "./marsh.js?v=3.26.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
@@ -104,7 +104,7 @@ function materials(terrain,mobile,air,rings){
      vec3 light=mix(vec3(.035,.057,.12),vec3(.92,.88,.84),air.x)+vec3(.42,.16,.05)*air.y;
      vec3 lip=vColor.rgb*(.16+.66*texture2D(map,site.xz*.0035).r)*light;
      vec3 clay=mix(vec3(.026,.04,.079),vec3(.37,.31,.31),air.x);
-     outgoingLight=mix(outgoingLight,clay*(.55+.48*max(0.,dot(normal,normalize(vec3(.5,.7,.1))))),smoothstep(1980.,5500.,dist)*.66*(1.-northMix));
+     outgoingLight=mix(outgoingLight,clay*(.55+.48*max(0.,dot(normal,mat3(viewMatrix)*normalize(vec3(.5,.7,.1))))),smoothstep(1980.,5500.,dist)*.66*(1.-northMix));
      outgoingLight=mix(outgoingLight,mix(lip,glow,.7*smoothstep(410.,6060.,dist)),seam);
      #include <opaque_fragment>`).replace('#include <fog_fragment>',`
       vec3 clearRgb=gl_FragColor.rgb;
@@ -228,11 +228,17 @@ export function landscape(scene,terrain,mobile){
  finishTerrain(rock,mobile,"east");
  const gravel=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
  const live=new Map(),rushes=wetlands(scene,mobile);
- let px=-99999,pz=-99999;
+ // Spread distant LOD changes over frames while travelling. The vista
+ // retains the unbuilt sectors and the previous mesh stays in place until
+ // the replacement is complete. Teleports and the walkable ring are eager.
+ let px=-99999,pz=-99999,pending=false;
  function update(x,z){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;
-   if((x-px)**2+(z-pz)**2<72**2)return;
-   px=x;pz=z;
+   const travelSq=(x-px)**2+(z-pz)**2;
+   if(!pending&&travelSq<72**2)return;
+   let budget=travelSq>390**2?Infinity:1;
+   if(travelSq>=72**2){px=x;pz=z}
+   pending=false;
    for(const [id,q] of live)q.keep=false;
    const range=mobile?4500:5420;
 
@@ -242,10 +248,14 @@ export function landscape(scene,terrain,mobile){
      const id=j*15+i;
 
      let q=live.get(id);
-     if(!q){q={};live.set(id,q);}
-     q.keep=true;
-     const fine=d<((mobile?940:1410)+(q.high?225:0))**2;
-     if(fine!==q.high){
+     const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
+     if(!q||fine!==q.high){
+       if(d>650**2&&budget<=0){
+         if(q)q.keep=true;
+         pending=true;continue;
+       }
+       budget--;
+       if(!q){q={};live.set(id,q);}
        if(q.land){root.remove(q.land);q.land.geometry.dispose();}
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
@@ -253,6 +263,7 @@ export function landscape(scene,terrain,mobile){
        q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
+     q.keep=true;
      q.land.castShadow=fine||!mobile&&d<2450**2;
      if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;

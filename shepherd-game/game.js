@@ -1,16 +1,16 @@
-import {outcrops as weatheredStone} from "./limestone.js?v=3.4.0";
-import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.1";
-import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.29.0";
+import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
+import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.30.2";
+import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.30.2";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.26.0";
 import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.30.1";
+import {highlands} from "./northView.js?v=3.30.2";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.26.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.30.1";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.30.2";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -29,7 +29,7 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.26.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.1";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.30.2";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -1538,15 +1538,12 @@ async function runGameStartup(e) {
                 M = t.MathUtils.smoothstep(i, 650, 2800),
                 y = 0,
                 x =
-                  (Math.sin(0.031 * i + 0.017 * m) +
-                    Math.cos(0.019 * i - 0.027 * m) +
-                    2) /
-                  4,
-                g = (Math.sin(0.0048 * i) + Math.cos(0.0056 * m) + 2) / 4,
+                  .5+.48*groundNoise(.011*i,.014*m,162),
+                g = .5+.48*groundNoise(.003*i,.0027*m,163),
                 v =
                   0.58 * g +
                   0.28 * x +
-                  ((Math.sin(0.012 * (i + m)) + 1) / 2) * 0.14;
+                  (.5+.5*groundNoise(i*.006,m*.005,164)) * 0.14;
               let z = s.clone().lerp(r, 0.075 * w * (1 - M));
               m > 2500 && z.lerp(c, 0.035 * (1 - M)),
                 z.lerp(l, 0.68 * M),
@@ -2265,7 +2262,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.30.1",
+  Wt = "3.30.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -11355,7 +11352,12 @@ function updateAdaptiveRendering(now) {
   // the hysteretic thermal tiers own buffer resizes, independent of location.
   const targetRatio = n ? targetPixelRatio(false,false,false)
     : targetPixelRatio(consistentlySlow,onOliveMount,insideCity);
-  if (!specialSlingAttack.active && Math.abs(targetRatio - performanceState.currentPixelRatio) > 0.01) {
+  // Avoid oscillating the drawing buffer on a district boundary or on a
+  // single good sample after a GPU stall. Keep the original budgets.
+  const stableRatio=performanceState.proposedRatio===targetRatio;
+  performanceState.proposedRatio=targetRatio;
+  const allowResize=n||stableRatio||targetRatio<performanceState.currentPixelRatio-.13;
+  if (allowResize && !specialSlingAttack.active && Math.abs(targetRatio - performanceState.currentPixelRatio) > 0.01) {
     performanceState.currentPixelRatio = targetRatio;
     c.setPixelRatio(targetRatio);
   }

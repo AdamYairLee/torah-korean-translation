@@ -82,10 +82,19 @@ export function exposure(y,n,e,w,b,r){
  return 1-.53*s(occlusion,.18,3.85);
 }
 export function terrainField(g,getY,humid){
+ // Fit a second shading plane, independent of index order, LOD and
+ // diagonals. The height and collision grid remain untouched.
  const p=g.attributes.position,data=new Uint8Array(4*p.count);
+ const plane=new Int8Array(3*p.count);
  for(let j=0;j<p.count;j++){
-   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),r=84;
-   const ao=exposure(y,getY(x-r,z),getY(x+r,z),getY(x,z-r),getY(x,z+r),r);
+   const x=p.getX(j),y=p.getY(j),z=p.getZ(j),r=109;
+   const w=getY(x-r,z),e=getY(x+r,z),n=getY(x,z-r),b=getY(x,z+r);
+   const d=78, nw=getY(x-d,z-d),ne=getY(x+d,z-d),sw=getY(x-d,z+d),se=getY(x+d,z+d);
+   const dx=(w-e)*.5/r+(nw-ne+sw-se)*.25/d;
+   const dz=(n-b)*.5/r+(nw-sw+ne-se)*.25/d;
+   const inv=127/Math.sqrt(dx*dx+dz*dz+4);
+   plane[3*j]=Math.round(inv*dx);plane[3*j+1]=Math.round(inv*2);plane[3*j+2]=Math.round(inv*dz);
+   const ao=.5*(exposure(y,w,e,n,b,r)+exposure(y,nw,ne,sw,se,d*1.41421));
    const broad=stoneNoise(x*.0028,z*.0036,177);
    const variation=stoneNoise(x*.0081+.4*broad,z*.007,123);
    data[4*j]=255*ao;
@@ -93,6 +102,7 @@ export function terrainField(g,getY,humid){
    data[4*j+2]=128+119*broad;
    data[4*j+3]=128+119*variation;
  }
+ g.setAttribute('slopePlane',new T.Int8BufferAttribute(plane,3,true));
  g.setAttribute('soil',new T.Uint8BufferAttribute(data,4,true));
 }
 const vary='varying vec3 strataPos, strataN; varying vec4 soilInfo;\n';
@@ -156,6 +166,8 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  float layer=.951+.071*lamina-(.105+.135*climate.y)*inset+.092*climate.y+.043*thread;
  vec3 albedo=loam*w.x*sand.b+chalk*w.y*bed.b*layer+scree*w.z*stones.b+hay*w.w*straw.b;
  float drift=clamp(.73+fines.r*.68+.18*(climate.x-.5),.6,1.22);
+ // XZ colour modulation should not streak down the sides of a far bluff.
+ drift=mix(drift,.974,wall*(1.-smoothstep(.08,.98,closeRange))*.84);
  vec3 tint=mix(vColor.rgb,vec3(.62,.475,.32),.22);
  tint=mix(tint,vec3(.644,.504,.354),wall*.53);
  vec3 dry=albedo*tint*drift*(1.-wet*.18);
@@ -165,7 +177,7 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  vec3 bump=vec3(horizontal.x,0.,horizontal.y)+w.y*(crossBed+vec3(0.,.074*broad*cos(plane*.074),0.));
  perturbation=(bump-n*dot(n,bump))*weight*(.48+1.19*closeRange);
  rough=clamp(dot(vec4(sand.a,bed.a,stones.a,straw.a),w)-wet*.18,.48,.99);
- shade=mix(1.,soilInfo.x*(1.-.13*inset*wall)*(.89+.17*dot(w,levels)),weight);
+ shade=mix(1.,mix(1.,soilInfo.x,.56+.44*closeRange)*(1.-.13*inset*wall)*(.89+.17*dot(w,levels)),weight);
 }
 `;
 export function finishTerrain(mat,mobile,region){
@@ -175,8 +187,14 @@ export function finishTerrain(mat,mobile,region){
  mat.onBeforeCompile=function(q,renderer){
    prev.call(this,q,renderer);
    q.uniforms.alluvium={value:atlas};
-   q.vertexShader=vary+'attribute vec4 soil;\n'+q.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\nstrataPos=position;strataN=normal;soilInfo=soil;');
+   q.vertexShader=vary+'attribute vec4 soil; attribute vec3 slopePlane;\n'+q.vertexShader
+    .replace('#include <beginnormal_vertex>',`
+      #include <beginnormal_vertex>
+      float span=length(cameraPosition-position);
+      float soften=mix(.18,.96,smoothstep(110.,690.,span));
+      objectNormal=normalize(mix(objectNormal,slopePlane,soften));
+      strataN=objectNormal;`)
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nstrataPos=position;soilInfo=soil;');
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
@@ -187,7 +205,10 @@ export function finishTerrain(mat,mobile,region){
      mineralMix(diffuseColor.rgb,mineralSlope,mineralRough,mineralAO,mineralWeight);`)
     .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,mineralRough,mineralWeight);`)
-    .replace('#include <clearcoat_normal_fragment_begin>',`normal=normalize(normal+mat3(viewMatrix)*mineralSlope);
+    .replace('#include <clearcoat_normal_fragment_begin>',`// The planar base normal stretches vertically up cliff faces.
+      // Cross-fade to their triplanar surface and prefiltered distant plane.
+      float planarGain=1.-mineralWeight*(1.-(.18+.82*smoothstep(.59,.98,normalize(strataN).y))*(1.-smoothstep(260.,1230.,length(vViewPosition))));
+      normal=normalize(mix(nonPerturbedNormal,normal,planarGain)+mat3(viewMatrix)*mineralSlope);
       #include <clearcoat_normal_fragment_begin>`)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.indirectDiffuse*=mineralAO;

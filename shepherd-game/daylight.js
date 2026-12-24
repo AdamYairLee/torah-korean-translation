@@ -10,17 +10,36 @@ function sunSample(k){
  directionalLightShadows[${k}].shadowIntensity,directionalLightShadows[${k}].shadowBias,
  directionalLightShadows[${k}].shadowRadius,vDirectionalShadowCoord[${k}])`;
 }
+// Last directional slot is depth-only on renderers with subtree support.
+// Take the darker visibility, never shadow already occluded ground twice.
+function movingSample(j){
+ return `vec3 localSun=vDirectionalShadowCoord[${j}].xyz;
+ if(directionalLightShadows[${j}].shadowIntensity>0. && all(lessThan(abs(localSun-.5),vec3(.5)))){
+   shadowCSM=min(shadowCSM,${sunSample(j)});
+ }`;
+}
 if(block.includes('directionalLightShadow')){
  chunks.lights_fragment_begin=start.replace(block,`
- #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHTS == 2 && NUM_DIR_LIGHT_SHADOWS == 2 && defined(RE_Direct)
+ #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHTS >= 2 && NUM_DIR_LIGHTS <= 3 && NUM_DIR_LIGHT_SHADOWS == NUM_DIR_LIGHTS && defined(RE_Direct)
   getDirectionalLightInfo(directionalLights[0],directLight);
   if(receiveShadow && directionalLightShadows[0].shadowIntensity>0.){
+    float shadowCSM=1.;
+    #if NUM_DIR_LIGHTS == 2
+    if(directionalLights[1].color.r==0.){
+      shadowCSM=${sunSample(0)};
+      ${movingSample(1)}
+    }else{
+    #endif
     vec2 edgeNear=abs(vDirectionalShadowCoord[0].xy-.5);
     float blendCSM=max(smoothstep(.275,.338,max(edgeNear.x,edgeNear.y)),
                         smoothstep(395.,570.,vViewPosition.z));
-    float shadowCSM=1.;
     if(blendCSM<1.)shadowCSM=${sunSample(0)};
     if(blendCSM>0.)shadowCSM=mix(shadowCSM,${sunSample(1)},blendCSM);
+    #if NUM_DIR_LIGHTS == 2
+    }
+    #else
+    ${movingSample(2)}
+    #endif
     directLight.color*=shadowCSM;
   }
   RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
@@ -143,8 +162,42 @@ function snap(light,anchor,dir,unit){
  }
  light.target.position.copy(center);light.position.copy(center).addScaledVector(dir,3400);
 }
+// The scenery maps are reused across many animation frames. Render only
+// David and his equipment into a tightly fitted map during the same render
+// as the color pass. Both draws share one skeleton and buffer upload.
+export function followShadow(renderer,scene,world,layers,mobile){
+ if(!renderer.shadowMap.supportsCasterRoot||!world.player)return;
+ const hero=world.player, key=layers[0].light;
+ const light=new T.DirectionalLight(0xffffff,0),depth=light.shadow;
+ light.name='David live silhouette';
+ light.castShadow=true;
+ scene.add(light,light.target);
+ depth.casterRoot=hero;
+ for(const layer of layers)layer.light.shadow.excludeRoot=hero;
+ const size=mobile?128:192,span=156;
+ depth.mapSize.set(size,size);depth.autoUpdate=false;
+ Object.assign(depth.camera,{left:-span/2,right:span/2,top:span/2,bottom:-span/2,near:1,far:920});
+ depth.camera.updateProjectionMatrix();
+ depth.normalBias=.85*span/size;depth.bias=-.00068;
+ const previous=scene.onBeforeRender;
+ scene.onBeforeRender=function(renderer,scene,camera,target){
+   previous.call(this,renderer,scene,camera,target);
+   const enabled=key.shadow.intensity>0&&hero.visible&&hero.parent&&hero.layers.test(camera.layers);
+   depth.intensity=enabled?key.shadow.intensity:0;
+   if(!enabled&&depth.map)return;
+   // Matrix updates for the scene have finished. Follow the final position,
+   // including a mounted or jumping pose, even on mobile lighting skip frames.
+   light.target.position.setFromMatrixPosition(hero.matrixWorld);
+   light.target.position.y+=6;
+   light.position.subVectors(key.position,key.target.position).setLength(240).add(light.target.position);
+   light.target.updateMatrixWorld();light.updateMatrixWorld();
+   depth.needsUpdate=renderer.shadowMap.needsUpdate=true;
+ };
+ return light;
+}
 export function daylight(renderer,scene,main,fill,sky,world,mobile){
  const layers=quality(mobile).map((q,j)=>cascade(scene,j?null:main,q));
+ const moving=followShadow(renderer,scene,world,layers,mobile);
  let target=null;
  try{target=environment(renderer,mobile)}catch(error){console.warn('HDR environment unavailable',error)}
  if(target)scene.environment=target.texture;
@@ -193,7 +246,7 @@ export function daylight(renderer,scene,main,fill,sky,world,mobile){
      shadow.intensity=.94*smooth(height,.095,.30);
      const travelled=a.last.distanceToSquared(anchor);
      const urgent=travelled>(a.radius*.135)**2||sun.distanceToSquared(a.lastSun)>.002||!a.active;
-     if(!shadow.map||enabled&&(urgent||!busy&&(now>=a.next||(!j&&!hot&&travelled>(mobile?23:10)**2)))){
+     if(!shadow.map||enabled&&(urgent||!busy&&(now>=a.next||(!j&&!hot&&travelled>(moving?(mobile?74:45):(mobile?23:10))**2)))){
        snap(light,anchor,sun,2*a.radius/a.size);
        shadow.needsUpdate=renderer.shadowMap.needsUpdate=true;
        a.last.copy(anchor);a.lastSun.copy(sun);stats.updates[j]++;
