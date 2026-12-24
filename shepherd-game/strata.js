@@ -198,7 +198,7 @@ export function finishTerrain(mat,mobile,region){
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
-   q.fragmentShader=vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
+   q.fragmentShader='#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 mineralSlope; float mineralRough, mineralAO;
      float mineralWeight=${weight};

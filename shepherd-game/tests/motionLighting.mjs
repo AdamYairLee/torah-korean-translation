@@ -50,6 +50,8 @@ for(const mobile of [false,true]){
    const q={...T.ShaderLib.standard,uniforms:{}};mat.onBeforeCompile(q);
    assert(q.vertexShader.includes('mix(objectNormal,slopePlane,soften)'));
    assert(q.fragmentShader.includes('planarGain'));
+   assert(q.fragmentShader.includes('#define SHEPHERD_GROUND'));
+   assert(T.ShaderChunk.lights_fragment_begin.includes('farRock*mineralWeight'));
  }
 }
 

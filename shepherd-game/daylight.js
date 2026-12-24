@@ -40,6 +40,13 @@ if(block.includes('directionalLightShadow')){
     #else
     ${movingSample(2)}
     #endif
+    #ifdef SHEPHERD_GROUND
+    // The distant map resolves individual back-facing cliff triangles
+    // more sharply than the filtered slope. Match those two bandwidths.
+    float farRock=smoothstep(420.,1100.,length(vViewPosition))
+                 *smoothstep(.028,.16,1.-normalize(strataN).y);
+    shadowCSM=mix(shadowCSM,1.,.88*farRock*mineralWeight);
+    #endif
     directLight.color*=shadowCSM;
   }
   RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
