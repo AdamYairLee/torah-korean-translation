@@ -1,5 +1,5 @@
 import {canopy,finish} from "./craft.js?v=3.9.0";
-import {drainX,drainFlow,rimShade,slopeLight} from "./geography.js?v=3.26.0";
+import {drainX,drainFlow,rimShade} from "./geography.js?v=3.26.0";
 import {cutStone,stoneFinish,softSun,localLights,fittings,grainMap} from "./masonry.js?v=3.9.0";
 import {streetWear} from "./town.js?v=3.9.0";
 import * as T from "./three.module.js";
@@ -552,6 +552,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           outgoingLight+=drySky*stream*(.066+.22*glancing+.13*ripple.x);
         }
         float edgeFade=smoothstep(3450.,3800.,max(abs(plan.x),abs(plan.y)));
+        edgeFade*=mix(1.,smoothstep(1210.,3600.,length(vViewPosition)),smoothstep(2910.,3450.,plan.x));
         if(edgeFade>0.)outgoingLight=mix(outgoingLight,
           edgeRock(earth*vColor.rgb,${mobile?"textureGrad(map,plan*.0035,fieldX*.0035,fieldY*.0035)":"texture2D(map,plan*.0035)"}.r,length(vViewPosition)),edgeFade);
         #include <opaque_fragment>`).replace("#include <fog_fragment>",`
@@ -561,22 +562,6 @@ function dressWilderness(ground,mobile,quarter,colliders) {
         float belt=smoothstep(3050.,5800.,length(vViewPosition));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeFog,max(edgeFade,.46*belt));`);
   };
-  if(mobile){
-    const hill=new T.MeshLambertMaterial({map:ground.material.map,normalMap:ground.material.normalMap,vertexColors:true});
-    hill.customProgramCacheKey=()=>"outer-slopes";
-    hill.onBeforeCompile=shader=>{
-      ground.material.onBeforeCompile(shader);
-      slopeLight(shader);
-      shader.fragmentShader=shader.fragmentShader.replace("#include <fog_fragment>",`
-        vec3 terrainLight=gl_FragColor.rgb;
-        #include <fog_fragment>
-        #ifdef USE_FOG
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,terrainLight,.46*smoothstep(3050.,5800.,vFogDepth));
-        #endif
-      `);
-    };
-    ground.userData.hillside=hill;
-  }
   ground.userData.haze=sky.value;
   ground.material.flatShading=false;
   ground.material.needsUpdate=true;
