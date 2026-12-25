@@ -191,7 +191,7 @@ function blades(kind){
   }
   for(;tile<4;tile++){
     for(let j=0;j<(grass?31:6);j++){
-      const x=grass?51+26*rng():16+j*18+6*rng();
+      const x=grass?35+58*rng():16+j*18+6*rng();
       const dx=grass?(rng()-.5)*112:(rng()-.5)*24;
       const height=grass?81+148*rng():(barley?125:151)+rng()*42;
       const leaf=grass?[216,210,157]:barley?[158,172,74]:[199,163,73];
@@ -199,7 +199,15 @@ function blades(kind){
       const tip=x+dx,m=x+dx*.29;
       line(x,0,m,height*.61,grass?3:1.9,1.47,tone*.78,leaf);
       line(m,height*.61,tip,height,1.5,grass?.26:1.1,tone,leaf);
-      if(grass)continue;
+      if(grass){
+        if(j%5===1){
+          for(let k=0;k<6;k++){
+            const a=tip-k*dx*.019,b=height-k*3.4;
+            line(a,b,a+(k%2?1:-1)*4,b+7,1.53,.36,1,[243,217,151]);
+          }
+        }
+        continue;
+      }
       for(let k=0;k<3;k++){
         const start=height*(.13+.19*k),a=x+dx*.18;
         const lean=(k%2?1:-1)*(13+rng()*18),rise=11+rng()*35;
@@ -220,7 +228,8 @@ function blades(kind){
   const tex=new T.DataTexture(new Uint8Array(pixels.buffer),stride,h);
   tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
   tex.needsUpdate=true;
-  const mat=new T.MeshLambertMaterial({vertexColors:true,map:tex,side:T.DoubleSide,alphaTest:.29});
+  const options={vertexColors:true,map:tex,side:T.DoubleSide,alphaTest:.29};
+  const mat=grass?new T.MeshStandardMaterial({...options,roughness:.86}):new T.MeshLambertMaterial(options);
   breeze(mat,grass?"grass":"grain");
   herbarium.set(kind,mat);
   return mat;
@@ -314,10 +323,13 @@ export function plantSlopes(root,inside,mobile){
     if(inside(x,z,42)||reserved(x,z,30))continue;
     const grove=Math.exp(-(((x-1970)/576)**2))*Number(z<2050);
     const shade=noise(x*.006,z*.006,5);
-    if(!bank&&rng()>.23+.54*grove+.43*shade)continue;
+    const moisture=bank?1:Math.max(grove,.74*Math.exp(-Math.abs(x-kidron(z))/114));
+    if(!bank&&rng()>.19+.56*moisture+.43*shade)continue;
+    const grade=Math.hypot(ground(x+9,z)-ground(x-9,z),ground(x,z+9)-ground(x,z-9))/18;
+    if(grade>.62+.14*moisture)continue;
     const key=Math.floor(x/1160)*16+Math.floor(z/1160);
     if(!zones.has(key))zones.set(key,stand(2,rng));
-    const green=bank||grove+.38*shade>.44;
+    const green=bank||moisture+.38*shade-.2*grade>.44;
     const color=new T.Color(green?0x7b9349:0xc0a471).multiplyScalar(.59+.67*rng());
     const height=(green?14:9)+rng()*12;
     const size=9+rng()*18,angle=rng()*3.14;
@@ -328,6 +340,14 @@ export function plantSlopes(root,inside,mobile){
   const patches=[];
   for(const zone of zones.values()){
     const mesh=zone.finish("Wadi grass");
+    // First half contains a complete stand. Drop the secondary crossed
+    // cards by changing drawRange without re-sorting or uploading indices.
+    const a=mesh.geometry.index.array,sorted=new Uint16Array(a.length);
+    for(let j=0;j<a.length;j+=12){
+      sorted.set(a.subarray(j,j+6),j/2);
+      sorted.set(a.subarray(j+6,j+12),(j+a.length)/2);
+    }
+    a.set(sorted);mesh.receiveShadow=true;
     root.add(mesh);patches.push(mesh);
   }
   return patches;
@@ -582,6 +602,11 @@ export function breeze(material,kind){
           :kind==="hide"?"transformed.y+=flex*(gust+.24*sin(site.x*.16-windTime*4.));"
           :kind==="grass"?"transformed.xz+=vec2(1.14,.55)*gust*flex;": "transformed.xz+=vec2(3.65,1.48)*gust*flex;"}
         #include <project_vertex>`);
+    if(kind==="grass"){
+      // Both card sides represent the same upward-facing blade canopy.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        normal=normalize(mix(normal*faceDirection,viewMatrix[1].xyz,.55));`);
+    }
     if(material.userData.oliveDepth){
       shader.vertexShader="attribute vec3 layerAxis;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
         #include <begin_vertex>

@@ -137,7 +137,9 @@ function finish(clock){
     vec2 anchor=instanceMatrix[3].xz;
     float gust=sin(dot(anchor,vec2(.018,.032))+marshTime*1.48)+.32*sin(dot(anchor,vec2(.17,.094))+marshTime*3.27);
     float t=max(position.y*.016,0.);
-    transformed.xz+=t*t*gust*vec2(1.52,.54);`);
+    vec2 gustVector=vec2(1.52,.54)*t*t*gust;
+    vec2 east=instanceMatrix[0].xz;
+    transformed.xz+=vec2(dot(gustVector,east),dot(gustVector,instanceMatrix[2].xz))/max(.01,dot(east,east));`);
    s.fragmentShader=vary+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     float u=bladeUV.x;
     float detail=1.-smoothstep(120.,375.,length(vViewPosition));
@@ -158,6 +160,55 @@ function finish(clock){
  };
  return material;
 }
+// A single reed batch can extend behind the camera and along both banks.
+// Keep the complete local bed on the CPU. Compact only when membership
+// changes, retaining the original bounds so hidden stands can reappear.
+function bankView(scene,templates){
+ const ball=new T.Sphere(),frustum=new T.Frustum(),proj=new T.Matrix4();
+ const lists=templates.map(m=>{
+  const cap=m.instanceMatrix.count;
+  const data=new Float32Array(cap*16),tint=new Float32Array(cap*3),order=new Int16Array(cap);
+  m.geometry.computeBoundingSphere();
+  const mid=m.geometry.boundingSphere;
+  let n=0;
+  function capture(){
+   n=m.count;
+   data.set(m.instanceMatrix.array.subarray(0,16*n));
+   tint.set(m.instanceColor.array.subarray(0,3*n));
+   for(let j=0;j<n;j++)order[j]=j;
+   if(n)m.boundingSphere.radius+=9;
+  }
+  function clip(){
+   let live=0,upload=false;
+   for(let j=0;j<n;j++){
+    const k=16*j;
+    ball.center.set(data[k+12],data[k+13]+data[k+5]*mid.center.y,data[k+14]);
+    // Pad for the non-centred geometry, wind, and the short shadows
+    // of the nearest stand. Scale never exceeds 1.19 in either biome.
+    ball.radius=1.19*(mid.radius+Math.abs(mid.center.x)+Math.abs(mid.center.z))+(m.castShadow?47:7);
+    if(!frustum.intersectsSphere(ball))continue;
+    if(order[live]!==j){
+     order[live]=j;upload=true;
+     for(let t=0;t<16;t++)m.instanceMatrix.array[live*16+t]=data[k+t];
+     for(let t=0;t<3;t++)m.instanceColor.array[live*3+t]=tint[3*j+t];
+    }
+    live++;
+   }
+   m.visible=live>0;m.count=live;
+   if(upload)m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
+  }
+  return {capture,clip};
+ });
+ let active=false;
+ const previous=scene.onBeforeRender;
+ scene.onBeforeRender=function(renderer,world,camera,target){
+  previous.call(this,renderer,world,camera,target);
+  if(!active||world!==scene||!camera)return;
+  frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const list of lists)list.clip();
+ };
+ return enabled=>{active=enabled;if(enabled)for(const list of lists)list.capture()};
+}
 // Stream only local patches. Reuse the same nine instance buffers and
 // stable placement on either side of the old southern map boundary.
 export function wetlands(scene,mobile){
@@ -169,18 +220,20 @@ export function wetlands(scene,mobile){
    for(let i=0;i<9;i++){
      const inst=new T.InstancedMesh(clump(i%3,Math.floor(i/3),mobile),mat,i<3?105:315);
      inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
-     inst.name="Reed bed "+i;inst.count=0;inst.receiveShadow=!mobile;
+     inst.name="Reed bed "+i;inst.count=0;inst.visible=false;inst.castShadow=i<3&&!mobile;inst.receiveShadow=i<3||!mobile;
      inst.setColorAt(0,tone);scene.add(inst);templates.push(inst);
    }
  }
+ prepare();
+ const capture=bankView(scene,templates);
+ (scene.userData.prewarm??=[]).push(templates[0]);
  return (x,z,dt)=>{
    time.value+=dt;
    if((x-px)**2+(z-pz)**2<35**2)return;
    px=x;pz=z;
    const radius=ranges[2],nearSpring=z< -26500&&x>1850&&x<10500;
    const nearRiver=x>7500&&z<600+radius&&abs(banks(z).left-x)<radius*2+480;
-   if(!nearSpring&&!nearRiver){for(const m of templates)m.visible=false;return}
-   if(!templates.length)prepare();
+   if(!nearSpring&&!nearRiver){capture(false);for(const m of templates){m.count=0;m.visible=false}return}
    for(const m of templates)m.count=0;
    function plant(u,v,kind,rand,size,water){
      const d=hypot(u-x,v-z);
@@ -228,5 +281,6 @@ export function wetlands(scene,mobile){
      m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
      m.computeBoundingSphere();
    }
+   capture(true);
  };
 }
