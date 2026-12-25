@@ -270,8 +270,8 @@ export function createDavidModel({
       if(pos)joint.position.copy(pos);
     }
   };
-  player.userData.poseClimb=(u,gap,rise)=>{
-    const blend=T.MathUtils.smoothstep(u,0,.13)*(1-T.MathUtils.smoothstep(u,.7,1));
+  player.userData.poseClimb=(u,gap,rise,crawl,phase,elapsed)=>{
+    const blend=T.MathUtils.smoothstep(elapsed,0,.13)*(1-T.MathUtils.smoothstep(u,.7,1));
     if(!blend)return;
     const remember=bone=>{if(bone)posed.push([bone,bone.quaternion.clone()]);};
     const bend=(bone,angle)=>{
@@ -282,14 +282,15 @@ export function createDavidModel({
       bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle*blend));
     };
     const knee=Math.sin(Math.PI*u);
-    bend(rig?.Spine01,.42*knee);
+    bend(rig?.Spine01,.59*knee+.19*crawl);
     for(const [side,key,limb] of [[1,"L_","left"],[-1,"R_","right"]]){
-      bend(rig?rig[key+"Thigh"]:limbs[limb+"Leg"],-(side>0?1.36:.67)*knee);
-      bend(rig?.[key+"Calf"],(side>0?1.13:.82)*knee);
+      const step=(.5+.5*side*Math.sin(phase))*crawl;
+      bend(rig?rig[key+"Thigh"]:limbs[limb+"Leg"],-(side>0?1.55:.79)*knee-.23*crawl-.74*step);
+      bend(rig?.[key+"Calf"],(side>0?1.36:.82)*knee+.35*crawl+1.04*step);
       const arm=rig?.[key+"Upperarm"],elbow=rig?.[key+"Forearm"],hand=rig?.[key+"Hand"];
       if(!hand || !elbow || !arm){bend(limbs[limb+"Arm"],-2.35);continue;}
       // Aim both hands at the stationary stone lip until the hips clear it.
-      const target=player.localToWorld(new T.Vector3(side*8,rise-groundOffset,gap+1).divideScalar(player.scale.x));
+      const target=player.localToWorld(new T.Vector3(side*9,T.MathUtils.lerp(Math.min(21,rise-groundOffset),19-10*side*Math.sin(phase),crawl),gap+1).divideScalar(player.scale.x));
       remember(arm);remember(elbow);
       const start=posed.length-2;
       for(let k=0;k<4;k++)for(const bone of [elbow,arm]){

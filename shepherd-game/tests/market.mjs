@@ -1,3 +1,4 @@
+import {followPivot} from "../lens.js";
 // node tests/market.mjs — run the actual keyboard, shop, save and watch code.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -151,7 +152,7 @@ new Function("t","assert",`
 console.log("Whole watch, sheep loss and late arrival rewards passed");
 const mouse=part('document.addEventListener("mousemove",','  a.addEventListener("click",');
 const orbit=part("      const d = F[A],\n        mobileFocusedAim", "        (() => {\n          const remaining = combatFeedback.shakeUntil");
-new Function("t","assert",`
+new Function("t","assert","followPivot",`
   let B=0,I=0,E=.006,callback,musicView=null,mt={};const isCamel=()=>false;
   const c={domElement:{}},b=false,specialSlingAttack={},document={
     pointerLockElement:c.domElement,addEventListener:(type,fn)=>{callback=fn;}
@@ -171,7 +172,7 @@ new Function("t","assert",`
     const direction=r.getWorldDirection(new t.Vector3());
     assert(Math.abs(Math.atan2(direction.x,direction.z)-B)<1e-6);
   }
-`)(T,assert);
+`)(T,assert,followPivot);
 console.log("Mouse and desktop camera yaw agree on the first frame");
 // A truncated water trough can leave a mission prop invisible even though
 // the asset request succeeded. Check the actual asset used by both profiles.

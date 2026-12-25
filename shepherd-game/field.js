@@ -89,6 +89,11 @@ export function fieldMap(quarter,stairs,route,state){
     if(hero.x+150/scale>3800){
       c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
     }
+    if(mt.jericho){
+      const {x,z,rx,rz}=mt.jericho;
+      c.save();c.strokeStyle="#865337";c.lineWidth=2;c.setLineDash([6,3]);c.beginPath();
+      c.ellipse((x-hero.x)*scale,(z-hero.z)*scale,rx*scale,rz*scale,0,0,Math.PI*2);c.stroke();c.restore();
+    }
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
     c.restore();
     // Keep water names upright when the parchment rotates. Pick a
@@ -98,6 +103,10 @@ export function fieldMap(quarter,stairs,route,state){
       c.save();c.font='bold 10px Georgia,"Noto Serif CJK KR",serif';c.textAlign="center";
       c.fillStyle="#fff9dc";c.strokeStyle="#18525b";c.lineWidth=2.7;
       c.strokeText(name,x,y,69);c.fillText(name,x,y,69);c.restore();
+    }
+    if(mt.jericho){
+      const [x,y]=project(mt.jericho,hero,yaw);
+      if(Math.abs(x)<70&&Math.abs(y)<105)waterName("예릭호",x,y-22);
     }
     if(hero.z< -26000){
       const [kx,ky]=project({x:9380,z:-33700},hero,yaw);

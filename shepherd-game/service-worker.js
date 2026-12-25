@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.35.1";
+const CACHE_VERSION = "protect-the-flock-v3.36.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -15,7 +15,7 @@ const SHELL_FILES = [
   "./loomRoom.js",
   "./boutique.js",
   "./town.js",
-  "./craft.js", "./groves.js",
+  "./craft.js", "./groves.js", "./lens.js", "./jericho.js", "./flints.js",
   "./architecture.js", "./masonry.js",
   "./north.js", "./northView.js", "./ridgeData.js", "./northMap.js",
   "./tsinor.js", "./karst.js",

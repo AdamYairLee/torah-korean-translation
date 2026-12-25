@@ -76,6 +76,12 @@ export function bindAtlas(mt,changed,previewCity){
   if(zoom>=.55){label('올리브산',3900,-2490,15);
   label('키드론 골짜기',2430,-180,13);label('쉴로악흐',-1370,2550,13);}
   label('유대 광야',10700,840,24);if(zoom>=.55)label('아자젤 산',peak.x,peak.z+845,17);
+  if(mt.jericho){
+    const {x,z,rx,rz}=mt.jericho;
+    c.save();c.strokeStyle='#7f4f30';c.lineWidth=Math.max(1,2*u);c.setLineDash([4,2]);
+    c.beginPath();c.ellipse(X(x),Y(z),Math.abs(X(x+rx)-X(x)),Math.abs(Y(z+rz)-Y(z)),0,0,TAU);c.stroke();c.restore();
+    label("예릭호",x,zoom<.55?1320:800,15);
+  }
   label('야르덴 강',zoom<.55?20950:18400,-2090,17);label('사해',18950,6150,21);
   if(top< -3800){
    label("키네레트",9250,-33700,16);
