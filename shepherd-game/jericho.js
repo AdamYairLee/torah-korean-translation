@@ -2,7 +2,7 @@
 // brick are inspired by Tell es-Sultan. The playable plan is interpretive.
 import * as T from './three.module.js';
 import {seed} from './limestone.js?v=3.4.0';
-import {mineral} from './flints.js?v=3.36.0';
+import {mineral} from './flints.js?v=3.36.0-r1';
 export const site={x:16600,z:50,rx:493,rz:422};
 const {sin,cos,PI,hypot}=Math;
 function block(kind,lite){
