@@ -457,7 +457,7 @@ for(const fps of [24,30,60,120]){
   }
 }
 console.log('Wall and courtyard furniture jumps, walking and saved floors passed at 24/30/60/120 Hz');
-// Walk off a free edge, fall, and try to jump through a too-high wall.
+// Walk off a free edge, fall, and verify a jump can only cross above the wall.
 const x=-2500, z0=200, high=te(x,z0)+140;
 Ot(x,z0,120,100,0,"wall",-Infinity,high);
 david.position.set(x+59,high+pt,z0);
@@ -472,7 +472,8 @@ assert(david.userData.grounded);
 for(let j=0;j<70;j++){
   movePlayerWithSweptCollision(david,{x:-5,z:0});
   updatePlayerHeight(david,1/30,j===0);
-  assert(david.position.x>=x+60+playerRadius);
+  assert(david.position.x>=x+60+playerRadius || david.position.y>=high+pt-.001);
+  if(david.userData.grounded&&david.position.y>=high+pt-.001)break;
 }
 // All gate openings must remain passable below the lintel.
 for(const c of z.filter(c=>c.type==="lintel")){
@@ -486,7 +487,7 @@ for(const [x,z,id] of [[1220,760,"water"],[-690,2910,"water"],[1150,1350,"wadi"]
   updateRouteChoice(0);
   assert.equal(routeChoice.id,id);
 }
-console.log("Ledge, unreachable wall, gates and routes passed");
+console.log("Ledge, high wall, gates and routes passed");
 `);
 // The minimap must project the actual outline. A hand-drawn ellipse used to
 // put the northern lane outside the city on the HUD.
@@ -1022,14 +1023,26 @@ for(const [x,w,rise,block] of [[0,60,120,false],[0,250,170,false],[0,500,110,tru
   for(const fps of [24,30,60,120]){
     actor.position.set(x,y+pt,w);actor.userData={grounded:true};
     let climbed=false;
-    for(let k=0;k<fps*2;k++){
+    for(let k=0;k<fps*4;k++){
       if(k<fps*.5)movePlayerWithSweptCollision(actor,{x:0,z:145/fps});
       updatePlayerHeight(actor,1/fps,k===0);
       if(actor.userData.climb)climbed=true;
     }
-    assert.equal(climbed,rise===120);
+    assert.equal(climbed,!block);
     assert(actor.userData.grounded);
     if(climbed)assert(Math.abs(actor.position.y-y-pt-rise)<.01);
+    if(!block){
+      // A short jump from an equal-height roof has already fallen below
+      // its destination. Releasing movement or just walking off is not a jump.
+      actor.position.set(x,y+pt+rise-17,w);
+      actor.userData={grounded:false,verticalVelocity:-257};
+      assert(!catchLedge(actor,0,1));
+      actor.userData.takeoff=y+rise;
+      assert(catchLedge(actor,0,1));
+      for(let j=0;j<fps*2;j++)updatePlayerHeight(actor,1/fps,false);
+      assert(actor.userData.grounded&&!jt(actor.position,playerRadius));
+      assert(Math.abs(actor.position.y-y-pt-rise)<.01);
+    }
   }
 }
 `)
@@ -1053,7 +1066,7 @@ for(const c of z){
    if(!insideCityPerimeter(x,w)||jt({x,z:w,y:y+pt},17))continue;
    actor.position.set(x,y+pt,w);actor.userData={grounded:true};
    let climb=false;
-   for(let k=0;k<120;k++){
+   for(let k=0;k<360;k++){
      if(k<30)movePlayerWithSweptCollision(actor,{x:nx*145/60,z:nz*145/60});
      updatePlayerHeight(actor,1/60,k===0);
      if(actor.userData.climb)climb=true;
@@ -1062,6 +1075,28 @@ for(const c of z){
  }
 }
 assert(tested>0);
+let walls=0;
+for(const c of z){
+ if(c.type!=="wall"||c.d!==96)continue;
+ for(const sign of [-1,1]){
+   const nx=Math.sin(c.rotation)*sign,nz=Math.cos(c.rotation)*sign;
+   const x=c.x-nx*(c.d/2+20),w=c.z-nz*(c.d/2+20),y=te(x,w);
+   if(insideCityPerimeter(x,w)||jt({x,z:w,y:y+pt},17))continue;
+   actor.position.set(x,y+pt,w);actor.userData={grounded:true};
+   let climb=false;
+   for(let k=0;k<540;k++){
+     if(k<30)movePlayerWithSweptCollision(actor,{x:nx*145/60,z:nz*145/60});
+     updatePlayerHeight(actor,1/60,k===0);
+     if(actor.userData.climb)climb=true;
+   }
+   if(climb&&actor.userData.grounded&&actor.position.y>=c.yMax+pt-.01&&!jt(actor.position,13)){
+     if(walls<2)console.log('outer wall',x,w,nx,nz,c.yMax-y);
+     walls++;
+   }
+ }
+}
+console.log('Exterior wall ascents',walls);
+assert(walls>0);
 console.log("Recovered gate saves. Real roof approaches climbed:",tested);
 `)
 run(`

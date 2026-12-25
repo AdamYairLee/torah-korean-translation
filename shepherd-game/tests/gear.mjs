@@ -1,3 +1,4 @@
+import {stoneMesh} from "../flints.js";
 // node tests/gear.mjs -- project the real view rigs and exercise the music
 // clock without WebGL, a browser or a sound device.
 import assert from "node:assert/strict";
@@ -7,7 +8,7 @@ import * as T from "../three.module.js";
 import {viewHands,makeGuide,equipDavid,forkMuzzle,openingHarp} from "../gear.js";
 import {songs,recital,harpMotion,phrase} from "../kinnor.js";
 const group=()=>new T.Group();
-const root=group(),grip=group(),spin=group(),stone=group();
+const root=group(),grip=group(),spin=group(),stone=stoneMesh(3.9,false);
 root.name="View";grip.add(spin);spin.add(stone);stone.position.y=-42;
 const pose=viewHands(root,grip,spin,stone);
 const cam=new T.PerspectiveCamera(43,1.6,.75,20000);

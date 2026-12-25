@@ -404,7 +404,8 @@ export function viewHands(root,grip,spin,stone,small=false){
   const pouch=bead(fork,hide,0,0,0,1.55,.84,.55);
   fork.name="Fork";pouch.name="Sling pouch";
   for(const [,band] of ends)band.name="Band";
-  const shot=bead(fork,0x898681,0,0,0,.85,.82,.81);
+  const shot=new T.Mesh(stone.geometry,stone.material);
+  shot.scale.set(.85/3.9,.82/3.9,.81/3.9);fork.add(shot);
   const rod=new T.Group(),head=new T.Group();root.add(rod);rod.add(head);
   const holdRod=handRig(wardrobe,rod,-1);
   stick(head,wood,1,V(0,-3,0),V(0,12,0),1.8);

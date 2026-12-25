@@ -1,3 +1,6 @@
+import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0";
+import {buildJericho} from "./jericho.js?v=3.36.0";
+import {cinema,followPivot} from "./lens.js?v=3.36.0";
 import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
 import {landmarks} from './landmarks.js?v=3.33.0';
 import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.33.0";
@@ -11,7 +14,7 @@ import {highlands} from "./northView.js?v=3.33.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.33.0";
-import {bindAtlas} from "./atlas.js?v=3.26.0";
+import {bindAtlas} from "./atlas.js?v=3.36.0";
 import * as rift from "./travel.js?v=3.33.0";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.35.0";
 import {closet} from "./attire.js?v=3.16.0";
@@ -23,11 +26,11 @@ import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.33.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.36.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.36.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -39,7 +42,7 @@ import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import { mergeGeometries } from "./BufferGeometryUtils.js";
 import { JERUSALEM_DATA } from "./jerusalemData.js";
-import { createDavidModel,finishHuman } from "./davidModel.js?v=3.32.0";
+import { createDavidModel,finishHuman } from "./davidModel.js?v=3.36.0";
 let jerusalemMapReady = false;
 let jerusalemMapBaseY = 0;
 let jerusalemMapDeformedMinY = JERUSALEM_DATA.minY;
@@ -703,7 +706,19 @@ function closeKeyGuide() {
   setTimeout(() => ke(e("#settingsPanel"), 0), 0);
 }
 (bt.value = Math.round(100 * v)),
-  (Gt.textContent = bt.value),
+  (Gt.textContent = bt.value);
+let lens=null,panBlur=false;
+  const blurToggle=e("#motionBlur");
+  if(blurToggle){
+    blurToggle.parentElement.hidden=IS_MOBILE_DEVICE;
+    if(IS_MOBILE_DEVICE)blurToggle.parentElement.style.display="none";
+    try{panBlur=!IS_MOBILE_DEVICE&&localStorage.getItem("shepherd.camera.blur")==="on"}catch{}
+    blurToggle.checked=panBlur;
+    blurToggle.onchange=()=>{
+      panBlur=!IS_MOBILE_DEVICE&&blurToggle.checked;
+      try{localStorage.setItem("shepherd.camera.blur",panBlur?"on":"off")}catch{}
+    };
+  }
   e("#sensitivityRange").addEventListener("input", (t) => {
     var o;
     (o = t.target.value),
@@ -728,7 +743,7 @@ function closeKeyGuide() {
   }),
   bt.addEventListener("input", () => {
     (v = Number(bt.value) / 100),
-      (Gt.textContent = bt.value),
+      (Gt.textContent = bt.value);
       localStorage.setItem("shepherdVolume", String(bt.value)),
       Rt(),
       m?.resume?.(),
@@ -1219,6 +1234,16 @@ function scheduleDeferredMobileAssetWarmup() {
 }
 
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+function renderPlay(dt){
+  const [scene,camera]=playView();
+  if(!lens){c.render(scene,camera);return}
+  const step=mt.journey?.step;
+  const film=step==="about"||step==="finale"||step==="title"||step==="pet";
+  const distance=film&&mt.player?camera.position.distanceTo(mt.player.position):0;
+  lens.draw(scene,camera,{shop:!!mt.insideLoom,cave:!!mt.tunnel,hot:performanceState.mobileThermalTier>=1||
+    performanceState.slowFrameFor>1.4,aim:G||P,cinematic:film,focus:distance>900?1900:distance,
+    sun:mt.sunAmount>.015?mt.sunVector:null,blur:panBlur&&!specialSlingAttack.active&&!mt.crossing},dt);
+}
 function playView(){
   if(mt.insideLoom){
     const room=mt.fitting?.active?mt.fitting:mt.loomRoom;
@@ -1227,7 +1252,7 @@ function playView(){
   return mt.tunnel?[mt.tunnelWorld.scene,mt.tunnelWorld.camera]:[i,r];
 }
 async function presentFrame(){
-  c.render(...playView());
+  renderPlay(1/60);
   // A pair of animation callbacks alone doesn't tell us whether the GPU
   // finished the first frame, especially after a resize or a restored save.
   const gl=c.getContext?.();
@@ -1255,15 +1280,16 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
   }
   // Avoid a shader/link burst at the first shallow water crossing.
   if(mt.player?.userData.bodyRoot)damp(mt.player,0,true);
+  lens??=cinema(c,IS_MOBILE_DEVICE);
   const [scene,camera]=playView();
   try{
     const cave=mt.tunnelWorld;
     if(cave&&scene!==cave.scene){
       cave.scene.environment=i.environment;
       cave.pose(passage.begin(0,null,()=>.68),Math.PI,-.12,r.aspect,0,1,mt.player?.userData.currentAttire?.());
-      await settleWithin(compileWorld(c,cave.scene,cave.camera),n?2300:4500,"Gihon shader warmup");
+      await settleWithin(lens.warm(()=>compileWorld(c,cave.scene,cave.camera)),n?2300:4500,"Gihon shader warmup");
     }
-    await settleWithin(compileWorld(c,scene,camera),n?5500:14000,"GPU shader warmup");
+    await settleWithin(lens.warm(()=>compileWorld(c,scene,camera)),n?5500:14000,"GPU shader warmup");
   }catch(error){console.warn("Shader warmup skipped",error);}
   await presentFrame();
   if (loadingBar) loadingBar.style.width = "97%";
@@ -2168,10 +2194,7 @@ async function runGameStartup(e) {
             grip.add(slingSpin);
             const slingDisplay=new t.Group();
             slingSpin.add(slingDisplay);
-            const stone = new t.Mesh(
-              new t.DodecahedronGeometry(3.9, 1),
-              ge(0x6b6254),
-            );
+            const stone = stoneMesh(3.9,IS_MOBILE_DEVICE);
             stone.name = "LoadedSlingStone";
             stone.position.set(0, -41, 0);
             stone.scale.set(1.18, 0.82, 0.92);
@@ -2227,6 +2250,10 @@ async function runGameStartup(e) {
       !north.camps.some(p=>Math.abs(p[0]-x)<289&&Math.abs(p[1]-z)<289)&&north.basin(x,z)>230;
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
   },weatheredStone,mt.dirtNormal);
+  mt.jericho=buildJericho(i,geo.ground,Ot,IS_MOBILE_DEVICE);
+  mt.flints=scatter(i,IS_MOBILE_DEVICE,(x,y,z)=>jt({x,y:y+pt,z},21)||
+    mt.wells?.some(w=>Math.hypot(x-w.x,z-w.z)<85)||
+    (mt.goalSite&&Math.hypot(x-mt.goalSite.position.x,z-mt.goalSite.position.z)<240));
   mt.dog??=new Sheepdog(IS_MOBILE_DEVICE);i.add(mt.dog);
   mt.guide=createGuide(isSheepBlockedAt);
   if(!lessonMode)mt.guide.build(mt.goalSite?.position);
@@ -2294,7 +2321,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.35.1",
+  Wt = "3.36.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2363,7 +2390,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["spring-rock","civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
+const playerPlatforms = new Set(["ruin","spring-rock","civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2650,18 +2677,22 @@ function stepSupported(p,next){
 // can start a pull-up, and ordinary jump-height obstacles use normal physics.
 function catchLedge(player,dx,dz){
   const p=player.position,d=player.userData,feet=p.y-pt;
-  if(d.takeoff==null || d.verticalVelocity< -42 || d.climb ||
-      isInsideTempleCourt(p.x,p.z,20) || (!insideCityPerimeter(p.x,p.z)&&Math.hypot(p.x-1220,p.z-760)>245))return false;
+  if(d.takeoff==null || mount || d.verticalVelocity< -410 || d.climb ||
+      isInsideTempleCourt(p.x,p.z,20))return false;
   const forward=Math.hypot(dx,dz);
   if(forward<.001)return false;
   const lookX=p.x+dx/forward*24,lookZ=p.z+dz/forward*24;
   const bucket=collisionGrid.get(collisionCellKey(Math.floor(lookX/COLLISION_CELL_SIZE),
     Math.floor(lookZ/COLLISION_CELL_SIZE)));
   for(const c of bucket||[]){
-    if(!(c.type==="spring-rock"||(["building","wall","palace","government","rampart"].includes(c.type)&&insideCityPerimeter(p.x,p.z))) ||
-       !Number.isFinite(c.yMax) || c.yMax-d.takeoff<=66 || c.yMax-d.takeoff>126 ||
-       c.yMax-feet>64 || c.yMax-feet<14 || c.yMin>feet+35 ||
-       !colliderBlocksHorizontal(c,lookX,lookZ,0))continue;
+    const rock=c.type==="spring-rock",rise=c.yMax-feet;
+    if(!Number.isFinite(c.yMax)||c.yMin>feet+35||!colliderBlocksHorizontal(c,lookX,lookZ,0))continue;
+    if(rock){
+      if(d.verticalVelocity< -42||c.yMax-d.takeoff<=66||c.yMax-d.takeoff>126||rise>64||rise<14)continue;
+    }else{
+      if(!["building","wall","palace","government","rampart","lintel","ruin"].includes(c.type)||
+        rise<5 || (d.verticalVelocity>=0 && (feet-d.takeoff<12||c.yMax-d.takeoff<=66)))continue;
+    }
     const co=Math.cos(c.rotation),si=Math.sin(c.rotation);
     const u=(p.x-c.x)*co-(p.z-c.z)*si,v=(p.x-c.x)*si+(p.z-c.z)*co;
     const a=Math.abs(u)-c.w/2,b=Math.abs(v)-c.d/2;
@@ -2670,9 +2701,22 @@ function catchLedge(player,dx,dz){
     const nx=a>b?-Math.sign(u)*co:-Math.sign(v)*si;
     const nz=a>b?Math.sign(u)*si:-Math.sign(v)*co;
     if((dx*nx+dz*nz)/forward<.56)continue;
-    const start=p.clone(),end=new t.Vector3(p.x+nx*(gap+16),c.yMax+pt,p.z+nz*(gap+16));
-    if(isInsideTempleCourt(end.x,end.z,20) ||
-      Math.abs(samplePlayerSurface(end.x,end.z,end.y)-c.yMax)>.01)continue;
+    const inset=rock?16:Math.min(33,(a>b?c.w:c.d)*.5);
+    const start=p.clone(),end=new t.Vector3(p.x+nx*(gap+inset),c.yMax+pt,p.z+nz*(gap+inset));
+    if(isInsideTempleCourt(end.x,end.z,20))continue;
+    // Include the lip in the mantle arc without treating an unrelated
+    // storey or an overhead bridge as an extension of this wall.
+    let lip=c.yMax;
+    if(!rock)for(let j=0;j<=6;j++){
+      const x=p.x+nx*(gap+inset*j/6),z=p.z+nz*(gap+inset*j/6);
+      const cell=collisionGrid.get(collisionCellKey(Math.floor(x/COLLISION_CELL_SIZE),Math.floor(z/COLLISION_CELL_SIZE)));
+      for(const edge of cell||[])if(edge.yMax>lip && edge.yMax<=c.yMax+75 &&
+        ["parapet","rampart","wall","lintel"].includes(edge.type)&&
+        colliderBlocksHorizontal(edge,x,z,edge.type==="rampart"?0:playerRadius))lip=edge.yMax;
+    }
+    const peak=lip+pt;
+    end.y=samplePlayerSurface(end.x,end.z,peak)+pt;
+    if(end.y<c.yMax+pt-.01||end.y>peak+.01)continue;
     // Sweep up outside the wall, then across the top. A roof overhang,
     // a second wall or a low ceiling invalidates the entire move.
     let clear=true;
@@ -2680,16 +2724,19 @@ function catchLedge(player,dx,dz){
     function blocked(){
       return jt(probe,playerRadius)||jt({x:probe.x,z:probe.z,y:probe.y+2},playerRadius);
     }
-    for(let y=start.y;y<end.y;y+=4){
+    for(let y=start.y;y<peak;y+=4){
       probe.y=y;
       if(blocked()){clear=false;break;}
     }
     for(let k=0;clear && k<=12;k++){
-      probe.lerpVectors(start,end,k/12);probe.y=end.y;
+      probe.lerpVectors(start,end,k/12);probe.y=peak;
       if(blocked())clear=false;
     }
+    probe.copy(end);
+    for(let y=end.y;clear&&y<peak;y+=4){probe.y=y;if(blocked())clear=false;}
     if(!clear)continue;
-    d.climb={start,end,gap,yaw:Math.atan2(nx,nz),time:0};
+    const travel=Math.max(0,peak-start.y-46);
+    d.climb={start,end,gap,peak,travel,duration:travel/78,yaw:Math.atan2(nx,nz),time:0};
     d.verticalVelocity=0;d.wallDeparture=false;d.takeoff=null;
     return true;
   }
@@ -2697,13 +2744,19 @@ function catchLedge(player,dx,dz){
 }
 function pullUp(player,delta){
   const d=player.userData,c=d.climb;
-  const u=Math.min(1,(c.time+=delta)/.68);
-  const up=t.MathUtils.smoothstep(u,.09,.72),over=t.MathUtils.smoothstep(u,.72,1);
+  const elapsed=(c.time+=delta),smooth=t.MathUtils.smoothstep;
+  const stride=Math.max(0,elapsed-.12),phase=stride*9.6;
+  const u=t.MathUtils.clamp((stride-c.duration)/.87,0,1);
+  const glide=smooth(u,.62,.93),lift=smooth(u,.02,.62);
+  const crawl=c.duration?smooth(elapsed,0,.15)*(1-smooth(u,0,.25)):0;
   const p=player.position;
-  p.lerpVectors(c.start,c.end,over);
-  p.y=t.MathUtils.lerp(c.start.y,c.end.y,up);
-  player.rotation.y=c.yaw;
-  d.poseClimb?.(u,c.gap,c.end.y-p.y);
+  p.lerpVectors(c.start,c.end,glide);
+  p.y=c.start.y+Math.min(c.travel,stride*78)+1.25*Math.sin(phase*2)*crawl+
+      (c.peak-c.start.y-c.travel)*lift-(c.peak-c.end.y)*smooth(u,.93,1);
+  const dy=c.yaw-player.rotation.y;
+  player.rotation.y+=Math.atan2(Math.sin(dy),Math.cos(dy))*(1-Math.exp(-delta*27));
+  c.blend=smooth(elapsed,0,.22)*(1-smooth(u,.65,1));
+  d.poseClimb?.(u,c.gap,c.peak-p.y,crawl,phase,elapsed);
   if(u<1)return;
   d.climb=null;d.grounded=true;d.departure=null;d.verticalVelocity=0;
   d.clearFooting=p.clone();
@@ -2781,7 +2834,7 @@ function movePlayerWithSweptCollision(player, delta) {
   // must clear the full height before moving across a side face.
   if(player.userData.climb)return;
   const canStep = player.userData.grounded;
-  if(!canStep && catchLedge(player,delta.x,delta.z))return;
+  if(!canStep && !player.userData.aimingWall && catchLedge(player,delta.x,delta.z))return;
   if(canStep && aboveCityWall(player.position))player.userData.wallDeparture=player.position.y;
   if (canStep && !player.userData.clearFooting && !jt(player.position,playerRadius))
     player.userData.clearFooting=player.position.clone();
@@ -3346,6 +3399,9 @@ function plantPalacePalms(){
       collisionRevision++;
     }
   }
+  for(const [x,w,size] of [[16180,-115,.95],[16210,246,.82],[16673,-304,1.07],[16817,287,.91],[17137,-93,1.14],[17175,-125,.87]]){
+    const y=te(x,w);sites.push({x,y,z:w,size});Ot(x,w,15,15,0,"date-palm",y-5,y+130*size);
+  }
   const place=template=>{
     const source=getBakedInstancingSource(template);
     if(source && !mt.palacePalms)mt.palacePalms=palaceAvenue(i,sites,source,IS_MOBILE_DEVICE);
@@ -3354,6 +3410,7 @@ function plantPalacePalms(){
   else loadDatePalmModel().then(place).catch(()=>{});
 }
 function regionAt(p,inside){
+  if(mt.jericho?.contains(p))return "예릭호";
   const landmark=mt.landmarks?.near(p);if(landmark)return landmark;
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
   if(!inside&&p.x>7800&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
@@ -5020,6 +5077,7 @@ function Se(e) {
 // The council forecourt marks the beginning of the quiet northern district.
 function scarceStones(x,z){return z<=65 && insideCityPerimeter(x,z)}
 function be(e, o, n) {
+  if(!dryStone(o,n))return false;
   if (geo.inCourt(o,n,28) || isInsideTempleCourt(o,n,28)) return false;
   if(scarceStones(o,n)){
     let count=0;
@@ -5028,16 +5086,8 @@ function be(e, o, n) {
       if(scarceStones(p.x,p.z) && (++count>=2 || Math.hypot(o-p.x,n-p.z)<455))return false;
     }
   }
-  const s = {
-      "거친 돌": 7101513,
-      "둥근 돌": 8945784,
-      "좋은 돌": 10718572,
-      "큰 돌": 5589824,
-    }[e],
-    a = new t.Mesh(
-      new t.DodecahedronGeometry("큰 돌" === e ? 9 : 6.2, 0),
-      ge(s),
-    );
+  const a=stoneMesh(e==="큰 돌"?9:6.2,IS_MOBILE_DEVICE,e);
+  a.rotation.y=o*.35+n*.12;
   a.position.set(o, te(o, n) + 4, n),
     (a.castShadow = !0),
     (a.userData = { quality: e, pickup: !0 }),
@@ -9956,8 +10006,9 @@ function createSpecialSlingEnergy() {
           float u=uv.x,across=uv.y*2.-1.;
           float strand=float(gl_InstanceID);
           float a=u*(10.+strand*1.6)+strand*2.0944-age*(4.7+strand*.67);
-          float radius=18.+10.*sin(u*3.14159)+3.*sin(a*1.5+age)+across*3.;
-          vec3 p=vec3(cos(a)*radius,mix(-33.,32.,u)+2.4*sin(a+age)+across*7.,sin(a)*radius);
+          float lat=(u-.5)*2.64+across*.15+.035*sin(age+a);
+          float radius=40.4*cos(lat);
+          vec3 p=vec3(cos(a)*radius,40.4*sin(lat),sin(a)*radius);
           trail=vec2(u,across);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         }`,
@@ -9976,6 +10027,18 @@ function createSpecialSlingEnergy() {
     material.forceSinglePass=true;
     group=new t.InstancedMesh(plane,material,3);
     group.name="Spiralling light";group.frustumCulled=false;
+    const shell=new t.Mesh(new t.SphereGeometry(40,IS_MOBILE_DEVICE?24:44,IS_MOBILE_DEVICE?16:28),
+      new t.ShaderMaterial({uniforms:material.uniforms,transparent:true,depthWrite:false,blending:t.AdditiveBlending,
+        vertexShader:`varying float edge;
+          void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+            edge=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-p.xyz)));
+            gl_Position=projectionMatrix*p;}`,
+        fragmentShader:`varying float edge;uniform float power,age;
+          void main(){float f=pow(edge,2.4);
+            gl_FragColor=vec4(mix(vec3(.012,.31,1.),vec3(.1,.65,1.6),f),
+              (.105+.58*f)*power*(.94+.06*sin(age*6.)));}`}));
+    shell.name="Blue charge veil";group.add(shell);
+    (i.userData.prewarm??=[]).push(group,shell);
     player.add(group);player.userData.powerAura=group;
   }
   group.scale.setScalar(1/player.scale.y);group.visible=true;
@@ -9985,14 +10048,7 @@ function createSpecialSlingEnergy() {
 
   const rightHand = player.userData.importedAvatar?.getObjectByName("R_Hand");
   if (rightHand && !forkOwned && !specialSlingAttack.club) {
-    const heldStone = player.userData.powerStone??=new t.Mesh(
-      new t.DodecahedronGeometry(0.034, 1),
-      new t.MeshStandardMaterial({
-        color: 0x746c5d,
-        roughness: 0.9,
-        metalness: 0,
-      }),
-    );
+    const heldStone = player.userData.powerStone??=stoneMesh(.034,IS_MOBILE_DEVICE);
     heldStone.name = "SpecialSlingHeldStone";
     heldStone.position.set(0.012, 0.065, 0.018);
     heldStone.scale.set(1.1, 0.86, 0.94);
@@ -10032,15 +10088,7 @@ function launchSpecialSlingStone() {
     : specialSlingAttack.aimDirection.clone().normalize();
   if (direction.lengthSq() < 0.001)
     direction.set(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
-  const stone = new t.Mesh(
-    new t.DodecahedronGeometry("큰 돌" === ut.quality ? 7 : 5.5, 1),
-    new t.MeshStandardMaterial({
-      color: 0x7c7362,
-      emissive: 0x0d55b8,
-      emissiveIntensity: 1.25,
-      roughness: 0.75,
-    }),
-  );
+  const stone = stoneMesh(ut.quality==="큰 돌"?7:5.5,IS_MOBILE_DEVICE,ut.quality,true);
   stone.position.copy(origin);
   stone.castShadow = true;
   stone.userData = {
@@ -10600,7 +10648,7 @@ for(const type of ["pointerup","click"])
     }
     S &&
       !b &&
-      !specialSlingAttack.active &&
+      !specialSlingAttack.active && !mt.player?.userData.climb &&
       (2 === o.button &&
         "sling" === L &&
         ((mobileInput.waitingForSight=true), (G = !0), (e("#crosshair").style.display = "block")),
@@ -10770,10 +10818,7 @@ for(const type of ["pointerup","click"])
             (o.y += (Math.random() - 0.5) * n),
             (o.z += (Math.random() - 0.5) * n),
             o.normalize();
-          const s = new t.Mesh(
-            new t.DodecahedronGeometry("큰 돌" === ut.quality ? 5 : 3.5, 0),
-            ge(4998203),
-          );
+          const s = stoneMesh(ut.quality==="큰 돌"?5:3.5,IS_MOBILE_DEVICE,ut.quality);
           const launch=forkOwned?forkShot(T):null;
           s.position.copy(launch?.origin||e.clone().addScaledVector(o,20)),
             (s.castShadow = !0),
@@ -11810,16 +11855,18 @@ function _e(o, n) {
           if (!Number.isFinite(t) || !Number.isFinite(e)) return;
           let o = null,
             n = 13225;
-          for (const s of [...mt.rocks]) {
+          for (const s of mt.rocks) {
             if (!s || !s.visible || !s.position) continue;
             const a = s.position.x - t,
               i = s.position.z - e,
               r = a * a + i * i;
             Number.isFinite(r) && r < n && ((n = r), (o = s));
           }
+          const local=mt.flints?.collect(mt.player.position,n);
+          if(local)o=local;
           if (o) {
-            i.remove(o),
-              mt.rocks.splice(mt.rocks.indexOf(o), 1),
+            if(!local){i.remove(o);mt.rocks.splice(mt.rocks.indexOf(o),1);}
+
               (ut.stones = Math.min(25, ut.stones + 1)),
               (ut.quality = o.userData?.quality || "거친 돌");
             try {
@@ -12137,6 +12184,7 @@ function _e(o, n) {
         if(w.leave&&!w.progress)endFloat();
         N=false;
       }
+      o.userData.aimingWall=G||P||!!o.userData.staffSwing;
       const hasMovementInput =
         !mt.float && !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
         c
@@ -12266,6 +12314,8 @@ function _e(o, n) {
       mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
         performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
       mt.scree?.update(o.position.x,o.position.z);
+      mt.jericho?.update(o.position,performanceState.slowFrameFor>1.4);
+      if(!mt.journey)mt.flints?.update(o.position.x,o.position.z);
       mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
@@ -12362,6 +12412,9 @@ function _e(o, n) {
         if (Math.abs(last-z.y)<24) z.y=t.MathUtils.lerp(last,z.y,1-Math.exp(-30*e));
       }
       o.userData.cameraFloor=z.y;
+      // Dampen travel, never pointer direction or the projectile axis.
+      z.copy(followPivot(o.userData,z,e,!mobileFollowView&&!v&&!G&&!specialSlingAttack.active&&
+        !o.userData.climb&&!o.userData.inTent&&!mt.seat&&!mt.buck&&!o.userData.musicTime));
       let D;
       if(G&&isCamel())ridingSight(z,B);
       if(G) D=z.clone().addScaledVector(y,1.5);
@@ -12455,6 +12508,15 @@ function _e(o, n) {
         const aim=b.sub(r.position).normalize().multiplyScalar(90);
         r.position.lerp(eye,f);b.copy(r.position).add(aim).lerp(focus,f);
       }
+      const grip=o.userData.climb;
+      if(grip&&!G){
+        const focus=o.position.clone(),angle=grip.yaw+.65;
+        focus.y+=12;
+        const eye=focus.clone().add(new t.Vector3(-143*Math.sin(angle),27,-143*Math.cos(angle)));
+        shortenCameraBoom(focus,eye);
+        b.lerp(focus,grip.blend);r.position.lerp(eye,grip.blend);
+        shortenCameraBoom(focus,r.position);
+      }
       if(mt.journey&&!G)mt.journey.frameWolf(r.position,b);
       if (
         (r.lookAt(b),
@@ -12469,7 +12531,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -13577,7 +13639,7 @@ function Qe(stamp) {
   _e(Math.min(.05,rawDelta),now/1e3);
   mt.journey?.frame(Math.min(.05,rawDelta));
   if(!mt.insideLoom)cullResidents();
-  c.render(...playView());
+  renderPlay(Math.min(.05,rawDelta));
   if(!mt.insideLoom)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
