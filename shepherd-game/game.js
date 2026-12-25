@@ -1,17 +1,19 @@
-import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.32.0";
+import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
+import {landmarks} from './landmarks.js?v=3.33.0';
+import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.33.0";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
 import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.31.0";
-import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.32.0";
+import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
-import {miniControls} from "./northMap.js?v=3.26.0";
-import * as north from "./north.js?v=3.26.0";
-import {highlands} from "./northView.js?v=3.31.0";
+import {miniControls} from "./northMap.js?v=3.33.0";
+import * as north from "./north.js?v=3.33.0";
+import {highlands} from "./northView.js?v=3.33.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
-import * as watering from "./wells.js?v=3.26.0";
+import * as watering from "./wells.js?v=3.33.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
-import * as rift from "./travel.js?v=3.26.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.32.0";
+import * as rift from "./travel.js?v=3.33.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.33.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -20,17 +22,17 @@ import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.28.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.33.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.27.0";
-import * as passage from "./tsinor.js?v=3.27.0";
+import * as passage from "./tsinor.js?v=3.33.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.32.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.33.0";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -263,6 +265,7 @@ const performanceState = {
   occlusionRaycaster: new t.Raycaster(),
   targetRaycaster: new t.Raycaster(),
   targetCenter: new t.Vector2(0, 0),
+  targetEnd: new t.Vector3(),
   onOliveMount: false,
   smoothedFrameMs: 16.7,
   lastObservedFrameMs: 16.7,
@@ -2202,6 +2205,7 @@ async function runGameStartup(e) {
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
+  mt.landmarks=landmarks(i,Ot,IS_MOBILE_DEVICE);
   terrainField(mt.terrain.geometry,geo.ground,(x,y,z)=>
     .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));
   finishTerrain(mt.terrain.material,IS_MOBILE_DEVICE,"central");
@@ -2228,11 +2232,22 @@ async function runGameStartup(e) {
   if (e) no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
+  // Desktop has already decoded the four templates. Clone their rigs now
+  // instead of measuring four skinned bounds on the frame of gate entry.
+  if(!IS_MOBILE_DEVICE&&!lessonMode)await settleWithin(ensureCityCitizens(),2400,"City rigs");
   mt.riverSteps=splash(i,IS_MOBILE_DEVICE);
   mt.miniView??=miniControls(document.getElementById("minimap"),mt);
   if(lessonMode!=="about")mt.fieldMap=fieldMap(southernJerusalemUpgrade,mt.gateFlights,dt?.points,mt);
   if(lessonMode)setupJourney();
   mt.lighting=daylight(c,i,h,d,p,mt,IS_MOBILE_DEVICE);
+  // Compile the outlying river and ridge materials once with the same
+  // lights as the play view, even if starting inside Jerusalem.
+  i.userData.prewarm=[mt.east.water,mt.east.rock,mt.north.material].map(m=>{
+    const mesh=new t.Mesh(mt.terrain.geometry,m);mesh.receiveShadow=true;return mesh;
+  });
+  for(const citizen of mt.cityCitizens)citizen.traverse(o=>{
+    if(o.isMesh&&o.material)i.userData.prewarm.push(o);
+  });
   settleScenery(i,mt,performanceState.cityStaticBatches);
   setLoadingStage(94, "graphics");
   await paintFrame();
@@ -2268,7 +2283,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.32.0",
+  Wt = "3.33.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2293,7 +2308,9 @@ let collisionRevision = 0,
 const collisionGrid = new Map(),
   globalCollisionObjects = [];
 function collisionCellKey(x, z) {
-  return `${x},${z}`;
+  // The world spans fewer than 256 cells per axis. No key strings in
+  // camera sweeps, citizen path checks or flock collision loops.
+  return x*65536+z;
 }
 function rebuildCollisionIndex() {
   collisionGrid.clear();
@@ -2417,6 +2434,17 @@ function courtWarning(){
   panel.classList.remove("hidden");
   setTimeout(()=>panel.classList.add("hidden"),1900);
 }
+function campTreePoint(camp){
+  // This prop is fixed between camp moves. Avoid a recursive world matrix
+  // update and a new vector for every collision probe along a flock path.
+  const d=camp.userData,local=d.campTreeLocal,angle=camp.rotation.y;
+  if(!d.treeXZ||d.treeYaw!==angle||d.treeX!==camp.position.x||d.treeZ!==camp.position.z||
+      d.treeU!==local.x||d.treeV!==local.z){
+    d.treeYaw=angle;d.treeX=camp.position.x;d.treeZ=camp.position.z;d.treeU=local.x;d.treeV=local.z;
+    d.treeXZ=camp.localToWorld(local.clone());
+  }
+  return d.treeXZ;
+}
 function jt(t, e = 18) {
   if (rift.outside(t.x,t.z)) return !0;
   indexedCollisionRevision !== collisionRevision && rebuildCollisionIndex();
@@ -2439,9 +2467,7 @@ function jt(t, e = 18) {
       for (const collider of bucket) if (testCollider(collider)) return !0;
     }
   if (mt.goalSite?.userData?.campTreeLocal) {
-    const o = mt.goalSite.localToWorld(
-      mt.goalSite.userData.campTreeLocal.clone(),
-    );
+    const o = campTreePoint(mt.goalSite);
     if (
       Math.hypot(t.x - o.x, t.z - o.z) <
       mt.goalSite.userData.campTreeRadius + e
@@ -2497,9 +2523,7 @@ function collisionPenetrationScore(point, clearance = 18) {
     }
   }
   if (mt.goalSite?.userData?.campTreeLocal) {
-    const tree = mt.goalSite.localToWorld(
-        mt.goalSite.userData.campTreeLocal.clone(),
-      ),
+    const tree = campTreePoint(mt.goalSite),
       overlap =
         mt.goalSite.userData.campTreeRadius +
         clearance -
@@ -2780,7 +2804,7 @@ function shortenCameraBoom(pivot,end) {
     point.lerpVectors(pivot,end,fraction);
     const cell=collisionCellKey(Math.floor(point.x/COLLISION_CELL_SIZE),Math.floor(point.z/COLLISION_CELL_SIZE));
     const bucket=collisionGrid.get(cell);
-    return bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="spring-rock"||
+    return bucket?.some(c=>(playerPlatforms.has(c.type)||c.type==="cave"||c.type==="spring-rock"||c.type==="rough-altar"||
       c.type==="temple"||c.type==="pen-post"||c.type==="northernStone"||c.type==="shelter") && colliderBlocksPoint(c,point,4,4));
   }
   for(let j=1;j<=count;j++) {
@@ -3319,6 +3343,7 @@ function plantPalacePalms(){
   else loadDatePalmModel().then(place).catch(()=>{});
 }
 function regionAt(p,inside){
+  const landmark=mt.landmarks?.near(p);if(landmark)return landmark;
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
   if(!inside&&p.x>7800&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
   if(!inside)return geo.district(p.x,p.z);
@@ -3602,6 +3627,7 @@ function loadCampProp(camp, config) {
         mt.openTent=holder;
       }else{
         const water=config.name==="CampWaterTrough";
+        if(water)drinkingWater(holder,mt,IS_MOBILE_DEVICE);
         holder.userData.filling=water?"water":"hay";
         const spray=new t.InstancedMesh(water?new t.SphereGeometry(1,5,4):new t.BoxGeometry(.54,.54,4.4),
           new t.MeshBasicMaterial({color:water?0x9adff4:0xeebf60,transparent:true,opacity:.84,depthWrite:false}),20);
@@ -3739,19 +3765,21 @@ function routeIntoCamp(p,goal){
   const clear=(a,b)=>g.clear(a,b,20);
   if(clear(p,goal))return [goal];
   if(!rest.nodes){
-    const nodes=[];
-    for(let v=-396;v<=396;v+=44)for(let u=-396;u<=396;u+=44){
-      const q=campPoint(u,v);
-      if(!g.closed(q.x,q.z,21))nodes.push(q);
-    }
-    for(let k=0;k<nodes.length;k++){
-      const a=nodes[k];a.edges=[];
-      for(let j=0;j<k;j++){
-        const b=nodes[j];
-        if((a.x-b.x)**2+(a.z-b.z)**2<90**2 && clear(a,b)){
-          a.edges.push(b);b.edges.push(a);
-        }
-      }
+    // Six backward neighbours exhaust the <90 radius of a 44-unit grid.
+    // Keep row order so paths at equal cost resolve as before.
+    const nodes=[],grid=[];
+    for(let row=0;row<19;row++)for(let col=0;col<19;col++){
+      const q=campPoint((col-9)*44,(row-9)*44);
+      if(g.closed(q.x,q.z,21))continue;
+      q.edges=[];
+      const join=(x,y)=>{
+        if(x<0||x>=19||y<0)return;
+        const b=grid[y*19+x];
+        if(b&&clear(q,b)){q.edges.push(b);b.edges.push(q);}
+      };
+      join(col,row-2);join(col-1,row-1);join(col,row-1);
+      join(col+1,row-1);join(col-2,row);join(col-1,row);
+      grid[row*19+col]=q;nodes.push(q);
     }
     rest.nodes=nodes;
   }
@@ -3844,6 +3872,10 @@ function campWalk(s,index,dt){
   }
   const moving=walking && !!a.path.length;
   d.feeding=a.arrived && !moving && a.site.face && a.pause%6<4.9 ? a.site.kind : null;
+  if(d.feeding==="water"){
+    const trough=mt.troughs?.find(c=>c.trough?.userData.filling==="water")?.trough;
+    if(trough)d.sipSurface=mt.goalSite.position.y+trough.position.y+16.28;
+  }
   d.runPhase+=dt*(moving?8:1);
   p.y=te(p.x,p.z)+1+(moving?Math.abs(Math.sin(d.runPhase))*.85:0);
   s.rotation.z=t.MathUtils.lerp(s.rotation.z,d.feeding?-.14:0,Math.min(1,4*dt));
@@ -7674,7 +7706,7 @@ function resetCityCitizensForEntry() {
   if (!mt.cityCitizens.length) return;
   // Crossing a gate again should not teleport visible residents.
   for (const citizen of mt.cityCitizens)
-    if (citizen.userData.entryRole === "hidden") placeCitizenOnGrid(citizen);
+    if (citizen.userData.entryRole === "hidden" && placeCitizenOnGrid(citizen))cityCitizenSchedulePhase=null;
   updateCityCitizenSchedule();
 }
 async function loadCityCitizenWithRetry(loader, attempts = 3) {
@@ -7690,18 +7722,25 @@ async function loadCityCitizenWithRetry(loader, attempts = 3) {
   }
   throw lastError;
 }
-function ensureCityCitizens() {
+async function ensureCityCitizens() {
   if (!i || !dt || mt.cityCitizens.length >= 4 || mt.cityCitizensLoading) return;
   // Reserve creation once, but let every asset succeed independently. One bad
   // model must never cancel the other three citizens.
   mt.cityCitizensLoading = true;
-  const requests = [
-    ["boy1", 0, loadCityCitizenWithRetry(loadCityBoy1Model)],
-    ["boy2", 1, loadCityCitizenWithRetry(loadCityBoyModel)],
-    ["girl1", 2, loadCityCitizenWithRetry(loadCityGirl1Model)],
-    ["girl2", 3, loadCityCitizenWithRetry(loadCityGirlModel)],
-  ];
-  Promise.allSettled(requests.map((entry) => entry[2])).then((results) => {
+  const requests = [["boy1",0,loadCityBoy1Model],["boy2",1,loadCityBoyModel],
+    ["girl1",2,loadCityGirl1Model],["girl2",3,loadCityGirlModel]];
+  const scene=i;
+  try{
+    const results=[];
+    if(IS_MOBILE_DEVICE){
+      // Stagger mobile decoding and yield for input between actors.
+      for(const [, ,loader] of requests){
+        if(i!==scene)return;
+        results.push((await Promise.allSettled([loadCityCitizenWithRetry(loader)]))[0]);
+        await paintFrame();
+      }
+    }else results.push(...await Promise.allSettled(requests.map(a=>loadCityCitizenWithRetry(a[2]))));
+    if(i!==scene)return;
     if (!i) {
       mt.cityCitizensLoading = false;
       return;
@@ -7709,7 +7748,9 @@ function ensureCityCitizens() {
     removeDuplicateDavidCharacters();
     const hadCitizens = mt.cityCitizens.length > 0;
     const newlyAdded = [];
-    results.forEach((result, index) => {
+    for(const [index,result] of results.entries()){
+      if(IS_MOBILE_DEVICE&&index)await paintFrame();
+      if(i!==scene)return;
       const [kind, citizenIndex] = requests[index];
       if (
         result.status === "fulfilled" &&
@@ -7721,8 +7762,7 @@ function ensureCityCitizens() {
         if (added) newlyAdded.push(added);
       } else if (result.status === "rejected")
         console.warn(`성 안 시민 ${kind} 모델을 불러오지 못했습니다.`, result.reason);
-    });
-    mt.cityCitizensLoading = false;
+    }
     // Do not relocate already-visible citizens when one independently retried
     // asset finishes loading. That late whole-group reset was perceived as a
     // blink/alternation. Only the first complete creation receives start slots.
@@ -7744,7 +7784,11 @@ function ensureCityCitizens() {
         if (active) planCityCitizenRoute(citizen, false);
       }
     }
-  });
+  }catch(error){
+    console.warn('City actors deferred',error);
+  }finally{
+    if(i===scene)mt.cityCitizensLoading=false;
+  }
 }
 function planCityCitizenRoute(citizen, fleeing) {
   citizen.userData.path = [];
@@ -7881,7 +7925,7 @@ function updateCityCitizens(delta) {
     playerInCity(-55);
   const playerNearCity = !!mt.player &&
     playerInCity(320);
-  if (playerNearCity && mt.cityCitizens.length < 4 && !mt.cityCitizensLoading)
+  if ((playerNearCity || IS_MOBILE_DEVICE&&mt.player&&playerInCity(725)) && mt.cityCitizens.length < 4 && !mt.cityCitizensLoading)
     ensureCityCitizens();
   if (playerInside && !citizensPlayerWasInsideJerusalem) {
     removeDuplicateDavidCharacters();
@@ -11792,9 +11836,10 @@ function _e(o, n) {
         eo("해가 지기 전에 양 떼를 모아 야영지로 향하세요.");
       }
       const phaseLabel = e("#timePhaseLabel");
-      if (phaseLabel)
-        phaseLabel.textContent =
-          window.ShepherdI18n?.tr?.(a.name) || a.name;
+      if(phaseLabel){
+        const text=window.ShepherdI18n?.tr?.(a.name)||a.name;
+        if(phaseLabel.textContent!==text)phaseLabel.textContent=text;
+      }
       const lightingNow = n * 1000;
       if (
         document.body.classList.contains("mobile-device") &&
@@ -11992,12 +12037,22 @@ function _e(o, n) {
       // Only low, unbatched props can be hidden. Never raycast against
       // the full temple, instanced trees or merged city to discard them later.
       const props=performanceState.occlusionProps ??= [];
-      props.length=0;
-      mt.jerusalem.traverse(mesh=>{
+      // Batches are immutable between city revisions. Cache potential blockers,
+      // but recheck dynamic visibility for every ray.
+      if(performanceState.cityRoot!==mt.jerusalem||performanceState.cityRev!==collisionRevision||
+        performanceState.propCount!==mt.jerusalem.children.length){
+        performanceState.cityRoot=mt.jerusalem;performanceState.cityRev=collisionRevision;
+        performanceState.propCount=mt.jerusalem.children.length;
+        props.length=0;
+        mt.jerusalem.traverse(mesh=>{
         if(mesh.isMesh && !mesh.isInstancedMesh && !mesh.userData.cityStaticBatch && !mesh.userData.neverOcclude &&
-           !mesh.userData.distanceHidden && mesh.geometry?.parameters?.height<260)props.push(mesh);
-      });
-      const s = raycaster.intersectObjects(props,false);
+           mesh.geometry?.parameters?.height<260)props.push(mesh);
+        });
+      }
+      const hits=performanceState.occlusionHits??=[],candidates=performanceState.occlusionActive??=[];
+      candidates.length=hits.length=0;
+      for(const m of props)if(!m.userData.distanceHidden)candidates.push(m);
+      const s=raycaster.intersectObjects(candidates,false,hits);
       for (const t of s) {
         const e = t.object;
         t.distance > 45 && t.distance < n - 25 &&
@@ -12183,6 +12238,7 @@ function _e(o, n) {
       const inAir=!o.userData.grounded;
       if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
+      mt.landmarks?.frame(o.position);
       mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
         performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
       mt.scree?.update(o.position.x,o.position.z);
@@ -13239,9 +13295,7 @@ function _e(o, n) {
         return (
           (ut.thirst = 100),
           (ut.lowThirstWarned = !1),
-          e("#thirstHud").classList.add("show"),
-          (e("#thirstBar").style.width = "100%"),
-          (e("#thirstValue").textContent = "100"),
+          showHydration(100),
           void (
             i &&
             !ut.gihonNoticeShown &&
@@ -13256,13 +13310,8 @@ function _e(o, n) {
       i || (ut.gihonNoticeShown = !1),
         (ut.thirst = t.MathUtils.clamp(ut.thirst - (drinking?0:o) * (100 / 720) * (atSalt?1+3.5*saltCount/mt.sheep.length:mt.sheep.length ? mt.sheep.reduce((total,sheep)=>total+(sheep.userData.terrain?.thirst??1),0)/mt.sheep.length : 1), 0, 100));
       if(mt.journey)ut.thirst=mt.journey.water;
-      const r = e("#thirstHud"),
-        c = e("#thirstBar"),
-        l = e("#thirstValue");
-      r.classList.add("show"),
-        (c.style.width = ut.thirst + "%"),
-        (l.textContent = Math.round(ut.thirst)),
-        ut.thirst < 30 &&
+      showHydration(ut.thirst);
+      ut.thirst < 30 &&
           !ut.lowThirstWarned &&
           ((ut.lowThirstWarned = !0),
           eo("양 떼가 심하게 목말라합니다. 다음 물구유를 서둘러 찾으십시오.")),
@@ -13364,10 +13413,11 @@ function _e(o, n) {
       let n = !1;
       if (G && !forkOwned && ut.skill >= 50 && mt.enemies.some((t) => t.userData.hp > 0)) {
         const raycaster = performanceState.targetRaycaster;
-        raycaster.setFromCamera(performanceState.targetCenter, r),
-          (n = raycaster
-            .intersectObjects(mt.enemies, !0)
-            .some((t) => t.distance < 1100));
+        // Use the same swept body volumes as the flying stone. Raycasting
+        // every triangle of a moving skinned predator stalls the aiming view.
+        raycaster.setFromCamera(performanceState.targetCenter,r);
+        const line=raycaster.ray,end=line.at(1100,performanceState.targetEnd);
+        n=mt.enemies.some(actor=>actor.visible&&actor.userData.hp>0&&projectileTouchesActor(line.origin,end,actor));
       }
       o.classList.toggle("target-lock", n);
     })(),
@@ -13459,7 +13509,7 @@ function cullResidents(){
       model.visible=sheep===mount || (mt.player.position.distanceToSquared(sheep.position)<max*max &&
         pedestrianFrustum.intersectsSphere(actorSphere));
       if(model.visible) data.fleece?.(r.position.distanceToSquared(actorSphere.center),
-        performanceState.mobileThermalTier,data.animalRig,sheep===mount);
+        performanceState.mobileThermalTier||performanceState.slowFrameFor>1.4,data.animalRig,sheep===mount);
     }
   }
   for(const person of mt.cityCitizens){
@@ -13513,6 +13563,15 @@ function Qe(stamp) {
     frameCompletedAt,
   );
 }
+// Preserve the full simulation value. Do not invalidate text layout and
+// dispatch translation observers on every frame for a subpixel change.
+function showHydration(value){
+  const panel=e("#thirstHud"),bar=e("#thirstBar"),number=e("#thirstValue");
+  const width=Math.round(value*10)/10+"%",label=String(Math.round(value));
+  if(!panel.classList.contains("show"))panel.classList.add("show");
+  if(bar.style.width!==width)bar.style.width=width;
+  if(number.textContent!==label)number.textContent=label;
+}
 function hudValue(selector,value){
   const node=e(selector);
   if(node.dataset.rawValue===value)return;
@@ -13529,6 +13588,9 @@ function showWeaponCharge(){
   }
 }
 function $e() {
+  const lang=window.ShepherdI18n?.getLanguage?.();
+  const coinFormats=$e.coinFormats??=new Map();
+  if(!coinFormats.has(lang))coinFormats.set(lang,new Intl.NumberFormat(lang==="he"?"he-IL":lang==="ko"?"ko-KR":"en-US"));
   if(mt.wardrobe?.override&&ut.money<500000)mt.wardrobe.override=false;
   showWeaponCharge();
   (ut.stones = t.MathUtils.clamp(ut.stones, 0, 25)),
@@ -13538,13 +13600,7 @@ function $e() {
     hudValue("#stoneCount","돌 " + ut.stones + "/25"),
     hudValue("#respect","존중 " + ut.respect + "/100"),
     hudValue("#money",
-      ut.money.toLocaleString(
-        window.ShepherdI18n?.getLanguage?.() === "he"
-          ? "he-IL"
-          : window.ShepherdI18n?.getLanguage?.() === "ko"
-            ? "ko-KR"
-            : "en-US",
-      ) + " 셰켈"),
+      coinFormats.get(lang).format(ut.money) + " 셰켈"),
     mt.player?.userData.setFinery?.(ut.money>=500000&&!mt.wardrobe?.override),
     Re();
 }

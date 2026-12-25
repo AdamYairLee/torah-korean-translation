@@ -74,7 +74,10 @@ export function fieldMap(quarter,stairs,route,state){
   const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
   const view=state?.miniView??{dx:0,dz:0,scale:.061};
   if(state)state.cityChart=map;
-  let east;
+  // Prepare both immutable chart layers behind the loading overlay. Neither
+  // a northward pan nor crossing the first wadi should paint 680k pixels.
+  const east=rift.chart();
+  hills.relief();
   return (c,mt,yaw,goal)=>{
     const player=mt.player.position;
     view.yaw=yaw;scale=view.scale;
@@ -84,7 +87,6 @@ export function fieldMap(quarter,stairs,route,state){
     c.save();c.rotate(yaw+Math.PI);
     if(hero.z-150/scale< -3800)hills.drawNorth(c,(-3800-hero.x)*scale,(hills.chart.top-hero.z)*scale,hills.chart.width*scale,hills.chart.height*scale);
     if(hero.x+150/scale>3800){
-      east??=rift.chart();
       c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
     }
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);

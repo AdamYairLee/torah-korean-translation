@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as T from "../three.module.js";
 import {tile,riverMesh} from "../northView.js";
-import {height,start,end,unit,vertex} from "../north.js";
+import {basin,height,start,end,unit,vertex} from "../north.js";
 import {ground,district} from "../geography.js";
 import {banks,waterLevel,midstream,depth,confine,outside} from "../travel.js";
 import {source,forage} from "../wells.js";
@@ -22,7 +22,11 @@ for(let z=end;z<=350;z+=5){
  assert(!outside(x-20,z)&&outside(x+1,z));
  const p={x:x+101,z};confine(p);assert.equal(p.x,x);
  assert.equal(district(x,z),"야르덴 강");
- assert(ground(b.left-35,z)>b.level&&ground(b.left+35,z)<b.level);
+ // At the Harod confluence the former dry west bank is the new riverbed.
+ const cut=basin(b.left-35,z);
+ if(cut>150)assert(ground(b.left-35,z)>b.level);
+ if(cut<85)assert(ground(b.left-35,z)<b.level);
+ assert(ground(b.left+35,z)<b.level);
  if(z%150===0){
    const sheep=new T.Group();sheep.position.set(b.left-23,b.level,z);
    const s=source({wells:[]},sheep.position,false);assert(s?.river);

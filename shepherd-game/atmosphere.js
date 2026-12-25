@@ -1,3 +1,4 @@
+import {currents} from './hydrology.js?v=3.33.0';
 import {roofGoods} from './architecture.js?v=3.31.0';
 import {stoneNoise} from "./limestone.js?v=3.4.0";
 import {canopy,finish} from "./craft.js?v=3.9.0";
@@ -461,7 +462,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
     shader.uniforms.air={value:ground.userData.air??new T.Vector4(1,0,0,0)};
     shader.uniforms.paving={value:paving};shader.uniforms.paveDepth={value:reliefOf(paving)};
     shader.uniforms.footprint={value:contact};
-    shader.uniforms.mineral={value:grainMap()};
+    shader.uniforms.mineral={value:grainMap()};shader.uniforms.flowSlope={value:currents(mobile)};
     shader.vertexShader="attribute vec2 drain; varying vec4 bedInfo; attribute float cityStone,cityWear; varying vec2 plan; varying vec4 street; varying float airDepth;\n"+shader.vertexShader.replace("#include <project_vertex>",`
       #include <project_vertex>
       vec2 path=position.xz;plan=path;
@@ -470,7 +471,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
       street=vec4(path/vec2(311.,237.),cityStone,cityWear);
       airDepth=smoothstep(640.,3950.,length(mvPosition.xyz))*(1.-.38*smoothstep(0.,590.,position.y));
     `);
-    shader.fragmentShader=rimShade+"varying vec4 bedInfo; uniform sampler2D paveDepth,paving,footprint,mineral;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
+    shader.fragmentShader=rimShade+"varying vec4 bedInfo; uniform sampler2D paveDepth,paving,footprint,mineral,flowSlope;varying vec2 plan; varying vec4 street; uniform vec3 drySky; varying float airDepth;\n"+
       shader.fragmentShader.replace("#include <lights_fragment_begin>",localLights).replace("#include <map_fragment>",`
         vec4 flags=vec4(.5,.5,1.,1.);
         float paved=smoothstep(.14,.94,street.z);
@@ -482,7 +483,8 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           vec2 gravelX=dFdx(gravelUV),gravelY=dFdy(gravelUV);
           vec2 pavingX=dFdx(street.xy),pavingY=dFdy(street.xy);
           vec2 slopeX=dFdx(vNormalMapUv),slopeY=dFdy(vNormalMapUv);
-          vec2 fieldX=dFdx(plan),fieldY=dFdy(plan);`:""}
+          `:""}
+        vec2 fieldX=dFdx(plan),fieldY=dFdy(plan);
         if(paved<1.){
           ${mobile?`
           vec3 gravel=textureGrad(map,gravelUV,gravelX,gravelY).rgb;
@@ -506,10 +508,12 @@ function dressWilderness(ground,mobile,quarter,colliders) {
             float width=bedInfo.y*(11.+2.*sin(plan.y*.121)+5.*fines.r);
             mud=1.-smoothstep(width,width+23.,edge);
             stream=1.-smoothstep(width-1.3,width+1.6,edge);
-            ripple=${mobile?"textureGrad(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w,fieldX*vec2(.022,.032),fieldY*vec2(.022,.032))":"texture2D(mineral,plan*vec2(.022,.032)-vec2(.044,.33)*air.w)"}.rb-.5;
-            ripple+=.55*(${mobile?"textureGrad(mineral,plan.yx*.058-vec2(.17,.02)*air.w,fieldX.yx*.058,fieldY.yx*.058)":"texture2D(mineral,plan.yx*.058-vec2(.17,.02)*air.w)"}.rb-.5);
+            vec2 flowUV=plan*vec2(.029,.018)-vec2(.016,.18)*air.w;
+            ripple=textureGrad(flowSlope,flowUV,fieldX*vec2(.029,.018),fieldY*vec2(.029,.018)).rg-.5;
+            ripple+=.12*vec2(sin(plan.y*.39+gravel.r*8.-air.w*3.),cos(plan.x*.43+air.w*2.));
+            float depthMix=smoothstep(.0,10.,width-edge+3.*fines.r);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.63,.49),mud);
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.53+fines.r+.27*ripple.y),stream);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.58+fines.r+.32*ripple.y),stream*(.42+.47*depthMix));
           }
         }
         float laneSky=1.;

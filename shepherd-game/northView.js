@@ -3,8 +3,8 @@ import {terrainField,finishTerrain} from "./strata.js?v=3.31.0";
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.26.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring} from './north.js?v=3.26.0';
+import {ground} from './geography.js?v=3.33.0';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.33.0';
 import {carve,stoneFinish} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
@@ -12,7 +12,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth} from "./basin.js?v=3.31.0";
+import {earth,fromWorker} from "./basin.js?v=3.33.0";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.26.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -36,6 +36,13 @@ export function tile(ix,iz,step){
   const city=towns.find(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.04);
   if(city)color.lerp(stone,.96);
   if(!city){color.g*=1+.43*field; color.b*=1+.24*field;} color.multiplyScalar(.95+.08*stoneNoise(x*.013,z*.011,154)+.06*stoneNoise(x*.0062,z*.0058,127)+.05*terraces);
+  if(abs(z-altarSite.z)<260){
+    const dist=hypot(x-altarSite.x,z-altarSite.z);
+    color.lerp(stone,.9*(1-ease(dist+terraces*39,85,246)));
+    color.multiplyScalar(.62+.38*ease(dist,69,240));
+  }
+  if(abs(z-pillowSite.z)<100)color.lerp(brown,.58*(1-ease(hypot(x-pillowSite.x,z-pillowSite.z),15,78)));
+  if(z< -27700&&z> -29300&&x>2870&&x<9500)color.lerp(shoreTint,.91*(1-ease(basin(x,z),40,226)));
   if(x>6800){
     const d=margin(x,z),breaks=33*sin(x*.016+.1*sin(z*.063))+24*sin(z*.027-x*.013);
     color.lerp(shoreTint,.86*(1-ease(d+breaks,28,213)));
@@ -63,26 +70,26 @@ export function tile(ix,iz,step){
  const g=new T.BufferGeometry();
  for(const [name,b,k] of [['position',p,3],['normal',n,3],['color',colors,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(b,k));
  g.setIndex(idx);g.computeBoundingSphere();
- terrainField(g,ground,(x,y,z)=>.14+.52*ease(-z,4380,7730)*(1-ease(x,9500,14100))+.41*(1-ease(margin(x,z),10,260)));
+ terrainField(g,ground,(x,y,z)=>abs(z-altarSite.z)<260&&abs(x-altarSite.x)<260?.12+.54*ease(hypot(x-altarSite.x,z-altarSite.z),99,260):.14+.52*ease(-z,4380,7730)*(1-ease(x,9500,14100))+.41*(1-ease(margin(x,z),10,260)));
  return g;
 }
 export function riverMesh(g,water){
  const a=g.attributes.position,idx=g.index.array;
- const ids=[],coords=[],depth=[],lookup=new Map();
+ const ids=[],coords=[],depth=[],lookup=new Map(),wetMask=new Uint8Array(a.count);
  function add(i){
   if(!lookup.has(i)){
-   const y=waterLevel(a.getZ(i));
+   const y=surfaceY(a.getX(i),a.getZ(i));
    lookup.set(i,coords.length/3);
    coords.push(a.getX(i),y,a.getZ(i));depth.push(y-a.getY(i));
   }
   ids.push(lookup.get(i));
  }
- const wet=i=>{
+ for(let i=0;i<a.count;i++){
    const x=a.getX(i),z=a.getZ(i);
-   return a.getY(i)<waterLevel(z)&&margin(x,z)<32;
+   wetMask[i]=a.getY(i)<surfaceY(x,z)&&(inHarod(x,z)||margin(x,z)<32);
  };
  for(let k=0;k<idx.length;k+=3){
-   if(wet(idx[k])||wet(idx[k+1])||wet(idx[k+2])){
+   if(wetMask[idx[k]]||wetMask[idx[k+1]]||wetMask[idx[k+2]]){
      add(idx[k]);add(idx[k+1]);add(idx[k+2]);
    }
  }
@@ -211,28 +218,7 @@ function townModel(site,collide,mobile,label,stone){
 }
 
 function waters(scene,collide,mobile){
- const clock={value:0};
- const wet=new T.MeshStandardMaterial({color:0x327479,roughness:.23,metalness:.06,emissive:0x09212b,transparent:true,opacity:.86});
- wet.onBeforeCompile=s=>{
-  s.uniforms.tide=clock;
-  s.vertexShader='varying vec3 bank;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbank=position;');
-  s.fragmentShader='varying vec3 bank;uniform float tide;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-    vec2 uvw=bank.xz*.17;
-    float current=sin(uvw.x*.91+sin(uvw.y*.6+tide))+cos(uvw.y*.73+sin(uvw.x+tide));
-    diffuseColor.rgb*=.78+.054*current;
-    diffuseColor.rgb+=.021*pow(.5+.5*sin(uvw.y*1.34+current*2.7+tide),7.);
-    normal=normalize(normal+mat3(viewMatrix)*vec3(.12*sin(uvw.x+sin(uvw.y)+tide+current),0.,.08*cos(uvw.y*2.3-tide*1.3+current)));
-    diffuseColor.rgb+=vec3(.18,.23,.24)*pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);`);
- };
- const group=new T.Group(),p=[],idx=[];
- for(let j=0;j<=224;j++){
-  const u=-211+j*19.8,x=spring.x+u,v=max(u,0),z=spring.z-44*sin(v*.006)-52*sin(v*.002)-.028*v;
-  const w=max(42,154*Math.sqrt(max(0,1-(u/215)**2)));
-  p.push(x,waterY+1,z+w,x,waterY+1,z-w);
-  const k=j*2;if(j)idx.push(k-2,k,k-1,k-1,k,k+1);
- }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
- group.add(new T.Mesh(g,wet));
+ const group=new T.Group();
  const rng=seed(412),cliffs=outcrops(rng);
  const {x:sx,z:sz}=spring;
  for(let j=0;j<23;j++){
@@ -257,7 +243,7 @@ function waters(scene,collide,mobile){
  }
  const source=new T.Mesh(cliffs.geometry(),limestone(mobile));
  source.receiveShadow=true;group.add(source);scene.add(group);group.visible=false;
- return (p,dt)=>{group.visible=p.z< -19200;source.visible=hypot(p.x-sx,p.z-sz)<3650;if(group.visible)clock.value+=dt};
+ return (p,dt)=>{group.visible=p.z< -19200;source.visible=hypot(p.x-sx,p.z-sz)<3650};
 }
 // Anchor the plants to the actual visible triangle. A coarse patch
 // near a border has a stitched fan rather than a regular quad.
@@ -285,7 +271,7 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
  let k=0;
  for(let j=0;j<150;j++){
   const x=(ix+rng())*span,z=start-(iz+rng())*span;
-  if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
+  if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||hypot(x-altarSite.x,z-altarSite.z)<157||hypot(x-pillowSite.x,z-pillowSite.z)<65||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
   if(x<14200&&j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
    trees.push({x,z,scale:69+rng()*62,rotation:rng()*tau});continue;
   }
@@ -308,6 +294,31 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
  return root;
 }
 
+// Generate one replacement at a time. Never remove the live tile until
+// its successor arrives. Stale jobs cannot replace the player's current cell.
+let builder,request,disabled=false;
+function nextTile(q,urgent){
+ if(urgent||disabled||typeof Worker==='undefined')return tile(q.i,q.j,q.step);
+ const key=q.key*100+q.step;
+ if(request){
+   if(!request.result)return;
+   const done=request;request=null;
+   if(done.key===key)return fromWorker(done.result);
+ }
+ function stop(){
+   if(request)clearTimeout(request.timer);
+   builder?.terminate();disabled=true;request=builder=null;
+ }
+ try{
+   if(!builder){
+     builder=new Worker(new URL('./riftWorker.js?v=3.33.0',import.meta.url),{type:'module'});
+     builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
+     builder.onerror=builder.onmessageerror=stop;
+   }
+   request={key,timer:setTimeout(stop,12000)};
+   builder.postMessage({col:q.i,row:q.j,step:q.step});
+ }catch{stop();return tile(q.i,q.j,q.step)}
+}
 export function highlands(scene,mt,collide,mobile,label){
  const rock=new T.MeshStandardMaterial({color:0x907b60,roughness:.87,normalMap:mt.terrain.material.normalMap});
  const stone=new T.MeshStandardMaterial({vertexColors:true});stoneFinish(stone,mobile);
@@ -325,13 +336,14 @@ export function highlands(scene,mt,collide,mobile,label){
  function fill(b){
    if(!b.channel||!mt.east?.water)return;
    b.surface=riverMesh(b.obj.geometry,mt.east?.water);
-   if(b.surface)b.obj.add(b.surface);
+   if(b.surface){b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
  function frame(p,dt,eye,slow=false){
   water(p,dt);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
+  let coverageDirty=false;
   if(abs(anchorX-p.x)+abs(anchorZ-p.z)>144||(!last&&mt.northOlives)){
-   anchorX=p.x;anchorZ=p.z;last=!!mt.northOlives;queue=[];
+   coverageDirty=true;anchorX=p.x;anchorZ=p.z;last=!!mt.northOlives;queue=[];
    const reach=p.z< -21700?12600:mobile?5900:7200;
    for(const [key,b] of cells){
     b.gap=hypot(p.x-b.x,p.z-b.z);
@@ -352,29 +364,36 @@ export function highlands(scene,mt,collide,mobile,label){
     const key=j*100+i,b=cells.get(key);
     const edge=max(abs(p.x-x),abs(p.z-z))-span*.5;
     const row=banks(z),river=(row.left+row.right)*.5;
-    const channel=abs(x-river)<(z< -30000?3450:2230);
+    const stream=(j===12||j===13)&&i>=1&&i<=4;
+    const channel=stream||abs(x-river)<(z< -30000?3450:2230);
     const close=edge<(mobile?405:616)+(b?.step===1?96:0);
-    const step=close?1:channel&&z< -30400&&gap<7900?2:
+    const step=close?1:stream?2:channel&&z< -30400&&gap<7900?2:
       (channel||gap<(mobile?3060:3370))?4:10;
     if(!b||b.step!==step||(i<8&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
    queue.sort((a,b)=>a.gap-b.gap);
   }
   for(let n=0;queue.length&&(n<1||queue[0].gap<1550);n++){
-   const q=queue.shift();let b=cells.get(q.key);
+   const q=queue[0];let b=cells.get(q.key),ready;
+   if(!b||b.step!==q.step){
+     const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<span*.5+104;
+     ready=nextTile(q,urgent);
+     if(!ready)break;
+   }
+   queue.shift();
    if(!b){
-    b=q;b.obj=new T.Mesh(tile(q.i,q.j,q.step),q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=8&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
-    scene.add(b.obj);cells.set(q.key,b);fill(b);
+    b=q;b.obj=new T.Mesh(ready,q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=8&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
+    b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
-    removeWater(b);b.obj.geometry.dispose();b.obj.geometry=tile(q.i,q.j,q.step);b.step=q.step;fill(b);
+    removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;fill(b);
    }
    if(q.i<8&&!b.detail&&q.gap<(mobile?3020:3540)&&last){
     b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,q.i,q.j,b.step));b.obj.add(b.detail);
    }
   }
   for(const b of cells.values())b.obj.castShadow=b.step===1||!mobile&&b.gap<3290;
-  mt.distantMountains?.userData.northCoverage?.(cells);
+  if(coverageDirty)mt.distantMountains?.userData.northCoverage?.(cells);
   for(const b of cells.values())if(b.detail){
    b.detail.visible=b.gap<(mobile?3080:3610);if(b.detail.visible)b.detail.userData.frame(p,eye,slow);
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}

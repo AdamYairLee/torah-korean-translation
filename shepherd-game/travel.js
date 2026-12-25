@@ -1,7 +1,7 @@
-import * as north from "./north.js?v=3.26.0";
+import * as north from "./north.js?v=3.33.0";
 import * as basin from "./rift.js?v=3.17.0";
 import {banks,waterLevel,seam} from "./jordan.js?v=3.26.0";
-import {ground} from "./geography.js?v=3.26.0";
+import {ground} from "./geography.js?v=3.33.0";
 export * from "./rift.js?v=3.17.0";
 export {banks,waterLevel};
 export function midstream(z){
@@ -15,6 +15,7 @@ export function shore(x,z){
 export function floor(x,z){return z<seam?ground(x,z):basin.floor(x,z)}
 export function depth(x,z){
  if(z>=seam)return basin.depth(x,z);
+ if(north.inHarod(x,z))return Math.max(0,north.surfaceY(x,z)-ground(x,z));
  if(x<8490||shore(x,z)>40)return 0;
  return Math.max(0,waterLevel(z)-ground(x,z));
 }

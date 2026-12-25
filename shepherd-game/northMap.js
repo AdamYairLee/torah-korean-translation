@@ -1,6 +1,6 @@
 import {banks,lakeX,lakeZ,lakeEdge} from "./jordan.js?v=3.26.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
-import {eastLimit,sites,pens,spring,path} from './north.js?v=3.26.0';
+import {eastLimit,sites,pens,spring,path,harodZ} from './north.js?v=3.33.0';
 export const chart={top:-37050,width:26600,height:33250};
 export {sites,pens,banks};
 export function drawNorth(c,x,y,w,h){
@@ -24,7 +24,10 @@ export function relief(){
    if(weight<=0)continue;
    const y=at(i,j),light=22+5*Math.cos(.33*i+.13*j)+(at(i+2,j)-at(i-2,j))*.81+(y-at(i,j+2))*.93-y*.22;
    const green=Math.max(0,Math.min(1,(j-24)/52))*Math.min(1,y/114);
-   data.data.set([Math.max(76,Math.min(251,218+light-41*green)),Math.max(68,Math.min(228,179+light-8*green)),Math.max(28,Math.min(181,107+light)),255*weight],k);
+   const rgba=data.data;
+   rgba[k]=Math.max(76,Math.min(251,218+light-41*green));
+   rgba[k+1]=Math.max(68,Math.min(228,179+light-8*green));
+   rgba[k+2]=Math.max(28,Math.min(181,107+light));rgba[k+3]=255*weight;
   }
  }
  c.putImageData(data,0,0);
@@ -42,7 +45,7 @@ export function relief(){
  c.closePath();c.fill();
  c.beginPath();for(const [x,z] of path)c.lineTo(x,z);
  c.strokeStyle='#77422d';c.lineWidth=66;c.stroke();c.strokeStyle='#f1d099';c.lineWidth=33;c.stroke();
- c.beginPath();for(let i=0;i<4250;i+=28)c.lineTo(spring.x+i,spring.z-44*Math.sin(i*.006)-52*Math.sin(i*.002)-i*.028);
+ c.beginPath();for(let i=0;i<6100;i+=28)c.lineTo(spring.x+i,harodZ(spring.x+i));
  c.strokeStyle='#247782';c.lineWidth=88;c.stroke();
  for(const p of sites)if(p.id){
   c.beginPath();c.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);
