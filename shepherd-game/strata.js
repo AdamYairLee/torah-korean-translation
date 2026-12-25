@@ -197,6 +197,8 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  shade=mix(1.,mix(1.,soilInfo.x,.56+.44*closeRange)*(1.-.13*inset*wall)*(.89+.17*dot(w,levels)),weight);
 }
 `;
+// Same player-local contact set for the three regions and their seam.
+export const rootShade=Array.from({length:8},()=>new T.Vector4(0,0,1,0));
 export function finishTerrain(mat,mobile,region){
  const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
  const atlas=strataAtlas(mobile);
@@ -204,6 +206,7 @@ export function finishTerrain(mat,mobile,region){
  mat.onBeforeCompile=function(q,renderer){
    prev.call(this,q,renderer);
    q.uniforms.alluvium={value:atlas};
+   q.uniforms.rootShade={value:rootShade};
    if(region!=='central'){
      // XZ terrain uses explicit world-space slopes. A tangent frame
      // derived from tiny UV differences is unstable at long view ranges.
@@ -228,11 +231,21 @@ export function finishTerrain(mat,mobile,region){
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
-   q.fragmentShader=(compat?'#define SHEPHERD_COMPAT\n':'')+'#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
+   q.fragmentShader=(compat?'#define SHEPHERD_COMPAT\n':'')+'uniform vec4 rootShade[8];\n#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 mineralSlope; float mineralRough, mineralAO;
      float mineralWeight=${weight};
-     mineralMix(diffuseColor.rgb,mineralSlope,mineralRough,mineralAO,mineralWeight);`)
+     mineralMix(diffuseColor.rgb,mineralSlope,mineralRough,mineralAO,mineralWeight);
+     if(rootShade[0].z>0. && rootShade[0].z<1. && dot(vViewPosition,vViewPosition)<250000.){
+       float dark=0.;
+       for(int j=0;j<${mobile?4:8};j++){
+         vec2 offset=strataPos.xz-rootShade[j].xy;
+         float taper=max(0.,1.-dot(offset,offset)*rootShade[j].z);
+         dark=max(dark,rootShade[j].w*taper*taper);
+       }
+       mineralAO*=1.-dark;
+       diffuseColor.rgb*=1.-.6*dark;
+     }`)
     .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
       roughnessFactor=mix(roughnessFactor,mineralRough,mineralWeight);`)
     .replace('#include <clearcoat_normal_fragment_begin>',`// The planar base normal stretches vertically up cliff faces.
@@ -248,9 +261,31 @@ export function finishTerrain(mat,mobile,region){
 
 // Fixed-capacity batches of embedded fragments. Deterministic world cells
 // keep the scatter in place across direction changes and streaming borders.
-export function screeField(scene,mobile,ground,eligible,outcrops){
+export function screeField(scene,mobile,ground,eligible,outcrops,grain){
  const batch=[],pose=new T.Object3D(),up=new T.Vector3(0,1,0),slope=new T.Vector3();
  const shade=new T.Color(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.87});
+ // Reuse the resident two-channel terrain normal, including BC5/ASTC.
+ // A diagonal projection in object space rotates with each stone.
+ if(grain&&!compat)material.onBeforeCompile=q=>{
+   q.uniforms.screeGrain={value:grain};q.uniforms.chips={value:strataAtlas(mobile)};
+   const v="varying vec3 pebble;\n";
+   q.vertexShader=v+q.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    pebble=position;`);
+   q.fragmentShader=v+'uniform sampler2D screeGrain; uniform highp sampler2DArray chips;\n'+q.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+     vec2 st=(pebble.xz+pebble.y*vec2(.52,-.71))*.049;
+     vec2 dd=texture2D(screeGrain,st).rg*2.-1.;
+     vec4 face=texture(chips,vec3(st*.84,1.));
+     vec4 sand=texture(chips,vec3(st*2.61,0.));
+     dd+=face.rg+sand.rg-1.;
+     float local=1.-smoothstep(70.,315.,length(vViewPosition));
+     float band=sin(pebble.y*2.1+pebble.x*.39+2.6*dd.x+face.b*5.);
+     float cavity=smoothstep(.67,1.,band)*.14;
+     diffuseColor.rgb*=mix(1.,clamp(1.6*face.b+sand.b-.42,.29,1.29),local);
+     diffuseColor.rgb*=(.69+.31*smoothstep(-1.,2.,pebble.y))*(1.+local*(.42*dd.y-cavity));
+     roughnessFactor=clamp(.84+local*(dd.x*.18+cavity),.59,1.);
+     vec3 relief=mat3(viewMatrix)*vec3(dd.x,0.,dd.y);
+     normal=normalize(normal+local*(relief-normal*dot(normal,relief))*.91);`);
+ };
  for(let j=0;j<3;j++){
    const random=seed(7091+j*83),blocks=outcrops(random);
    blocks.rock(0,-1,0,9,5.7,6.4,.47,mobile?6:8,mobile?3:4,.52+.09*j,-100);
@@ -264,6 +299,7 @@ export function screeField(scene,mobile,ground,eligible,outcrops){
    mesh.name='Limestone fall '+j;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.setColorAt(0,shade);batch.push(mesh);scene.add(mesh);
  }
+ (scene.userData.prewarm??=[]).push(batch[0]);
  const size=177,range=mobile?406:641;
  let oldX=Infinity,oldZ=Infinity;
  function update(x,z){

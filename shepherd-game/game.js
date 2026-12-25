@@ -2,7 +2,7 @@ import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
 import {landmarks} from './landmarks.js?v=3.33.0';
 import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.33.0";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
-import {terrainField,finishTerrain,screeField} from "./strata.js?v=3.31.0";
+import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.33.0";
@@ -13,7 +13,7 @@ import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.33.0";
 import {bindAtlas} from "./atlas.js?v=3.26.0";
 import * as rift from "./travel.js?v=3.33.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.33.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.35.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -21,6 +21,7 @@ import {oliveLevels} from "./oliveLods.js?v=3.25.1";
 import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
+import {groves,prepareFlora} from "./groves.js?v=3.35.0";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.33.0";
 import * as raider from "./bandit.js?v=3.27.0";
@@ -30,7 +31,7 @@ import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.34.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.35.0";
 import * as geo from "./geography.js?v=3.26.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.33.0";
 import * as t from "./three.module.js";
@@ -1367,6 +1368,7 @@ async function runGameStartup(e) {
   t.ColorManagement.enabled=true;
   t.ColorManagement.workingColorSpace=t.LinearSRGBColorSpace;
   c??=new t.WebGLRenderer({antialias:false,powerPreference:n?'low-power':'high-performance',failIfMajorPerformanceCaveat:false});
+  const floraReady=mt.flora||settleWithin(prepareFlora(),8000,"Regional vegetation");
   const shellReady=settleWithin(passage.prepareShell(IS_MOBILE_DEVICE),6500,"Gihon mesh");
   const texturesReady=Promise.all([
     new Promise(done=>mt.dirtMap=createWildernessTexture(done)),
@@ -1376,6 +1378,7 @@ async function runGameStartup(e) {
     })
   ]);
   await Promise.all([loadStartupAssets(setLoadingStage),settleWithin(texturesReady,12000,"Terrain maps")]),
+    mt.flora=await floraReady,
     mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE,await shellReady,mt.dirtNormal),
     Ct(),
     Et(),
@@ -2223,7 +2226,7 @@ async function runGameStartup(e) {
     if(z< -3800)return x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
       !north.camps.some(p=>Math.abs(p[0]-x)<289&&Math.abs(p[1]-z)<289)&&north.basin(x,z)>230;
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
-  },weatheredStone);
+  },weatheredStone,mt.dirtNormal);
   mt.dog??=new Sheepdog(IS_MOBILE_DEVICE);i.add(mt.dog);
   mt.guide=createGuide(isSheepBlockedAt);
   if(!lessonMode)mt.guide.build(mt.goalSite?.position);
@@ -2250,9 +2253,9 @@ async function runGameStartup(e) {
   mt.lighting=daylight(c,i,h,d,p,mt,IS_MOBILE_DEVICE);
   // Compile the outlying river and ridge materials once with the same
   // lights as the play view, even if starting inside Jerusalem.
-  i.userData.prewarm=[mt.east.water,mt.east.rock,mt.north.material].map(m=>{
+  (i.userData.prewarm??=[]).push(...[mt.east.water,mt.east.rock,mt.north.material].map(m=>{
     const mesh=new t.Mesh(mt.terrain.geometry,m);mesh.receiveShadow=true;return mesh;
-  });
+  }));
   for(const citizen of mt.cityCitizens)citizen.traverse(o=>{
     if(o.isMesh&&o.material)i.userData.prewarm.push(o);
   });
@@ -2291,7 +2294,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.34.0",
+  Wt = "3.35.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -6391,7 +6394,7 @@ function createDistantMountainHorizon() {
   mt.updateWaystones=geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
   performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
   mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
-  mt.updateAcacias=desert(i,te,Ot,IS_MOBILE_DEVICE);
+  mt.updateAcacias=mt.flora?groves(i,geo.ground,Ot,IS_MOBILE_DEVICE,windTime,mt.flora,rootShade):desert(i,te,Ot,IS_MOBILE_DEVICE);
   mt.eastAltar=eastAltar(i,te,Ot,IS_MOBILE_DEVICE);
 
 
@@ -11559,7 +11562,9 @@ function updateAdaptiveRendering(now) {
   for(const cell of mt.landTiles || [])cell.userData.range(player.x,player.z,n?650:970);
   for(const patch of mt.tufts || []){
     const {center,radius}=patch.geometry.boundingSphere;
-    patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (Math.min(detailRange,n?680:1040)+radius)**2;
+    const d2=(center.x-player.x)**2+(center.z-player.z)**2;
+    patch.visible=d2 < (Math.min(detailRange,n?680:1040)+radius)**2;
+    if(patch.visible)patch.geometry.setDrawRange(0,patch.geometry.index.count*(d2<(radius+(n?190:375))**2?1:.5));
   }
   for(const cave of mt.hollows || []) cave.userData.selectDetail(player.x,player.z,detailRange);
   for(const field of mt.grainFields || []) {

@@ -197,8 +197,8 @@ function materials(terrain,mobile,air,rings){
 // A single indexed batch for each local patch of gravel, salt, dry shrubs
 // and river reeds. Anchor the bottom ring below the actual triangular floor.
 function details(a,b,mobile,material){
- const rand=seed(8798+a*127+b*573),pos=[],rgb=[],idx=[],c=new T.Color();
- const add=(x,y,z,v)=>{pos.push(x,y,z);rgb.push(v*c.r,v*c.g,v*c.b);return pos.length/3-1};
+ const rand=seed(8798+a*127+b*573),pos=[],rgb=[],idx=[],flex=[],c=new T.Color();
+ const add=(x,y,z,v,bend=0)=>{flex.push(bend);pos.push(x,y,z);rgb.push(v*c.r,v*c.g,v*c.b);return pos.length/3-1};
  function shard(x,z,r,h,col){
   const y=floor(x,z),n=5+Math.floor(rand()*3),t=rand()*6.28;
   c.setHex(col).multiplyScalar(.68+.42*rand());
@@ -211,23 +211,30 @@ function details(a,b,mobile,material){
   const top=add(x+r*.12,y+h,z,1.06);
   for(let k=0;k<n;k++){const l=base+2*k,m=base+2*((k+1)%n);idx.push(l,l+1,m,m,l+1,m+1,m+1,top,l+1)}
  }
- function reeds(x,z,h,green){
-   const y=floor(x,z)-1;
+ function tussock(x,z,h){
+   const grade=Math.hypot(floor(x+11,z)-floor(x-11,z),floor(x,z+11)-floor(x,z-11))/22;
+   const runoff=1-s(Math.abs(z-wadi(x)),92,311);
+   if(grade>.47||rand()>.51+.49*runoff)return;
+   const y=floor(x,z)-1.5;
+   const spread=rand()*.43+.72;
    for(let k=0;k<(mobile?8:14);k++){
-    const angle=rand()*6.283,u=sin(angle),v=cos(angle),l=h*(.6+rand()*.51),r=rand()*h*.4;
+    const angle=rand()*6.283,u=sin(angle),v=cos(angle),l=h*(.6+rand()*.51),r=rand()*h*.39;
     const px=x+r*u,pz=z+r*v;
-    c.setHex(green?(rand()<.54?0x76813b:0xb6a355):0xc4a16b);
-    const j=add(px-v*1.2,y,pz+u*1.2,.44);
-    add(px+v*1.2,y,pz-u*1.2,.49);add(px+u*l*.29,y+l*.73,pz+v*l*.29,1);
-    add(px+v*.94+u*l*.27,y+l*.59,pz-u*.94+v*l*.27,.91);add(px+u*l*.55,y+l,pz+v*l*.55,1.1);
-    idx.push(j,j+1,j+2,j+1,j+3,j+2,j+2,j+3,j+4);
+    c.setHex(rand()<.32*runoff?0x93924c:0xc4a16b).multiplyScalar(.65+.48*rand());
+    const j=pos.length/3;
+    for(let n=0;n<=3;n++){
+     const t=n/3,width=(.79-.76*t)*spread,reach=t*t*l*.79;
+     for(const sign of [-1,1])add(px+reach*u-sign*v*width,y+l*t*(1.27-.55*t*t),
+       pz+reach*v+sign*u*width,.39+.78*t,l*t*t*.14);
+     if(n){const b=j+2*n;idx.push(b-2,b-1,b,b,b-1,b+1)}
+    }
    }
  }
  for(let i=0;i<(mobile?48:94);i++){
    const x=rim+(a+rand())*span,z=(b+rand())*span-rim;
    const d=shore(x,z);if(d<0)continue;
    const size=.8+rand()**3*7;
-   if(rand()<.2&&d>202)reeds(x,z,4+rand()*8,false);
+   if(rand()<.2&&d>202)tussock(x,z,5+rand()*10);
    if(d<195)for(let j=0;j<4;j++)shard(x+rand()*44,z+rand()*38,size*(.4+rand()),size*.65,d<195&&z>610?0xeee7d9:rand()>.5?0xa78569:0x94765f);
  }
  if(a>=8)for(let k=0;k<(mobile?101:184);k++){
@@ -247,8 +254,9 @@ function details(a,b,mobile,material){
  }
  const shape=new T.BufferGeometry();
  shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
- shape.setIndex(idx);shape.computeVertexNormals();shape.computeBoundingSphere();
- return new T.Mesh(shape,material);
+ shape.setAttribute('flex',new T.Float32BufferAttribute(flex,1));
+ shape.setIndex(idx);shape.computeVertexNormals();shape.computeBoundingSphere();shape.boundingSphere.radius+=4;
+ const mesh=new T.Mesh(shape,material);mesh.receiveShadow=true;return mesh;
 }
 // Keep the old LOD or the continuous horizon until a replacement is ready.
 // Only one job may be outstanding, even when a new game replaces the scene.
@@ -291,7 +299,20 @@ export function landscape(scene,terrain,mobile){
  const rings=Array.from({length:4},()=>new T.Vector4());
  const {rock,water}=materials(terrain,mobile,terrain.userData.air,rings);
  finishTerrain(rock,mobile,"east");
- const gravel=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ const breeze={value:0};
+ const gravel=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85});
+ gravel.onBeforeCompile=q=>{
+  q.uniforms.airClock=breeze;
+  q.vertexShader='attribute float flex; uniform float airClock; varying float tip;\n'+q.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   tip=flex;
+   transformed.xz+=flex*vec2(1.,.43)*sin(dot(position.xz,vec2(.012,.005))-1.65*airClock);`);
+  q.fragmentShader='varying float tip;\n'+q.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    normal=normalize(mix(normal,viewMatrix[1].xyz,.59*smoothstep(0.,.3,tip)));`);
+ };
+ // Include the flex attribute in the warm-up variant even on a city start.
+ const example=new T.BufferGeometry();
+ example.setAttribute('flex',new T.Float32BufferAttribute([0],1));
+ (scene.userData.prewarm??=[]).push(new T.Mesh(example,gravel));
  const live=new Map(),rushes=wetlands(scene,mobile);
  // Spread distant LOD changes over frames while travelling. The vista
  // retains the unbuilt sectors and the previous mesh stays in place until
@@ -365,7 +386,7 @@ export function landscape(scene,terrain,mobile){
  }
  function frame(hero,dt,dist,plunge){
    const {x,z,y}=hero.position;
-   update(x,z);rushes(x,z,dt);
+   breeze.value+=dt;update(x,z);rushes(x,z,dt);
    const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<surfaceY(x,z);
    travel+=dist;age+=dt;
    if(wet&&(plunge||!was||travel>17||age>1.18)){
