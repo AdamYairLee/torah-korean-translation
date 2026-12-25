@@ -54,7 +54,7 @@ export function landmarks(scene,collide,mobile){
  }
  const rand=seed(6833);
  {
-   const {block,finish,base,detail}=site(altarSite,'예호슈아의 제단 (전승지)',-Math.atan(37.5/45),172);
+   const {block,finish,base,detail}=site(altarSite,'예호슈아의 제단',-Math.atan(37.5/45),172);
    function rubble(x,y,z,w,h,d,shade=.34){
      detail.rock(x,y,z,w,h,d,shade*(.68+.68*rand()),mobile?6:8,mobile?3:4,.55+rand()*.21,-500);
    }
