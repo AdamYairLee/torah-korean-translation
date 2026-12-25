@@ -32,10 +32,11 @@ for(const step of [1,2]){
  console.log({step,hits,min});
 }
 assert(pillowSite.x<road(pillowSite.z));
-const names=['예호슈아의 제단 (전승지)','야아코브의 돌베개'];
+const names=['예호슈아의 제단','야아코브의 돌베개'];
 for(const lang of ['ko','en','he']){
  const window={};
  runInNewContext(readFileSync(new URL('../i18n.js',import.meta.url),'utf8'),{window,document:{addEventListener(){}},location:{search:'?lang='+lang},URLSearchParams,localStorage:{getItem:()=>null,setItem(){}}});
+ assert.equal(window.ShepherdI18n.tr(names[0]),{ko:"예호슈아의 제단",en:"Joshua’s Altar",he:"מזבח יהושע"}[lang]);
  for(const label of names)assert.equal(/[가-힣]/.test(window.ShepherdI18n.tr(label)),lang==='ko');
 }
 for(const mobile of [false,true]){
