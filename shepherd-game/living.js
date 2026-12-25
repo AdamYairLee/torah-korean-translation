@@ -140,7 +140,10 @@ export function fitFleece(owner,model,extra,mobile){
  };
  let lod=0;
  return (d2,tier,rig,mounted)=>{
-   const close=mobile?(tier?114:162):152,mid=mobile?close:444;
+   // Projected detail budget respects lamb size. Keep the full rig in
+   // close-ups and while riding, and retain hysteresis at both transitions.
+   const scale=.81+.19*age;
+   const close=(mobile?(tier?87:113):(tier?84:104))*scale,mid=mobile?close:(tier?251:319)*scale;
    if(mounted)lod=0;
    else if(lod===0&&d2>(close+16)**2)lod=1;
    else if(lod>0&&d2<close**2)lod=0;
@@ -191,6 +194,16 @@ export function settleScenery(scene,world,batches){
      ...(world.grainFields||[])]){
    if(!root?.isObject3D||!root.matrixAutoUpdate)continue;
    root.updateMatrix();root.matrixAutoUpdate=false;
+ }
+ // Only freeze rigid assets. Wind, LOD, visibility and instance buffer
+ // updates remain live. Never freeze the hero, armatures, FX or camp props.
+ for(const root of [world.oliveGrove,world.datePalmGrove,world.distantMountains,world.wellGroup,
+   world.gateMasonry,world.courtDecor,world.councilDecor,...(world.north?.cities||[])]){
+   root?.traverse(o=>{
+     if(o.matrixAutoUpdate&&!o.isBone&&!o.isSkinnedMesh){
+       o.updateMatrix();o.matrixAutoUpdate=false;
+     }
+   });
  }
  // Distant northern towns and hidden scenery still have thousands of children.
  // Always update when made visible, or when explicitly forced for bounds.

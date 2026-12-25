@@ -1,5 +1,7 @@
+import {currents} from './hydrology.js?v=3.33.0';
 import * as T from "./three.module.js";
-import * as R from "./travel.js?v=3.26.0";
+import * as R from "./travel.js?v=3.33.0";
+import {harodZ} from "./north.js?v=3.33.0";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -111,13 +113,15 @@ function build(mobile){
  wood.castShadow=!mobile;wood.receiveShadow=true;root.add(wood);
  const pool=new T.MeshStandardMaterial({color:0x31777a,roughness:.2,metalness:.09});
  pool.onBeforeCompile=q=>{
-   q.uniforms.wellTime=clock;
+   q.uniforms.wellTime=clock;q.uniforms.slopeMap={value:currents(mobile)};
    q.vertexShader="varying vec3 spring;\n"+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspring=position;');
-   q.fragmentShader="varying vec3 spring; uniform float wellTime;\n"+q.fragmentShader.replace('#include <normal_fragment_maps>',`
+   q.fragmentShader="varying vec3 spring; uniform float wellTime;uniform sampler2D slopeMap;\n"+q.fragmentShader.replace('#include <normal_fragment_maps>',`
      vec2 st=spring.xz;
      float t=wellTime;
      float d=length(st);
      vec2 ripple=.04*vec2(sin(st.x*.8+t*1.8)+cos(st.y*.64-t*2.1),sin(st.y*.9+t*1.3+st.x*.3));
+     ripple+=.19*(texture2D(slopeMap,st*.018+vec2(-.012,.014)*t).rg-.5);
+     diffuseColor.rgb*=mix(vec3(.18,.34,.4),vec3(1.),smoothstep(2.,23.,d));
      ripple+=.046*cos(length(st-vec2(6.,3.))*2.4-t*4.)*normalize(st+vec2(.01,.01));
      normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y));
      float border=min(abs(d-41.5),min(abs(d-30.),abs(d-19.)));
@@ -221,6 +225,11 @@ export function forage(site,s,j,count,time){
  if(site.river){
   const m=Math.min(count,8),row=Math.floor(j/m);
   z=Math.min(292,Math.max(-29470,site.z))+((j%m)-(m-1)/2)*47+row*7;
+  // Avoid assigning a drink stop on the submerged mouth of the tributary.
+  if(z< -28200&&z> -28900){
+    const center=harodZ(R.banks(z).left);
+    if(Math.abs(z-center)<113)z=center+(z>=center?1:-1)*(113+Math.abs(z-center)*.35);
+  }
   const b=R.banks(z),west=p.x<(b.left+b.right)/2;
   if(((time+j*1.83)%11)>6||row>0)kind='grass';
   const bank=west?b.left:b.right,dir=west?-1:1;

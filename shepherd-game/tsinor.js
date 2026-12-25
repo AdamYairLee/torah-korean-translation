@@ -1,3 +1,4 @@
+import {currents} from './hydrology.js?v=3.33.0';
 import {health,hurt,fallDirection} from "./bandit.js?v=3.27.0";
 import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.27.0";
 // A separate underground scene with a tile footprint shared by the mesh,
@@ -460,7 +461,7 @@ function furnishings(scene){
   return props;
 }
 // Shallow cut channel: the actual sculpted bed clips the water at its banks.
-function stream(scene){
+function stream(scene,mobile){
   const p=[],idx=[];
   for(const {x,z,level} of grid.values())if(!level){
     const i=p.length/3;
@@ -470,19 +471,20 @@ function stream(scene){
   const g=new T.BufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);
   const water=new T.ShaderMaterial({
-    uniforms:{clock:{value:0},flame:{value:V()},sun:{value:0}},
+    uniforms:{slopeMap:{value:currents(mobile)},clock:{value:0},flame:{value:V()},sun:{value:0}},
     transparent:true,depthWrite:false,
     vertexShader:`varying vec3 world;
       void main(){world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 world;
-      uniform float clock,sun;
+      uniform float clock,sun;uniform sampler2D slopeMap;
       uniform vec3 flame;
       void main(){
         vec2 p=world.xz;
         float dist=length(cameraPosition-world);
         float waves=sin(dot(p,vec2(.26,.31))+clock*2.1)+sin(dot(p,vec2(.51,-.18))-clock*2.);
         float drips=cos(.61*length(p-vec2(-680.,829.))-clock*4.);
-        vec3 N=normalize(vec3(.046*waves,1.,.056*(sin(p.y*.58+clock+waves)+drips)));
+        vec2 slope=texture2D(slopeMap,p*.013-vec2(.019,.083)*clock).rg-.5;
+        vec3 N=normalize(vec3(.035*waves+.25*slope.x,1.,.043*(sin(p.y*.58+clock+waves)+drips)+.23*slope.y));
         vec3 V=normalize(cameraPosition-world);
         vec3 R=reflect(-V,N),L=flame-world;
         float f=pow(1.-max(0.,dot(N,V)),4.);
@@ -490,6 +492,8 @@ function stream(scene){
         float light=clamp(5400./dot(L,L),0.,1.);
         float sky=sun*smoothstep(1360.,1720.,world.z);
         vec3 color=mix(vec3(.009,.058,.061),vec3(.12,.24,.24),f)*(.19+light+sky);
+        float vault=.48+.39*sin(8.*R.x+4.*R.z+world.z*.026+slope.x);
+        color+=vec3(.19,.14,.094)*vault*f*(.28+light+sky);
         color+=vec3(1.,.52,.18)*light*(.035+3.4*spec);
         color+=vec3(.69,.86,1.)*sky*pow(max(0.,R.z),12.)*.83;
         gl_FragColor=vec4(color,(.57+.32*f)*(1.-smoothstep(180.,425.,dist)));
@@ -554,7 +558,7 @@ export function create(mobile=false){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(71,1,1,650);
   scene.background=new T.Color(0x10151a);
   scene.fog=new T.FogExp2(0x10151a,.0049);
-  const chunks=carve(scene,mobile),props=furnishings(scene),water=stream(scene),sky=apertures(scene);
+  const chunks=carve(scene,mobile),props=furnishings(scene),water=stream(scene,mobile),sky=apertures(scene);
   scene.add(camera,new T.HemisphereLight(0xa3b9d9,0x937961,.315));
   const torch=new T.PointLight(0xffc081,7000,318,1.84);
   camera.add(torch);torch.position.set(9,-2,-15);

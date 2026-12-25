@@ -140,6 +140,7 @@ export function compileWorld(renderer,scene,camera){
       (o.isMesh||o.isPoints||o.isLine||o.isSprite)&&
       (Array.isArray(o.material)?o.material.every(m=>m?.isMaterial):o.material.isMaterial))batch.children.push(o);
  });
+ for(const o of scene.userData.prewarm||[])if(!batch.children.some(c=>c.material===o.material))batch.children.push(o);
  // The renderer traverses children recursively. A flat list prevents
  // duplicate draws of children of a mesh and excludes non-drawable anchors.
  batch.traverse=fn=>batch.children.forEach(fn);
@@ -158,7 +159,7 @@ export function cycle(phase){
 
 // Linear half-float sky radiance, with a broad solar aureole and a warmer
 // lower hemisphere. Prefilter once, then rotate and dim without rebuilding.
-function environment(renderer,mobile){
+function environment(renderer,mobile,water){
  if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float'))return null;
  const w=mobile?256:512,h=w/2,buf=new Uint16Array(w*h*4),half=T.DataUtils.toHalfFloat;
  for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++){
@@ -175,8 +176,16 @@ function environment(renderer,mobile){
  env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.LinearSRGBColorSpace;
  env.minFilter=env.magFilter=T.LinearFilter;env.needsUpdate=true;
  const filter=new T.PMREMGenerator(renderer);
- try{return filter.fromEquirectangular(env)}
- finally{env.dispose();filter.dispose()}
+ let retained=false;
+ try{
+   const result=filter.fromEquirectangular(env);
+   if(!mobile&&water?.uniforms?.skyProbe){
+     env.mapping=T.UVMapping;env.wrapS=T.RepeatWrapping;env.needsUpdate=true;
+     water.uniforms.skyProbe.value=env;water.uniforms.useProbe.value=retained=true;
+     water.addEventListener('dispose',()=>env.dispose());
+   }
+   return result;
+ } finally{if(!retained)env.dispose();filter.dispose()}
 }
 
 export function quality(mobile){
@@ -243,7 +252,7 @@ export function daylight(renderer,scene,main,fill,sky,world,mobile){
  const layers=quality(mobile).map((q,j)=>cascade(scene,j?null:main,q));
  const moving=followShadow(renderer,scene,world,layers,mobile);
  let target=null;
- try{target=environment(renderer,mobile)}catch(error){console.warn('HDR environment unavailable',error)}
+ try{target=environment(renderer,mobile,world.east?.water)}catch(error){console.warn('HDR environment unavailable',error)}
  if(target)scene.environment=target.texture;
  const stats={maps:layers.map(a=>a.size),hdr:!!target,normal:world.dirtNormal?.isCompressedTexture?'KTX2':'JPEG',updates:[0,0]};
  const mats=new Set();
@@ -308,6 +317,7 @@ export function daylight(renderer,scene,main,fill,sky,world,mobile){
    world.sunVector.copy(sun);world.sunAmount=shadowWeight(height);
  }
  world.sunVector=new V();
+ if(world.east?.water?.uniforms?.sunAxis)world.east.water.uniforms.sunAxis.value=world.sunVector;
  return {stats,frame,flock:flockGrid(mobile)};
 }
 const shadowWeight=h=>smooth(h,.085,.32);

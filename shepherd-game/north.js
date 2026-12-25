@@ -1,5 +1,5 @@
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {channel,banks,lakeY} from "./jordan.js?v=3.26.0";
+import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.26.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
 const blend=(a,b,k)=>a+(b-a)*k;
@@ -27,9 +27,23 @@ export function district(x,z){
  for(const t of sites)if(hypot(x-t.x,z-t.z)<(t.id?575:t===spring?348:t===sites[5]?1390:505))return t.name;
  return z< -27700?'하로드 골짜기':'쇼므론 산지';
 }
+export const altarSite={x:1210,z:-17995}, pillowSite={x:-180,z:-6950};
+const footprints=[altarSite,pillowSite];
+export function harodZ(x){
+ const u=Math.max(x-spring.x,0);
+ return spring.z-44*sin(u*.006)-52*sin(u*.002)-.028*u+ease(u,3850,4990)*(53*sin(.004*u)+18*cos(.009*u));
+}
 export function basin(x,z){
- const u=x-spring.x,v=z-spring.z;
- return min(hypot(u/1.46,v),u>0&&u<4250?abs(v+44*sin(u*.006)+52*sin(u*.002)+.028*u)*3.8:1e4);
+ const u=x-spring.x;
+ return min(hypot(u/1.46,z-spring.z),u>0&&x<9500?abs(z-harodZ(x))*(1.81+.24*sin(u*.009)+.16*cos(u*.005)):1e4);
+}
+export function harodY(x,z=harodZ(x)){
+ const down=.055*ease(x,3650,8900)+.945*ease(x,6740,9300);
+ return blend(waterY,blend(waterLevel(harodZ(9300)),waterLevel(z),ease(x,9100,9300)),down);
+}
+export const inHarod=(x,z)=>z< -27900&&z> -29200&&x>2950&&x<9500&&basin(x,z)<175;
+export function surfaceY(x,z){
+ return z< -27700&&z> -29400&&x>2700&&x<9300 ? harodY(x,z):waterLevel(z);
 }
 function dem(x,z){
  const a=max(0,min(cols-1.001,(x+7600)/95)),b=max(0,min(rows-1.001,(-z-3800)/95)),i=floor(a),j=floor(b),k=i+j*cols;
@@ -57,10 +71,6 @@ function shape(x,z){
  for(const [cx,cz] of camps){
   const v=abs(z-cz);if(v>600||abs(x-cx)>600)continue;
   y=blend((dem(cx,cz)-715)*1.28+.06*crag,y,ease(hypot(x-cx,v),335,595));
- }
- if(z< -27600&&z>-29300&&x>2720&&x<8200){
-  const d=basin(x,z)+9*sin(.045*x+.027*z)+6*cos(.067*z-.013*x);
-  y=blend(waterY-9+17*ease(d,65,143),y,ease(d,145,415));
  }
  if(z< -26200){
   // A sightline over the valley toward the distant Kinneret backdrop.
@@ -99,6 +109,24 @@ export function vertex(i,j,base){
   if(h!==original)for(const [cx,cz] of camps){
    if(abs(x-cx)<880&&abs(z-cz)<880)h=blend(original,h,ease(hypot(x-cx,z-cz),354,880));
   }
+ }
+ // Carve last, so neither the long-distance vista nor the Jordan bank can dam the tributary.
+ if(z< -27600&&z> -29500&&x>2700&&x<9500){
+   const d=basin(x,z)+7*sin(.045*x+.027*z)+5*cos(.067*z-.013*x);
+   if(d<415){
+     const campWeight=ease(hypot(x-6760,z+29120),345,454),prior=h;
+     const level=surfaceY(x,z),edge=x<8980?1:ease(banks(z).left-x,0,145);
+     const raised=blend(level+12,h,ease(d,152,415));
+     const profile=level-14+26*ease(d,50,152);
+     h=blend(min(h,blend(profile,h,ease(d,84,143))),d<152?profile:raised,edge);
+     if(campWeight<1)h=blend(prior,h,campWeight);
+   }
+ }
+ // A modest cut and fill for the two ruin footprints. Keep collision and render vertices shared.
+ for(const site of footprints){
+   const d=abs(z-site.z);if(d>230)continue;
+   const r=site===altarSite?144:51;if(abs(x-site.x)>r+85)continue;
+   h=blend(shape(site.x,site.z),h,ease(hypot(x-site.x,d),r,r+85));
  }
  page[k]=h;return page[k];
 }

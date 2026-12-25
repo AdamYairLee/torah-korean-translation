@@ -1,8 +1,10 @@
+import {surfaceY} from './north.js?v=3.33.0';
+import {currents} from './hydrology.js?v=3.33.0';
 import {terrainField,finishTerrain} from "./strata.js?v=3.31.0";
-import {wetlands} from "./marsh.js?v=3.26.0";
+import {wetlands} from "./marsh.js?v=3.33.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.26.0";
+import {unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.33.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -95,7 +97,10 @@ function materials(terrain,mobile,air,rings){
        float fringe=(1.-smoothstep(5.,29.,site.y+1860.))*(1.-smoothstep(360.,750.,site.z));
        diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.74,.72,.43),vec3(.43,.7,.34),clump),.52*fringe);
        diffuseColor.rgb*=1.-.41*moist;
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.51,.46)*(.57+1.05*coast),crust*.94);
+       float crystals=texture2D(map,st*.044).r;
+       crust=clamp(crust*(.82+.37*smoothstep(.28,.45,crystals))+.16*clump*crust,0.,1.);
+       diffuseColor.rgb+=crust*vec3(.09,.11,.12)*smoothstep(.44,.57,crystals);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.55,.516)*(.59+1.05*coast+.18*crystals),crust*.94);
      }
    `).replace('#include <opaque_fragment>',`
      float seam=(1.-smoothstep(3800.,4080.,site.x))*smoothstep(1210.,3600.,length(vViewPosition));
@@ -114,7 +119,7 @@ function materials(terrain,mobile,air,rings){
  };
  // Separate slow salt-water swells and a south-flowing, greener current.
  const water=new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,
- uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),air:{value:air},waves:{value:normalMap},rings:{value:rings}},
+ uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),air:{value:air},waves:{value:currents(mobile)},skyProbe:{value:null},useProbe:{value:false},sunAxis:{value:new T.Vector3(.2,.9,.4)},rings:{value:rings}},
  vertexShader:`attribute float column;varying vec3 at;varying float dep;
  #include <fog_pars_vertex>
  void main(){
@@ -124,42 +129,66 @@ function materials(terrain,mobile,air,rings){
  #include <fog_vertex>
  }`,
  fragmentShader:`uniform vec4 air;uniform sampler2D waves;
+ uniform sampler2D skyProbe;uniform bool useProbe;uniform vec3 sunAxis;
  uniform vec4 rings[4];varying vec3 at;varying float dep;
  #include <fog_pars_fragment>
  void main(){
  vec2 p=at.xz;float lake=smoothstep(350.,1150.,at.z);
  float t=air.w;float day=air.x;
- vec2 f=texture2D(waves,p*.0037+vec2(.011,-.026+.022*lake)*t).rg-.5;
- vec2 g=texture2D(waves,mat2(.008,.003,-.003,.008)*p+vec2(-.009,.013)*t).rg-.5;
  if(dep<.08)discard;
+ float brook=(1.-smoothstep(9130.,9420.,p.x))*(1.-smoothstep(230.,460.,abs(p.y+28560.)));
+ float u=p.x-3388.;
+ float tangent=-.264*cos(.006*u)-.104*cos(.002*u)-.028;
+ vec2 velocity=mix(vec2(.001,.056-.049*lake),vec2(.071,.071*tangent),brook);
+ vec2 f=texture2D(waves,p*.0048-velocity*t).rg-.5;
+ vec2 g=texture2D(waves,mat2(.011,.005,-.005,.011)*p-velocity.yx*.34*t+vec2(-.014,.017)*t).rg-.5;
  float crest=0.;
- for(int i=0;i<4;i++){
+ if(distance(cameraPosition,at)<360.)for(int i=0;i<4;i++){
    vec4 r=rings[i];float d=length(p-r.xy)-r.z*34.;
    crest+=exp(-abs(d)*.42)*r.w;
  }
- vec2 w=(f+g*.66)*.47+vec2(.018*sin(.08*p.y+1.1*t),.022*sin(.13*p.x-.081*p.y+t*1.35))+crest*.15;
+ vec2 w=(f+g*.66)*mix(.32,.155,lake)+vec2(.018*sin(.08*p.y+1.1*t),.022*sin(.13*p.x-.081*p.y+t*1.35))+crest*.15;
  w*=1.-.95*smoothstep(220.,830.,length(cameraPosition-at));
  vec3 n=normalize(vec3(w.x,1.,w.y));
  vec3 v=normalize(cameraPosition-at);
  vec3 r=reflect(-v,n);
- vec3 sun=normalize(vec3(cos(air.z),.075+.93*day,.48*day+.13));
- float sheen=pow(1.-abs(dot(v,n)),3.);
- float spec=pow(max(0.,dot(r,sun)),128.);
+ vec3 sun=normalize(sunAxis);
+ float sheen=.021+.979*pow(1.-clamp(abs(dot(v,n)),0.,1.),5.);
+ // GGX lobe, Schlick water interface and correlated Smith visibility.
+ vec3 h=normalize(v+sun);
+ float nl=max(.001,dot(n,sun)),nv=max(.001,dot(n,v)),nh=max(0.,dot(n,h));
+ float rough=mix(.254,.195,lake)+.048*g.y;
+ float a2=rough*rough*rough*rough,den=nh*nh*(a2-1.)+1.;
+ float D=.31831*a2/max(1e-6,den*den);
+ float Vis=.5/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+ float F=.021+.979*pow(1.-clamp(dot(v,h),0.,1.),5.);
+ float spec=min(2.4,day*nl*D*Vis*F*2.8);
  vec3 sky=mix(vec3(.12,.222,.26),vec3(.25,.48,.69),smoothstep(.01,.27,r.y+.3*f.y));
+ ${mobile?'':`
+ if(useProbe){
+   vec2 coord=vec2(fract((atan(r.z,r.x)-atan(sun.z,sun.x))*.15915494+.5),asin(clamp(r.y,-1.,1.))*.31830989+.5);
+   vec3 probe=texture2D(skyProbe,coord).rgb;
+   sky=mix(sky,probe*.44,.52+.24*lake);
+ }`}
  sky=mix(sky,vec3(.83,.35,.13),air.y*.7);
- vec3 dye=mix(vec3(.104,.159,.096),mix(vec3(.068,.40,.37),vec3(.006,.119,.169),smoothstep(1.,43.,dep)),lake);
+ float silt=clamp(.4+f.x+.17*sin(dot(p,vec2(.016,.011))),0.,1.);
+ vec3 river=mix(vec3(.161,.207,.107),vec3(.024,.108,.094),smoothstep(0.,28.,dep));
+ river=mix(river,vec3(.165,.151,.071),.42*silt);
+ river=mix(river,mix(vec3(.135,.292,.189),vec3(.026,.147,.117),smoothstep(0.,16.,dep)),brook);
+ vec3 dye=mix(river,mix(vec3(.095,.486,.463),vec3(.009,.213,.273),smoothstep(1.,43.,dep)),lake);
  float reservoir=1.-smoothstep(-32600.,-31300.,at.z);
  dye=mix(dye,vec3(.036,.236,.302),reservoir);
  float fade=1.-smoothstep(120.,470.,length(cameraPosition-at));
  float caustic=fade*sin(p.x*.29+p.y*.12+4.*g.y+t)*sin(p.y*.34+3.*f.x-t*.74);
  float streak=sin(dot(p,vec2(.034,.106))+t*.91+3.2*sin(p.x*.027-p.y*.005-g.y)+g.y*8.);
  float glimmer=pow(max(0.,streak),7.)*smoothstep(.01,.32,g.y+.03)*fade;
- vec3 rgb=mix(dye,sky,.1+.77*sheen)+.52*spec+.12*w.x+.022*caustic+glimmer*vec3(.16,.225,.226);
+ vec3 rgb=mix(dye,sky,.1+.77*sheen)+mix(.52,.9,lake)*spec+.12*w.x+.022*caustic+glimmer*vec3(.16,.225,.226);
  rgb+=vec3(.20,.28,.31)*pow(max(0.,dot(r,normalize(vec3(.12,.89,-.31)))),16.);
  float rim=1.-smoothstep(0.,3.6,dep+g.y*2.+sin(.13*p.x+t));
  rgb+=vec3(.44,.47,.43)*(crest+rim*lake*.72);
  rgb*=mix(vec3(.04,.084,.18),vec3(.9,.96,1.),day)+vec3(.24,.07,.02)*air.y;
  gl_FragColor=vec4(rgb,clamp(.21+.49*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96));
+ #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
  }`});
@@ -224,7 +253,7 @@ function details(a,b,mobile,material){
 // Keep the old LOD or the continuous horizon until a replacement is ready.
 // Only one job may be outstanding, even when a new game replaces the scene.
 let terrainWorker,job,offline=false;
-function fromWorker(data){
+export function fromWorker(data){
  if(!data)return;
  const g=new T.BufferGeometry();
  for(const [name,values,size,normalized] of data.attrs)
@@ -248,7 +277,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.32.0',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.33.0',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
@@ -292,7 +321,9 @@ export function landscape(scene,terrain,mobile){
      let q=live.get(id);
      const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
      if(!q||fine!==q.high){
-       const urgent=d<=190**2;
+       // A warp can touch four surrounding tiles. The playable cell
+       // must be exact immediately, all other geometry can stream in.
+       const urgent=d<1||(!q&&d<40**2&&budget>0);
        const made=urgent?tile(i,j,fine):budget>0?requestTile(id,i,j,fine):null;
        if(!made){
          if(q)q.keep=true;
@@ -309,7 +340,10 @@ export function landscape(scene,terrain,mobile){
      }
      q.keep=true;
      q.land.castShadow=fine||!mobile&&d<2450**2;
-     if(d<(mobile?740:1170)**2&&!q.debris){q.debris=details(i,j,mobile,gravel);root.add(q.debris);}
+     if(d<(mobile?740:1170)**2&&!q.debris){
+       if(budget>0){q.debris=details(i,j,mobile,gravel);root.add(q.debris);budget--;}
+       else pending=true;
+     }
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;
    }
    for(const [id,q] of live)if(!q.keep){
@@ -332,7 +366,7 @@ export function landscape(scene,terrain,mobile){
  function frame(hero,dt,dist,plunge){
    const {x,z,y}=hero.position;
    update(x,z);rushes(x,z,dt);
-   const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<waterLevel(z);
+   const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<surfaceY(x,z);
    travel+=dist;age+=dt;
    if(wet&&(plunge||!was||travel>17||age>1.18)){
      if(plunge||!was||travel>17)splash(x,z,plunge||!was&&dist<16);
@@ -345,7 +379,7 @@ export function landscape(scene,terrain,mobile){
    for(const d of spray)if(d.life){
      d.x+=dt*d.dx;d.z+=dt*d.dz;d.vy-=365*dt;d.y+=dt*d.vy;
      if(d.y<0){d.life=0;continue}
-     dummy.position.set(d.x,waterLevel(d.z)+d.y,d.z);dummy.scale.set(.47,.55+abs(d.vy)*.009,.47);
+     dummy.position.set(d.x,surfaceY(d.x,d.z)+d.y,d.z);dummy.scale.set(.47,.55+abs(d.vy)*.009,.47);
      dummy.updateMatrix();drops.setMatrixAt(n++,dummy.matrix);
    }
    drops.visible=n>0;drops.count=n;if(n)drops.instanceMatrix.needsUpdate=true;
@@ -358,7 +392,7 @@ export function landscape(scene,terrain,mobile){
 const prepared=new WeakSet();
 export function damp(hero,dt,prepareOnly=false){
  const data=hero.userData,p=hero.position;
- const submerged=depth(p.x,p.z)>.04&&p.y-30<=waterLevel(p.z);
+ const submerged=depth(p.x,p.z)>.04&&p.y-30<=surfaceY(p.x,p.z);
  if(!prepareOnly&&!submerged&&!data.wet)return;
  if(prepareOnly||submerged&&(!data.wet||data.wetLook!==data.currentAttire?.())){
    data.wetLook=data.currentAttire?.();
@@ -386,5 +420,5 @@ export function damp(hero,dt,prepareOnly=false){
  }
  if(prepareOnly)return;
  data.wet=submerged?1:max(0,data.wet-dt*.42);
- (data.waterLine??=new T.Vector2()).set(waterLevel(p.z)+1.6,data.wet);
+ (data.waterLine??=new T.Vector2()).set(surfaceY(p.x,p.z)+1.6,data.wet);
 }

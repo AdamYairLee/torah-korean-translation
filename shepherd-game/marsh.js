@@ -2,8 +2,8 @@
 // A few indexed clump templates are reused along both shorelines.
 import * as T from "./three.module.js";
 import {seed,stoneNoise} from "./limestone.js?v=3.4.0";
-import {ground} from "./geography.js?v=3.26.0";
-import {spring,waterY} from "./north.js?v=3.26.0";
+import {ground} from "./geography.js?v=3.33.0";
+import {spring,harodY,harodZ} from "./north.js?v=3.33.0";
 import {banks} from "./jordan.js?v=3.26.0";
 const {cos,sin,min,max,abs,hypot}=Math;
 function clump(kind,lod,mobile){
@@ -177,7 +177,7 @@ export function wetlands(scene,mobile){
    time.value+=dt;
    if((x-px)**2+(z-pz)**2<35**2)return;
    px=x;pz=z;
-   const radius=ranges[2],nearSpring=z< -26500&&x>1850&&x<9000;
+   const radius=ranges[2],nearSpring=z< -26500&&x>1850&&x<10500;
    const nearRiver=x>7500&&z<600+radius&&abs(banks(z).left-x)<radius*2+480;
    if(!nearSpring&&!nearRiver){for(const m of templates)m.visible=false;return}
    if(!templates.length)prepare();
@@ -214,13 +214,13 @@ export function wetlands(scene,mobile){
    }
    if(nearSpring){
      const {x:sx,z:sz}=spring;
-     for(let j=-88;j<418;j++){
+     for(let j=x-sx<radius+175?-88:Math.floor((x-sx-radius-20)/10);j<min(594,Math.ceil((x-sx+radius+20)/10));j++){
        const rng=seed(9899+2157*j);
        if(rng()<.15)continue;
        const a=j*.0714,r=88+rng()*27,u=j<0?1.46*r*cos(a):j*10+rng()*8;
-       const v=j<0?r*sin(a):-44*sin(u*.006)-52*sin(u*.002)-.028*u+(rng()<.5?-1:1)*(17+22*rng());
+       const v=j<0?r*sin(a):harodZ(sx+u)-sz+(rng()<.5?-1:1)*(48+23*rng());
        if(j<0&&(cos(a)<-.7||cos(a)>.78&&abs(v)<45))continue;
-       plant(sx+u,sz+v,j<0&&j%3===0?0:Math.floor(rng()*3),rng(),.51+.42*rng(),waterY+1);
+       plant(sx+u,sz+v,j<0&&j%3===0?0:Math.floor(rng()*3),rng(),.51+.42*rng(),harodY(sx+u,sz+v));
      }
    }
    for(const m of templates){
