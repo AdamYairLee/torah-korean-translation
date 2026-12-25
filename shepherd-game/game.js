@@ -21,7 +21,7 @@ import {oliveLevels} from "./oliveLods.js?v=3.25.1";
 import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
-import {groves,prepareFlora} from "./groves.js?v=3.35.0";
+import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.33.0";
 import * as raider from "./bandit.js?v=3.27.0";
@@ -2294,7 +2294,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.35.0",
+  Wt = "3.35.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -6394,7 +6394,7 @@ function createDistantMountainHorizon() {
   mt.updateWaystones=geo.addMarkers(i, Ot, window.ShepherdI18n,mt.terrain.material);
   performanceState.wildernessCells=scree(mt.wilderness,Yt,IS_MOBILE_DEVICE);
   mt.hollows=buildCaves(i,Ot,IS_MOBILE_DEVICE);
-  mt.updateAcacias=mt.flora?groves(i,geo.ground,Ot,IS_MOBILE_DEVICE,windTime,mt.flora,rootShade):desert(i,te,Ot,IS_MOBILE_DEVICE);
+  mt.updateAcacias=mt.flora?groves(i,geo.ground,Ot,IS_MOBILE_DEVICE,windTime,mt.flora,rootShade,mt):desert(i,te,Ot,IS_MOBILE_DEVICE);
   mt.eastAltar=eastAltar(i,te,Ot,IS_MOBILE_DEVICE);
 
 

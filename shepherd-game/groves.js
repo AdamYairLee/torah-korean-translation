@@ -84,12 +84,12 @@ export function locations(ground){
  }
  return sites;
 }
-function foliage(map,time,salt){
+function foliage(map,time,salt,focus){
  const mat=new T.MeshStandardMaterial({map,alphaTest:.37,vertexColors:true,side:T.DoubleSide,roughness:.86});
  mat.shadowSide=T.DoubleSide;
  mat.customProgramCacheKey=()=>salt?'tamarisk335':'acacia335';
  mat.onBeforeCompile=s=>{
-  s.uniforms.breezeClock=time;
+  s.uniforms.breezeClock=time;s.uniforms.shepherd=focus;
   const varying='varying vec3 barkSite;\n';
   s.vertexShader=varying+'uniform float breezeClock;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    barkSite=position;
@@ -99,8 +99,17 @@ function foliage(map,time,salt){
    vec2 bend=vec2(1.,.42)*flex*(wave*${salt?'2.9':'1.6'}+step(.04,uv.y)*.58*sin(position.x*.24+breezeClock*4.));
    vec2 axis=instanceMatrix[0].xz;
    transformed.xz+=vec2(dot(axis,bend),dot(instanceMatrix[2].xz,bend))/max(.1,dot(axis,axis));`);
-  s.fragmentShader=varying+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=varying+'uniform vec4 shepherd;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   // Intersect the viewing ray with a capsule around the player. Keep
+   // canopy behind the character, all surrounding foliage and the shadow.
    vec4 spray=texture2D(map,vMapUv);
+   if(shepherd.w>0. && vViewPosition.z<shepherd.z+13.){
+     vec2 q=vViewPosition.xy*shepherd.z/max(.01,vViewPosition.z)-shepherd.xy;
+     q.y=max(0.,abs(q.y)-18.);
+     float fringe=sin(barkSite.y*.71+barkSite.x*.24)*1.45;
+     float width=17.+fringe;
+     if(dot(q,q)<width*width)discard;
+   }
    float leaves=step(.04,vMapUv.y);
    diffuseColor*=mix(vec4(1.),spray,leaves);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    float grain=sin(barkSite.x*3.5+2.3*barkSite.z+sin(.27*barkSite.y+barkSite.z));
@@ -173,12 +182,22 @@ function understory(time,mobile){
  m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.setColorAt(0,new T.Color());
  return m;
 }
-export function groves(scene,ground,collide,mobile,time,assets,contacts=[]){
+export function groves(scene,ground,collide,mobile,time,assets,contacts=[],world={}){
  const sites=locations(ground),grid=new Map(),batches=[],pose=new T.Object3D(),rng=seed(711);
  const key=(x,z)=>x*4096+z,cell=780;
  const grass=understory(time,mobile),tuft=seed(916);
  scene.add(grass);
- const mats=[foliage(assets.maps[0],time,false),foliage(assets.maps[1],time,true),distant(assets.maps[2])];
+ const focus={value:new T.Vector4()},eye=new T.Vector3();
+ const previous=scene.onBeforeRender;
+ scene.onBeforeRender=function(renderer,root,camera,target){
+  previous.call(this,renderer,root,camera,target);
+  const hero=world.player;
+  focus.value.w=0;
+  if(root!==scene||!hero?.visible||!hero.layers.test(camera.layers)||!camera.isPerspectiveCamera)return;
+  eye.setFromMatrixPosition(hero.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+  if(eye.z< -20)focus.value.set(-eye.x,-eye.y,-eye.z,1);
+ };
+ const mats=[foliage(assets.maps[0],time,false,focus),foliage(assets.maps[1],time,true,focus),distant(assets.maps[2])];
  for(const q of sites){
   const {x,y,z,yaw,s,type}=q,salt=type>=2;
   if(!salt)collide(x,z,19*s,19*s,0,'acacia',y-12,y+84*s);
