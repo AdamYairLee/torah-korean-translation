@@ -1,6 +1,6 @@
 import {currents} from './hydrology.js?v=3.33.0';
 import {health,hurt,fallDirection} from "./bandit.js?v=3.27.0";
-import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.27.0";
+import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.34.0";
 // A separate underground scene with a tile footprint shared by the mesh,
 // player collision, local map and save validation. One metre = 40 units.
 import * as T from "./three.module.js";
@@ -296,12 +296,20 @@ export function section(p){
   return distance(p,[0,1])<200?"수직 갱도":"암석 통로";
 }
 import {limestone,outcrops,seed,stoneNoise as noise,surface,tint} from "./limestone.js?v=3.4.0";
+import {dressShell,motes,looseStone,unpack} from './karst.js?v=3.34.0';
 const smooth=T.MathUtils.smoothstep;
+export async function prepareShell(mobile){
+  const url=new URL('./assets/terrain/shaft-334-'+(mobile?'lo':'hi')+'.bin',import.meta.url);
+  const [file,{MeshoptDecoder}]=await Promise.all([fetch(url),import('./meshopt_decoder.module.js')]);
+  if(!file.ok||!MeshoptDecoder.supported)throw Error('Using procedural shell');
+  await MeshoptDecoder.ready;
+  return unpack(await file.arrayBuffer(),MeshoptDecoder,mobile);
+}
 
 // The original cells define the accessible volume, including the side chamber.
 // Only its boundary is tessellated. Weld BEFORE relaxing so the arch, floor,
 // bends, shaft and both landings share position, colour and normal at every seam.
-function carve(scene,mobile){
+export function carve(scene,mobile){
   const resolution=mobile?8:12,unit=span/resolution;
   const cells=new Set(),points=[],ids=new Map(),batches=new Map(),faces=[];
   const code=(x,y,z)=>x+64*y+1024*z;
@@ -372,8 +380,12 @@ function carve(scene,mobile){
     const joint=smooth(strata,.61,1);
     const crown=smooth(y-(upper?H:0),57,102);
     const shaft=Math.abs(z)<56&&Math.abs(x)<60;
-    const side=10.4*low+5.7*mid+2.8*strata-5.7*joint;
-    const relief=bottom?1.2*mid+1.45*low:ceiling?side-1:side-1+crown*6;
+    const lens=noise(x*.027+y*.009,y*.013,z*.03);
+    const cut=noise(.086*x+.028*y,y*.12,.083*z-.04*y);
+    const seam=smooth(Math.abs(lens+.21*mid),0,.12);
+    const side=8.4*low+4.1*mid+1.2*strata-3.4*joint+1.65*cut-4.6*(1-seam);
+    const ledge=smooth(lens+.25*mid,-.1,.18);
+    const relief=bottom?1.5*mid+1.28*low+.43*cut:ceiling?side-4+9*ledge:side-.5+crown*5+1.85*ledge;
     // Preserve clearance at the two-cell elbows and underneath the rope camera.
     pos.addScaledVector(normal,Math.min((bottom?4:12)-Math.max(0,edge),relief));
     // A changing arch, narrow flutes and angular shelves break up the cut.
@@ -385,8 +397,10 @@ function carve(scene,mobile){
     if(shaft&&y>88&&y<H+10){
       const blend=smooth(y,88,143)*(1-smooth(y,H-52,H+10));
       const d=Math.hypot(pos.x,pos.z);
-      const k=1+blend*(.83*(49+4*low-d)/Math.max(1,d));
-      pos.x*=k;pos.z*=k;
+      const chim=5.7*noise(.019*x,y*.036,.019*z)+2.2*cut+5.3*joint;
+      const k=1+blend*(.64*(50+6*low+chim-d)/Math.max(1,d));
+      pos.x=pos.x*k+blend*(2.9*Math.sin(y*.038)+1.4*mid);
+      pos.z=pos.z*k+blend*(2.1*Math.cos(y*.026)+1.7*lens);
     }else{
       const arch=reach*(9+7*noise(x*.019,6,z*.014));
       if(!bottom){
@@ -398,7 +412,11 @@ function carve(scene,mobile){
     if(upper&&shaft)pos.y+=grade(pos.z)*smooth(-z,16,52);
     const vault=smooth(-x,472,676);
     pos.y+=vault*smooth(y,7,102)*(31+8*low);
-    let moisture=.03;
+    let moisture=.05;
+    if(upper&&bottom){
+      const trickle=smooth(noise(x*.054,17,z*.041),.15,.81);
+      pos.y-=trickle*1.2;moisture+=.84*trickle;
+    }
     if(!upper){
       const u=Math.round(x/span),v=Math.round(z/span);
       const channel=(a,b)=>grid.has(key(a,b))&&a>=-3;
@@ -409,24 +427,41 @@ function carve(scene,mobile){
         bank=Math.min(bank,Math.hypot(x-u*span,z-v*span));
       }
       const bend=7*noise(x*.027,2,z*.027);
-      const bed=1-smooth(bank+5*mid+bend,3,21);
+      const bed=1-smooth(bank+5*mid+bend,4,24+5*low);
+      const dimple=smooth(noise(.05*x,3,.052*z)+.22*mid,.32,.78);
+      const mud=smooth(bank,14,31)*dimple;
       const pool=vault*(1-smooth(Math.hypot(x+681,z-832)+6*mid,38,74));
-      if(bottom)pos.y+=2.45-6*Math.max(bed,pool);
+      if(bottom)pos.y+=2.45-6.7*Math.max(bed,pool,.74*mud);
       moisture=(1-smooth(y,1,31+18*low))*(.51+.72*Math.max(bed,pool)+.33*vault)
-        +.63*smooth(noise(x*.037,y*.006,z*.037),.14,.76);
+        +.78*smooth(noise(x*.039,y*.007,z*.039),.11,.63)+.49*mud*(1-smooth(y,2,12));
     }
     const ao=(1-.72*smooth(edge,1,15))*(.89-.32*joint+.14*mid)
       *(.45+.55*smooth(pos.y-(upper?H:0),-.5,14));
-    const [r,g,b,m]=tint(x,y,z,ao,bottom?.69:.73,moisture);
+    const crevice=.62+.38*seam;
+    const [r,g,b,m]=tint(x,y,z,ao*crevice,bottom?.59:.62,moisture);
     positions.push(pos.x,pos.y,pos.z);colors.push(r,g,b);wet.push(m);
   }
-  const shell=surface(positions,faces,colors,wet),mat=limestone(mobile);
+  const shell=surface(positions,faces,colors,wet);
+  // Bake short-range concavity at shared vertices, before splitting up the shell.
+  for(let i=0;i<points.length;i++){
+    const point=points[i],n=point.normal.fromBufferAttribute(shell.attributes.normal,i);
+    let horizon=0;
+    for(const adj of point.edges)horizon+=Math.max(0,n.dot(tmp.subVectors(adj.pos,point.pos).normalize()));
+    const k=1-Math.min(.56,1.48*horizon/point.edges.length);
+    for(let c=0;c<3;c++)shell.attributes.color.array[3*i+c]*=k;
+  }
+  return assemble(scene,mobile,{shell,batches});
+}
+function assemble(scene,mobile,{shell,batches}){
+  const mat=limestone(mobile);
   const chunks=[];
   for(const [name,indices] of batches){
     const g=new T.BufferGeometry(),box=new T.Box3();
     for(const [k,a] of Object.entries(shell.attributes))g.setAttribute(k,a);
-    g.setIndex(indices);
-    for(const id of indices)box.expandByPoint(points[id].pos);
+    g.setIndex(Array.isArray(indices)?indices:new T.BufferAttribute(indices,1));
+    const q=V();
+    for(const id of indices)box.expandByPoint(q.fromBufferAttribute(shell.attributes.position,id));
+    g.boundingBox=box;
     g.boundingSphere=box.getBoundingSphere(new T.Sphere());
     const mesh=new T.Mesh(g,mat);
     mesh.name="Limestone "+name;scene.add(mesh);chunks.push(mesh);
@@ -434,7 +469,7 @@ function carve(scene,mobile){
   return chunks;
 }
 
-function furnishings(scene){
+function furnishings(scene,mobile){
   const parts=[];
   function put(geo,x,y,z,color){
     const g=geo.index?geo.toNonIndexed():geo;
@@ -447,61 +482,112 @@ function furnishings(scene){
     g.setAttribute("color",new T.Float32BufferAttribute(a,3));parts.push(g);
   }
   put(new T.CylinderGeometry(5.3,6,114,11).rotateZ(Math.PI/2),0,H+84,0,0x62452a);
+  const loops=mobile?156:218;
   for(let strand=0;strand<3;strand++){
     const path=[];
-    for(let k=0;k<=240;k++){
-      const a=k*.85+strand*2*Math.PI/3;
-      path.push(V(1.05*Math.sin(a),k*(H+86)/240,1.05*Math.cos(a)));
+    for(let k=0;k<=loops;k++){
+      const a=k*204/loops+strand*2*Math.PI/3;
+      path.push(V(1.05*Math.sin(a),k*(H+86)/loops,1.05*Math.cos(a)));
     }
-    put(new T.TubeGeometry(new T.CatmullRomCurve3(path),240,1.16,5,false),0,0,0,0x997147);
+    put(new T.TubeGeometry(new T.CatmullRomCurve3(path),loops,1.16,mobile?4:5,false),0,0,0,0x997147);
   }
-  for(let j=0;j<31;j++)put(new T.TorusGeometry(2.22,1,5,10).rotateX(1.47),0,j*18+9,0,0x6c4325);
+  for(let j=0;j<31;j++)put(new T.TorusGeometry(2.22,.85,mobile?3:5,mobile?8:10).rotateX(1.47),0,j*18+9,0,0x6c4325);
   const props=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}));
+  props.material.onBeforeCompile=q=>{
+    q.vertexShader='varying vec3 braid;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n braid=position;');
+    q.fragmentShader='varying vec3 braid;\n'+q.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float fibre=dot(braid,vec3(13.,-7.,9.));
+      float nearRope=1.-smoothstep(.2,3.,fwidth(fibre));
+      diffuseColor.rgb*=.79+.19*nearRope*sin(fibre+sin(braid.y*4.6));
+    `);
+  };
   props.name="Braided shaft rope";scene.add(props);
   return props;
 }
 // Shallow cut channel: the actual sculpted bed clips the water at its banks.
-function stream(scene,mobile){
-  const p=[],idx=[];
-  for(const {x,z,level} of grid.values())if(!level){
-    const i=p.length/3;
-    for(const [u,v] of [[-1,-1],[-1,1],[1,1],[1,-1]])p.push(span*x+u*half,0,span*z+v*half);
-    idx.push(i,i+1,i+2,i,i+2,i+3);
+function stream(scene,mobile,chunks){
+  // Project the real bed to the surface, sharing its depth at each corner.
+  // The opaque dry ground does the final clipping, including isolated puddles.
+  const geom=new T.BufferGeometry(),bed=chunks[0].geometry.attributes.position;
+  const indices=[],pos=[],depth=[],owners=new Map(),ranges=[];
+  function point(i){
+    if(!owners.has(i)){
+      owners.set(i,depth.length);depth.push(-bed.getY(i));
+      pos.push(bed.getX(i),0,bed.getZ(i));
+    }
+    return owners.get(i);
   }
-  const g=new T.BufferGeometry();
-  g.setAttribute("position",new T.Float32BufferAttribute(p,3));g.setIndex(idx);
+  for(const mesh of [...chunks].sort((a,b)=>a.geometry.boundingBox.min.z-b.geometry.boundingBox.min.z)){
+    const start=indices.length,a=mesh.geometry.index.array;
+    for(let i=0;i<a.length;i+=3){
+      const u=a[i],v=a[i+1],w=a[i+2];
+      if(Math.min(bed.getY(u),bed.getY(v),bed.getY(w))>=0)continue;
+      const cross=(bed.getZ(v)-bed.getZ(u))*(bed.getX(w)-bed.getX(u))-(bed.getX(v)-bed.getX(u))*(bed.getZ(w)-bed.getZ(u));
+      if(cross>.0001)indices.push(point(u),point(v),point(w));
+    }
+    if(indices.length>start)ranges.push({start,end:indices.length,box:mesh.geometry.boundingBox});
+  }
+  geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geom.setAttribute('column',new T.Float32BufferAttribute(depth,1));geom.setIndex(indices);
   const water=new T.ShaderMaterial({
-    uniforms:{slopeMap:{value:currents(mobile)},clock:{value:0},flame:{value:V()},sun:{value:0}},
+    uniforms:{slopeMap:{value:currents(mobile)},clock:{value:0},flame:{value:V()},sun:{value:0},glow:{value:1}},
     transparent:true,depthWrite:false,
-    vertexShader:`varying vec3 world;
-      void main(){world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 world;
-      uniform float clock,sun;uniform sampler2D slopeMap;
+    vertexShader:`varying vec3 world;varying float depth;attribute float column;
+      void main(){depth=column;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 world;varying float depth;
+      uniform float clock,sun,glow;uniform sampler2D slopeMap;
       uniform vec3 flame;
       void main(){
+        if(depth<.002) discard;
         vec2 p=world.xz;
         float dist=length(cameraPosition-world);
-        float waves=sin(dot(p,vec2(.26,.31))+clock*2.1)+sin(dot(p,vec2(.51,-.18))-clock*2.);
-        float drips=cos(.61*length(p-vec2(-680.,829.))-clock*4.);
-        vec2 slope=texture2D(slopeMap,p*.013-vec2(.019,.083)*clock).rg-.5;
-        vec3 N=normalize(vec3(.035*waves+.25*slope.x,1.,.043*(sin(p.y*.58+clock+waves)+drips)+.23*slope.y));
+        float vault=smoothstep(450.,590.,-p.x);
+        float d=length(p-vec2(-680.,829.));
+        float front=mod(clock*27.,76.);
+        float ring=cos(.96*d-clock*25.92)*exp(-.016*(d-front)*(d-front))*(1.-smoothstep(33.,72.,d));
+        vec2 flow=vec2(.014,.092)*(1.-.85*vault);
+        vec2 slope=texture2D(slopeMap,p*.014-flow*clock).rg-.5;
+        ${mobile?'':'slope+=.55*(texture2D(slopeMap,p.yx*.029+clock*vec2(.031,-.044)).gr-.5);'}
+        slope+=.19*ring*(p-vec2(-680.,829.))/max(1.,d);
+        vec3 N=normalize(vec3(.201*slope.x,1.,.165*slope.y));
         vec3 V=normalize(cameraPosition-world);
         vec3 R=reflect(-V,N),L=flame-world;
-        float f=pow(1.-max(0.,dot(N,V)),4.);
-        float spec=pow(max(dot(R,normalize(L)),0.),65.);
-        float light=clamp(5400./dot(L,L),0.,1.);
-        float sky=sun*smoothstep(1360.,1720.,world.z);
-        vec3 color=mix(vec3(.009,.058,.061),vec3(.12,.24,.24),f)*(.19+light+sky);
-        float vault=.48+.39*sin(8.*R.x+4.*R.z+world.z*.026+slope.x);
-        color+=vec3(.19,.14,.094)*vault*f*(.28+light+sky);
-        color+=vec3(1.,.52,.18)*light*(.035+3.4*spec);
-        color+=vec3(.69,.86,1.)*sky*pow(max(0.,R.z),12.)*.83;
-        gl_FragColor=vec4(color,(.57+.32*f)*(1.-smoothstep(180.,425.,dist)));
+        float F=.023+.977*pow(1.-clamp(dot(N,V),0.,1.),5.);
+        float spec=pow(max(dot(R,normalize(L)),0.),105.);
+        float light=clamp(5000./dot(L,L),0.,1.)*glow;
+        float sky=sun*smoothstep(1360.,1720.,p.y);
+        float basin=vault*(1.-smoothstep(25.,143.,d));
+        float deep=1.-exp(-.19*max(0.,depth)/max(.32,V.y));
+        float face=.47+.23*sin(R.x*7.+R.z*3.+p.x*.072+slope.x);
+        ${mobile?'':'face+=.49*(texture2D(slopeMap,(p+R.xz*55.)*.007+R.y*.4).g-.5);'}
+        vec3 wall=mix(vec3(.46,.29,.159),vec3(.24,.34,.44),basin)*face;
+        vec3 color=mix(vec3(.196,.144,.084),vec3(.026,.105,.113),deep);
+        color*=.14+.51*light+.9*sky+.79*basin;
+        color+=wall*(.035+.83*F)*(.18+light+sky+basin);
+        // Low-angle amber reflection broken by moving cross ripples.
+        vec3 streak=normalize(vec3(-V.x*.6,.42,-V.z*.9));
+        float shimmer=pow(max(0.,dot(R,streak)),40.);
+        color+=vec3(.82,.39,.108)*glow*light*(.013+.46*shimmer)*smoothstep(.0,.29,.16+slope.y);
+        float gloss=pow(max(0.,dot(R,normalize(vec3(.16,.58,-.8)))),32.);
+        color+=vec3(.36,.48,.6)*gloss*(.13+.27*basin);
+        color+=vec3(1.,.55,.23)*(.02+.39*F)*max(0.,slope.y+.37*slope.x)*light;
+        color+=vec3(.28,.52,.66)*basin*(.019+.068*max(0.,R.y+.74*slope.y)+.046*ring);
+        color+=vec3(1.,.43,.119)*light*(.007+6.4*spec);
+        color+=vec3(.67,.85,1.)*sky*pow(max(0.,R.z),11.)*.84;
+        float alpha=(.13+.48*deep+.36*F+spec)*smoothstep(0.,.8,depth)*(1.-smoothstep(198.,417.,dist));
+        gl_FragColor=vec4(color,min(.96,alpha));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  const mesh=new T.Mesh(g,water);mesh.name="Spring rill";scene.add(mesh);return mesh;
+  const mesh=new T.Mesh(geom,water);mesh.name="Spring rill";
+  mesh.userData.crop=eye=>{
+    let first=indices.length,end=0;
+    for(const r of ranges)if(r.box.distanceToPoint(eye)<420){first=Math.min(first,r.start);end=r.end}
+    geom.setDrawRange(first,Math.max(0,end-first));
+  };
+  scene.add(mesh);return mesh;
 }
 function apertures(scene){
   // Backlit relief behind the interaction boundary, without traversable extensions.
@@ -511,9 +597,11 @@ function apertures(scene){
     void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 local;uniform float daylight;
     void main(){
-      float horizon=local.y+5.+5.*sin(local.x*.06);
+      float horizon=local.y+7.+4.*sin(local.x*.06)+2.*cos(local.x*.13);
+      float slope=horizon+7.+5.*cos(local.x*.085)+.9*sin(local.x*.4);
       vec3 sky=mix(vec3(2.3,2.15,1.75),vec3(.21,.62,1.18),smoothstep(0.,66.,horizon));
       vec3 rock=mix(vec3(.36,.38,.32),vec3(.96,.75,.43),smoothstep(-16.,0.,horizon));
+      rock=mix(vec3(.28,.22,.125),rock,smoothstep(-.8,.2,slope));
       gl_FragColor=vec4(mix(rock,sky,smoothstep(0.,.7,horizon))*mix(vec3(.024,.058,.14),vec3(1.),daylight),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -530,7 +618,7 @@ function apertures(scene){
       const a=random()*Math.PI*2,r=25+random()*18;
       const px=x*span+Math.sin(a)*r,pz=z*span+Math.cos(a)*r;
       const size=1+random()**3*5;
-      gravel.rock(px,floor(pz)+(level?-1:0),pz,size,.68*size+2.2,.83*size,.65,6,3,.68,level?-70:0);
+      gravel.rock(px,floor(pz)+(level?-1:0),pz,size,.81*size+.94,.83*size,.65,6,3,.68,level?-70:0);
     }
   }
   for(const deposit of deposits.values()){
@@ -548,31 +636,36 @@ function apertures(scene){
       ridge.rock(x+side*(34+random()*15),y+9*k,z+dir*(69+14*random()),21,18,18,.93,10,6);
     }
     for(let k=0;k<8;k++)
-      ridge.rock(x+(k-3)*13,y+5*random(),z+dir*(84+random()*14),14,8+random()*11,21,.77,9,6);
+      ridge.rock(x+(k-3)*13,y-5+5*random(),z+dir*(83+random()*14),15,11+random()*9,21,.77,9,6);
     hood.position.set(x,floor(z)+37,z+dir*24);scene.add(hood);
   }
   const lip=new T.Mesh(ridge.geometry(),limestone(true));scene.add(lip);
   return {daylight,stones,lip};
 }
-export function create(mobile=false){
+export function create(mobile=false,baked=null,grain=null){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(71,1,1,650);
-  scene.background=new T.Color(0x10151a);
-  scene.fog=new T.FogExp2(0x10151a,.0049);
-  const chunks=carve(scene,mobile),props=furnishings(scene),water=stream(scene,mobile),sky=apertures(scene);
-  scene.add(camera,new T.HemisphereLight(0xa3b9d9,0x937961,.315));
-  const torch=new T.PointLight(0xffc081,7000,318,1.84);
+  scene.background=new T.Color(0x0b1117);
+  scene.fog=new T.FogExp2(0x0b1117,.0049);
+  const chunks=baked?assemble(scene,mobile,baked):carve(scene,mobile);
+  const props=furnishings(scene,mobile),water=stream(scene,mobile,chunks),sky=apertures(scene);
+  const air=motes(scene,mobile),scree=looseStone(scene,chunks,mobile);
+  scene.userData.prewarm=[props,water,sky.lip];
+  scene.add(camera,new T.HemisphereLight(0xa3b9d9,0x937961,.327));
+  const torch=new T.PointLight(0xffba77,7000,318,1.84);
   camera.add(torch);torch.position.set(9,-2,-15);
   const bounce=new T.PointLight(0x8dc8ed,6000,361,1.8);
   scene.add(bounce);
   const outside=new T.PointLight(0xffedcb,0,395,1.72);
   scene.add(outside);
-  const gear=equipment(scene,camera,mobile),jar=pottery(),enemy=adversary(scene);
+  const gear=equipment(scene,camera,mobile),jar=pottery(mobile),enemy=adversary(scene);
   scene.add(jar);
   const groundRay=new T.Raycaster(V(),V(0,-1,0),0,25);
   const critters=new Map();
   // Soft contact on the actual carved floor. Skip all samples outside
   // the footprint. No projected quads, extra render target or shadow pass.
-  const stone=chunks[0].material,compile=stone.onBeforeCompile;
+  const stone=chunks[0].material;
+  const jarShade=dressShell(stone,mobile,grain),compile=stone.onBeforeCompile;
+  scene.userData.prewarm.push(jar);
   const anchor=new T.Vector4(),dir=new T.Vector2();
   const shade={value:Array.from({length:9},()=>new T.Vector4())};
   stone.customProgramCacheKey=()=>"gihon-contact-"+mobile;
@@ -622,10 +715,11 @@ export function create(mobile=false){
     groundRay.ray.origin.set(x,14,z);
     return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)-.55;
   });
+  const target=V();
   function pose(p,yaw,pitch,aspect,time,day=1,look){
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
     const climb=p.rope!==null;
-    torch.intensity=(climb?3100:5900)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
+    torch.intensity=(climb?2930:5270)*(1+.046*Math.sin(time*13)+.042*Math.cos(time*21));
     gear(p,time,pitch,torch.position,look);
     const small=p.foe?.kind&&p.foe.lit&&!climb;
     tiny(small?p.foe:null,time);
@@ -637,6 +731,7 @@ export function create(mobile=false){
     const [jx,jz]=cache(p);
     jar.position.set(jx,heights[p.jar]??1.5,jz);
     jar.visible=!climb&&p.x< -240&&p.z>540;
+    jarShade.set(jx,jar.position.y,jz,jar.visible?1:0);
     animate(enemy,!climb&&!p.foe?.kind?p.foe:null,floor(p.foe?.z??0));
     if(climb){
       camera.position.set(0,p.rope+49,27);
@@ -645,7 +740,7 @@ export function create(mobile=false){
       if(p.hurt>0)pitch+=Math.sin(p.hurt*36)*p.hurt*.23;
       const w=Math.cos(pitch);
       camera.position.set(p.x,floor(p.z)+52+Math.sin(p.step*.072)*.92,p.z);
-      camera.lookAt(camera.position.clone().add(V(Math.sin(yaw)*w,Math.sin(pitch),Math.cos(yaw)*w)));
+      camera.lookAt(target.set(Math.sin(yaw)*w,Math.sin(pitch),Math.cos(yaw)*w).add(camera.position));
     }
     const eye=camera.position,upper=eye.y>H,entry=exits[upper?1:0];
     for(const mesh of chunks){
@@ -654,29 +749,41 @@ export function create(mobile=false){
     }
     props.visible=eye.z<305&&eye.z> -325;
     water.visible=eye.y<252;
+    if(water.visible)water.userData.crop(eye);
     const u=water.material.uniforms;
     u.clock.value=time;u.sun.value=day;
     torch.getWorldPosition(u.flame.value);
+    air(eye,u.flame.value,time,day);
+    scree(eye);
+    scene.environmentIntensity=.009+.012*day+.049*day*smooth(Math.abs(eye.z),upper?814:1380,upper?1055:1685);
+    u.glow.value=torch.intensity/5900;
     const z=entry[1]*span;
-    outside.position.set(entry[0]*span-10,floor(z)+61,z+Math.sign(z)*65);
-    outside.intensity=1600+day*17100;
+    outside.position.set(entry[0]*span-8,floor(z)+48,z+Math.sign(z)*39);
+    outside.intensity=570+day*6580;
     outside.color.setRGB(.29+day*.71,.47+day*.41,.82-day*.13);
     sky.daylight.value=day;
     for(const mesh of sky.stones){
       const {center,radius}=mesh.geometry.boundingSphere;
       mesh.visible=!climb&&eye.distanceToSquared(center)<(radius+344)**2;
     }
-    sky.lip.visible=Math.abs(eye.z)>1070;
+    sky.lip.visible=upper?eye.z< -676:eye.z>1280;
     if(eye.x< -420&&eye.z>520){
-      bounce.position.set(-690,45,821);bounce.intensity=5400;
+      bounce.position.set(-690,45,821);bounce.intensity=4070;
     }else{
-      bounce.position.set(7,H+54,-37);bounce.intensity=1350+day*6900;
+      bounce.position.set(7,H+54,-37);bounce.intensity=2110+day*9650;
     }
   }
+  const floorHits=[];
   function inWater(p){
     if(p.z<=0)return false;
     groundRay.ray.origin.set(p.x,12,p.z);
-    return (groundRay.intersectObjects(chunks,false)[0]?.point.y??1)<0;
+    floorHits.length=0;
+    for(const c of chunks){
+      const b=c.geometry.boundingBox;
+      if(p.x<b.min.x||p.x>b.max.x||p.z<b.min.z||p.z>b.max.z)continue;
+      groundRay.intersectObject(c,false,floorHits);
+    }
+    return (floorHits[0]?.point.y??1)<0;
   }
   return {scene,camera,pose,enemy,inWater};
 }

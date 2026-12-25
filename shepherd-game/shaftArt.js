@@ -162,8 +162,15 @@ export function grip(root,side,wardrobe){
     limb.quaternion.setFromUnitVectors(Y,axis.normalize());
   };
 }
-function torchHandle(){
-  const {lathe,band,finish}=sculpt();
+function torchHandle(small){
+  const {lathe,add,finish}=sculpt();
+  // Open the back of each binding where it disappears into the wood.
+  // Share the same single draw as the handle, with fewer hidden triangles.
+  function band(r,y,t,col,tilt=0){
+    const points=[[-.12,-.92],[.69,-.74],[1,.19],[.62,.83],[-.17,.94]];
+    const g=new T.LatheGeometry(points.map(([a,b])=>new T.Vector2(r+t*a,t*b)),small?11:16);
+    add(g.rotateZ(tilt).translate(0,y,0),col,1.55);
+  }
   lathe([[0,-7],[1.05,-7],[.91,1],[1.1,9],[1.5,11.2],[0,11.2]],0x572b16,1.6);
   for(let j=0;j<17;j++)band(1.12,-4.15+j*.49,.28,j%3?hide:0x713b22,.15);
   for(let j=0;j<11;j++)band(1.15+j*.047,8.2+j*.39,.28,j>7?0x1f1512:j%2?0x6f4229:0x38231a,.11);
@@ -185,13 +192,17 @@ function flame(){
       vec2 p=st-vec2(.5,.26); float t=clock;
       vec2 flow=p*vec2(12.,8.)-vec2(0.,t*5.);
       float n=noise2(flow)+.51*noise2(flow*2.07)-.74;
-      float x=p.x+.06*sin(13.*p.y-t*6.)*p.y+.11*n;
+      float x=p.x+.095*sin(13.*p.y-t*6.)*p.y+.092*n;
+      x+=.038*sin(p.y*24.-t*7.)*smoothstep(.09,.5,p.y);
       float h=p.y+n*.21;
-      float heat=(.15-.225*h-abs(x))*smoothstep(-.14,.04,h);
-      float a=smoothstep(.0,.045,heat);
+      float heat=(.135-.219*h-abs(x))*smoothstep(-.14,.04,h);
+      float tongues=(.061-.105*h-abs(x-.088+.051*sin(h*13.+t*7.)))*smoothstep(-.08,.1,h);
+      heat=max(heat,tongues+.018*n);
+      float a=smoothstep(.0,.036,heat);
       float core=smoothstep(.016,.099,heat);
-      float glow=.48*exp(-13.*length(p-vec2(0.,.11)));
-      vec3 c=mix(vec3(1.5,.155,.009),vec3(6.,2.6,.54),core);
+      float glow=.74*exp(-9.*length(p-vec2(0.,.11)));
+      vec3 c=mix(vec3(1.65,.081,.002),vec3(5.,1.72,.21),core*core);
+      c=mix(c,vec3(1.,.10,.004),smoothstep(.24,.66,h)*.81);
       float spark=0.;
       for(int j=0;j<5;j++){
         float id=float(j),k=fract(t*.75+id*.217);
@@ -211,7 +222,7 @@ export function equipment(scene,camera,small=false){
   const climbing=new T.Group(),lamp=new T.Group();
   scene.add(climbing);camera.add(lamp);
   const holds=[grip(climbing,-1,wardrobe),grip(climbing,1,wardrobe)],elbow=v();
-  const stick=torchHandle(),fire=flame();
+  const stick=torchHandle(small),fire=flame();
   lamp.add(stick,fire);
   const holding=grip(lamp,1,wardrobe),armEnd=v();
   // Keep props in front of close walls without detaching them from their hands.
@@ -276,12 +287,69 @@ export function equipment(scene,camera,small=false){
   };
 }
 
-export function pottery(){
-  const {lathe,band,finish}=sculpt();
-  lathe([[0,0],[6,0],[9,3],[11.5,10],[12.2,16],[11,19],[7,23],[5.1,24],[5.1,27],[6.5,28],[6.5,29],[4.4,29],[4,26],[4,22],[0,17]],0xb56034,.76);
-  for(const y of [14,16,18])band(12.1-Math.abs(y-16)*.22,y,.46,y===16?0x7c3922:0xd6aa6a);
-  band(5.46,27.44,.42,0xe0b173);
-  const jar=finish();jar.name="Cistern jar";return jar;
+export function pottery(small=false){
+  // A turned asymmetric earthenware body with a chipped rim and two pulled handles.
+  const path=[[0,0],[5.6,0],[6.1,.45],[6.2,1.15],[6.7,1.42],[8,3],[9.9,6],[11.1,9],[11.84,12],[12,14.7],[11.96,16],[11.7,17.6],[11.17,19],[10.5,20.1],[9.2,21.4],[6.1,23.4],[5.37,24.2],[5.14,25.6],[5.17,26.8],[5.48,27.1],[6.28,27.4],[6.54,27.94],[6.41,28.54],[5.73,28.84],[4.8,28.8],[4.45,28.31],[4.4,27],[4.21,25],[4.36,23.5],[6.1,22],[9.4,19],[10.25,16],[9,8],[5.8,3],[0,2.3]];
+  const body=new T.LatheGeometry(path.map(a=>new T.Vector2(...a)),small?32:49);
+  const p=body.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const k=1+.02*stoneNoise(x*.15,y*.12,z*.15);
+    const bite=smooth(y,27.35,28.8)*(1-smooth(Math.hypot(x-3,z-4.4),.64,1.73));
+    p.setXYZ(i,x*k,y+.16*stoneNoise(x*.2,y*.1,z*.2)-1.1*bite,z*k);
+  }
+  body.computeVertexNormals();
+  const parts=[body];
+  for(const side of [-1,1]){
+    const curve=new T.CatmullRomCurve3([[4.73,25.9],[8.2,25.7],[11.42,23.1],[11.94,20.56],[11.1,18.1]].map(([x,y])=>v(x*side,y,0)));
+    parts.push(new T.TubeGeometry(curve,small?10:16,1.02,small?6:10));
+  }
+  const material=new T.MeshStandardMaterial({color:0xb57553,roughness:.82});
+  const jar=new T.Mesh(mergeGeometries(parts),material);
+  jar.rotation.y=.43;jar.name='Cistern jar';
+  // Tile the clay in cylindrical coordinates. Store wear, cracks and pits together.
+  const N=small?256:512,H=N/2,pix=new Uint8ClampedArray(N*H*4),r=seed(7123);
+  for(let y=0;y<H;y++)for(let x=0;x<N;x++){
+    const u=x/N*6.2831853,h=y/H*30,i=(y*N+x)*4;
+    const s=Math.sin(u),c=Math.cos(u);
+    const dirt=stoneNoise(7*s,.6*h,7*c)+.31*stoneNoise(28*s,4*h,28*c);
+    const pore=r(),tool=Math.sin(h*13+.6*dirt+2*s);
+    const k=.84+.15*dirt+.049*tool+.12*(r()-.5)-(pore>.988?.33:0);
+    pix[i]=k*255;pix[i+1]=dirt*116+109;pix[i+2]=128+14*tool+66*(r()-.5);pix[i+3]=255;
+  }
+  function crack(x,y,dx,dy,n,branch){
+    for(let j=0;j<n;j++){
+      x+=dx+1.22*(r()-.5);y+=dy+.73*(r()-.5);
+      if(y<0||y>=H)break;
+      const i=4*((y|0)*N+((Math.floor(x)+N)%N));
+      pix[i]*=.27;pix[i+2]=46;
+      if((i/4+1)%N){pix[i+4]*=1.16;pix[i+6]=206}
+      if(branch&&r()<.035)crack(x,y,-dx+.74,dy*.48,10+r()*20,false);
+    }
+  }
+  for(let i=0;i<13;i++)crack((i+.15)*N/13,H*(i%2?.96:.54),.42*(i%3-1),-.91,H*(.13+.21*r()),true);
+  const tex=new T.DataTexture(new Uint8Array(pix.buffer),N,H);
+  tex.wrapS=T.RepeatWrapping;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+  material.onBeforeCompile=q=>{
+    q.uniforms.clay={value:tex};
+    q.vertexShader='varying vec3 pot;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pot=position;');
+    q.fragmentShader='varying vec3 pot;uniform sampler2D clay;\n'+q.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float h=pot.y;
+      vec3 slip=texture2D(clay,vec2(.5+atan(pot.x,pot.z)/6.2831853,h/30.)).rgb;
+      float line=abs(h-15.+.13*slip.g);
+      vec3 band=mix(vec3(1.),vec3(.39,.27,.22),1.-smoothstep(.62,.73,line));
+      band=mix(band,vec3(1.46,1.64,1.56),1.-smoothstep(.105,.22,abs(line-1.56)));
+      diffuseColor.rgb*=slip.r*mix(band,vec3(1.),smoothstep(.55,.88,slip.g));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.217,.122),.47*(1.-smoothstep(0.,6.,h))+.24*slip.g);
+      diffuseColor.rgb*=.44+.56*smoothstep(0.,4.,h);
+      diffuseColor.rgb*=.16+.84*smoothstep(3.95,5.13,length(pot.xz)+max(0.,h-27.8));
+    `).replace('#include <normal_fragment_maps>',`
+      normal=normalize(normal+mat3(viewMatrix)*vec3(.44,.77,.37)*(slip.b-.5));
+    `);
+  };
+  material.customProgramCacheKey=()=>'gihon-pot';
+  return jar;
 }
 
 // Both bandit LODs have a thin bridge from the grip to the right sandal.

@@ -1,3 +1,4 @@
+import {currents} from './hydrology.js?v=3.33.0';
 import {market,finish as craftFinish,gallery,standards} from "./craft.js?v=3.9.0";
 import {localLights,softSun} from "./masonry.js?v=3.9.0";
 import * as T from "./three.module.js";
@@ -996,7 +997,24 @@ export function springEnclosure(group,collide,mobile=false){
       rock(-36-random()*50,3+random()*2,sign*(20+random()*16),r,r*.86,r,.64,7,4,.75,2);
     }
   }
+  // Bedrock webs behind the individual blocks. Follow the arch at both jambs.
+  for(const sign of [-1,1]){
+    rock(-73,36,sign*53,22,47,21,.51,n,m,.33);
+    rock(-61,33,sign*47,14,39,16,.48,n,m,.46);
+    const r=seed(772+sign);
+    for(let j=0;j<26;j++){
+      const t=r(),a=-37-61*t,c=sign*(50-24*t+6*r());
+      const radius=1+4*r();
+      rock(a,3.95+r(),c,1.2*radius,radius*.62,radius,.54+.17*r(),7,4,.61,4.5);
+    }
+  }
   const foundation=core.geometry(),apron=surface(pos,idx,colors,wet);
+  const gp=apron.attributes.position,col=apron.attributes.color;
+  for(let k=0;k<gp.count;k++){
+    const a=gp.getX(k),b=gp.getY(k),c=gp.getZ(k);
+    const stain=1-smooth(b+.94*noise(.07*a,3,c*.081),3.4,8.65);
+    col.setXYZ(k,col.getX(k)*(1-.57*stain),col.getY(k)*(1-.48*stain),col.getZ(k)*(1-.41*stain));
+  }
   const g=mergeGeometries([apron,geometry(),foundation]);
   const mesh=new T.Mesh(g,mat);mesh.name="Gihon spring fortification";
   mesh.castShadow=mesh.receiveShadow=true;mesh.renderOrder=-5;
@@ -1015,9 +1033,40 @@ export function springEnclosure(group,collide,mobile=false){
   group.add(lod);
   const poolGeometry=new T.CircleGeometry(60,84),p=poolGeometry.attributes.position;
   for(let k=1;k<p.count;k++){
-    const a=(k-1)*Math.PI*2/84,c=Math.cos(a),r=63+Math.sin(3*a)*3+Math.cos(7*a)*3;
+    const a=(k-1)*Math.PI*2/84,c=Math.cos(a),r=65+Math.sin(3*a)*4+Math.cos(7*a)*3+Math.sin(13*a)*1.66;
     p.setXY(k,c*(r+78*Math.pow(Math.max(0,-c),7)),Math.sin(a)*r);
   }
-  const pool=new T.Mesh(poolGeometry,new T.MeshBasicMaterial({color:0x326868}));
+  // Use the world's HDR probe and direct sun cascades. The pool is only
+  // one draw and shares the underground ripple texture and frame clock.
+  const springWater=new T.MeshStandardMaterial({color:0x376664,roughness:.272,metalness:0,
+    transparent:true,opacity:.86,depthWrite:false});
+  const phase={value:0},slopes=currents(mobile);
+  springWater.customProgramCacheKey=()=>'spring-PBR-'+mobile;
+  springWater.onBeforeCompile=q=>{
+    q.uniforms.springWave={value:slopes};q.uniforms.clock=phase;
+    q.vertexShader='varying vec2 poolP;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n poolP=position.xy;');
+    q.fragmentShader='varying vec2 poolP;uniform sampler2D springWave;uniform float clock;\n'+q.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 drift=texture2D(springWave,poolP*.011+clock*vec2(-.076,.007)).rg-.5;
+        ${mobile?'':'drift+=.48*(texture2D(springWave,poolP.yx*.025+clock*vec2(.01,-.041)).gr-.5);'}
+        float bank=length(vec2(max(-23.,poolP.x),poolP.y));
+        float depth=1.-smoothstep(15.,63.,bank+7.*drift.y);
+        float rim=1.-smoothstep(.83,1.,length(poolP)/max(1.,65.+4.*sin(3.*atan(poolP.y,poolP.x))+
+          3.*cos(7.*atan(poolP.y,poolP.x))+77.*pow(max(0.,-normalize(poolP+vec2(.0001)).x),8.)));
+        diffuseColor.rgb*=.79+.21*rim;
+        diffuseColor.rgb*=mix(vec3(1.54,1.14,.79),vec3(.43,.85,.92),depth);
+        diffuseColor.a*=(.73+.37*depth)*rim;
+      `).replace('#include <normal_fragment_maps>',`
+        normal=normalize(normal+mat3(viewMatrix)*vec3(.265*drift.x,0.,-.265*drift.y));
+      `).replace('#include <opaque_fragment>',`
+        float fres=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+        diffuseColor.a=min(.98,diffuseColor.a+fres*rim*.65);
+        #include <opaque_fragment>
+      `);
+  };
+  const pool=new T.Mesh(poolGeometry,springWater);
+  pool.name='Gihon spring water';pool.receiveShadow=true;
+  pool.onBeforeRender=()=>{phase.value=performance.now()*.001};
   pool.rotation.x=-Math.PI/2;pool.position.y=3.2;group.add(pool);
 }

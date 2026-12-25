@@ -24,13 +24,13 @@ import {frameDavid} from "./follow.js?v=3.13.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.33.0";
 import * as raider from "./bandit.js?v=3.27.0";
-import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.27.0";
-import * as passage from "./tsinor.js?v=3.33.0";
+import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
+import * as passage from "./tsinor.js?v=3.34.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.28.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
-import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.26.0";
+import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.34.0";
 import * as geo from "./geography.js?v=3.26.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.33.0";
 import * as t from "./three.module.js";
@@ -1256,6 +1256,12 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
   if(mt.player?.userData.bodyRoot)damp(mt.player,0,true);
   const [scene,camera]=playView();
   try{
+    const cave=mt.tunnelWorld;
+    if(cave&&scene!==cave.scene){
+      cave.scene.environment=i.environment;
+      cave.pose(passage.begin(0,null,()=>.68),Math.PI,-.12,r.aspect,0,1,mt.player?.userData.currentAttire?.());
+      await settleWithin(compileWorld(c,cave.scene,cave.camera),n?2300:4500,"Gihon shader warmup");
+    }
     await settleWithin(compileWorld(c,scene,camera),n?5500:14000,"GPU shader warmup");
   }catch(error){console.warn("Shader warmup skipped",error);}
   await presentFrame();
@@ -1361,6 +1367,7 @@ async function runGameStartup(e) {
   t.ColorManagement.enabled=true;
   t.ColorManagement.workingColorSpace=t.LinearSRGBColorSpace;
   c??=new t.WebGLRenderer({antialias:false,powerPreference:n?'low-power':'high-performance',failIfMajorPerformanceCaveat:false});
+  const shellReady=settleWithin(passage.prepareShell(IS_MOBILE_DEVICE),6500,"Gihon mesh");
   const texturesReady=Promise.all([
     new Promise(done=>mt.dirtMap=createWildernessTexture(done)),
     terrainNormal(c,n).then(tex=>{
@@ -1369,6 +1376,7 @@ async function runGameStartup(e) {
     })
   ]);
   await Promise.all([loadStartupAssets(setLoadingStage),settleWithin(texturesReady,12000,"Terrain maps")]),
+    mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE,await shellReady,mt.dirtNormal),
     Ct(),
     Et(),
     Dt("gameScreen"),
@@ -2283,7 +2291,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.33.0",
+  Wt = "3.34.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8920,7 +8928,7 @@ function passageFade(dt){
   return a<.28;
 }
 function enterTunnel(source,saved=null){
-  mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE);
+  mt.tunnelWorld??=passage.create(IS_MOBILE_DEVICE,null,mt.dirtNormal);
   mt.tunnel=passage.begin(source,saved,Math.random,mt.lastJar);
   mt.lastJar=mt.tunnel.jar;
   if(mt.tunnel.foe&&!mt.tunnel.foe.kind)applyBanditModel(mt.tunnelWorld.enemy);
@@ -11738,8 +11746,7 @@ function _e(o, n) {
   if(mt.insideLoom){loomFrame(o,n);return;}
   windTime.value=n;
   const frameNow = n * 1000;
-  if(mt.tunnel){tunnelFrame(o,frameNow);return;}
-  o=actionStep(specialSlingAttack,o);
+  if(!mt.tunnel)o=actionStep(specialSlingAttack,o);
   const frameMs = Math.min(
     80,
     Math.max(4, performanceState.lastObservedFrameMs || o * 1000),
@@ -11758,6 +11765,18 @@ function _e(o, n) {
         ? o
         : -o * 1.6),
   );
+  if(mt.tunnel){
+    if(frameNow>=(performanceState.nextShaftQuality||0)){
+      performanceState.nextShaftQuality=frameNow+850;
+      const slow=performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0;
+      const ratio=chooseResolution(performanceState,frameNow,targetPixelRatio(!n&&slow),n,
+        !!mt.crossing||mt.tunnel.swing>0);
+      if(ratio!==performanceState.currentPixelRatio){
+        performanceState.currentPixelRatio=ratio;c.setPixelRatio(ratio);
+      }
+    }
+    tunnelFrame(o,frameNow);return;
+  }
   updateAdaptiveRendering(frameNow);
   updateSceneAudio(o);
   if(mt.journey){

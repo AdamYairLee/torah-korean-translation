@@ -504,7 +504,9 @@ assert.equal(drawn.length,132);
 `);
 const thirst=part("const n = mt.player?.position,\n        s = n && playerInCity", "i || (ut.gihonNoticeShown");
 run(`
-const bar={style:{},classList:{add(){}}}, e=()=>bar, eo=()=>{}, q=[ft];
+${part("function showHydration(", "function hudValue(")}
+const bar={style:{},classList:new Set()}, e=()=>bar, eo=()=>{}, q=[ft];
+bar.classList.contains=key=>bar.classList.has(key);
 mt.player=new t.Group();
 for (const city of [true,false]) {
   ut.thirst=20;
@@ -514,6 +516,7 @@ for (const city of [true,false]) {
   mt.sheep=city ? [] : [{position:ft}];
   (()=>{ ${thirst} })();
   assert.equal(ut.thirst,100);
+  assert(bar.classList.has("show"));
   assert.equal(bar.style.width,"100%");
   assert.equal(bar.textContent,"100");
 }
