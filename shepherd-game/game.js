@@ -1,3 +1,5 @@
+import {raceHost,openRace} from './parkour.js?v=3.38.0';
+import {say as raceText} from './raceUI.js?v=3.38.0';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -2333,7 +2335,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.37.3",
+  Wt = "3.38.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8190,6 +8192,7 @@ function Te() {
     (mt.rocks = []),
     (mt.enemies = []),
     (mt.projectiles = []),
+    (mt.raceStats=null),
     (mt.southGateGuard = mt.eastGateGuard = null),
     (mt.kohen = null),
     (mt.kohanim = []),
@@ -8559,7 +8562,7 @@ function setupMarket() {
       useSelected();
     };
   }
-  e("#mobileJump").onclick=()=>{if (S&&!b&&!specialSlingAttack.active) N=true;};
+  e("#mobileJump").onclick=()=>{if (S&&!b&&!mt.race?.stopped&&!specialSlingAttack.active) N=true;};
 }
 setupMarket();
 function Re() {
@@ -9660,7 +9663,67 @@ function northDeal(pen){
  }
  kt("sheep");$e();oo(true);
 }
+// Race physics use the same collider index as regular traversal. The three
+// opponents have independent movement states and never enter the combat list.
+async function raceBandit(){
+  const actor=new t.Group(),model=cloneSkinnedModel(await loadBanditModel());
+  if(IS_MOBILE_DEVICE)paintMobileRaider(model);
+  model.rotation.set(0,0,0);
+  model.updateMatrixWorld(true);
+  const box=new t.Box3().setFromObject(model);
+  model.scale.setScalar(town.human.bandit/Math.max(.001,box.max.y-box.min.y));
+  model.updateMatrixWorld(true);box.setFromObject(model);
+  const center=box.getCenter(new t.Vector3());
+  model.position.sub(new t.Vector3(center.x,box.min.y,center.z));
+  actor.add(model);actor.userData.importedModel=model;return actor;
+}
+function challengeRoof(){
+  if(mt.race||!raceHost(mt)||mount||G||P)return;
+  const actor=mt.player;
+  const stats=mt.raceStats??={done:0,won:0,best:[]};
+  const before=buildSaveRecord();
+  openRace({
+    host:e('#gameScreen'),hero:actor,scene:i,camera:r,world:mt,stats,pt,bandit:raceBandit,
+    ground:te,surface:samplePlayerSurface,colliders:z,solid:jt,sweep:movePlayerWithSweptCollision,
+    vertical:updatePlayerHeight,temple:isInsideTempleCourt,wall:aboveCityWall,shorten:shortenCameraBoom,
+    inside:p=>insideCityPerimeter(p.x,p.z)||!!actor.userData.wallDeparture||!!actor.userData.climb,
+    phase:()=>Ze(ut.worldTime).name,notice:eo,
+    allowed:()=>!mount&&!G&&!P&&!at.active&&!mt.buck&&!actor.userData.staffSwing&&!specialSlingAttack.active&&
+      ![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated)&&
+      !mt.enemies.some(f=>f.visible&&f.userData.hp>0&&actor.position.distanceToSquared(f.position)<420**2),
+    audio:()=>y&&v>0?[m,M]:[],respect:()=>ut.respect,
+    bump:()=>triggerCombatFeedback('hit'),
+    clear(){
+      stopIdle();N=ct=false;
+      for(const k in K)K[k]=false;
+      mobileInput.cancelAll?.();resetMobileMovement();mobileInput.running=false;
+    },
+    lock(on){
+      if(!on)document.exitPointerLock?.();
+      else if(!IS_MOBILE_DEVICE)c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+    },
+    view(value){
+      if(value){[A,B,I]=value;mobileInput.desiredWorldHeading=mobileInput.movementYaw=B}
+      return [A,B,I];
+    },
+    place(p,angle){
+      const d=actor.userData;
+      d.restoreFallPose?.();actor.position.copy(p);actor.rotation.y=angle;
+      Object.assign(d,{climb:null,grounded:true,takeoff:null,departure:null,clearFooting:null,
+        verticalVelocity:0,airTime:0,landTime:0,cameraFloor:undefined,wallDeparture:false,fallTime:0});
+      d.lastSafePosition?.copy(p);
+    },
+    pay(coins,gain){
+      ut.money=Math.min(1e7,ut.money+coins);ut.respect+=gain;
+      before.state.worldTime=ut.worldTime;before.state.money=ut.money;before.state.respect=ut.respect;before.raceStats=stats;
+      oo(true,before);
+    },
+    save(){performanceState.nextHudAt=0;$e();oo(true)}
+  });
+}
+
 function interact(){
+  if(mt.race)return;
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.insideLoom){if(!mt.fitting?.active)useLoom();return;}
@@ -9676,6 +9739,7 @@ function interact(){
     return;
   }
   if(mt.seat){leaveBench();return;}
+  if(mt.cityCitizens?.length&&!G&&!P&&raceHost(mt))return challengeRoof();
   if(mt.player.userData?.grounded){
     const seat=nearestBench();
     if(seat){sitOnBench(seat);return;}
@@ -9701,8 +9765,8 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
-  e("#marketPrompt").classList.toggle("hidden",!market);
+  const label=active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
   const tired=e("#rideWarning");
@@ -10386,6 +10450,10 @@ for(const type of ["pointerup","click"])
     { capture: !0 },
   ),
   document.addEventListener("keydown", (t) => {
+    if(mt.race){
+      if(mt.race.key(t)){t.preventDefault();return}
+      if(mt.race.overlay)return;
+    }
     if(lessonMode){
       if(t.code==="Escape"){if(!t.repeat)exitJourney();return}
       if(!mt.journey||mt.journey.locked&&!["KeyA","KeyW","KeyS","KeyD","Space"].includes(t.code))return;
@@ -10559,7 +10627,7 @@ for(const type of ["pointerup","click"])
     if(mt.miniView&&K.KeyM&&S&&!b&&!mt.tunnel&&document.pointerLockElement===c?.domElement){
       mt.miniView?.move(e.movementX,e.movementY);performanceState.nextMinimapAt=0;return;
     }
-    if (musicView||mt.fitting?.active||mt.journey?.locked) return;
+    if (mt.race?.stopped||musicView||mt.fitting?.active||mt.journey?.locked) return;
     // Some browsers dispatch a diagonal cursor warp on capture/button changes.
     if(mt.journey&&Math.abs(e.movementX)>155&&Math.abs(e.movementY)>125)return;
     document.pointerLockElement !== c?.domElement ||
@@ -10570,7 +10638,7 @@ for(const type of ["pointerup","click"])
       (I = t.MathUtils.clamp(I, -1.3, 1.1)));
   }),
   a.addEventListener("click", () => {
-    if(mt.journey?.locked)return;
+    if(mt.journey?.locked||mt.race?.overlay)return;
     !n &&
       S &&
       !b &&
@@ -10588,13 +10656,18 @@ for(const type of ["pointerup","click"])
     // look. Explicit Escape still opens the real pause menu.
   }),
   window.addEventListener("focus", () => {
-    !n && S && !b && !mt.journey && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
+    !n && S && !b && !mt.race?.overlay && !mt.journey && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
   }),
   a.addEventListener("mouseenter", () => {
-    !n && S && !b && !mt.journey && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
+    !n && S && !b && !mt.race?.overlay && !mt.journey && !mt.fitting?.active && c?.domElement.requestPointerLock?.().catch?.(() => {});
   }),
   document.addEventListener("contextmenu", (t) => t.preventDefault()),
   document.addEventListener("mousedown", (o) => {
+    if(mt.race){
+      if(!mt.race.overlay&&!IS_MOBILE_DEVICE&&!document.pointerLockElement&&o.target===c.domElement)
+        c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+      return;
+    }
     if(mt.journey&&!mt.journey.weapons)return;
     if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||o.target?.closest?.("button, #marketPanel"))return;
     if(mt.tunnel){
@@ -10733,6 +10806,11 @@ for(const type of ["pointerup","click"])
           ((P = !0), (T = 0), (e("#charge").style.display = "block")));
   }),
   document.addEventListener("mouseup", (o) => {
+    if(mt.race){
+      if(!mt.race.overlay&&!IS_MOBILE_DEVICE&&!document.pointerLockElement&&o.target===c.domElement)
+        c.domElement.requestPointerLock?.()?.catch?.(()=>{});
+      return;
+    }
     2 === o.button &&
       ((G = !1),
       (P = !1),
@@ -11054,6 +11132,7 @@ function setupMobileControls() {
   joystick.addEventListener("lostpointercapture", finishJoystick);
 
   press(pauseButton, (event) => {
+    if(mt.race)return mt.race.cancel();
     event.preventDefault();
     if (S && !b) Ie();
   });
@@ -11071,6 +11150,7 @@ function setupMobileControls() {
     );
   });
   press(collectButton,()=>{
+    if(mt.race)return mt.race.reset();
     if(S&&!b&&!specialSlingAttack.active)ct=true;
   });
   press(callButton,()=>{
@@ -11733,7 +11813,7 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
-  const disabled=!!(G||mount||mt.float||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const disabled=!!(mt.race||G||mount||mt.float||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
   const safe=!!d.gearPose&&!rift.depth(hero.position.x,hero.position.z)&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=mt.journey?(mt.journey.playing?Math.max(12,idleFor)+dt:0):safe?idleFor+dt:0;
@@ -11750,6 +11830,8 @@ function poseEquipment(hero,dt,moving,running){
 }
 
 function _e(o, n) {
+  if(mt.race?.overlay)return;
+  mt.race?.cleanPose();
   if(mt.camel&&!isCamel()&&(mt.insideLoom||mt.tunnel))stableCamel();
   if(mt.crossing&&passageFade(o))return;
   if(mt.insideLoom){loomFrame(o,n);return;}
@@ -11791,8 +11873,8 @@ function _e(o, n) {
   if(mt.journey){
     ut.worldTime=mt.journey.playing ? .706 : lessonMode==="about" ? .36 : .268;
     if(mt.journey.locked)N=false;
-  }else{updateRouteChoice(frameNow);updateInteractionPrompt();}
-  if (!specialSlingAttack.active && frameNow >= performanceState.nextAutoSaveAt) {
+  }else if(!mt.race){updateRouteChoice(frameNow);updateInteractionPrompt();}
+  if (!mt.race && !specialSlingAttack.active && frameNow >= performanceState.nextAutoSaveAt) {
     performanceState.nextAutoSaveAt = frameNow + 45000;
     oo(!0);
   }
@@ -11855,11 +11937,15 @@ function _e(o, n) {
       updateMobileCharge(T)),
     (function (o, n) {
       if (!Number.isFinite(ut.worldTime)) ut.worldTime = 0.29;
-      ut.worldTime = advanceSun(ut.worldTime, o);
+      {
+        const before=ut.worldTime;
+        ut.worldTime = advanceSun(before, o);
+        if(ut.worldTime<before&&mt.raceStats)mt.raceStats.done=mt.raceStats.won=0;
+      }
       const s = ut.worldTime,
         a = Ze(s);
       if (s<0.64) nightWatch.warned=false;
-      if (!mt.boarded&&s>=0.735 && s<0.78 && !nightWatch.warned && !at.active) {
+      if (!mt.race&&!mt.boarded&&s>=0.735 && s<0.78 && !nightWatch.warned && !at.active) {
         nightWatch.warned=true;
         eo("해가 지기 전에 양 떼를 모아 야영지로 향하세요.");
       }
@@ -12110,7 +12196,7 @@ function _e(o, n) {
         mobileInput.strafe =
           Math.sin(mobileInput.steeringAngle) * mobileInput.magnitude;
       }
-      const freeze=mt.journey?.locked||mt.journey?.drill;
+      const freeze=mt.race?.stopped||mt.journey?.locked||mt.journey?.drill;
       const forwardInput = freeze?0:t.MathUtils.clamp(
           (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + mobileInput.forward,
           -1,
@@ -12163,7 +12249,8 @@ function _e(o, n) {
             (isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
             (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
-          moveStep = c.clone().multiplyScalar(moveSpeed * e);
+          moveStep = c.clone().multiplyScalar(moveSpeed * e * (mt.race?.slow??1));
+        if(mt.race&&running&&!N&&mt.race.vault(moveStep))N=true;
         mt.journey?.bound(moveStep);
         movePlayerWithSweptCollision(o, moveStep);
         let l =
@@ -12279,7 +12366,7 @@ function _e(o, n) {
       updateDavidEvents(o,e);
       davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
-      if(mt.camel)camelFrame(o,startX,startZ,e);
+      if(mt.camel&&!mt.race)camelFrame(o,startX,startZ,e);
       if(!isCamel()){
       if(mount&&!mt.buck)rideFrame(o,startX,startZ,e,running);
       h.position.y = t.MathUtils.lerp(h.position.y, o.userData.bodyBaseY + (mount ? (town.sheepHeight(mount.userData.modelScale)*.78-pt+mount.userData.bob)/o.scale.y : o.userData.grounded ? -6*Math.sin(Math.PI*(o.userData.landTime||0)/.18) : 5),
@@ -12499,7 +12586,13 @@ function _e(o, n) {
         else mt.arc(r,null);
       }
       updateSpecialSlingAttack(e);
-    })(o),
+    })(o);
+    if(mt.race){
+      mt.race.frame(o);
+      updateJerusalemBuildingLOD();
+      mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0);
+      return;
+    }
     (function (e, o) {
       updateJerusalemBuildingLOD();
       if(!mt.journey)regionalCamp(e);
@@ -13579,9 +13672,9 @@ function Qe(stamp) {
   performanceState.lastObservedFrameMs=rawDelta*1000;
   _e(Math.min(.05,rawDelta),now/1e3);
   mt.journey?.frame(Math.min(.05,rawDelta));
-  if(!mt.insideLoom)cullResidents();
+  if(!mt.insideLoom&&!mt.race)cullResidents();
   renderPlay(Math.min(.05,rawDelta));
-  if(!mt.insideLoom)displayGreeting();
+  if(!mt.insideLoom&&!mt.race)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
   updateMobileThermalBudget(
@@ -13770,6 +13863,7 @@ function buildSaveRecord() {
   };
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    raceStats: mt.raceStats,
     version: Wt,
     savedAt: Date.now(),
     language: window.ShepherdI18n?.getLanguage?.() || "en",
@@ -13835,11 +13929,11 @@ function showPauseSaveStatus(message, failed = !1) {
     status.classList.remove("error");
   }, 2600);
 }
-async function oo(silent = !1) {
-  if(lessonMode)return false;
+async function oo(silent = !1,raceSave=null) {
+  if(lessonMode||mt.race&&!raceSave)return false;
   if (!S || !mt.player || ut.flockLost) return !1;
   try {
-    const record = buildSaveRecord();
+    const record = raceSave||buildSaveRecord();
     const encoded = JSON.stringify(record);
     const writeLocal = (key) => {
       try {
@@ -13939,6 +14033,8 @@ function no() {
   mount=rest=null;
   try {
     const state = saved.state || {};
+    const log=saved.raceStats;
+    mt.raceStats={done:log?.done&31,won:log?.won&31,best:Array.isArray(log?.best)?log.best.slice(0,10).map(x=>Number.isFinite(x)&&x>0?x:null):[]};
     ut.hp = t.MathUtils.clamp(savedNumber(state.hp, 100), 1, 100);
     ut.stones = t.MathUtils.clamp(savedNumber(state.stones, 0), 0, 25);
     ut.quality = ["거친 돌", "둥근 돌", "좋은 돌", "큰 돌"].includes(state.quality)
