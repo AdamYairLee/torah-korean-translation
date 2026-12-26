@@ -2335,7 +2335,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.38.2",
+  Wt = "3.38.3",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",

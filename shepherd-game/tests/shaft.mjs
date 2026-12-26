@@ -23,6 +23,8 @@ for (const level of [0,1]) {
     assert.deepEqual(restore(p).foe,p.foe);
   }
 }
+assert.equal(entry(0,6,0.6).foe,null);
+assert.equal(entry(1,6,.99999).foe,null);
 for(let k=0;k<10;k++){
   const p=begin(0,null,()=>(k+.5)/10);
   const next=begin(0,null,()=>(k+.5)/10,p.jar);
@@ -73,7 +75,7 @@ for(const fps of [24,30,60,120]){
 }
 console.log("All ambush starts both ways at 24/30/60/120 Hz, wind-up evasion, escape, loot, restore passed");
 for(const [level,route] of [trails.lower,trails.upper].entries()){
-  for(const [roll,kind,name] of [[.20,"snake","뱀"],[0.59999,"snake","뱀"],[0.6,"scorpion","전갈"],[0.99999,"scorpion","전갈"]]){
+  for(const [roll,kind,name] of [[.20,"snake","뱀"],[0.39999,"snake","뱀"],[0.4,"scorpion","전갈"],[0.59999,"scorpion","전갈"]]){
     let p=place(entry(level,7,roll),route[9]);
     assert.equal(combat(p,.02,0),"warning");
     p=restore(p);assert.equal(p.foe.kind,kind);
@@ -89,7 +91,7 @@ for(const [level,route] of [trails.lower,trails.upper].entries()){
     assert.equal(p.foe.mode,kind==="snake"?"escape":"fallen");
   }
 }
-for(const [roll,prob] of [[.01,.19],[.21,.4],[0.61,0]]){
+for(const [roll,prob] of [[.01,.19],[.21,.4],[0.41,0]]){
   for(const fear of [false,true]){
     if(fear&&!prob)continue;
     const p=place(entry(0,7,roll),[6,15]);
@@ -111,7 +113,7 @@ for(const level of [0,1]){
     const foe=entry(level,6,(i+.5)/10000).foe;
     encounters[foe?(foe.kind||'robber'):'none']++;
   }
-  assert.deepEqual(encounters,{none:0,robber:2000,snake:4000,scorpion:4000});
+  assert.deepEqual(encounters,{none:4000,robber:2000,snake:2000,scorpion:2000});
   console.log(level?"upper":"lower",encounters);
 }
 
@@ -119,7 +121,7 @@ for(const level of [0,1]){
 import {crawler} from "../shaftArt.js";
 import {Vector3} from "../three.module.js";
 import {encounterPercent} from "../tsinor.js";
-assert.deepEqual(encounterPercent,{robber:20,snake:40,scorpion:40});
+assert.deepEqual(encounterPercent,{robber:20,snake:20,scorpion:20});
 for(const kind of ["snake","scorpion"]){
   let budget=10000;
   for(const mobile of [false,true]){
