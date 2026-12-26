@@ -4,8 +4,30 @@ import * as T from './three.module.js';
 const vertex=`varying vec2 coord;
 void main(){coord=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 const bright=`varying vec2 coord;
-uniform sampler2D picture;
-uniform vec2 stepSize;
+uniform sampler2D picture,depthImage;
+uniform vec2 stepSize,planes;
+uniform vec3 solar;
+// Store directional haze in the spare alpha of the existing bloom pass.
+// A continuous depth gate avoids a hard mountain silhouette.
+float air(vec2 p){
+ float z=texture2D(depthImage,p).x;
+ float d=planes.x*planes.y/(planes.y-z*(planes.y-planes.x));
+ return smoothstep(440.,2850.,d);
+}
+float shafts(){
+ if(solar.z<=0.)return 0.;
+ vec2 ray=solar.xy-coord,axis=ray*vec2(stepSize.y/stepSize.x,1.);
+ float cone=exp(-dot(axis,axis)*4.6);
+ if(cone<.018)return 0.;
+ #ifdef SMALL
+ const int samples=3;
+ #else
+ const int samples=8;
+ #endif
+ float sum=0.;
+ for(int j=0;j<samples;j++)sum+=air(coord+ray*((float(j)+.5)*.86/float(samples)));
+ return cone*sum/float(samples);
+}
 vec3 hot(vec2 p){
  vec3 c=texture2D(picture,p).rgb;
  float y=dot(c,vec3(.26,.6,.14));
@@ -13,7 +35,7 @@ vec3 hot(vec2 p){
 }
 void main(){
  vec2 v=stepSize*1.2;
- gl_FragColor=vec4(.25*(hot(coord+v)+hot(coord-v)+hot(coord+vec2(v.x,-v.y))+hot(coord+vec2(-v.x,v.y))),1.);
+ gl_FragColor=vec4(.25*(hot(coord+v)+hot(coord-v)+hot(coord+vec2(v.x,-v.y))+hot(coord+vec2(-v.x,v.y))),shafts());
 }`;
 const finish=`varying vec2 coord;
 uniform sampler2D picture,depthImage,lights;
@@ -75,19 +97,25 @@ void main(){
    }
    #endif
  }
+ float scatter=0.;
  if(glow>0.){
    vec2 o=stepSize*5.;
-   vec3 halo=texture2D(lights,uv).rgb*2.;
+   vec4 shaftLight=texture2D(lights,uv);
+   vec3 halo=shaftLight.rgb*2.;
    halo+=texture2D(lights,uv+o).rgb+texture2D(lights,uv-o).rgb;
    o.y=-o.y;halo+=texture2D(lights,uv+o).rgb+texture2D(lights,uv-o).rgb;
    colour+=halo*(glow/6.);
+   if(solar.z>0.){
+     float horizon=smoothstep(315.,1540.,rangeAt(texture2D(depthImage,uv).x));
+     scatter=shaftLight.a*horizon;
+   }
  }
  // Occlusion is evaluated against the real sky depth, never through walls.
  if(solar.z>0.){
    vec2 ray=uv-solar.xy;ray.x*=stepSize.y/stepSize.x;
    float sky=step(.999995,texture2D(depthImage,solar.xy).x);
    float light=sky*solar.z*(.042*exp(-dot(ray,ray)*46.)+.052*exp(-abs(ray.y)*138.-abs(ray.x)*7.));
-   colour+=vec3(1.,.67,.3)*light;
+   colour+=vec3(1.,.67,.3)*light+vec3(.043,.031,.017)*scatter*sky*solar.z;
  }
  colour*=adapt;
  float lum=dot(colour,vec3(.2126,.7152,.0722));

@@ -325,7 +325,7 @@ export function landscape(scene,terrain,mobile){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;
    const travelSq=(x-px)**2+(z-pz)**2;
    if(!pending&&travelSq<72**2)return;
-   let budget=1;
+   let budget=1,coverageDirty=false;
    if(travelSq>=72**2){
      px=x;pz=z;
      for(const q of queue){
@@ -351,7 +351,7 @@ export function landscape(scene,terrain,mobile){
          pending=true;continue;
        }
        budget--;
-       if(!q){q={};live.set(id,q);}
+       if(!q){q={};live.set(id,q);coverageDirty=true;}
        if(q.land){root.remove(q.land);q.land.geometry.dispose();}
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
@@ -369,9 +369,9 @@ export function landscape(scene,terrain,mobile){
    }
    for(const [id,q] of live)if(!q.keep){
      for(const m of [q.land,q.sea,q.debris])if(m){root.remove(m);m.geometry.dispose();}
-     live.delete(id);
+     live.delete(id);coverageDirty=true;
    }
-   terrain.userData.rangeEast(live);
+   if(coverageDirty)terrain.userData.rangeEast(live);
  }
  const drops=new T.InstancedMesh(new T.SphereGeometry(1,5,4),new T.MeshBasicMaterial({color:0xb6e2e2,transparent:true,opacity:.74}),mobile?32:54);
  drops.frustumCulled=false;drops.visible=false;drops.renderOrder=5;root.add(drops);
