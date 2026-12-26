@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.38.2";
+const CACHE_VERSION = "protect-the-flock-v3.38.3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
