@@ -97,12 +97,13 @@ function sleeveCut(formal,small){
   wrist.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(wrist.attributes.position.count*2),2));
   const geometry=mergeGeometries([wrist,cloth]),offset=wrist.attributes.position.count;
   const colors=geometry.attributes.color,c=new T.Color();
-  function tint(inner,outer){
+  const passim=[0x253f54,0x304d61,0xd69a48,0xf2c580,0x982f21,0xaa3925,0xe8b760,0x1b6962,0x206d65,0xebca90,0xaf3922,0xb13c28,0xe29c3a,0x314c60,0x254154,0xd3a65a,0x95321e,0x7f2a21];
+  function tint(inner,outer,joseph){
     const base=inner===7?0x242633:inner===8?0xc7ccdb:wares[2][inner].tint;
     const trim=outer===special?0xf6bc54:0xe6e5db;
     for(let i=0;i<p.count;i++){
       const j=i%rows.length;
-      let hex=base;
+      let hex=joseph&&!inner?passim[j%passim.length]:base;
       if(!formal&&outer){
         if(j>=3&&j<=10)hex=wares[1][outer].tint;
         if(j===4||j===9||(j===6&&Math.floor(i/rows.length)%2===0))hex=trim;
@@ -125,11 +126,11 @@ export function sleeves(small=false){
   }
   function dress(look){
     const inner=look?.[2]??0,formal=inner>=7,outer=formal?0:look?.[1]??0;
-    const next=inner*8+outer;
+    const joseph=!!look?.[3],next=inner*8+outer+(joseph?128:0);
     if(key===next)return;
     key=next;
     const cut=cuts[+formal]??=sleeveCut(formal,small);
-    cut.tint(inner,outer);
+    cut.tint(inner,outer,joseph);
     for(const arm of arms){
       const {mesh,plain}=arm;
       if(inner===8&&!arm.silver){

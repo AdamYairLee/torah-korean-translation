@@ -1,3 +1,4 @@
+import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
 import {createImpacts} from "./pulses.js?v=3.36.1";
@@ -235,7 +236,7 @@ if (n) {
     { capture: true, once: true },
   );
   document
-    .querySelectorAll("#startBtn,#continueBtn,#playBtn,#davidCard")
+    .querySelectorAll("#startBtn,#continueBtn,#playBtn,#davidCard,#yosefCard")
     .forEach((button) =>
       button.addEventListener("click", () => requestLandscapeMode(), {
         capture: true,
@@ -577,7 +578,19 @@ function returnToTitle(){
   (resume.disabled ? e("#startBtn") : resume).focus({preventScroll:true});
 }
 e("#characterBackBtn").onclick = returnToTitle;
-let lessonMode='';
+let lessonMode='',picked='david',heroId='david';
+function pickShepherd(id){
+  if(startupPromise)return;
+  picked=id;
+  for(const card of document.querySelectorAll('#characterScreen [data-character]')){
+    const selected=id===card.dataset.character;
+    card.classList.toggle('selected',selected);
+    card.setAttribute('aria-pressed',String(selected));
+  }
+  e("#playBtn").textContent=id==="yosef"?"요쎄프로 시작":"다비드로 시작";
+}
+e("#yosefCard").onclick=()=>pickShepherd("yosef");
+
 function exitJourney(){
   S=false;document.exitPointerLock?.();location.reload();
 }
@@ -639,7 +652,7 @@ function setupJourney(){
     startGameWithDistributionAd(!1);
   }),
   (e("#davidCard").onclick = () => {
-    startGameWithDistributionAd(!1);
+    pickShepherd("david");
   }),
   (e("#settingsBtn").onclick = () => Pt(!1));
 const St = e("#soundEnabled");
@@ -907,6 +920,7 @@ function Rt() {
     (M.gain.value = y ? v : 0),
     M.connect(m.destination);
   loadSteps(m);
+  loadTracks(m);
   const e = 2 * m.sampleRate,
     o = m.createBuffer(1, e, m.sampleRate),
     n = o.getChannelData(0);
@@ -1362,12 +1376,14 @@ function At(e) {
   const davidCard = document.querySelector("#davidCard");
   if (playButton) playButton.disabled = true;
   if (davidCard) davidCard.disabled = true;
+  document.getElementById("yosefCard").disabled=true;
   startupPromise = runGameStartup(e)
     .then(() => {
       startupComplete = true;
     })
     .catch((error) => {
       console.error("게임 시작 실패:", error);
+      window.ShepherdI18n?.setHero?.("david");
       if(lessonMode){lessonMode='';document.getElementById("journey")?.remove();document.body.classList.remove("inJourney","cinematic");mt.journey=null;}
       document.querySelector("#gameLoading")?.classList.add("hidden");
       Dt("characterScreen");
@@ -1378,11 +1394,14 @@ function At(e) {
       startupPromise = null;
       if (playButton) playButton.disabled = false;
       if (davidCard) davidCard.disabled = false;
+      document.getElementById("yosefCard").disabled=false;
     });
   return startupPromise;
 }
 
 async function runGameStartup(e) {
+  heroId=lessonMode?"david":e?(readStoredGameSave()?.hero==="yosef"?"yosef":"david"):picked;
+  window.ShepherdI18n?.setHero?.(heroId);
   const loadingScreen = document.querySelector("#gameLoading");
   const loadingBar = document.querySelector("#loadingBar");
   const loadingPercent = document.querySelector("#loadingPercent");
@@ -2330,7 +2349,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.36.1",
+  Wt = "3.37.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -4794,6 +4813,7 @@ function ze(e, o, n, s, a, i, r = 7) {
 }
 function De() {
   return createDavidModel({
+    hero:heroId,
     THREE: t,
     material: ge,
     groundOffset: pt,
@@ -10882,7 +10902,8 @@ for(const type of ["pointerup","click"])
       clearStoredGameSave();
       Te();
     } else {
-      no() || Te();
+      const previous=readStoredGameSave();
+      if((previous?.hero==="yosef"?"yosef":"david")!==heroId||!no())Te();
     }
     ut.thirstFailed = !1;
     ut.flockLost = !1;
@@ -13398,6 +13419,7 @@ function _e(o, n) {
       }
     })(),
     mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0),
+    y&&v>0&&terrainFootfalls(m,M,mt,o,B),
     mt.lighting?.flock(mt.sheep,mt.player.position,n,performanceState.mobileThermalTier||0),
     updateRockRespawns(frameNow),
     mt.sheep.length <= 0 && !ut.flockLost && triggerFlockGameOver(),
@@ -13756,6 +13778,7 @@ function buildSaveRecord() {
     schemaVersion: SAVE_SCHEMA_VERSION,
     version: Wt,
     savedAt: Date.now(),
+    hero:mt.player.userData?.hero==="yosef"?"yosef":"david",
     language: window.ShepherdI18n?.getLanguage?.() || "en",
     state,
     weapon: L,
@@ -14075,4 +14098,11 @@ window.addEventListener("gamedistribution:resume", () => {
 });
 // Save through the explicit pause control or the quit confirmation. A hidden
 // page must not silently overwrite the save after "exit without saving".
-addEventListener("shepherd:before-language-change", () => oo(!0));
+addEventListener("shepherd:language-changed", () => {
+  if (!mt.player) return;
+  for(const node of document.querySelectorAll("[data-raw-value]"))delete node.dataset.rawValue;
+  performanceState.nextMinimapAt=0;
+  e("#timePhaseLabel").textContent=Ze(ut.worldTime).name;
+  e("#saveStatus")?.replaceChildren();
+  $e();
+});

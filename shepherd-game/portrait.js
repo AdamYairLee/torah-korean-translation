@@ -6,7 +6,7 @@ const smooth=T.MathUtils.smoothstep;
 const bell=(v,w)=>Math.exp(-(v*v)/(w*w));
 // Sculpt in the same fitted bind space for the floating point and quantized
 // meshes. Never move the sole plane, change joint axes or touch clip data.
-export function shapeDavid(g,rest,transform){
+export function shapeDavid(g,rest,transform,joseph=false){
  const {normal:n,position:p,skinIndex:ids,skinWeight:w}=g.attributes;
  const inv=transform.clone().invert(),v=new T.Vector3(),adj=new Map();
  for(let j=0;j<p.count;j++){
@@ -16,6 +16,12 @@ export function shapeDavid(g,rest,transform){
    const bridge=bell(y-65,3.5)*bell(x-1,2.3);
    if(z>9&&y>56&&y<78)
      v.z+=smooth(z,9,17)*(.61*cheek+.78*bridge-.42*bell(x-7,4)*bell(y-69,2.2));
+   if(joseph&&z>9&&y>53&&y<81&&x<17){
+     const front=smooth(z,9,16)*(1-smooth(x,12,17));
+     const brow=bell(y-76,2.45)*(1.2-2.45*smooth(x,2,12));
+     const smile=bell(y-63,3.5)*(-.55+1.7*smooth(x,.15,3.6))*(1-smooth(x,5,9));
+     v.y+=front*(brow+smile);
+   }
    // Sculpt shallow separations along the existing knuckles and toe tips.
    if(x>34&&y<14&&y>1){
      const groove=Math.pow(.5+.5*Math.cos((z+.8)*2.88),4);
