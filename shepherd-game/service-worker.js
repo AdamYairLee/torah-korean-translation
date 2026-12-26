@@ -41,7 +41,7 @@ const SHELL_FILES = [
   "./artisan.js",
   "./follow.js",
   "./mobileGraphics.js", "./oliveLods.js", "./assets/models/olive-depth.webp",
-  "./assets/ui/david-portrait-313.webp",
+  "./assets/ui/david-turn.webp",
   "./assets/ui/straw-dye-313.webp",
   "./assets/ui/straw-coil-313.webp",
   "./atmosphere.js",
