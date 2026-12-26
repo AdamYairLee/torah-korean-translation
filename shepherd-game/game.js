@@ -1,22 +1,25 @@
+import {attachCourtRange} from "./courtRange.js?v=3.36.1";
+import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
+import {createImpacts} from "./pulses.js?v=3.36.1";
 import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0-r1";
 import {buildJericho} from "./jericho.js?v=3.36.0-r1";
-import {cinema,followPivot} from "./lens.js?v=3.36.0-r1";
+import {cinema,followPivot} from "./lens.js?v=3.36.1";
 import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
 import {landmarks} from './landmarks.js?v=3.36.0-r2';
-import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.33.0";
+import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.36.1";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.33.0";
 import * as north from "./north.js?v=3.33.0";
-import {highlands} from "./northView.js?v=3.33.0";
+import {highlands} from "./northView.js?v=3.36.1";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.33.0";
 import {bindAtlas} from "./atlas.js?v=3.36.0-r1";
 import * as rift from "./travel.js?v=3.33.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.35.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.36.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
@@ -36,7 +39,7 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.35.0";
 import * as geo from "./geography.js?v=3.26.0";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.33.0";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.36.1";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -506,7 +509,6 @@ const pt = town.human.david / 2,
     rocks: [],
     enemies: [],
     projectiles: [],
-    effects: [],
     npcs: [],
     terrain: null,
     goal: null,
@@ -1333,7 +1335,12 @@ function updateJerusalemBuildingLOD() {
     if(mt.courtDecor)mt.courtDecor.visible=nearCity;
   }
   if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
-  if(!IS_MOBILE_DEVICE)for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon,mt.siloam]){
+  // The camp moves between regions independently of Jerusalem.
+  if(!IS_MOBILE_DEVICE&&mt.goalSite&&eye){
+    const camp=mt.goalSite,p=camp.position,range=4700+(camp.visible?200:0);
+    camp.visible=(p.x-eye.x)**2+(p.z-eye.z)**2<range*range;
+  }
+  if(!IS_MOBILE_DEVICE)for(const obj of [mt.sheepShop,mt.gihon,mt.siloam]){
     if(obj)obj.visible=nearCity;
   }
   southernJerusalemUpgrade.detailedVisible = false;
@@ -2004,6 +2011,7 @@ async function runGameStartup(e) {
                 [-560, 2520, 0.75],
               ].forEach((t) => oe(...t));
             oe(-1750, 850, 0.8),
+              rebuildDatePalmInstances(),
               (function () {
                 const { x: e, z: o, r: n } = ft, spring=new t.Group();
                 spring.position.set(e,te(e,o),o);
@@ -2250,6 +2258,7 @@ async function runGameStartup(e) {
       !north.camps.some(p=>Math.abs(p[0]-x)<289&&Math.abs(p[1]-z)<289)&&north.basin(x,z)>230;
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
   },weatheredStone,mt.dirtNormal);
+  mt.impacts=createImpacts(i,IS_MOBILE_DEVICE);
   mt.jericho=buildJericho(i,geo.ground,Ot,IS_MOBILE_DEVICE);
   mt.flints=scatter(i,IS_MOBILE_DEVICE,(x,y,z)=>jt({x,y:y+pt,z},21)||
     mt.wells?.some(w=>Math.hypot(x-w.x,z-w.z)<85)||
@@ -2321,7 +2330,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.36.0",
+  Wt = "3.36.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3549,7 +3558,6 @@ function oe(e, o, n = 1) {
     rotation: (0.73 * datePalmPlacements.length) % (Math.PI * 2),
   });
   Nt(e, o, 8.5 * n, "date-palm");
-  rebuildDatePalmInstances();
   return mt.datePalmGrove;
 }
 function ne(t = 4300) {
@@ -5443,6 +5451,8 @@ function applySheepModel(sheep) {
       sheep.userData.importedSheepBaseY = model.position.y;
       sheep.userData.animalRig = createRiggedAnimalAnimation(model, "sheep");
       sheep.userData.fleece=fitFleece(sheep,model,sheepLevels,IS_MOBILE_DEVICE);
+      if(sheep.userData.flockRig&&!mt.flockBatch&&c.capabilities.maxVertexTextures>0&&c.capabilities.maxAttributes>=16)
+        mt.flockBatch=flockDraw(i,sheep.userData.flockRig,()=>mt.sheep);
     })
     .catch(() => {
       fallbackChildren.forEach((child) => {
@@ -6119,6 +6129,7 @@ function loadDatePalmModel() {
           });
         });
         datePalmModelTemplate = scene;
+        if(datePalmPlacements.length&&!mt.datePalmGrove)rebuildDatePalmInstances();
         resolve(scene);
       },
       undefined,
@@ -6253,6 +6264,7 @@ function addPurchasedFirstTemple(
   parent.add(model);
   // registerCourt shares the footprint of both quality levels.
   mt.purchasedFirstTemple = model;
+  if(!IS_MOBILE_DEVICE)attachCourtRange(i,model);
   mt.importedTemple = model;
   return true;
 }
@@ -6334,7 +6346,7 @@ function rebuildDatePalmInstances() {
   if (mt.datePalmGrove) {
     i.remove(mt.datePalmGrove);
     mt.datePalmGrove.traverse((obj) => {
-      if (obj.isInstancedMesh) obj.instanceMatrix.dispose?.();
+      if (obj.isInstancedMesh) obj.dispose();
     });
   }
   const grove = new t.Group();
@@ -6363,6 +6375,7 @@ function rebuildDatePalmInstances() {
   grove.add(instances);
   i.add(grove);
   mt.datePalmGrove = grove;
+  trimPalms(i,instances);
 }
 // Both regions instance the original olive GLB. The mobile file is its
 // quantized counterpart and carries the same three authored texture maps.
@@ -8165,6 +8178,7 @@ function Te() {
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
+  mt.impacts?.reset();
   [mt.player, mt.sheepShop, mt.southGateGuard, mt.eastGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
     .forEach((t) => i.remove(t)),
@@ -8181,7 +8195,6 @@ function Te() {
     (kohenPatrolGraph = null),
     (mt.cityCitizensLoading = false),
     (performanceState.cityCitizenAccumulator = 0),
-    (mt.effects = []),
     ae(),
     (at = {
       active: !1,
@@ -9859,45 +9872,8 @@ function triggerFlockGameOver() {
   setTimeout(() => ke(e("#gameOver"), 0), 0);
 }
 function Ae(e, o = "ground") {
-  const n = new t.Group();
-  n.position.copy(e);
-  const s = "target" === o ? 16766298 : "enemy" === o ? 16730930 : 14205851,
-    a = new t.MeshBasicMaterial({
-      color: s,
-      transparent: !0,
-      opacity: 0.95,
-      depthWrite: !1,
-    }),
-    r = new t.Mesh(new t.SphereGeometry("target" === o ? 12 : 8, 10, 7), a);
-  n.add(r);
-  const c = new t.MeshBasicMaterial({
-      color: s,
-      transparent: !0,
-      opacity: 0.9,
-      side: t.DoubleSide,
-      depthWrite: !1,
-    }),
-    l = new t.Mesh(new t.RingGeometry(4, 7, 24), c);
-  (l.rotation.x = -Math.PI / 2), n.add(l);
-  for (let e = 0; e < 10; e++) {
-    const o = new t.Mesh(
-        new t.DodecahedronGeometry(1.2 + (e % 3) * 0.5, 0),
-        new t.MeshBasicMaterial({ color: s, transparent: !0, opacity: 0.9 }),
-      ),
-      a = (e / 10) * Math.PI * 2,
-      i = 28 + (e % 4) * 8;
-    o.position.set(0, 2, 0),
-      (o.userData.vel = new t.Vector3(
-        Math.cos(a) * i,
-        18 + (e % 3) * 9,
-        Math.sin(a) * i,
-      )),
-      n.add(o);
-  }
-  (n.userData = { life: 0.46, maxLife: 0.46, flash: r, ring: l }),
-    i.add(n),
-    mt.effects.push(n),
-    kt("target" === o ? "pickup" : "staff");
+  mt.impacts.burst(e,o);
+  kt("target" === o ? "pickup" : "staff");
 }
 function canTriggerSpecialSlingAttack() {
   const player = mt.player;
@@ -10101,27 +10077,7 @@ function launchSpecialSlingStone() {
     special: true,
     specialTarget: hasTarget ? target : null,
   };
-  const trailGeometry = new t.BufferGeometry();
-  const trailPositions = new Float32Array(30);
-  for (let index = 0; index < 10; index++) {
-    trailPositions[index * 3] = origin.x;
-    trailPositions[index * 3 + 1] = origin.y;
-    trailPositions[index * 3 + 2] = origin.z;
-  }
-  trailGeometry.setAttribute(
-    "position",
-    new t.BufferAttribute(trailPositions, 3),
-  );
-  const trail = new t.Line(
-    trailGeometry,
-    new t.LineBasicMaterial({
-      color: 0x58c4ff,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: t.AdditiveBlending,
-    }),
-  );
+  const trail = mt.impacts.trail(origin,true);
   stone.userData.trail = trail;
   i.add(trail, stone);
   mt.projectiles.push(stone);
@@ -10829,22 +10785,7 @@ for(const type of ["pointerup","click"])
               damage: ("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
               previous: s.position.clone(),
             });
-          const a = new t.BufferGeometry(),
-            c = new Float32Array(30);
-          for (let t = 0; t < 10; t++)
-            (c[3 * t] = s.position.x),
-              (c[3 * t + 1] = s.position.y),
-              (c[3 * t + 2] = s.position.z);
-          a.setAttribute("position", new t.BufferAttribute(c, 3));
-          const l = new t.Line(
-            a,
-            new t.LineBasicMaterial({
-              color: 16110218,
-              transparent: !0,
-              opacity: 0.72,
-              depthWrite: !1,
-            }),
-          );
+          const l = mt.impacts.trail(s.position);
           i.add(l),
             (s.userData.trail = l),
             i.add(s),
@@ -11664,6 +11605,7 @@ function updateAdaptiveRendering(now) {
 function Ye(e, o, n) {
   return new t.Color(e).lerp(new t.Color(o), n);
 }
+const sprayTransform=new t.Object3D();
 function landingSpray(hero,landed,dt){
   for(const c of mt.troughs||[]){
     const d=c.trough.userData,p=d.spray;
@@ -11675,11 +11617,11 @@ function landingSpray(hero,landed,dt){
     if(!p.visible)continue;
     d.since+=dt;const f=d.since/.58;
     if(f>1){p.visible=false;continue;}
-    const obj=new t.Object3D();
+    const obj=sprayTransform;
     p.material.opacity=.9*(1-f*f);
     for(let k=0;k<p.count;k++){
       const a=k*2.4,r=f*(14+k%7*3);
-      obj.position.copy(d.impact).add(new t.Vector3(Math.cos(a)*r,(46+k%6*8)*f-105*f*f,Math.sin(a)*r));
+      obj.position.set(Math.cos(a)*r,(46+k%6*8)*f-105*f*f,Math.sin(a)*r).add(d.impact);
       obj.rotation.set(f*7,a+f*6,a);
       obj.scale.setScalar(.7+k%3*.21);
       obj.updateMatrix();p.setMatrixAt(k,obj.matrix);
@@ -11819,7 +11761,7 @@ function _e(o, n) {
     if(frameNow>=(performanceState.nextShaftQuality||0)){
       performanceState.nextShaftQuality=frameNow+850;
       const slow=performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0;
-      const ratio=chooseResolution(performanceState,frameNow,targetPixelRatio(!n&&slow),n,
+      const ratio=chooseResolution(performanceState,frameNow,targetPixelRatio(!IS_MOBILE_DEVICE&&slow),IS_MOBILE_DEVICE,
         !!mt.crossing||mt.tunnel.swing>0);
       if(ratio!==performanceState.currentPixelRatio){
         performanceState.currentPixelRatio=ratio;c.setPixelRatio(ratio);
@@ -13273,14 +13215,14 @@ function _e(o, n) {
           (o.userData.life = 0),
           Ae(o.position, "ground"));
       }
-      (mt.projectiles = mt.projectiles.filter(
+      mt.projectiles.length && (mt.projectiles = mt.projectiles.filter(
         (t) =>
           !(
             t.userData.life <= 0 &&
-            (t.userData.trail && i.remove(t.userData.trail), i.remove(t), 1)
+            (mt.impacts.release(t.userData.trail), i.remove(t), 1)
           ),
       )),
-        (mt.enemies = mt.enemies.filter(
+        mt.enemies.length && (mt.enemies = mt.enemies.filter(
           (t) => !(t.userData.hp <= 0 && (Ge(t), 1)),
         )),
         at.active &&
@@ -13291,24 +13233,7 @@ function _e(o, n) {
             at.active && re(!1);
           }, 180);
     })(o),
-    (function (t) {
-      for (const e of mt.effects) {
-        e.userData.life -= t;
-        const o = 1 - e.userData.life / e.userData.maxLife;
-        e.userData.flash.scale.setScalar(1 + 2.5 * o),
-          (e.userData.flash.material.opacity = Math.max(0, 1 - 1.35 * o)),
-          e.userData.ring.scale.setScalar(1 + 5.5 * o),
-          (e.userData.ring.material.opacity = Math.max(0, 0.9 - 1.2 * o));
-        for (const n of e.children)
-          n.userData.vel &&
-            (n.position.addScaledVector(n.userData.vel, t),
-            (n.userData.vel.y -= 70 * t),
-            (n.material.opacity = Math.max(0, 1 - o)));
-      }
-      mt.effects = mt.effects.filter(
-        (t) => !(t.userData.life <= 0 && (i.remove(t), 1)),
-      );
-    })(o),
+    mt.impacts.frame(o),
     (function () {
       if (
         IS_MOBILE_DEVICE &&

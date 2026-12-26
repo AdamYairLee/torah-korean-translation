@@ -204,11 +204,12 @@ function footprint(buildings){
   // occupied distance in each sector approximates the local horizon.
   // Bake once for the city, alongside the higher-frequency footprint.
   const rg=new Uint8Array(bytes.length*2);
+  const sectors=[1,-1,width,-width,width-1,width+1,1-width,-1-width];
   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
     const k=j*width+i;rg[k*2]=bytes[k];
     let blocked=0;
     if(i>=20&&i<width-20&&j>=20&&j<height-20&&bytes[k]>125){
-      for(const offset of [1,-1,width,-width,width-1,width+1,1-width,-1-width]){
+      for(const offset of sectors){
         if(bytes[k+offset*3]<=125)blocked+=1;
         else if(bytes[k+offset*7]<=125)blocked+=.83;
         else if(bytes[k+offset*12]<=125)blocked+=.60;
@@ -516,7 +517,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.172,.143)*(.58+fines.r+.32*ripple.y),stream*(.42+.47*depthMix));
           }
         }
-        float laneSky=1.;
+        float laneSky=1.,wallReturn=0.;
         if(paved>0.){
           flags=${mobile?"textureGrad(paving,street.xy,pavingX,pavingY)":"texture2D(paving,street.xy)"};
           vec3 stone=flags.b*mix(vec3(.384,.271,.166),vec3(.514,.403,.277),street.w);
@@ -524,6 +525,9 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           vec2 surface=${mobile?"textureGrad(paveDepth,street.xy,pavingX,pavingY)":"texture2D(paveDepth,street.xy)"}.rg;
           stone*=1.+(surface.r-.6)*.34*(1.-smoothstep(160.,595.,length(vViewPosition)));
           laneSky=streetAO.g*surface.g;
+          // Direction-integrated sky map. Reflect a small fraction of the
+          // ambient light intercepted by limestone back onto exposed paving.
+          wallReturn=(1.-streetAO.g)*streetAO.r*surface.g;
           float patina=${mobile?"textureGrad(mineral,plan*.019,fieldX*.019,fieldY*.019)":"texture2D(mineral,plan*.019)"}.r;
           float inset=smoothstep(.12,.54,flags.b);
           stone*=mix(vec3(.72,.68,.63),vec3(1.04),inset);
@@ -546,7 +550,7 @@ function dressWilderness(ground,mobile,quarter,colliders) {
       `).replace("#include <shadowmap_pars_fragment>",softSun)
       .replace("#include <aomap_fragment>",`
         #include <aomap_fragment>
-        reflectedLight.indirectDiffuse*=mix(1.,laneSky,paved);
+        reflectedLight.indirectDiffuse*=vec3(mix(1.,laneSky,paved))+vec3(.173,.123,.072)*wallReturn*paved;
         reflectedLight.indirectSpecular*=mix(1.,laneSky,paved);`)
       .replace("#include <opaque_fragment>",`
         outgoingLight=mix(outgoingLight,drySky,.32*airDepth);

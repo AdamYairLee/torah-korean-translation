@@ -91,6 +91,7 @@ export function fitFleece(owner,model,extra,mobile){
  const age=T.MathUtils.smoothstep(owner.userData.modelScale??.77,.69,.81);
  const seed=(owner.id*.618034)%1,body=new T.Vector4(age,seed,1,span);
  const twitch=new T.Vector3(),m=mesh.material,previous=m.onBeforeCompile,cache=m.customProgramCacheKey();
+ if(!mobile&&levels.length===3)owner.userData.flockRig={mesh,body,twitch,far:levels[2]};
  const transform=new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(-model.rotation.y));
  m.customProgramCacheKey=()=>cache+'-fleece332';
  m.onBeforeCompile=function(s,r){

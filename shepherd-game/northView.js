@@ -298,13 +298,16 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
 // its successor arrives. Stale jobs cannot replace the player's current cell.
 let builder,request,disabled=false;
 function nextTile(q,urgent){
- if(urgent||disabled||typeof Worker==='undefined')return tile(q.i,q.j,q.step);
+ if(disabled||typeof Worker==='undefined')return tile(q.i,q.j,q.step);
  const key=q.key*100+q.step;
  if(request){
-   if(!request.result)return;
+   // Prefer a completed worker tile even after the player crosses the
+   // boundary. Never wait for another tile when the floor is missing.
+   if(!request.result)return urgent?tile(q.i,q.j,q.step):undefined;
    const done=request;request=null;
    if(done.key===key)return fromWorker(done.result);
  }
+ if(urgent)return tile(q.i,q.j,q.step);
  function stop(){
    if(request)clearTimeout(request.timer);
    builder?.terminate();disabled=true;request=builder=null;
@@ -371,12 +374,16 @@ export function highlands(scene,mt,collide,mobile,label){
       (channel||gap<(mobile?3060:3370))?4:10;
     if(!b||b.step!==step||(i<8&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
-   queue.sort((a,b)=>a.gap-b.gap);
+   const under=q=>max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
+   queue.sort((a,b)=>Number(under(b))-Number(under(a))||a.gap-b.gap);
   }
-  for(let n=0;queue.length&&(n<1||queue[0].gap<1550);n++){
+  // Only the cell actually underneath the player may exceed our budget.
+  // Stable tie breaking at the borders keeps both sides of a seam valid.
+  for(let n=0;queue.length;n++){
    const q=queue[0];let b=cells.get(q.key),ready;
+   const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
+   if(n>0&&!urgent)break;
    if(!b||b.step!==q.step){
-     const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<span*.5+104;
      ready=nextTile(q,urgent);
      if(!ready)break;
    }

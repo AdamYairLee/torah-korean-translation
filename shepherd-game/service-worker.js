@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.36.0-r1";
+const CACHE_VERSION = "protect-the-flock-v3.36.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -9,7 +9,7 @@ const SHELL_FILES = [
   "./i18n.js",
   "./install-pwa.js",
   "./gd-sdk.js",
-  "./hydrology.js", "./landmarks.js", "./riftWorker.js", "./living.js", "./portrait.js", "./game.js", "./daylight.js", "./strata.js", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js", "./living.js", "./portrait.js", "./game.js", "./daylight.js", "./strata.js", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
