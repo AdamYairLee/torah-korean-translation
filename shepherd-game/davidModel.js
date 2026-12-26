@@ -1,3 +1,4 @@
+import {sculptYosef,weaveYosef} from "./yosef.js?v=3.37.1";
 import {shapeDavid,fringes,barefoot} from "./portrait.js?v=3.32.0";
 import {formalWardrobe} from "./formal.js?v=3.16.1";
 import {mobileDavid} from "./mobileGraphics.js?v=3.29.0";
@@ -87,7 +88,7 @@ export function createDavidModel({
     outer.color.setHex(wares[1][look[1]].tint);
     outerShade.color.setHex(look[1]===special?0xc99746:0xded4bf);
     tunic.color.setHex(wares[2][look[2]].tint);
-    for(const piece of wardrobe)piece.mesh.material=fabric(piece,look[2]>=7?[look[0],0,joseph?look[2]:0]:look);
+    for(const piece of wardrobe)piece.mesh.material=joseph?weaveYosef(piece,look):fabric(piece,look[2]>=7?[look[0],0,0]:look);
   }
   player.userData.setFinery=enabled=>{
     if(enabled===festive)return;
@@ -147,6 +148,12 @@ export function createDavidModel({
       const g=mesh.geometry,base=g.index?.array,v=new T.Vector3();
       const original=[],shoes=[],face=[],wrap=[],p=g.attributes.position;
       const transform=inverse.clone().multiply(mesh.matrixWorld);
+      if(joseph){
+        const small=document.body.classList.contains("mobile-device");
+        draws.push(sculptYosef(mesh,transform,small));
+        tailoring=formalWardrobe(mesh,transform,small);
+        return;
+      }
       const rest=new Float32Array(p.count*3);
       for(let j=0;j<p.count;j++)v.fromBufferAttribute(p,j).applyMatrix4(transform).toArray(rest,j*3);
       for(let j=0;j<(base?.length??p.count);j+=3){
@@ -159,7 +166,7 @@ export function createDavidModel({
         group.push(a,b,c);
       }
       if(!shoes.length)return;
-      shapeDavid(g,rest,transform,joseph);
+      shapeDavid(g,rest,transform);
       g.setIndex(shoes.concat(original,face,wrap));
       const feet=shoes.length,neck=feet+original.length,cap=neck+face.length;
       draws.push((hat,formal,bare)=>{
@@ -800,7 +807,7 @@ export function createDavidModel({
       separateSandals(importedModel,importedRoot);
       importedModel.traverse(mesh=>{
         if(mesh.isSkinnedMesh && mesh.material.isMeshStandardMaterial)
-          wardrobe.push({joseph,mesh,plain:mesh.material,motion:flow,small:document.body.classList.contains("mobile-device")});
+          wardrobe.push({mesh,plain:mesh.material,motion:flow,small:document.body.classList.contains("mobile-device")});
       });
       if(document.body.classList.contains("mobile-device")){
         // Three calls the scene hook after updating all bones and before
@@ -832,7 +839,7 @@ export function createDavidModel({
       rig={};
       importedModel.traverse(node=>{if(node.isBone)rig[node.name]=node;});
       if(rig.Hip)cords=fringes(bodyRoot,rig.Hip,document.body.classList.contains("mobile-device"),flow);
-      if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
+      if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"),joseph);
       dress();
       player.userData.importedAvatar = importedRoot;
       finishAvatar(true);

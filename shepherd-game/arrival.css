@@ -27,7 +27,7 @@ body #characterScreen.active>h2{font-size:clamp(17px,4.4vh,39px);color:#ffebc6;m
 #characterScreen .character-card b{font-size:clamp(15px,3.4vh,27px);color:#fff4d9}
 #characterScreen .character-card span{color:#e1caa8;font-size:clamp(10px,1.8vh,15px);white-space:normal}
 #yosefCard .portrait-turn{transform:translate(-432px,-540px)}
-@media(prefers-reduced-motion:no-preference){#characterScreen.active #yosefCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:infinite}}
+@media(prefers-reduced-motion:no-preference){#characterScreen.active #yosefCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:1}}
 body #characterScreen.active .character-actions{display:flex;width:min(88vw,99vh,680px);gap:2vw;margin:0}
 body #characterScreen.active .character-actions button{font-size:clamp(12px,2.4vh,18px);padding:1vh 2px;min-height:36px}
 #pause .sound-credit{display:block;font-size:11px;color:inherit;float:inline-end;margin:2px}
