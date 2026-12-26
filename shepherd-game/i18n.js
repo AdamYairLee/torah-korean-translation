@@ -17,7 +17,7 @@
       : null;
 
   const he = {
-    '요쎄프':'יוסף','요쎄프로 시작':'התחלה כיוסף','크토네트 파씸':'כתונת פסים','효과음 출처':'מקורות הצלילים',
+    '효과음 출처':'מקורות הצלילים',
     "샬롬, 다비드!":"שלום, דוד!",
     "존중 할인 10%":"הנחת כבוד של 10%",
     "남문 상점 · 존중 할인 10%":"חנות שער הדרום · הנחת כבוד של 10%",
@@ -276,7 +276,7 @@
   };
 
   const en = {
-    '요쎄프':'Yosef','요쎄프로 시작':'Play as Yosef','크토네트 파씸':'Ketonet Passim','효과음 출처':'Sound credits',
+    '효과음 출처':'Sound credits',
     "샬롬, 다비드!":"Shalom, David!",
     "존중 할인 10%":"10% respect discount",
     "남문 상점 · 존중 할인 10%":"South Gate shop · 10% respect discount",
@@ -651,14 +651,9 @@
     [/^(.+)을 주웠습니다\. \(([\d,]+)\/25\)$/, function (_all, stone, count) { return 'Collected ' + dynamicTerm(stone).toLowerCase() + '. (' + count + '/25)'; }]
   ];
 
-  let yosef=false,observer;
+  let observer;
   const originals=new WeakMap();
-  function tr(value){
-    const t=translate(value);
-    if(!yosef||typeof t!=="string"||/다비드의 도시|다비드 왕가|City of David|House of David|עיר דוד|בית דוד/.test(t))return t;
-    return t.replaceAll('다비드','요쎄프').replaceAll('David','Yosef').replaceAll('דוד','יוסף');
-  }
-  function translate(value) {
+  function tr(value) {
     if (!lang || lang === 'ko' || value == null) return value;
     const text = String(value);
     const trimmed = text.trim();
@@ -701,7 +696,7 @@
     if(!record){record=Object.create(null);originals.set(node,record)}
     const old=record[attr];
     const source=old?.last===current?old.source:current;
-    const last=node.parentElement?.closest('#titleScreen,#characterScreen')?translate(source):tr(source);
+    const last=tr(source);
     record[attr]={source,last};
     return last;
   }
@@ -764,7 +759,7 @@
     },true);
   }
 
-  window.ShepherdI18n = { tr: tr, setHero(id){yosef=id==='yosef';translateNode(document.body)}, getLanguage: function () { return lang || 'en'; }, setLanguage: setLanguage };
+  window.ShepherdI18n = { tr: tr, getLanguage: function () { return lang || 'en'; }, setLanguage: setLanguage };
 
   document.addEventListener('DOMContentLoaded', function () {
     opening();

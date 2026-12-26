@@ -116,7 +116,7 @@ export function fabric(piece,[hat,coat,tunic]){
  return material;
 }
 const tau=2*Math.PI;
-function makeHat(id,small,joseph){
+function makeHat(id,small){
  const list=[],colour=wares[0][id].tint,fur=id===5,steps=small?32:52;
  function add(g,c){
    const a=g.attributes.position,buf=new Float32Array(a.count*3),rgb=new T.Color(c);
@@ -134,7 +134,6 @@ function makeHat(id,small,joseph){
    }
    g.computeVertexNormals();add(g,c);
  }
- if(!joseph){
  // Leave the original hairline exposed and carry the curl pattern around the cap.
  add(new T.SphereGeometry(1,small?16:24,12).scale(21.2,17.8,17.1).translate(.2,78,-5.5),0x63200e);
  for(let i=0;i<17;i++){
@@ -155,7 +154,6 @@ function makeHat(id,small,joseph){
    geom.computeVertexNormals();
    geom.rotateZ(.34*Math.sin(3*i));geom.translate(19.9*Math.sin(a),83.3+.2*Math.cos(a)+.77*Math.sin(i*78),20.1*Math.cos(a));
    add(geom,[0x76270f,0x892d12,0x68200d,0x9d3817][i%4]);
- }
  }
  if(id===4||id===6){
    band([[21,91],[34,91],[35,91.6],[35,92.3],[32,92.7],[20,93.3]],colour,id===4?1:0);
@@ -214,7 +212,7 @@ function makeHat(id,small,joseph){
  }
  hat.name="Headwear";return hat;
 }
-export function millinery(root,head,small,joseph=false){
+export function millinery(root,head,small){
  const anchor=new T.Group(),cache=new Map();
  root.updateWorldMatrix(true,false);head.updateWorldMatrix(true,false);
  // Store a neutral model-space frame as a child of the animated head.
@@ -225,7 +223,7 @@ export function millinery(root,head,small,joseph=false){
    if(last===id)return;
    anchor.clear();last=id;
    if(!id)return;
-   if(!cache.has(id))cache.set(id,makeHat(id,small,joseph));
+   if(!cache.has(id))cache.set(id,makeHat(id,small));
    anchor.add(cache.get(id));
  };
 }

@@ -1,4 +1,3 @@
-import {armColours,armBands} from "./yosef.js?v=3.37.1";
 import {fibers} from "./living.js?v=3.32.0";
 import {brocade} from "./formal.js?v=3.16.1";
 import {wares,special} from "./attire.js?v=3.16.0";
@@ -66,7 +65,7 @@ function palm(){
 }
 // The two camera rigs have different lighting but share a single cut per
 // rig. Dress only on changes, never bake cloth colours into the hand.
-function sleeveCut(formal,small,striped=false){
+function sleeveCut(formal,small){
   const {lathe,band,geometry:buildWrist}=sculpt();
   lathe([[0,-.6],[2.04,-.5],[2.37,2],[2.56,formal?3:7.6],[0,formal?3.1:7.7]],skin);
   if(!formal){
@@ -78,10 +77,7 @@ function sleeveCut(formal,small,striped=false){
     band(2.77,1.64,.073,0xd1cabe);
   }
   const start=formal?3.2:4.72,r=formal?3.16:3.38;
-  const rows=striped?armColours.flatMap((_,i)=>[0,.55,.993].map(t=>{
-    const u=T.MathUtils.lerp(armBands[i],armBands[i+1],t);
-    return [4.28+.98*u+.47*Math.exp(-u*18),u*(38-start),t===0?.88:1];
-  })):[[r-.69,0,.52],[r-.15,.06,.8],[r,.26,1],[r+.06,.53,1],
+  const rows=[[r-.69,0,.52],[r-.15,.06,.8],[r,.26,1],[r+.06,.53,1],
     [r+.08,.71,.7],[r+.12,.86,.94],[r+.14,1.38,1],[r+.17,1.58,.73],
     [r+.2,1.74,.93],[r+.24,2.85,1],[r+.14,3.14,.68],[r+.18,3.46,.83],
     [r+.5,4.6,1],[r+.36,5.25,.72],[r+.54,6.4,.97],[4.46,10,.92],[5.16,17,1],[5.81,38-start,.89]];
@@ -106,11 +102,8 @@ function sleeveCut(formal,small,striped=false){
     const trim=outer===special?0xf6bc54:0xe6e5db;
     for(let i=0;i<p.count;i++){
       const j=i%rows.length;
-      let hex=striped?armColours[Math.floor(j/3)]:base;
-      if(striped&&outer){
-        if(j===0||j===1)hex=wares[1][outer].tint;
-        if(j===2)hex=trim;
-      }else if(!formal&&outer){
+      let hex=base;
+      if(!formal&&outer){
         if(j>=3&&j<=10)hex=wares[1][outer].tint;
         if(j===4||j===9||(j===6&&Math.floor(i/rows.length)%2===0))hex=trim;
       }else if(inner===7&&j>=4&&j<=6)hex=0x383947;
@@ -132,11 +125,10 @@ export function sleeves(small=false){
   }
   function dress(look){
     const inner=look?.[2]??0,formal=inner>=7,outer=formal?0:look?.[1]??0;
-    const joseph=!!look?.[3],next=inner*8+outer+(joseph?128:0);
+    const next=inner*8+outer;
     if(key===next)return;
     key=next;
-    const passim=joseph&&inner===0;
-    const cut=cuts[passim?2:+formal]??=sleeveCut(formal,small,passim);
+    const cut=cuts[+formal]??=sleeveCut(formal,small);
     cut.tint(inner,outer);
     for(const arm of arms){
       const {mesh,plain}=arm;

@@ -20,17 +20,15 @@
 @media(orientation:portrait){#languageGate .tablets{flex-direction:column;gap:1vh}#languageGate button.rock{width:min(67vw,29vh)}}
 body #characterScreen.active{display:flex!important;align-items:center;justify-content:center;flex-direction:column;padding:1.5vh;background:radial-gradient(ellipse at center,#432f20c9,#130e0af7),url(assets/ui/dawn.webp) center / cover;gap:2vh}
 body #characterScreen.active>h2{font-size:clamp(17px,4.4vh,39px);color:#ffebc6;margin:0;letter-spacing:.04em}
-#characterScreen .hero-pair{display:flex;gap:min(3vw,26px);margin:0;direction:ltr}
-#characterScreen .hero-pair .character-card{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;background:radial-gradient(ellipse at 50% 42%,#634734,#180f0a 72%);width:min(42vw,46vh,330px);height:min(62vh,505px);padding:1vh 0;gap:.6vh;min-width:0;border:1px solid #8c6d48;border-radius:9px;transition:border-color .2s}
-#characterScreen .hero-pair .character-card.selected{border:2px solid #ffd18b;box-shadow:0 0 0 3px #a469303b,0 10px 22px #0009;background:radial-gradient(ellipse at 48% 45%,#946846,#301d0f 76%)}
+#characterScreen .solo-preview{display:flex;gap:min(3vw,26px);margin:0;direction:ltr}
+#characterScreen .solo-preview .character-card{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;background:radial-gradient(ellipse at 50% 42%,#634734,#180f0a 72%);width:min(42vw,46vh,330px);height:min(62vh,505px);padding:1vh 0;gap:.6vh;min-width:0;border:1px solid #8c6d48;border-radius:9px;transition:border-color .2s}
+#characterScreen .solo-preview .character-card.selected{border:2px solid #ffd18b;box-shadow:0 0 0 3px #a469303b,0 10px 22px #0009;background:radial-gradient(ellipse at 48% 45%,#946846,#301d0f 76%)}
 #characterScreen .character-preview{display:block;width:100%;height:77%;min-height:0;flex:1}
 #characterScreen .character-card b{font-size:clamp(15px,3.4vh,27px);color:#fff4d9}
 #characterScreen .character-card span{color:#e1caa8;font-size:clamp(10px,1.8vh,15px);white-space:normal}
-#yosefCard .portrait-turn{transform:translate(-432px,-540px)}
-@media(prefers-reduced-motion:no-preference){#characterScreen.active #yosefCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:1}}
 body #characterScreen.active .character-actions{display:flex;width:min(88vw,99vh,680px);gap:2vw;margin:0}
 body #characterScreen.active .character-actions button{font-size:clamp(12px,2.4vh,18px);padding:1vh 2px;min-height:36px}
 #pause .sound-credit{display:block;font-size:11px;color:inherit;float:inline-end;margin:2px}
 body.mobile-device #characterScreen.active .character-actions{align-self:center;flex-direction:row;width:min(88vw,98vh,680px)}
-body.mobile-device #characterScreen.active .hero-pair{align-self:center}
+body.mobile-device #characterScreen.active .solo-preview{align-self:center}
 #characterScreen .character-preview{background:transparent;filter:drop-shadow(0 4px 5px #0008)}

@@ -1,4 +1,3 @@
-import {sculptYosef,weaveYosef} from "./yosef.js?v=3.37.1";
 import {shapeDavid,fringes,barefoot} from "./portrait.js?v=3.32.0";
 import {formalWardrobe} from "./formal.js?v=3.16.1";
 import {mobileDavid} from "./mobileGraphics.js?v=3.29.0";
@@ -40,7 +39,6 @@ function davidAssetPath(path) {
 // 다비드 확정 디자인 기반 절차형 저폴리곤 플레이어 모델.
 // 정면/후면 천을 분리하고, 양옆은 허리띠까지 열어 네 귀퉁이를 유지한다.
 export function createDavidModel({
-  hero="david",
   THREE,
   material,
   groundOffset,
@@ -64,10 +62,8 @@ export function createDavidModel({
   const outerShade = material(0xded4bf);
   // Keep belt, fringes and sandals on the exact same rig, including when seated.
   let festive=false,wear=[0,0,0],headwear,preview=null;
-  const joseph=hero==="yosef";
-  player.userData.hero=hero;
   const wardrobe=[];
-  let activeLook=joseph?[...wear,1]:wear,tailoring;
+  let activeLook=wear,tailoring;
   player.userData.currentAttire=()=>activeLook;
   const flow={value:new T.Vector3()};
   let cords;
@@ -80,15 +76,15 @@ export function createDavidModel({
     const [hat,,outfit]=activeLook,bare=!!player.userData.barefoot;
     for(const draw of draws)draw(hat,outfit>=7,bare);
     tailoring?.wear(outfit,bare);
-    if(cords)cords.visible=outfit<7&&(!joseph||!!activeLook[1]);
+    if(cords)cords.visible=outfit<7;
   }
   function dress(){
     const look=preview||[wear[0],festive?special:wear[1],wear[2]];
-    activeLook=joseph?[...look,1]:look;headwear?.(look[0]);updateLayers();
+    activeLook=look;headwear?.(look[0]);updateLayers();
     outer.color.setHex(wares[1][look[1]].tint);
     outerShade.color.setHex(look[1]===special?0xc99746:0xded4bf);
     tunic.color.setHex(wares[2][look[2]].tint);
-    for(const piece of wardrobe)piece.mesh.material=joseph?weaveYosef(piece,look):fabric(piece,look[2]>=7?[look[0],0,0]:look);
+    for(const piece of wardrobe)piece.mesh.material=fabric(piece,look[2]>=7?[look[0],0,0]:look);
   }
   player.userData.setFinery=enabled=>{
     if(enabled===festive)return;
@@ -98,8 +94,8 @@ export function createDavidModel({
     wear=items;preview=trial;dress();
   };
   const belt = material(0x65401f);
-  const hair = material(joseph?0x412418:0x7e2d16);
-  const hairDark = material(joseph?0x321c12:0x57200f);
+  const hair = material(0x7e2d16);
+  const hairDark = material(0x57200f);
   const wrap = material(0xc7a77c);
   const wrapLight = material(0xd9bc91);
   const sandal = material(0x6e421e);
@@ -148,12 +144,6 @@ export function createDavidModel({
       const g=mesh.geometry,base=g.index?.array,v=new T.Vector3();
       const original=[],shoes=[],face=[],wrap=[],p=g.attributes.position;
       const transform=inverse.clone().multiply(mesh.matrixWorld);
-      if(joseph){
-        const small=document.body.classList.contains("mobile-device");
-        draws.push(sculptYosef(mesh,transform,small));
-        tailoring=formalWardrobe(mesh,transform,small);
-        return;
-      }
       const rest=new Float32Array(p.count*3);
       for(let j=0;j<p.count;j++)v.fromBufferAttribute(p,j).applyMatrix4(transform).toArray(rest,j*3);
       for(let j=0;j<(base?.length??p.count);j+=3){
@@ -527,7 +517,7 @@ export function createDavidModel({
       hairDark,
       [6.5 * side, 81.1, 16.3],
       null,
-      [0, 0, (joseph?-.025:-.12) * side],
+      [0, 0, -0.12 * side],
     );
     addMesh(
       bodyRoot,
@@ -734,17 +724,6 @@ export function createDavidModel({
   // 동일한 스킨 메시 하나에서 걷기/달리기 클립만 전환한다.
   // 모델을 교체하지 않으므로 이동 상태가 바뀌어도 외형과 재질은 유지된다.
   // 로드에 실패하면 위 절차형 캐릭터가 그대로 안전한 대체 모델로 남는다.
-  // Retain Yosef's identity if downloads fail and the geometric backup is needed.
-  if(joseph){
-    for(const mesh of bodyRoot.children){
-      if(mesh.material===outer||mesh.material===outerShade||mesh.material===blue||tzitzit.includes(mesh))mesh.visible=false;
-    }
-    tunic.color.setHex(0xffffff);
-    const stripe=new Uint8Array([37,63,84,255,204,131,57,255,164,54,35,255,236,203,152,255,36,100,93,255,153,48,32,255]);
-    const surface=new T.DataTexture(stripe,1,6);
-    surface.colorSpace=T.SRGBColorSpace;surface.wrapT=T.RepeatWrapping;surface.repeat.y=2;
-    surface.needsUpdate=true;tunic.map=surface;
-  }
   const fallbackChildren = [...bodyRoot.children];
   let finishAvatar;
   player.userData.avatarReady=new Promise(done=>{finishAvatar=done});
@@ -839,7 +818,7 @@ export function createDavidModel({
       rig={};
       importedModel.traverse(node=>{if(node.isBone)rig[node.name]=node;});
       if(rig.Hip)cords=fringes(bodyRoot,rig.Hip,document.body.classList.contains("mobile-device"),flow);
-      if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"),joseph);
+      if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
       dress();
       player.userData.importedAvatar = importedRoot;
       finishAvatar(true);

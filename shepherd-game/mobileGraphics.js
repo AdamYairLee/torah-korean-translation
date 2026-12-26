@@ -59,7 +59,7 @@ export function mobileDavid(mesh){
       mat=source.clone();
       if(!source.userData.formal){mat.roughnessMap=null;mat.metalnessMap=null;mat.metalness=0;}
       mat.precision="highp";
-      if(source.name==="Indigo mantle · woven gold"||source.name==="David · loom"||source.name==="Yosef · weaver"){
+      if(source.name==="Indigo mantle · woven gold"||source.name==="David · loom"){
         mat.customProgramCacheKey=()=>"mobile-linen-315-"+source.name;
         mat.onBeforeCompile=s=>{
           source.onBeforeCompile(s);
