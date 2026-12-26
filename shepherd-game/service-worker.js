@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.38.3";
+const CACHE_VERSION = "protect-the-flock-v3.38.4";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -11,7 +11,7 @@ const SHELL_FILES = [
   "./assets/ui/wadi-tablet.webp",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
   "./install-pwa.js",
-  "./gd-sdk.js",
+  "./gd-sdk.js", "./flock-metrics.js",
   "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js", "./living.js", "./portrait.js", "./game.js", "./daylight.js", "./strata.js", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js",
   "./attire.js",
   "./formal.js",
