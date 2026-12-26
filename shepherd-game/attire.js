@@ -64,7 +64,7 @@ function tailor(piece){
  const state={motion:piece.motion??{value:new T.Vector3()},loom:{value:new T.Vector4(1/(b.max.y-b.min.y),-(b.max.x+b.min.x)*.5,-b.min.y,-(b.max.z+b.min.z)*.5)},
    dyes:{value:new T.Vector3()},mantle:{value:new T.Color()},innerTone:{value:new T.Color()}};
  m.name="David · loom";
- m.customProgramCacheKey=()=>"david-loom-332";
+ m.customProgramCacheKey=()=>piece.joseph?"yosef-loom-337":"david-loom-332";
  m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,state);
    s.vertexShader="uniform vec4 loom; varying vec3 cloth;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n cloth=(position+loom.yzw)*loom.x;");
@@ -104,6 +104,30 @@ function tailor(piece){
      }`).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.34,foil);")
       .replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,.35,foil);");
    portrait(s,state,piece.small);
+   // The striped weave lives in bind space. No duplicate clothing shells or extra draw calls.
+   if(piece.joseph)s.fragmentShader=s.fragmentShader.replace("#include <lights_physical_fragment>", `
+     float darkLock=smoothstep(.655,.696,y)*(1.-smoothstep(.86,.91,y))
+       *(1.-smoothstep(.054,.152,fabric.g))*smoothstep(1.62,2.4,fabric.r/max(.004,fabric.g));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.089,.048)*(.12+fabric.r)*(.86+.16*curl),darkLock);
+     if(y>.117 && y<.71 && dyes.z<.5){
+       float shirt=smoothstep(.048,.158,fabric.g)*smoothstep(.385,.55,fabric.g/max(.035,fabric.r));
+       shirt*=1.-smoothstep(.180,.200,x)*(1.-smoothstep(.465,.49,y));
+       shirt*=1.-smoothstep(.655,.71,y)*(1.-dye);
+       if(dyes.y>.5&&y>.287&&x<.148)shirt*=1.-dye;
+       float stripe=(y-.125+.0023*pleat+.004*sin(24.*cloth.z+cloth.x*12.))*19.;
+       float k=mod(floor(stripe),6.);
+       vec3 pigment=k<.5?vec3(.115,.25,.32):k<1.5?vec3(.84,.32,.052):
+         k<2.5?vec3(.64,.085,.042):k<3.5?vec3(.95,.72,.42):k<4.5?vec3(.068,.32,.30):vec3(.53,.063,.041);
+       float aa=clamp(fwidth(stripe),.01,.48),border=abs(fract(stripe)-.5);
+       float line=1.-smoothstep(.022,.026+aa*.48,abs(border-.358));
+       pigment=mix(pigment,vec3(.97,.745,.385),line*.83);
+       pigment*=1.-.57*smoothstep(.425,.49,border);
+       pigment=mix(pigment,vec3(.43,.235,.123),smoothstep(.25,.48,aa));
+       diffuseColor.rgb=mix(diffuseColor.rgb,pigment*clamp(fabric.r*1.36+.065,.19,1.06)
+          *(1.+.29*(weave.a-.5)+.075*pleat),shirt);
+     }
+     #include <lights_physical_fragment>
+   `);
  };
  piece.state=state;return m;
 }

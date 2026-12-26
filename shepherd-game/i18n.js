@@ -17,6 +17,7 @@
       : null;
 
   const he = {
+    '요쎄프':'יוסף','요쎄프로 시작':'התחלה כיוסף','크토네트 파씸':'כתונת פסים','효과음 출처':'מקורות הצלילים',
     "샬롬, 다비드!":"שלום, דוד!",
     "존중 할인 10%":"הנחת כבוד של 10%",
     "남문 상점 · 존중 할인 10%":"חנות שער הדרום · הנחת כבוד של 10%",
@@ -275,6 +276,7 @@
   };
 
   const en = {
+    '요쎄프':'Yosef','요쎄프로 시작':'Play as Yosef','크토네트 파씸':'Ketonet Passim','효과음 출처':'Sound credits',
     "샬롬, 다비드!":"Shalom, David!",
     "존중 할인 10%":"10% respect discount",
     "남문 상점 · 존중 할인 10%":"South Gate shop · 10% respect discount",
@@ -649,7 +651,14 @@
     [/^(.+)을 주웠습니다\. \(([\d,]+)\/25\)$/, function (_all, stone, count) { return 'Collected ' + dynamicTerm(stone).toLowerCase() + '. (' + count + '/25)'; }]
   ];
 
-  function tr(value) {
+  let yosef=false,observer;
+  const originals=new WeakMap();
+  function tr(value){
+    const t=translate(value);
+    if(!yosef||typeof t!=="string"||/다비드의 도시|다비드 왕가|City of David|House of David|עיר דוד|בית דוד/.test(t))return t;
+    return t.replaceAll('다비드','요쎄프').replaceAll('David','Yosef').replaceAll('דוד','יוסף');
+  }
+  function translate(value) {
     if (!lang || lang === 'ko' || value == null) return value;
     const text = String(value);
     const trimmed = text.trim();
@@ -687,19 +696,29 @@
   }
 
   let translating = false;
+  function renderString(node,attr,current){
+    let record=originals.get(node);
+    if(!record){record=Object.create(null);originals.set(node,record)}
+    const old=record[attr];
+    const source=old?.last===current?old.source:current;
+    const last=node.parentElement?.closest('#titleScreen,#characterScreen')?translate(source):tr(source);
+    record[attr]={source,last};
+    return last;
+  }
   function translateNode(node) {
-    if (!lang || lang === 'ko' || !node) return;
+    if (!lang || !node) return;
     if (node.nodeType === Node.TEXT_NODE && node.parentElement?.closest('[data-no-i18n]')) return;
     if (node.nodeType === Node.ELEMENT_NODE && node.closest?.('[data-no-i18n]')) return;
     if (node.nodeType === Node.TEXT_NODE) {
       const current = node.nodeValue;
-      const next = tr(current);
+      if(!current.trim())return;
+      const next = renderString(node,'text',current);
       if (next !== current) node.nodeValue = next;
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       ['placeholder','aria-label','alt','title'].forEach(function (attr) {
         if (!node.hasAttribute(attr)) return;
         const current = node.getAttribute(attr);
-        const next = tr(current);
+        const next = renderString(node,attr,current);
         if (next !== current) node.setAttribute(attr, next);
       });
       node.childNodes.forEach(translateNode);
@@ -714,22 +733,41 @@
 
   function setLanguage(next) {
     if (!supported.includes(next) || next === lang) return;
-    window.dispatchEvent(new CustomEvent('shepherd:before-language-change'));
     saveLanguage(next);
     const url = new URL(location.href);
     url.searchParams.set('lang', next);
-    // Keep the initial gesture and its AudioContext alive through the title.
-    if(!lang){
-      try{ history.replaceState(history.state,'',url.toString()); }
-      catch { location.href=url.toString();return; }
-      lang=next;
-      applyLanguage();
-    }else location.href=url.toString();
+    try{history.replaceState(history.state,'',url.toString())}catch{}
+    lang=next;
+    applyLanguage();
+    window.dispatchEvent(new CustomEvent('shepherd:language-changed',{detail:next}));
   }
 
-  window.ShepherdI18n = { tr: tr, getLanguage: function () { return lang || 'en'; }, setLanguage: setLanguage };
+  function opening(){
+    const gate=document.querySelector('#languageGate');
+    const start=document.querySelector('#beginFilm'),back=document.querySelector('#gateBack');
+    if(!gate||!start||!back||lang)return;
+    let timer;
+    function show(stage){
+      clearTimeout(timer);
+      gate.dataset.stage=stage;
+      for(const [id,name] of [['launchView','start'],['developerFilm','film'],['languageView','choice']])
+        document.getElementById(id).hidden=stage!==name;
+      if(stage==='start')start.focus({preventScroll:true});
+      if(stage==='choice')gate.querySelector('[data-lang]').focus({preventScroll:true});
+    }
+    start.onclick=()=>{show('film');timer=setTimeout(()=>show('choice'),6500)};
+    back.onclick=()=>show('start');
+    document.addEventListener('keydown',event=>{
+      if(!lang&&event.key==='Escape'&&gate.dataset.stage!=='start'){
+        event.preventDefault();event.stopImmediatePropagation();show('start');
+      }
+    },true);
+  }
+
+  window.ShepherdI18n = { tr: tr, setHero(id){yosef=id==='yosef';translateNode(document.body)}, getLanguage: function () { return lang || 'en'; }, setLanguage: setLanguage };
 
   document.addEventListener('DOMContentLoaded', function () {
+    opening();
     document.querySelectorAll('[data-lang]').forEach(function (button) {
       button.addEventListener('click', function () { setLanguage(button.dataset.lang); });
     });
@@ -751,7 +789,8 @@
     refreshButtons();
     translateNode(document.body);
     document.documentElement.classList.remove('i18n-pending');
-    const observer = new MutationObserver(function (mutations) {
+    if(observer)return;
+    observer = new MutationObserver(function (mutations) {
       if (translating) return;
       translating = true;
       try {

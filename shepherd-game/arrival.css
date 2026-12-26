@@ -1,0 +1,36 @@
+@font-face{font-family:Cinzel;src:url(assets/fonts/Cinzel.ttf) format("truetype");font-weight:400 900;font-display:swap}
+#languageGate:not(.hidden){position:fixed;inset:0;display:grid;place-items:center;padding:0;background:linear-gradient(#120d0d33,#27140736 44%,#0f0906d9),url(assets/ui/dawn.webp) center 52% / cover;isolation:isolate}
+#languageGate section[hidden]{display:none}
+#languageGate section{text-align:center;width:100%}
+#launchView img{display:block;margin:0 auto 5vh;max-width:84vw;width:min(690px,100vh);max-height:45vh;object-fit:contain;filter:drop-shadow(0 7px 6px #1a0d05aa)}
+#languageGate[data-stage=film]{background:#000}
+#developerFilm div{color:white;font:500 clamp(25px,5vw,66px)/1.45 Cinzel,serif;letter-spacing:.106em;animation:credit 6.45s both;text-transform:uppercase;text-shadow:none}
+#developerFilm span{display:block;font-size:.34em;letter-spacing:.45em;margin-bottom:1.4em}
+#developerFilm strong{font-weight:500}
+@keyframes credit{0%,5%,100%{opacity:0}28%,76%{opacity:1}}
+#languageGate #languageView h1{font:600 clamp(27px,min(7vh,6vw),59px)/1.2 Cinzel,serif;margin:0 0 6vh;color:#fff6da;text-shadow:0 2px 2px #1c0b03,0 4px 17px #381902;letter-spacing:.035em}
+#languageGate .tablets{display:flex;align-items:center;justify-content:center;gap:1.3vw}
+#languageGate button.rock{position:relative;isolation:isolate;margin:0;background:none;border:0;box-shadow:none;min-width:0;width:min(28vw,288px);aspect-ratio:8/3;padding:0 0 1%;color:#3a2516;text-shadow:0 1px #ffefc8,0 -1px #321e11;font:bold clamp(19px,3vw,32px)/1 Cinzel,Arial,sans-serif;transition:transform .22s;transform:perspective(700px) rotateX(5deg)}
+#languageGate .rock:before{content:"";position:absolute;inset:0;background:url(assets/ui/wadi-tablet.webp) center/100% 100% no-repeat;filter:drop-shadow(0 9px 5px #190c06ad) brightness(1.23) saturate(.74);z-index:-1}
+#languageGate .rock:nth-child(2):before{transform:scaleX(-1)}
+#languageGate .rock:is(:focus-visible,:hover){transform:perspective(700px) translateY(-6px) rotateX(-4deg);filter:brightness(1.15)}
+#languageGate .rock:active{transform:translateY(3px)}
+#languageGate #gateBack{margin:6vh auto 0;border:1px solid #f0d5a877;background:#180d06bd;text-shadow:0 2px 2px #000;color:#fbe4bc;min-width:132px;padding:10px 27px;font:600 17px Cinzel,serif;letter-spacing:.075em;border-radius:3px}
+#languageGate #gateBack:hover{background:#482a19}
+@media(orientation:portrait){#languageGate .tablets{flex-direction:column;gap:1vh}#languageGate button.rock{width:min(67vw,29vh)}}
+body #characterScreen.active{display:flex!important;align-items:center;justify-content:center;flex-direction:column;padding:1.5vh;background:radial-gradient(ellipse at center,#432f20c9,#130e0af7),url(assets/ui/dawn.webp) center / cover;gap:2vh}
+body #characterScreen.active>h2{font-size:clamp(17px,4.4vh,39px);color:#ffebc6;margin:0;letter-spacing:.04em}
+#characterScreen .hero-pair{display:flex;gap:min(3vw,26px);margin:0;direction:ltr}
+#characterScreen .hero-pair .character-card{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;background:radial-gradient(ellipse at 50% 42%,#634734,#180f0a 72%);width:min(42vw,46vh,330px);height:min(62vh,505px);padding:1vh 0;gap:.6vh;min-width:0;border:1px solid #8c6d48;border-radius:9px;transition:border-color .2s}
+#characterScreen .hero-pair .character-card.selected{border:2px solid #ffd18b;box-shadow:0 0 0 3px #a469303b,0 10px 22px #0009;background:radial-gradient(ellipse at 48% 45%,#946846,#301d0f 76%)}
+#characterScreen .character-preview{display:block;width:100%;height:77%;min-height:0;flex:1}
+#characterScreen .character-card b{font-size:clamp(15px,3.4vh,27px);color:#fff4d9}
+#characterScreen .character-card span{color:#e1caa8;font-size:clamp(10px,1.8vh,15px);white-space:normal}
+#yosefCard .portrait-turn{transform:translate(-432px,-540px)}
+@media(prefers-reduced-motion:no-preference){#characterScreen.active #yosefCard:is(:hover,:focus-visible) .portrait-turn{animation-iteration-count:infinite}}
+body #characterScreen.active .character-actions{display:flex;width:min(88vw,99vh,680px);gap:2vw;margin:0}
+body #characterScreen.active .character-actions button{font-size:clamp(12px,2.4vh,18px);padding:1vh 2px;min-height:36px}
+#pause .sound-credit{display:block;font-size:11px;color:inherit;float:inline-end;margin:2px}
+body.mobile-device #characterScreen.active .character-actions{align-self:center;flex-direction:row;width:min(88vw,98vh,680px)}
+body.mobile-device #characterScreen.active .hero-pair{align-self:center}
+#characterScreen .character-preview{background:transparent;filter:drop-shadow(0 4px 5px #0008)}
