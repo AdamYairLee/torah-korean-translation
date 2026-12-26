@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.38.0";
+const CACHE_VERSION = "protect-the-flock-v3.38.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -22,6 +22,7 @@ const SHELL_FILES = [
   "./architecture.js", "./masonry.js",
   "./north.js", "./northView.js", "./ridgeData.js", "./northMap.js",
   "./parkour.js","./racePaths.js","./raceArt.js","./raceUI.js","./race.css","./raceLines.json",
+  "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
   "./shaftArt.js",
   "./caveAnimals.js",

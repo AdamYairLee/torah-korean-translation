@@ -794,13 +794,17 @@ export function createDavidModel({
         try {
           if(!wardrobe.length)throw Error("Missing mobile David mesh");
           const poses=wardrobe.map(piece=>mobileDavid(piece.mesh));
-          const prior=scene.onBeforeRender;
-          scene.onBeforeRender=function(renderer,world,camera,target){
-            prior.call(this,renderer,world,camera,target);
+          // The podium borrows the same rig in an isolated scene.
+          const refresh=player.userData.refreshMobileSurface=()=>{
             if(player.visible && player.parent && importedRoot.visible){
               for(const update of poses)update();
               tailoring?.update();
             }
+          };
+          const prior=scene.onBeforeRender;
+          scene.onBeforeRender=function(renderer,world,camera,target){
+            prior.call(this,renderer,world,camera,target);
+            refresh();
           };
         } catch(error) {
           console.warn("Keeping the built-in shepherd",error);

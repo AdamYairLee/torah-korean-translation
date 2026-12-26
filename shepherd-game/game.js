@@ -1,5 +1,5 @@
-import {raceHost,openRace} from './parkour.js?v=3.38.0';
-import {say as raceText} from './raceUI.js?v=3.38.0';
+import {raceHost,openRace} from './parkour.js?v=3.38.1';
+import {say as raceText} from './raceUI.js?v=3.38.1';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -1341,7 +1341,7 @@ function updateJerusalemBuildingLOD() {
   }
   if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
   // The camp moves between regions independently of Jerusalem.
-  if(!IS_MOBILE_DEVICE&&mt.goalSite&&eye){
+  if(!IS_MOBILE_DEVICE&&!mt.race&&mt.goalSite&&eye){
     const camp=mt.goalSite,p=camp.position,range=4700+(camp.visible?200:0);
     camp.visible=(p.x-eye.x)**2+(p.z-eye.z)**2<range*range;
   }
@@ -2335,7 +2335,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.38.0",
+  Wt = "3.38.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -9665,7 +9665,9 @@ function northDeal(pen){
 }
 // Race physics use the same collider index as regular traversal. The three
 // opponents have independent movement states and never enter the combat list.
+let raceBanditAsset;
 async function raceBandit(){
+  if(raceBanditAsset)return raceBanditAsset;
   const actor=new t.Group(),model=cloneSkinnedModel(await loadBanditModel());
   if(IS_MOBILE_DEVICE)paintMobileRaider(model);
   model.rotation.set(0,0,0);
@@ -9675,7 +9677,7 @@ async function raceBandit(){
   model.updateMatrixWorld(true);box.setFromObject(model);
   const center=box.getCenter(new t.Vector3());
   model.position.sub(new t.Vector3(center.x,box.min.y,center.z));
-  actor.add(model);actor.userData.importedModel=model;return actor;
+  actor.add(model);actor.userData.importedModel=model;raceBanditAsset=actor;return actor;
 }
 function challengeRoof(){
   if(mt.race||!raceHost(mt)||mount||G||P)return;
@@ -9692,7 +9694,7 @@ function challengeRoof(){
       ![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated)&&
       !mt.enemies.some(f=>f.visible&&f.userData.hp>0&&actor.position.distanceToSquared(f.position)<420**2),
     audio:()=>y&&v>0?[m,M]:[],respect:()=>ut.respect,
-    bump:()=>triggerCombatFeedback('hit'),
+    mobile:IS_MOBILE_DEVICE,
     clear(){
       stopIdle();N=ct=false;
       for(const k in K)K[k]=false;
@@ -11524,7 +11526,7 @@ function updateAdaptiveRendering(now) {
   if(n){
     // Only the visual roots sleep. The guide, sheep simulation, interactions
     // and collision grid are independent of these objects' visibility.
-    for(const obj of [mt.goalSite,mt.sheepShop,mt.gihon]){
+    for(const obj of [mt.race?null:mt.goalSite,mt.sheepShop,mt.gihon]){
       if(!obj)continue;
       const range=(obj===mt.goalSite?2150:obj===mt.gihon?2840:1900)+(obj.visible?160:0);
       obj.visible=(obj.position.x-player.x)**2+(obj.position.z-player.z)**2<range*range;
@@ -11831,7 +11833,7 @@ function poseEquipment(hero,dt,moving,running){
 
 function _e(o, n) {
   if(mt.race?.overlay)return;
-  mt.race?.cleanPose();
+  if(mt.race)mt.race.cleanPose();
   if(mt.camel&&!isCamel()&&(mt.insideLoom||mt.tunnel))stableCamel();
   if(mt.crossing&&passageFade(o))return;
   if(mt.insideLoom){loomFrame(o,n);return;}
@@ -12249,8 +12251,7 @@ function _e(o, n) {
             (isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
             (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
-          moveStep = c.clone().multiplyScalar(moveSpeed * e * (mt.race?.slow??1));
-        if(mt.race&&running&&!N&&mt.race.vault(moveStep))N=true;
+          moveStep = c.clone().multiplyScalar(moveSpeed * e);
         mt.journey?.bound(moveStep);
         movePlayerWithSweptCollision(o, moveStep);
         let l =
@@ -13663,6 +13664,13 @@ function Qe(stamp) {
     return;
   }
   const now=performance.now();
+  if(mt.race?.overlay){
+    // No world motion behind a static course card. Rebase on resume so time
+    // spent reading the card never counts against the frame budget.
+    performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
+    mt.race.drawResult(c,now);
+    return;
+  }
   if(!Number.isFinite(stamp))stamp=now;
   if(n && !frameDue(performanceState,stamp,performanceState.mobileFrameInterval))return;
   const previous=performanceState.lastDisplayAt;

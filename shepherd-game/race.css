@@ -31,3 +31,39 @@ body.racing.mobile-device #mobilePauseBtn{left:2%;top:2%}
 body.racing #sheepPrompt{display:none!important}
 .raceEdge{position:absolute;width:clamp(20px,3.3vh,37px);aspect-ratio:.85;translate:-50% -50%;background:#ff301c;clip-path:polygon(35% 0,65% 0,65% 49%,100% 49%,50% 100%,0 49%,35% 49%);animation:roofBob .85s infinite alternate ease-in-out}
 @keyframes roofBob{to{transform:translateY(20%)}}
+/* Three-dimensional cast stone models, rendered once per route and language. */
+#roofRace[data-mode=offer] .raceBoard{background:radial-gradient(ellipse at 50% 20%,#543a2266,#0e0906c9)}
+#roofRace[data-mode=offer] article{position:relative;box-sizing:border-box;width:min(92vw,111vh,870px);padding:2.3vh 3.2%;border:1px solid #c99958;border-radius:13px;outline:1px solid #edc69270;outline-offset:-7px;background:radial-gradient(ellipse at top,#60402a65,transparent 74%),repeating-linear-gradient(12deg,#ffcf8c05 0 1px,transparent 2px 4px),linear-gradient(112deg,#221a16,#38251c 60%,#201711);box-shadow:0 7px #170e09,0 8px #895b36,0 20px 60px #000b,inset 0 2px 2px #fcda9238;color:#f8ebd3}
+#roofRace[data-mode=offer] small{display:flex;justify-content:center;align-items:center;gap:1em;color:#e7bc79;letter-spacing:.14em;font-size:.82em}
+#roofRace[data-mode=offer] small:before,#roofRace[data-mode=offer] small:after{content:"";width:14%;height:1px;background:linear-gradient(90deg,transparent,#e2af64)}
+#roofRace[data-mode=offer] small:after{transform:scaleX(-1)}
+#roofRace[data-mode=offer] h2{color:#ffdfa6;height:auto;width:min(87%,62vh);margin:.5vh auto;aspect-ratio:8;display:grid;place-items:center}
+#roofRace[data-mode=offer] h2.carved{background-size:300% 500%;background-repeat:no-repeat;color:transparent;font-size:0;filter:drop-shadow(0 3px 1px #110705)}
+#roofRace .raceRoute{margin:1.4vh auto;position:relative;overflow:hidden;aspect-ratio:1200/390;width:min(100%,81vh);border:1px solid #c7985c;border-radius:6px;background:linear-gradient(155deg,#664227,#27180b);box-shadow:0 3px #140d07,0 4px #a37146,0 9px 20px #170c0699}
+#roofRace .raceRoute img{display:block;width:100%;height:100%}
+#roofRace .raceRoute:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 25px 2px #41200f85;pointer-events:none}
+#roofRace[data-mode=offer] .raceRow{padding:.72vh 2%;border-bottom:1px solid #edc79138}
+#roofRace[data-mode=offer] b,#roofRace[data-mode=offer] footer{color:#ffd28b}
+#roofRace[data-mode=offer] p,#roofRace[data-mode=offer] footer{margin:.82vh 0}
+#roofRace[data-mode=offer] p:last-of-type{font-size:.94em;color:#dfc5a0}
+#roofRace nav button{box-shadow:inset 0 1px #ffd79566,0 3px #281407;border:1px solid #be965d}
+#roofRace nav button.gold{background:linear-gradient(#208277,#0d504b)}
+#roofRace nav button:active{transform:translateY(2px)}
+#roofRace[data-mode=result] .raceBoard{background:radial-gradient(ellipse 20% 58% at 13% 47%,#ffba5518,transparent),radial-gradient(ellipse 20% 58% at 87% 47%,#f3b36610,transparent)}
+#roofRace[data-mode=result] article{width:min(48vw,595px);padding:2.5vh 2.2%}
+.raceRank{position:absolute;top:79%;transform:translateX(-50%);font-size:1.13em;text-shadow:0 2px 5px black}
+.rank0{left:13%;color:#ffd183}.rank3{left:87%;color:#d4baa1}
+@media(max-height:560px){
+ #roofRace[data-mode=offer] article{width:min(94vw,145vh);padding:2.5vh 3%}
+ #roofRace[data-mode=offer] .raceRoute{width:min(100%,77vh)}
+ #roofRace[data-mode=offer] h2{width:57vh}
+ #roofRace[data-mode=offer] p,#roofRace[data-mode=offer] footer{margin:.55vh 0}
+ #roofRace[data-mode=offer] nav{margin-top:1vh}
+ #roofRace[data-mode=result] article{width:49vw;padding:3vh 2%}
+ #roofRace[data-mode=result] button{font-size:.91em}
+}
+@media(max-aspect-ratio:1/1){
+ #roofRace[data-mode=result] article{position:absolute;top:48%;width:92vw}
+ .raceRank{top:40%}.rank0{left:27%}.rank3{left:73%}
+}
+body.racing.race-card #mobileControls,body.racing #marketPrompt,body.racing #reconnectHint{display:none!important}
