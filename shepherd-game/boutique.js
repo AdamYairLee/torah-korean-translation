@@ -135,7 +135,7 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
    if(result!=="poor"){
      if(result==="bought"){joy=.86;cheer(...sound());}
      if(cat===1&&stock.worn[2]>=7)stock.worn[2]=0;
-     save();
+     save(result);
    }
    fit();
  }

@@ -218,6 +218,7 @@ export function openRace(env){
   paid=true;mode='result';env.lock(false);env.clear();
   finish.sort((a,b)=>times[a]-times[b]);
   const rank=finish.indexOf(0)+1;
+  if(rank===1)env.track?.('parkour_win');
   const {coins,gain}=award(stats,course,rank,env.respect());
   const record=!stats.best[index]||times[0]<stats.best[index];
   if(record)stats.best[index]=times[0];
@@ -247,7 +248,7 @@ export function openRace(env){
     text=String(count);if(count!==behind)noise('tick');behind=count;
    }
    for(const r of actors.slice(1))r.puppet.pose('prepare',clock*4+r.id);
-   if(stage>=3-1e-8){mode='running';stage=0;behind=0;noise('go')}
+   if(stage>=3-1e-8){mode='running';stage=0;behind=0;env.track?.('parkour_start');noise('go')}
   }else if(mode==='running'){
    elapsed+=dt;
    if(delay>0)text=String(Math.ceil(delay));

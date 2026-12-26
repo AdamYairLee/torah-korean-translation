@@ -1,4 +1,4 @@
-import {raceHost,openRace} from './parkour.js?v=3.38.1';
+import {raceHost,openRace} from './parkour.js?v=3.38.4';
 import {say as raceText} from './raceUI.js?v=3.38.1';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
@@ -25,7 +25,7 @@ import * as rift from "./travel.js?v=3.33.0";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.36.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
-import {boutique,tr as loomText} from "./boutique.js?v=3.16.0";
+import {boutique,tr as loomText} from "./boutique.js?v=3.38.4";
 import {oliveLevels} from "./oliveLods.js?v=3.25.1";
 import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
@@ -581,6 +581,11 @@ function returnToTitle(){
 }
 e("#characterBackBtn").onclick = returnToTitle;
 let lessonMode='';
+const track = (name, fields) => window.shepherdEvent?.(name, fields);
+const visitedRegions = new Set();
+function trackDefeat(reason) {
+  if (!lessonMode && e('#gameOver').classList.contains('hidden')) track('game_over', {reason});
+}
 
 function exitJourney(){
   S=false;document.exitPointerLock?.();location.reload();
@@ -1367,11 +1372,20 @@ function At(e) {
   const davidCard = document.querySelector("#davidCard");
   if (playButton) playButton.disabled = true;
   if (davidCard) davidCard.disabled = true;
+  const mode = lessonMode==='about' ? 'intro' : lessonMode ? 'tutorial' : e ? 'continue' : 'new';
+  const began = performance.now();
+  if (!lessonMode) track('game_start_click', {play_mode:mode});
   startupPromise = runGameStartup(e)
     .then(() => {
       startupComplete = true;
+      track('game_load_complete', {play_mode:mode, load_ms:Math.round(performance.now()-began)});
+      if (!lessonMode) {
+        track('game_start', {play_mode:mode});
+        if (mt.restoredGame) track('game_continue');
+      } else if (mode==='tutorial') track('tutorial_begin');
     })
     .catch((error) => {
+      track('game_load_error', {play_mode:mode});
       console.error("게임 시작 실패:", error);
       if(lessonMode){lessonMode='';document.getElementById("journey")?.remove();document.body.classList.remove("inJourney","cinematic");mt.journey=null;}
       document.querySelector("#gameLoading")?.classList.add("hidden");
@@ -2281,7 +2295,7 @@ async function runGameStartup(e) {
   });
   mt.handLight = new t.PointLight(0xffb667,0,510,1.15);
   i.add(mt.handLight);
-  if (e) no();
+  mt.restoredGame = e && no();
   // Build once behind the loading overlay instead of hitching at the gate.
   getCitizenGrid();
   // Desktop has already decoded the four templates. Clone their rigs now
@@ -2335,7 +2349,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.38.3",
+  Wt = "3.38.4",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3378,6 +3392,10 @@ function Jt(t, e, savedFloor) {
 }
 function Qt(t) {
   if (D === t) return;
+  if (!lessonMode && (t==='사해'||t==='쇼므론 산지') && !visitedRegions.has(t)) {
+    visitedRegions.add(t);
+    track(t==='사해'?'dead_sea_visit':'shomron_visit');
+  }
   D = t;
   const o = e("#worldRegionLabel");
   if (!o) return;
@@ -8905,7 +8923,7 @@ function useLoom(){
     tunnelControls();
     if(!mt.fitting){
       mt.fitting=boutique({screen:e("#fittingCanvas"),mobile:IS_MOBILE_DEVICE,wallet:ut,
-        price:salePrice,save:()=>{$e();oo(true);},sound:()=>y&&v>0?[m,M]:[],
+        price:salePrice,save:result=>{if(result==='bought')track('clothing_purchase');$e();oo(true);},sound:()=>y&&v>0?[m,M]:[],
         leave:()=>{
           document.body.classList.remove("dressing");
           tunnelControls();$e();
@@ -9016,6 +9034,7 @@ function enterTunnel(source,saved=null){
   currentSheepBleatAudio?.pause();
   mt.drip=null;
   mt.caveStride=0;
+  if(!saved)track("gihon_enter");
   if(!saved)eo("찌노르 · 예루샬라임의 비밀 통로");
 }
 function useTunnel(){
@@ -9093,6 +9112,7 @@ function shaftDuel(p,delta){
     triggerCombatFeedback("damage");Ut(95,.22,.18,"triangle",-50);
     if(!ut.hp){
       b=true;mobileInput.cancelAll?.();
+      trackDefeat("cave");
       e("#gameOver").classList.remove("mission-fail");
       hudValue("#gameOverTitle","쓰러졌습니다");
       hudValue("#gameOverText","마지막 저장 지점에서 다시 시작하시겠습니까?");
@@ -9323,6 +9343,7 @@ function bringCamel(){
  if(!best){e("#penInfo").textContent=marketText("상점 앞의 넓은 곳으로 이동해 주세요.");return;}
  camelAt(best.x,best.z,0);
  ut.money-=cost;mt.camelOwned=true;
+ if(cost)track('camel_purchase');
  closePen();$e();kt("sheep");
  if(cost)oo(true);
  eo(cost?"낙타를 구입했습니다. 낙타 곁에서 타세요.":"낙타를 찾았습니다. 타지 않으면 자동으로 맡겨집니다.");
@@ -9685,6 +9706,7 @@ function challengeRoof(){
   const stats=mt.raceStats??={done:0,won:0,best:[]};
   const before=buildSaveRecord();
   openRace({
+    track,
     host:e('#gameScreen'),hero:actor,scene:i,camera:r,world:mt,stats,pt,bandit:raceBandit,
     ground:te,surface:samplePlayerSurface,colliders:z,solid:jt,sweep:movePlayerWithSweptCollision,
     vertical:updatePlayerHeight,temple:isInsideTempleCourt,wall:aboveCityWall,shorten:shortenCameraBoom,
@@ -9933,6 +9955,7 @@ function triggerFlockGameOver() {
   $e();
   b = !0;
   e("#gameOver").classList.remove("mission-fail");
+  trackDefeat("flock");
   e("#gameOverTitle").textContent = "모든 양을 잃었습니다";
   e("#gameOverText").textContent =
     "양 떼를 모두 잃어 셰켈과 존중을 포함한 모든 진행 상황이 초기화되었습니다. 처음부터 다시 시작하십시오.";
@@ -11349,6 +11372,7 @@ function je(t, o = 4200) {
 }
 let He = !1;
 function Ke(reward=15) {
+  track('camp_complete');
   const gain=Math.min(100-ut.respect,2+routeChoice.rewardRespect);
   (ut.respect += gain),
     (ut.money = Math.min(1e7, ut.money + reward)),
@@ -13440,6 +13464,7 @@ function _e(o, n) {
           (ut.thirstFailed ||
             ((ut.thirstFailed = !0),
             (b = !0),
+            trackDefeat("thirst"),
             e("#gameOver").classList.add("mission-fail"),
             (e("#gameOverTitle").textContent = "미션 실패!"),
             (e("#gameOverText").textContent =
@@ -13489,6 +13514,7 @@ function _e(o, n) {
         // Keep the banner on the cinematic clock, including on slow devices.
         clearTimeout(Ve.timer);
         mt.journey.finish();
+        track('tutorial_complete');
         return;
       }
       if(phase==="밤"){
@@ -13514,6 +13540,7 @@ function _e(o, n) {
     ut.hp <= 0 && !ut.flockLost &&
       ((ut.hp = 0),
       e("#gameOver").classList.remove("mission-fail"),
+      trackDefeat("health"),
       (e("#gameOverTitle").textContent = "쓰러졌습니다"),
       (e("#gameOverText").textContent =
         "마지막 저장 지점에서 다시 시작하시겠습니까?"),
