@@ -2333,7 +2333,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.37.2",
+  Wt = "3.37.3",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -11346,15 +11346,29 @@ function Ke(reward=15) {
       }, 4300);
 }
 const Xe = [
-  { name: "새벽", start: 0, end: 0.1 },
-  { name: "아침", start: 0.1, end: 0.28 },
-  { name: "점심", start: 0.28, end: 0.43 },
-  { name: "오후", start: 0.43, end: 0.64 },
-  { name: "저녁", start: 0.64, end: 0.78 },
-  { name: "밤", start: 0.78, end: 1 },
+  { name: "새벽", start: 0, end: 0.1, seconds: 132 },
+  { name: "아침", start: 0.1, end: 0.28, seconds: 252.6 },
+  { name: "점심", start: 0.28, end: 0.43, seconds: 213 },
+  { name: "오후", start: 0.43, end: 0.64, seconds: 292.2 },
+  { name: "저녁", start: 0.64, end: 0.78, seconds: 184.8 },
+  { name: "밤", start: 0.78, end: 1, seconds: 245.4 },
 ];
+// Keep the saved sun position and lighting curves in their original coordinates.
+// A full outdoor day is still 22 minutes. Transfer 15s to each bright phase.
+for (const phase of Xe) phase.rate = (phase.end - phase.start) / phase.seconds;
+const nightPhase = Xe[Xe.length - 1];
 function Ze(t) {
   return Xe.find((e) => t >= e.start && t < e.end) || Xe[0];
+}
+function advanceSun(time, seconds) {
+  let phase = Ze(time);
+  // Carry leftover frame time across a change of rate, including sunrise.
+  while (time + seconds * phase.rate >= phase.end) {
+    seconds = Math.max(0, seconds - (phase.end - time) / phase.rate);
+    time = phase.end === 1 ? 0 : phase.end;
+    phase = Ze(time);
+  }
+  return time + seconds * phase.rate;
 }
 function updateRouteChoice(now) {
   const player = mt.player?.position;
@@ -11840,10 +11854,8 @@ function _e(o, n) {
       (e("#charge i").style.width = 100 * T + "%"),
       updateMobileCharge(T)),
     (function (o, n) {
-      Number.isFinite(ut.worldTime) || (ut.worldTime = 0.29),
-        // One full in-game day now takes 22 real minutes instead of 24.
-        // The 9% increase is noticeable without making dusk or night rush by.
-        (ut.worldTime = (ut.worldTime + o / 1320) % 1);
+      if (!Number.isFinite(ut.worldTime)) ut.worldTime = 0.29;
+      ut.worldTime = advanceSun(ut.worldTime, o);
       const s = ut.worldTime,
         a = Ze(s);
       if (s<0.64) nightWatch.warned=false;
@@ -13387,7 +13399,7 @@ function _e(o, n) {
       }
       if(phase==="밤"){
         nightWatch.active = true;
-        nightWatch.perfect=ut.worldTime<=.78+60/1320;
+        nightWatch.perfect=ut.worldTime<=nightPhase.start+60*nightPhase.rate;
         nightWatch.camp.copy(Z);
         nightWatch.startedAt=performance.now();
         nightWatch.lastPhase="밤";

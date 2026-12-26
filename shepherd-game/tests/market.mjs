@@ -137,19 +137,35 @@ for(const lang of ["he","en","ko"]) {
 const watch=part('      const phase = Ze(ut.worldTime).name;\n      campTick(o);', '    })(),\n    mt.updateAtmosphere');
 new Function("t","assert",`
   ${part("const Xe = [","function updateRouteChoice")}
+  const durations=[132,252.6,213,292.2,184.8,245.4];
+  assert.equal(Xe.length,durations.length);
+  for(const [i,p] of Xe.entries()){
+    const elapsed=durations[i];
+    assert.equal(Ze(advanceSun(p.start,elapsed-.01)),p);
+    const next=Xe[(i+1)%Xe.length];
+    const after=advanceSun(p.start,elapsed+.01);
+    assert.equal(Ze(after),next);
+    assert(Math.abs(after-next.start-.01*next.rate)<1e-12);
+  }
+  for(const fps of [20,30,60]){
+    let time=.29;
+    for(let n=0;n<1320*fps;n++)time=advanceSun(time,1/fps);
+    assert(Math.abs(time-.29)<1e-9);
+  }
+  assert(Math.abs(advanceSun(.735,59.4)-.78)<1e-12);
   const Z=new t.Vector3(),nightWatch={camp:Z.clone()},$=1,ut={},o=0.04;
   const sheep={position:Z.clone(),userData:{}},mt={sheep:[sheep],player:{position:Z.clone()}};
   const campTick=()=>{},rest={assigned:new Map([[sheep,{arrived:true}]])};
   let rewards=[],O=1,et=0;
   const e=()=>null,eo=()=>{},ne=()=>{},Oe=()=>1,Ke=n=>rewards.push(n),releaseNightFlockAtCamp=()=>{};
   function tick(){${watch}}
-  for(const [time,lost,expected] of [[.79,false,25],[.8,true,15],[.999,false,15]]) {
+  for(const [time,lost,expected] of [[advanceSun(.78,59.99),false,25],[advanceSun(.78,60.01),false,15],[.79,false,25],[.8,true,15],[.999,false,15]]) {
     ut.worldTime=time;tick();assert(nightWatch.active);
     if(lost)nightWatch.perfect=false;
     ut.worldTime=.002;tick();assert(!nightWatch.active);assert.equal(rewards.pop(),expected);
   }
 `)(T,assert);
-console.log("Whole watch, sheep loss and late arrival rewards passed");
+console.log("Day lengths, sunset warning, watch cutoff, sheep loss and late arrival rewards passed");
 const mouse=part('document.addEventListener("mousemove",','  a.addEventListener("click",');
 const orbit=part("      const d = F[A],\n        mobileFocusedAim", "        (() => {\n          const remaining = combatFeedback.shakeUntil");
 new Function("t","assert","followPivot",`
