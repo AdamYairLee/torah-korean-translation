@@ -208,7 +208,7 @@ console.log("Seated music, windup, forward contact and follow-through passed");
 
 // Every first-person pose follows the worn clothes. The colour buffer stays
 // shared across hands, and switching from brocade back to linen clears maps.
-for(const identity of [[],[1]])for(const mobile of [false,true]){
+for(const mobile of [false,true]){
   const view=group(),handle=group(),spool=group(),rock=group(),cave=group();
   handle.add(spool);spool.add(rock);
   const eye=new T.PerspectiveCamera(55,mobile?2.16:16/9,.1,2000);
@@ -229,12 +229,12 @@ for(const identity of [[],[1]])for(const mobile of [false,true]){
     return arms[0];
   }
   for(const inner of [...wares[2].keys(),0])for(const outer of wares[1].keys()){
-    const look=[0,outer,inner,...identity],silver=inner===8;
+    const look=[0,outer,inner],silver=inner===8;
     move(.033,eye,false,true,.65,true,false,0,look);
     const arm=inspect(view,1,silver),ink=arm.geometry.attributes.color;
     const version=ink.version;
     signatures.add(ink.array.slice(-18*3*4).join());
-    move(.033,eye,true,true,.85,true,false,0,[3,outer,inner,...identity]);
+    move(.033,eye,true,true,.85,true,false,0,[3,outer,inner]);
     assert.equal(inspect(view,2,silver).geometry,arm.geometry);
     move(.033,eye,false,false,0,true,true,.25,look);
     assert.equal(inspect(view,1,silver).geometry,arm.geometry);
@@ -248,7 +248,7 @@ for(const identity of [[],[1]])for(const mobile of [false,true]){
   }
   assert.equal(signatures.size,7*wares[1].length+2);
 }
-console.log("David and Yosef desktop and mobile sleeves match in both slings, club, torch and rope poses");
+console.log("David desktop and mobile sleeves match in both slings, club, torch and rope poses");
 // The on-foot club stays at the belt during saddle strikes. Aiming swaps
 // to the view rig without duplicating the bat or the staff.
 {

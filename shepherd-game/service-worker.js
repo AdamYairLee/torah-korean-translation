@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.37.1";
+const CACHE_VERSION = "protect-the-flock-v3.37.2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -8,7 +8,7 @@ const SHELL_FILES = [
   "./game.css", "./journey.css", "./journey.js", "./journeyText.js",
   "./i18n.js", "./arrival.css", "./animalSteps.js",
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
-  "./assets/ui/wadi-tablet.webp","./assets/ui/yosef-passim-3371.webp", "./yosef.js",
+  "./assets/ui/wadi-tablet.webp",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
   "./install-pwa.js",
   "./gd-sdk.js",

@@ -211,8 +211,7 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
      const x=cx-Math.abs(phase)*w*.012,y=center+gap*phase;
      g.globalAlpha=alpha;
      if(!k)panel(cx,center,w*.355,gap*.94,"#60432964","#bc8950");
-     const option=owner.userData.hero==="yosef"&&entry&&j===0&&cat>0;
-     const caption=option?(cat===1?["겉옷 벗기","No outer garment","ללא בגד עליון"]:["크토네트 파씸","Ketonet Passim","כתונת פסים"])[l]:entry?entry.label[l]:names[j][l];
+     const caption=entry?entry.label[l]:names[j][l];
      word(caption,x,y,(1.6-.44*Math.abs(phase))*unit,ivory,w*.323,true);
      g.globalAlpha=1;
      if(Math.abs(k)===1)hit(cx,center+gap*k,w*.34,gap*.94,()=>scroll(k));
@@ -233,7 +232,7 @@ export function boutique({screen,mobile,wallet,price,save,leave,sound}){
    hit(cx,h*.796,w*.356,Math.max(44,h*.118),select);
    word(mobile?tr("help"):"←  →   /   ↑  ↓    "+tr("pick"),cx,h*.922,unit*.9,muted);
    if(items){
-     word(owner.userData.hero==="yosef"?["요쎄프를 끌어 회전","Drag Yosef to turn","גררו את יוסף לסיבוב"][l]:tr("spin"),w*.74,h*.969,unit*.8,muted);
+     word(tr("spin"),w*.74,h*.969,unit*.8,muted);
      if(joy>0)word(tr("bought"),w*.565,h*.26,unit*1.9,gold,w*.145,true);
    }else{
      const x=w*.737,y=h*.48;

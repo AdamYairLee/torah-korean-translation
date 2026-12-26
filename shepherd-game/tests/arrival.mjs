@@ -3,16 +3,10 @@ import {readFileSync} from "node:fs";
 import {loadTracks,terrainFootfalls} from "../animalSteps.js";
 const file=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const game=file("game.js");
-const intro=game.match(/heroId=lessonMode\?[^;]+;/)[0];
-const hero=(lessonMode,e,picked,saved)=>Function("lessonMode","e","picked","readStoredGameSave","let heroId;"+intro+"return heroId")(lessonMode,e,picked,()=>saved);
-for (const id of ["david","yosef"]) {
- assert.equal(hero("",false,id,{}),id);
- assert.equal(hero("",true,"david",{hero:id}),id);
- for(const mode of ["title","about"])assert.equal(hero(mode,false,id,{}),"david");
-}
-for(const input of [undefined,{}, {hero:"unknown"}])assert.equal(hero("",true,"yosef",input),"david");
 const index=file("index.html");
-assert.equal(index.split('data-character="').length,3);
+assert.deepEqual(Array.from(index.matchAll(/data-character="([^"]+)"/g),m=>m[1]),["david"]);
+assert.ok(index.includes('id="characterBackBtn"'));
+assert.ok(!/^\s*hero\s*:|\.hero\b/m.test(game));
 for (const k of ['data-lang="ko" lang="ko">한국어','data-lang="he" lang="he"','id="beginFilm"','>Back</button>'])assert.ok(index.includes(k));
 let played=[],fetched=0,fetch0=globalThis.fetch;
 const effect=()=>({gain:{},playbackRate:{},connect(n){return n},disconnect(){},start(t,o,d){played.push([t,Math.round(o/.32),d]);this.onended()}});
@@ -44,4 +38,4 @@ for(let i=0;i<120;i++){
  terrainFootfalls(ctx,{},world,1/60,0);
 }
 assert.ok(played.length>2&&played.length<=16);
-console.log('Character choice, legacy saves, David scenes, six gaits, flock cap and silence passed');
+console.log('David start screen, intro, six gaits, flock cap and silence passed');
