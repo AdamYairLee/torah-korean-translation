@@ -17,7 +17,7 @@ const copy={
  pay:['1 · 2 · 3위 상금','Prizes for 1st, 2nd, 3rd','פרסים לשלושת הראשונים'],
  reduced:['오늘의 재경기 상금 30%','Repeat prize today · 30%','מרוץ נוסף היום · 30% מהפרס'],
  go:['출발!','Go!','צאו!'],last:['이제 마지막이다!','Last stretch!','הישורת האחרונה!'],
- hit:['강도가 밀쳤습니다!','The bandit shoved you!','השודד דחף אותך!'],
+ hit:['강도가 밀치려 합니다!','Watch the bandit’s shove!','זהירות מדחיפה של השודד!'],
  fall:['어이쿠!','Whoa!','אוי!'],lost:['반대 방향입니다','Wrong way','כיוון הפוך'],
  reset:['지점 복귀  +3초','Back to gate  +3s','חזרה לתחנה  +3 שניות'],
  pass:['“이 녀석, 제법인데!”','“Quick feet, shepherd!”','״אתה זריז, רועה!״'],
@@ -27,7 +27,7 @@ const copy={
  ready:['주자들이 모이고 있습니다…','Gathering runners…','הרצים מתאספים…'],
  error:['경기를 준비하지 못했습니다. 다시 시도해 주세요.','Race unavailable. Please try again.','המרוץ אינו זמין כרגע. נסו שוב.'],
  result:['경기 결과','Race results','תוצאות המרוץ'],pause:['경기 일시정지','Race paused','המרוץ מושהה'],
- pending:['달리는 중','Running','במרוץ'],time:['기록','Time','זמן'],place:['순위','Place','מקום'],
+ pending:['미완주','Unfinished','לא סיים'],time:['기록','Time','זמן'],place:['순위','Place','מקום'],
  };
 export const say=k=>copy[k][({ko:0,en:1,he:2})[window.ShepherdI18n?.getLanguage()]??1];
 export const stamp=t=>[Math.floor(t/60),Math.floor(t%60),Math.floor(t*100)%100].map(n=>String(n).padStart(2,'0')).join(':').replace(/:(\d\d)$/,'.$1');
@@ -46,6 +46,7 @@ export function display(host,action){
  const button=(k,main=false)=>`<button type="button" data-act="${k}" class="${main?'gold':''}">${say(k)}</button>`;
  function menu(mode,course,stats,lines=[]){
   main.dataset.mode=mode;
+  document.body.classList.toggle('race-card',mode!=='play');
   if(mode==='play'){board.replaceChildren();return}
   const best=stats?.best?.[course],win=mode==='result';
   const entry=mode==='offer';
@@ -58,31 +59,37 @@ export function display(host,action){
   board.querySelector('button')?.focus({preventScroll:true});
  }
  board.onclick=e=>{const k=e.target.closest('button')?.dataset.act;if(k)action(k)};
- function sketch(route,buildings){
-  const canvas=document.createElement('canvas');canvas.width=820;canvas.height=146;get('.raceRoute').append(canvas);
-  const c=canvas.getContext('2d'),x=route.map(p=>p.x),z=route.map(p=>p.z);
-  // Draw the actual blocks in relief. The long axis runs along the street.
-  const west=Math.min(...x),south=Math.max(...z),base=Math.min(...route.map(p=>p.y));
-  const sx=706/Math.max(500,south-Math.min(...z)),sy=77/Math.max(500,Math.max(...x)-west);
-  const px=p=>43+(south-p.z)*sx+(p.x-west)*sy*.34,py=p=>49+(p.x-west)*sy-(p.y-base)*.06;
-  const blocks=buildings.filter(o=>o.type!=='rampart'&&o.z<south+100&&o.z>Math.min(...z)-150).sort((a,b)=>a.x-b.x);
-  const face=(points,color)=>{
-   c.beginPath();for(const p of points)c.lineTo(px(p),py(p));c.closePath();
-   c.fillStyle=color;c.fill();c.strokeStyle='#76401c55';c.lineWidth=.9;c.stroke();
-  };
-  for(const o of blocks){
-   const top=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>({x:o.x+i*o.w/2,z:o.z+j*o.d/2,y:o.yMax}));
-   const low=top.map(p=>({...p,y:Math.max(o.yMax-130,o.yMin)}));
-   face([top[1],top[2],low[2],low[1]],'#b49166');face([top[2],top[3],low[3],low[2]],'#c4a171');face(top,'#ebd4aa');
+ function sketch(index,course,buildings){
+  atlas??=city(buildings);
+  const route=get('.raceRoute'),h=get('h2'),cover=new Image(),title=new Image();
+  const lang=({ko:0,en:1,he:2})[window.ShepherdI18n?.getLanguage()]??1;
+  title.onload=()=>{h.classList.add('carved');h.style.backgroundPosition=(lang*50)+'% '+(course*25)+'%';h.style.backgroundImage='url("'+title.src+'")'};
+  title.src=new URL('./assets/ui/roofs/titles.webp',import.meta.url);
+  cover.alt=courses[course];cover.src=new URL('./assets/ui/roofs/course'+index+'.webp',import.meta.url);
+  route.append(cover);
+ }
+ function ranks(sorted){
+  for(const rank of [0,3]){
+   const tag=document.createElement('div');tag.className='raceRank rank'+rank;
+   tag.textContent=(rank+1)+' · '+names[sorted[rank]];board.append(tag);
   }
-  c.beginPath();route.forEach(p=>c.lineTo(px(p),py(p)));c.strokeStyle='#ffeec1';c.lineWidth=8;c.stroke();
-  c.strokeStyle='#833914';c.lineWidth=4;c.setLineDash([11,6]);c.beginPath();
-  route.forEach(p=>c.lineTo(px(p),py(p)));c.stroke();
-  route.forEach((p,j)=>{c.fillStyle=j===route.length-1?'#ac240e':'#115b5d';c.beginPath();c.arc(px(p),py(p),j&&j<route.length-1?5:10,0,7);c.fill()});
+ }
+ // Cache the street plan once. The per-frame map only transforms one image
+ // and adds competitors and the route, instead of walking every wall mesh.
+ let atlas=null;
+ function city(buildings){
+  const a=document.createElement('canvas');a.width=848;a.height=1632;
+  const c=a.getContext('2d');c.scale(.4,.4);c.translate(1060,1060);
+  c.fillStyle='#7d583348';c.strokeStyle='#885d37';c.lineWidth=3;
+  for(const s of buildings){
+   c.save();c.translate(s.x,s.z);c.rotate(-s.rotation||0);c.fillRect(-s.w/2,-s.d/2,s.w,s.d);c.strokeRect(-s.w/2,-s.d/2,s.w,s.d);c.restore();
+  }
+  return a;
  }
  function hud(time,order,j,points,racers,cam,yaw,buildings){
   if(time<next)return;next=time+.05;
-  clock.textContent=stamp(time);pos.textContent=say('place')+'  '+(1+order.indexOf(0))+' / 4';count.textContent=say('goal')+'  '+Math.min(j,points.length-1)+' / '+(points.length-1);
+  const set=(el,s)=>{if(el.textContent!==s)el.textContent=s};
+  set(clock,stamp(time));set(pos,say('place')+'  '+(1+order.indexOf(0))+' / 4');set(count,say('goal')+'  '+Math.min(j,points.length-1)+' / '+(points.length-1));
   const hero=racers[0].body.position;
   edge.hidden=true;
   if(points[j]){
@@ -99,27 +106,23 @@ export function display(host,action){
    const p=r.body.position.clone();p.y+=56;
    const dist=hero.distanceTo(p);p.project(cam);
    const tag=tags[id];tag.hidden=dist>600||p.z>1||p.z< -1||Math.abs(p.x)>.9||Math.abs(p.y)>.83;
-   if(!tag.hidden){tag.style.left=(p.x+1)*50+'%';tag.style.top=(1-p.y)*50+'%';tag.textContent=(order.indexOf(id)+1)+' · '+names[id]}
+   if(!tag.hidden){tag.style.left=(p.x+1)*50+'%';tag.style.top=(1-p.y)*50+'%';set(tag,(order.indexOf(id)+1)+' · '+names[id])}
   }
   const c=map.getContext('2d');
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,440,440);
   c.translate(220,220);c.rotate(yaw+Math.PI);c.scale(.35,.35);c.translate(-hero.x,-hero.z);
-  c.fillStyle='#7d583348';c.strokeStyle='#885d37';c.lineWidth=3;
-  for(const s of buildings){
-   if(Math.abs(s.x-hero.x)>950||Math.abs(s.z-hero.z)>950)continue;
-   c.save();c.translate(s.x,s.z);c.rotate(-s.rotation||0);c.fillRect(-s.w/2,-s.d/2,s.w,s.d);c.strokeRect(-s.w/2,-s.d/2,s.w,s.d);c.restore();
-  }
+  c.drawImage(atlas??=city(buildings),-1060,-1060,2120,4080);
   c.strokeStyle='#702e13';c.lineWidth=7;c.beginPath();c.setLineDash([18,15]);
-  for(const p of points.slice(j-1))c.lineTo(p.x,p.z);c.stroke();c.setLineDash([]);
+  for(let n=j-1;n<points.length;n++)c.lineTo(points[n].x,points[n].z);c.stroke();c.setLineDash([]);
   function dot(p,size,color){c.beginPath();c.arc(p.x,p.z,size,0,7);c.fillStyle=color;c.fill();c.strokeStyle='#ffeed0';c.lineWidth=5;c.stroke()}
   dot(points.at(-1),28,'#dc9407');
   if(points[j])dot(points[j],28+8*Math.sin(time*6),j===points.length-1?'#ffb322':'#009c9a');
   for(const id of [1,2,3])dot(racers[id].body.position,19,['','#b33a23','#72347a','#241c19'][id]);
   c.setTransform(1,0,0,1,220,220);c.beginPath();c.moveTo(0,-22);c.lineTo(-13,14);c.lineTo(0,9);c.lineTo(13,14);c.closePath();c.fillStyle='#0e3960';c.fill();c.lineWidth=3;c.stroke();
  }
- return {names,menu,sketch,hud,reset(){next=0;hint.textContent='';counter.textContent='';tags.forEach(n=>n.hidden=true)},
+ return {names,menu,sketch,ranks,hud,reset(){next=0;hint.textContent='';counter.textContent='';tags.forEach(n=>n.hidden=true)},
   toast(k){hint.textContent=say(k);messageUntil=performance.now()+1550},
   frame(fade,text){curtain.style.opacity=fade;if(counter.textContent!==text)counter.textContent=text;if(hint.textContent&&performance.now()>messageUntil)hint.textContent=''},
-  dispose(){main.remove()}
+  dispose(){main.remove();document.body.classList.remove("race-card")}
  };
 }

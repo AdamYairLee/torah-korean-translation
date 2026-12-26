@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.38.0';
-import {courseArt,borrow,trumpet} from './raceArt.js?v=3.38.0';
-import {display,say,stamp} from './raceUI.js?v=3.38.0';
+import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.38.1';
+import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.38.1';
+import {display,say,stamp} from './raceUI.js?v=3.38.1';
 
 const flat=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 const direction=(p,q)=>Math.atan2(q.x-p.x,q.z-p.z);
@@ -9,7 +9,7 @@ const progress=(a,p,b)=>T.MathUtils.clamp(1-flat(p,b)/Math.max(1,flat(a,b)),0,.9
 const restricted=(p,env)=>p.z< -1320||p.z>3015||Math.abs(p.x)>1068||env.temple(p.x,p.z,100);
 let lineData,last=-1;
 function loadLines(){
- return lineData??=fetch(new URL('./raceLines.json?v=3.38.0',import.meta.url)).then(r=>{
+ return lineData??=fetch(new URL('./raceLines.json?v=3.38.1',import.meta.url)).then(r=>{
   if(!r.ok)throw Error('Missing race routes');
   return r.json();
  }).catch(e=>{lineData=null;throw e});
@@ -30,12 +30,19 @@ export function openRace(env){
  const boys=['boy1','boy2'].map(kind=>w.cityCitizens.find(c=>c.userData.citizenKind===kind));
  if(boys.some(b=>!b?.userData.importedModel))return env.notice(say('ready'));
  let index,course,route,points,actors=[],audience=[],art,lines,outlaw;
- let elapsed=0,stage=0,clock=0,mode='offer',returnMode,stroke=0,previous=0,behind=0,delay=0,fade=0;
+ let elapsed=0,stage=0,clock=0,mode='offer',returnMode,previous=0,behind=0,delay=0,fade=0;
  let times=[],order=[0,1,2,3],finish=[],playerGate=1,aux,restored=false,paid=false;
  const ui=display(env.host,action);
  const layer=hero.userData.bodyRoot,gear=hero.userData;
  const earlier=layer.rotation.clone(),originY=layer.position.y;
- const undo=[];
+ let show=null,prepared;
+ // Fetch data and fit the spare runner during course selection. Reuse the
+ // fitted model, including its skeleton, across restarts.
+ function prepare(){
+  return prepared??=Promise.all([loadLines(),env.bandit()]).catch(err=>{prepared=null;throw err});
+ }
+ const arms=['L_Upperarm','R_Upperarm'].map(k=>gear.importedAvatar?.getObjectByName(k)).filter(Boolean);
+ const rest=arms.map(a=>a.quaternion.clone());
  const floor=(x,z)=>env.surface(x,z,1500);
  const point=([x,z])=>new T.Vector3(x,floor(x,z),z);
  const facing=()=>direction(points[0],points[1]);
@@ -51,19 +58,16 @@ export function openRace(env){
    '<span>'+say('pay')+'</span><b dir="ltr">'+pay.map(p=>repeat?Math.round(.3*p):p).join(' / ')+' '+say('coins')+'</b>',
    '<span>'+say('goal')+' '+(points.length-1)+'</span><span>'+(repeat?say('reduced'):'')+'</span>'
   ]);
-  ui.sketch(points,buildings);
+  ui.sketch(index,course,buildings);
+  prepare().catch(()=>{});
  }
  function cleanPose(){
-  for(const [bone,q] of undo)bone.quaternion.copy(q);
-  undo.length=0;
-  if(aux){layer.rotation.copy(aux);layer.position.y=originY;aux=null}
- }
- function pose(name,x,z=0){
-  const bone=gear.importedAvatar?.getObjectByName(name);
-  if(!bone)return;
-  undo.push([bone,bone.quaternion.clone()]);bone.rotateX(x);bone.rotateZ(z);
+  if(!aux)return;
+  arms.forEach((a,i)=>a.quaternion.copy(rest[i]));
+  layer.rotation.copy(aux);aux=null;
  }
  function removeCast(){
+  show?.dispose();show=null;
   cleanPose();art?.dispose();art=null;
   for(const b of guests.splice(0))b.restore();
   for(const [obj,visible] of hidden.splice(0))obj.visible=visible;
@@ -93,7 +97,7 @@ export function openRace(env){
    if(!['offer','result'].includes(mode))return;
    if(actors.length)removeCast();
    mode='ready';ui.menu('ready',course,stats);env.lock(true);
-   Promise.all([loadLines(),env.bandit()]).then(([data,model])=>{
+   prepare().then(([data,model])=>{
     if(restored)return;
     lines=data;outlaw=model;
     setup();
@@ -105,8 +109,7 @@ export function openRace(env){
   if(mode!=='running'||delay>0)return;
   const p=points[playerGate-1],angle=direction(p,points[playerGate]);
   env.place(p.clone().setY(p.y+pt),angle);env.view([0,angle,-.31]);env.clear();
-  Object.assign(actors[0],{fall:null,vault:0,roll:0});
-  delay=3;stroke=0;fade=.26;ui.toast(reason||'reset');
+  delay=3;fade=.26;ui.toast(reason||'reset');
  }
  function safeSeat(mark,side){
   for(const d of [80,96,116,136,158,184])for(const angle of [0,.55,-.55,1,-1,1.5,-1.5,2.4,-2.4,3.14]){
@@ -117,11 +120,11 @@ export function openRace(env){
   }
  }
  function setup(){
-  last=index;mode='intro';clock=elapsed=stage=stroke=behind=delay=0;paid=false;playerGate=1;
+  race.crowdAt=0;last=index;mode='intro';clock=elapsed=stage=behind=delay=0;paid=false;playerGate=1;
   order=[0,1,2,3];times=[];finish=[];previous=0;
   ui.reset();ui.menu('play');env.clear();env.view([0,facing(),-.28]);
   art=courseArt(scene,points);
-  for(const obj of [...w.enemies,...w.projectiles,...w.sheep,w.camel,w.dog].filter(Boolean)){
+  for(const obj of [...w.enemies,...w.projectiles,...w.sheep,w.camel,w.dog,w.goalSite].filter(Boolean)){
    hidden.push([obj,obj.visible]);obj.visible=false;
   }
   scene.add(outlaw);
@@ -143,11 +146,11 @@ export function openRace(env){
    const puppet=borrow(obj,!!obj.userData.isKohen);guests.push(puppet);audience.push(puppet);
    obj.position.copy(spot);obj.rotation.y=direction(spot,mark);
   });
-  fade=.55;ui.frame(1,'');
+  fade=.25;ui.frame(1,'');
  }
  function npc(r,dt){
   const {body,puppet,id}=r,p=body.position,d=body.userData,actor=puppet.actor;
-  const far=flat(hero.position,p)>1250;
+  const far=flat(hero.position,p)>(env.mobile?680:915);
   r.acc+=dt*60*r.pace;
   r.swing=Math.max(0,r.swing-dt);r.cool=Math.max(0,r.cool-dt);
   while(!times[id]&&r.acc>=1){
@@ -184,7 +187,7 @@ export function openRace(env){
   actor.rotation.y+=Math.atan2(Math.sin(body.rotation.y-actor.rotation.y),Math.cos(body.rotation.y-actor.rotation.y))*Math.min(1,dt*15);
   if(times[id]){actor.position.x+=lanes[id]*.51;actor.rotation.y=facing()+Math.PI}
   actor.visible=!far;
-  if(!far)puppet.pose(times[id]?finish[0]===id?'win':'rest':r.recover?'slip':r.acc<0?'rest':d.climb?'climb':!d.grounded?'jump':'run',elapsed*14+id,Math.sin(r.swing/.55*Math.PI));
+  if(!far)puppet.pose(times[id]?'idle':r.recover?'slip':r.acc<0?'rest':d.climb?'climb':!d.grounded?'jump':'run',elapsed*14+id,Math.sin(r.swing/.55*Math.PI));
  }
  function standings(){
   for(const r of actors){
@@ -201,7 +204,7 @@ export function openRace(env){
   if(raider.swing>.13&&raider.swing<.32&&!raider.hit){
    raider.hit=true;
    if(flat(hero.position,q)<74&&Math.abs(hero.position.y-q.y)<38&&gear.grounded){
-    stroke=.65;ui.toast('hit');env.bump();
+    ui.toast('hit');
    }
   }
   if(raider.swing===0)raider.hit=false;
@@ -219,52 +222,32 @@ export function openRace(env){
   const record=!stats.best[index]||times[0]<stats.best[index];
   if(record)stats.best[index]=times[0];
   env.pay(coins,gain,anchor);
-  const rows=[...finish,...order.filter(id=>!times[id])].map((id,i)=>'<span>'+(i+1)+' · '+ui.names[id]+'</span><b dir="ltr">'+(times[id]?stamp(times[id]):say('pending'))+'</b>');
+  const sorted=[...finish,...order.filter(id=>!times[id])];
+  const rows=sorted.map((id,i)=>'<span>'+(i+1)+' · '+ui.names[id]+'</span><b dir="ltr">'+(times[id]?stamp(times[id]):say('pending'))+'</b>');
   rows.push('<b>+'+coins+' '+say('coins')+'</b><b>'+(gain?'+'+gain+' '+say('respect'):'')+'</b>');
   if(record)rows.push(say('record'));
   ui.menu('result',course,{best:{[course]:stats.best[index]}},rows);
+  show=podium(sorted.map(id=>id?actors[id].puppet.actor:hero),hero,pt,env.mobile,env.audio(),outlaw);
+  ui.ranks(sorted);
  }
- function playerPose(dt){
-  const p=hero.position;
+ function playerPose(){
   gear.staff.visible=gear.waistClub.visible=false;
-  aux=layer.rotation.clone();
-  const u=actors[0];
-  if(mode==='intro'||mode==='finish'){
-   const win=mode==='finish'&&finish[0]===0;
-   layer.rotation.x=win?-.08:mode==='intro'?.16:.39;
-   for(const side of ['L','R'])pose(side+'_Upperarm',win?2.62:.5,win?(side==='L'?.43:-.43):0);
-   return;
-  }
-  if(gear.climb){u.fall=null;u.vault=0;return}
-  if(!gear.grounded){
-   u.fall=Math.max(u.fall??p.y,p.y);
-   if(u.vault>0){pose('R_Upperarm',-.8);pose('L_Thigh',.8);layer.rotation.z=.42;u.vault-=dt}
-  }else{
-   if(u.fall>p.y+115){u.roll=.52;ui.toast('fall')}
-   u.vault=0;
-   u.fall=null;
-   if(u.roll>0){
-    const theta=1-u.roll/.52;
-    layer.rotation.x=Math.PI*2*theta;layer.position.y-=Math.sin(theta*Math.PI)*9/hero.scale.y;
-    pose('L_Thigh',1.18);pose('R_Thigh',1.18);pose('Spine01',-.52);u.roll-=dt;
-   }else if(stroke>0){
-    layer.rotation.z=.24*Math.sin(stroke*12);pose('L_Upperarm',1.1);pose('R_Upperarm',1.1);
-   }else if(env.wall(p)){
-    pose('L_Upperarm',.12,1);pose('R_Upperarm',.12,-1);
-   }
-  }
+  // During the race the normal locomotion controller owns every bone.
+  if(mode!=='intro')return;
+  aux=layer.rotation.clone();layer.rotation.x=.16;
+  arms.forEach((a,i)=>{rest[i].copy(a.quaternion);a.rotateX(.5)});
  }
  function frame(dt){
   if(!actors.length||mode==='pause'||mode==='result')return;
-  clock+=dt;stage+=dt;stroke=Math.max(0,stroke-dt);delay=Math.max(0,delay-dt);
+  clock+=dt;stage+=dt;delay=Math.max(0,delay-dt);
   let text='';
   if(mode==='intro'){
-   const count=Math.ceil(4.35-stage);
+   const count=Math.ceil(3-stage);
    if(count<=3&&count>0){
     text=String(count);if(count!==behind)noise('tick');behind=count;
    }
    for(const r of actors.slice(1))r.puppet.pose('prepare',clock*4+r.id);
-   if(stage>=4.35){mode='running';stage=0;behind=0;noise('go')}
+   if(stage>=3-1e-8){mode='running';stage=0;behind=0;noise('go')}
   }else if(mode==='running'){
    elapsed+=dt;
    if(delay>0)text=String(Math.ceil(delay));
@@ -286,30 +269,36 @@ export function openRace(env){
     ui.toast('lost');behind=clock+4;
    }
   }else if(mode==='finish'){
-   for(let id=1;id<4;id++)npc(actors[id],dt*(stage<1?.32:1));
-   elapsed+=dt*(stage<1?.32:1);
-   if(stage>3.5)results();
+   // After David crosses, allow rivals to complete their remaining legs.
+   // Bound the simulation work and rank any unfinished runners by progress.
+   const step=stage<.6?dt:Math.min(.24,dt*7);
+   elapsed+=step;
+   for(let id=1;id<4;id++)npc(actors[id],step);
+   standings();
+   if(stage>=3.5||stage>.8&&finish.length===4){results();return}
   }
   if(mode==='intro'||mode==='finish'){
-   const h=hero.position,yaw=mode==='intro'?facing()+Math.PI*(1-T.MathUtils.smoothstep(stage,0,2.65)):hero.rotation.y+Math.PI+.4*Math.sin(stage);
+   const h=hero.position,yaw=mode==='intro'?facing()+Math.PI*(1-T.MathUtils.smoothstep(stage,0,2.12)):hero.rotation.y+Math.PI+.4*Math.sin(stage);
    camera.position.set(h.x-Math.sin(yaw)*180,h.y+61,h.z-Math.cos(yaw)*180);
    env.shorten(h,camera.position);
    camera.lookAt(h.x,h.y+6,h.z);camera.updateMatrixWorld();
   }
-  playerPose(dt);
+  playerPose();
+  const crowdDue=clock>=(race.crowdAt||0);
+  if(crowdDue)race.crowdAt=clock+(env.mobile?.067:.04);
   for(const g of audience){
    const pos=g.actor.position,dist=flat(pos,hero.position);
-   g.actor.visible=dist<1100;
-   if(!g.actor.visible)continue;
+   g.actor.visible=dist<(env.mobile?435:585);
+   if(!g.actor.visible||!crowdDue)continue;
    g.actor.rotation.y=direction(pos,hero.position);
    g.pose(dist<210||mode==='finish'?'cheer':'idle',clock*9+pos.x);
   }
   art.frame(playerGate,clock,hero.position);
-  ui.hud(elapsed,order,playerGate,points,actors,camera,env.view()[1],buildings);
+  ui.hud(times[0]??elapsed,order,playerGate,points,actors,camera,env.view()[1],buildings);
   fade=Math.max(0,fade-dt);ui.frame(Math.min(1,fade*2),text);
  }
  const race={cancel,exit,reset,frame,cleanPose,get active(){return !!actors.length},
-  get stopped(){return mode!=='running'||delay>0},get slow(){return stroke>0?.36:1},
+  get stopped(){return mode!=='running'||delay>0},
   get overlay(){return ['pause','offer','ready','result'].includes(mode)},
   get state(){return {mode,index,points,actors,playerGate,elapsed,order}},
   key(ev){
@@ -321,12 +310,7 @@ export function openRace(env){
    if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(ev.code))return mode==='finish';
    return this.stopped||!['ShiftLeft','ShiftRight'].includes(ev.code);
   },
-  vault(move){
-   if(!gear.grounded||!actors.length||mode!=='running')return false;
-   const p=hero.position,q=move.clone().normalize().multiplyScalar(21).add(p);
-   if(!env.solid(q,13)||env.solid(q.setY(q.y+47),13))return false;
-   actors[0].vault=.42;return true;
-  }
+  drawResult(renderer,now){show?.draw(renderer,now)}
  };
  w.race=race;
  env.clear();document.body.classList.add('racing');select();

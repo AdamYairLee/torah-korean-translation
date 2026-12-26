@@ -148,3 +148,43 @@ for(let i=0;i<5;i++){
  assert.equal(paths.award({done:0,won:0},i,1,100).gain,0);
 }
 console.log('Routes',paths.routes.length,'legs',Object.keys(systems.book).length,'lines',Object.values(systems.book).flat().length);
+
+// Reuse each actor as both winner and last finisher. The result scene must
+// preserve the original actor, the player's mobile skin update and all poses.
+import {podium} from '../raceArt.js';
+for(const mobile of [false,true]){
+ const city=new THREE.Scene(),group=[];
+ for(let i=0;i<4;i++){
+  const actor=new THREE.Group(),model=new THREE.Group();
+  actor.add(model);city.add(actor);group.push(actor);
+  actor.position.set(i*27,60,120);actor.rotation.y=i*.3;
+  actor.userData[i?'importedModel':'importedAvatar']=model;
+  for(const name of ['Spine01','Head']){
+   const bone=new THREE.Bone();bone.name=name;model.add(bone);
+  }
+ }
+ const snapshots=group.map(a=>[a.position.clone(),a.rotation.clone()]);
+ const david=group[0];let refreshes=0;
+ david.userData.refreshMobileSurface=()=>refreshes++;
+ const renderer={domElement:{width:800,height:450},render(scene,camera){scene.updateMatrixWorld(true);scene.onBeforeRender(this,scene,camera)}};
+ for(let i=0;i<4;i++){
+  const order=group.slice(i).concat(group.slice(0,i)),winner=order[0],last=order[3];
+  const show=podium(order,david,32,mobile,[],group[3]);
+  show.draw(renderer,0);
+  const feet=winner.position.y;
+  show.draw(renderer,600);
+  assert(winner.position.y>feet+19);
+  assert(last.getObjectByName('Head').rotation.x>.38);
+  show.draw(renderer,1320);assert.equal(winner.position.y,feet);
+  show.dispose();
+  group.forEach((actor,j)=>{
+   assert(actor.parent===city&&actor.position.equals(snapshots[j][0])&&Math.abs(actor.rotation.y-snapshots[j][1].y)<1e-8);
+   assert(Math.abs(actor.getObjectByName('Head').rotation.x)<1e-8);
+  });
+ }
+ assert.equal(refreshes,mobile?6:0);
+}
+const raceSource=readFileSync(new URL('../parkour.js',import.meta.url),'utf8');
+assert(!/mt\.race(?:\?\.)?\.?((vault)|(slow))\b/.test(source));
+assert(!/u\.roll|u\.vault|stroke=\.65/.test(raceSource));
+console.log('Podium, mobile refresh, transform restoration and manual running passed');
