@@ -1,4 +1,4 @@
-import {raceHost,openRace} from './parkour.js?v=3.38.4';
+import {raceHost,openRace} from './parkour.js?v=3.38.4-r1';
 import {say as raceText} from './raceUI.js?v=3.38.1';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
@@ -25,7 +25,7 @@ import * as rift from "./travel.js?v=3.33.0";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.36.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
-import {boutique,tr as loomText} from "./boutique.js?v=3.38.4";
+import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
 import {oliveLevels} from "./oliveLods.js?v=3.25.1";
 import {mobileActors} from "./mobileGraphics.js?v=3.29.0";
 import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
