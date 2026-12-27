@@ -190,6 +190,11 @@ function flame(){
     }
     void main(){
       vec2 p=st-vec2(.5,.26); float t=clock;
+      // Limit coverage to the flame, even during the sideways torch swing.
+      // Kill empty fragments before evaluating the animated noise.
+      vec2 dome=vec2(p.x/.405,(p.y-.184)/.516);
+      float radius2=dot(dome,dome);
+      if(radius2>=1.)discard;
       vec2 flow=p*vec2(12.,8.)-vec2(0.,t*5.);
       float n=noise2(flow)+.51*noise2(flow*2.07)-.74;
       float x=p.x+.095*sin(13.*p.y-t*6.)*p.y+.092*n;
@@ -197,10 +202,12 @@ function flame(){
       float h=p.y+n*.21;
       float heat=(.135-.219*h-abs(x))*smoothstep(-.14,.04,h);
       float tongues=(.061-.105*h-abs(x-.088+.051*sin(h*13.+t*7.)))*smoothstep(-.08,.1,h);
-      heat=max(heat,tongues+.018*n);
+      // Noise must modulate an existing tongue, never create opacity in air.
+      heat=max(heat,tongues*(1.+.30*n));
       float a=smoothstep(.0,.036,heat);
       float core=smoothstep(.016,.099,heat);
-      float glow=.74*exp(-9.*length(p-vec2(0.,.11)));
+      float wick=smoothstep(-.138,-.044,p.y);
+      float fringe=.32*smoothstep(-.024,.015,heat)*smoothstep(-.075,.04,h);
       vec3 c=mix(vec3(1.65,.081,.002),vec3(5.,1.72,.21),core*core);
       c=mix(c,vec3(1.,.10,.004),smoothstep(.24,.66,h)*.81);
       float spark=0.;
@@ -209,7 +216,10 @@ function flame(){
         vec2 q=p-vec2(.15*sin(id*4.+k*6.)*(.5+k),.12+.66*k);
         spark+=exp(-240.*length(q*vec2(1.,.54)))*(1.-k);
       }
-      gl_FragColor=vec4(c+spark*3.,min(1.,a+glow+spark*2.));
+      float coverage=min(1.,(a+fringe)*wick+spark*2.);
+      coverage*=1.-smoothstep(.69,1.,radius2);
+      if(coverage<.004)discard;
+      gl_FragColor=vec4(c+spark*3.,coverage);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
