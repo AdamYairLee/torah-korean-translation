@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.38.1';
-import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.38.1';
-import {display,say,stamp} from './raceUI.js?v=3.38.1';
+import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.40.1';
+import {display,say,stamp} from './raceUI.js?v=3.40.1';
 
 const flat=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 const direction=(p,q)=>Math.atan2(q.x-p.x,q.z-p.z);
@@ -34,6 +34,7 @@ export function openRace(env){
  let times=[],order=[0,1,2,3],finish=[],playerGate=1,aux,restored=false,paid=false;
  const ui=display(env.host,action);
  const layer=hero.userData.bodyRoot,gear=hero.userData;
+ const countdownPose=new T.Euler();
  const earlier=layer.rotation.clone(),originY=layer.position.y;
  let show=null,prepared;
  // Fetch data and fit the spare runner during course selection. Reuse the
@@ -133,9 +134,9 @@ export function openRace(env){
    const p=point(a);p.y+=pt;
    if(id){body.position.copy(p);Object.assign(body.userData,{grounded:true,verticalVelocity:0})}
    else env.place(p,facing());
-   body.rotation.y=facing();
+   body.rotation.set(0,facing(),0);
    const puppet=id?borrow(obj):null;
-   if(puppet){guests.push(puppet);obj.position.copy(p);obj.position.y-=pt;obj.rotation.y=facing()}
+   if(puppet){guests.push(puppet);obj.position.copy(p);obj.position.y-=pt;obj.rotation.set(0,facing(),0)}
    return {id,body,puppet,gate:1,a,steps:0,acc:0,pace:[1,.86,.91,1][id],swing:0,cool:0,stop:0,move:new T.Vector3(),far:new T.Vector3()};
   });
   const crowd=[...(w.kohanim||[]),w.southGateGuard,w.eastGateGuard,...w.cityCitizens.filter(c=>!boys.includes(c))].filter(Boolean);
@@ -228,6 +229,7 @@ export function openRace(env){
   rows.push('<b>+'+coins+' '+say('coins')+'</b><b>'+(gain?'+'+gain+' '+say('respect'):'')+'</b>');
   if(record)rows.push(say('record'));
   ui.menu('result',course,{best:{[course]:stats.best[index]}},rows);
+  env.fullDetail();
   show=podium(sorted.map(id=>id?actors[id].puppet.actor:hero),hero,pt,env.mobile,env.audio(),outlaw);
   ui.ranks(sorted);
  }
@@ -235,7 +237,7 @@ export function openRace(env){
   gear.staff.visible=gear.waistClub.visible=false;
   // During the race the normal locomotion controller owns every bone.
   if(mode!=='intro')return;
-  aux=layer.rotation.clone();layer.rotation.x=.16;
+  aux=countdownPose.copy(layer.rotation);layer.rotation.x=.16;
   arms.forEach((a,i)=>{rest[i].copy(a.quaternion);a.rotateX(.5)});
  }
  function frame(dt){
@@ -247,7 +249,7 @@ export function openRace(env){
    if(count<=3&&count>0){
     text=String(count);if(count!==behind)noise('tick');behind=count;
    }
-   for(const r of actors.slice(1))r.puppet.pose('prepare',clock*4+r.id);
+   for(let id=1;id<actors.length;id++)actors[id].puppet.pose('prepare',clock*4+id);
    if(stage>=3-1e-8){mode='running';stage=0;behind=0;env.track?.('parkour_start');noise('go')}
   }else if(mode==='running'){
    elapsed+=dt;
@@ -298,7 +300,13 @@ export function openRace(env){
   ui.hud(times[0]??elapsed,order,playerGate,points,actors,camera,env.view()[1],buildings);
   fade=Math.max(0,fade-dt);ui.frame(Math.min(1,fade*2),text);
  }
- const race={cancel,exit,reset,frame,cleanPose,get active(){return !!actors.length},
+ const race={cancel,exit,reset,frame,cleanPose,
+  get outlaw(){return outlaw},
+  clipCast(inView){
+   if(mode!=='running')return;
+   for(const guest of guests)if(guest.actor.visible&&!inView(guest.actor))guest.actor.visible=false;
+  },
+  get active(){return !!actors.length},
   get stopped(){return mode!=='running'||delay>0},
   get overlay(){return ['pause','offer','ready','result'].includes(mode)},
   get state(){return {mode,index,points,actors,playerGate,elapsed,order}},

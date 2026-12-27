@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.40.0";
+const CACHE_VERSION = "protect-the-flock-v3.40.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -10,9 +10,9 @@ const SHELL_FILES = [
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.40.0",
+  "./install-pwa.js?v=3.40.1",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.40.0", "./living.js", "./portrait.js", "./game.js?v=3.40.0", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.40.0",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.40.0", "./living.js", "./portrait.js", "./game.js?v=3.40.1", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.40.0",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -21,7 +21,7 @@ const SHELL_FILES = [
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
   "./north.js?v=3.39.0-r1", "./northView.js?v=3.40.0", "./ridgeData.js", "./northMap.js?v=3.40.0",
-  "./parkour.js","./racePaths.js","./raceArt.js","./raceUI.js","./race.css","./raceLines.json",
+  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.40.1","./racePaths.js","./raceArt.js?v=3.40.1","./raceUI.js?v=3.40.1","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
   "./shaftArt.js?v=3.39.1",

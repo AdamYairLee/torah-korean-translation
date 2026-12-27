@@ -1,7 +1,8 @@
+import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
-import {raceHost,openRace} from './parkour.js?v=3.38.4-r1';
-import {say as raceText} from './raceUI.js?v=3.38.1';
+import {raceHost,openRace} from './parkour.js?v=3.40.1';
+import {say as raceText} from './raceUI.js?v=3.40.1';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -1250,6 +1251,7 @@ function scheduleDeferredMobileAssetWarmup() {
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 function renderPlay(dt){
   const [scene,camera]=playView();
+  if(scene===i)mt.runnerDetail?.view(mt,camera);
   if(!lens){c.render(scene,camera);return}
   const step=mt.journey?.step;
   const film=step==="about"||step==="finale"||step==="title"||step==="pet";
@@ -1332,6 +1334,7 @@ async function revealPlayableGame(loadingScreen, loadingBar, loadingPercent, loa
 }
 
 function updateJerusalemBuildingLOD() {
+  mt.runnerDetail?.update(mt,r,sheepLevels);
   const detailed = southernJerusalemUpgrade.detailedGroup;
   const procedural = southernJerusalemUpgrade.proceduralGroup;
   // The new eastern basin puts the city well behind several ridges.
@@ -2317,6 +2320,7 @@ async function runGameStartup(e) {
   for(const citizen of mt.cityCitizens)citizen.traverse(o=>{
     if(o.isMesh&&o.material)i.userData.prewarm.push(o);
   });
+  mt.runnerDetail??=runnerDetail(IS_MOBILE_DEVICE);
   settleScenery(i,mt,performanceState.cityStaticBatches);
   setLoadingStage(94, "graphics");
   await paintFrame();
@@ -9730,7 +9734,7 @@ function challengeRoof(){
   const stats=mt.raceStats??={done:0,won:0,best:[]};
   const before=buildSaveRecord();
   openRace({
-    track,
+    track,fullDetail:()=>mt.runnerDetail?.reset(mt),
     host:e('#gameScreen'),hero:actor,scene:i,camera:r,world:mt,stats,pt,bandit:raceBandit,
     ground:te,surface:samplePlayerSurface,colliders:z,solid:jt,sweep:movePlayerWithSweptCollision,
     vertical:updatePlayerHeight,temple:isInsideTempleCourt,wall:aboveCityWall,shorten:shortenCameraBoom,
@@ -9756,7 +9760,10 @@ function challengeRoof(){
     },
     place(p,angle){
       const d=actor.userData;
-      d.restoreFallPose?.();actor.position.copy(p);actor.rotation.y=angle;
+      d.restoreFallPose?.();actor.position.copy(p);
+      // The actor root carries heading only. Body lean lives on bodyRoot.
+      actor.rotation.set(0,angle,0);
+      d.trackingPivot=null;
       Object.assign(d,{climb:null,grounded:true,takeoff:null,departure:null,clearFooting:null,
         verticalVelocity:0,airTime:0,landTime:0,cameraFloor:undefined,wallDeparture:false,fallTime:0});
       d.lastSafePosition?.copy(p);
