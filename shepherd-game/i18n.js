@@ -10,11 +10,10 @@
   try { savedLang = localStorage.getItem('shepherdLanguage'); }
   catch (error) { console.warn('Could not read the language setting:', error); }
   const pwaLaunch = urlParams.get('pwa') === '1';
-  let lang = supported.includes(urlLang)
-    ? urlLang
-    : pwaLaunch && supported.includes(savedLang)
-      ? savedLang
-      : null;
+  // An arcade link preselects the language, not the end of the opening film.
+  const linkLanguage = supported.includes(urlLang) ? urlLang : null;
+  const installedLanguage = supported.includes(savedLang) ? savedLang : null;
+  let lang = pwaLaunch ? (linkLanguage || installedLanguage) : null;
 
   const he = {
     '효과음 출처':'מקורות הצלילים',
@@ -732,6 +731,10 @@
     const url = new URL(location.href);
     url.searchParams.set('lang', next);
     try{history.replaceState(history.state,'',url.toString())}catch{}
+    activateLanguage(next);
+  }
+
+  function activateLanguage(next) {
     lang=next;
     applyLanguage();
     window.dispatchEvent(new CustomEvent('shepherd:language-changed',{detail:next}));
@@ -750,8 +753,16 @@
       if(stage==='start')start.focus({preventScroll:true});
       if(stage==='choice')gate.querySelector('[data-lang]').focus({preventScroll:true});
     }
-    start.onclick=()=>{show('film');timer=setTimeout(()=>show('choice'),6500)};
+    function playFilm(){
+      show('film');
+      timer=setTimeout(()=>{
+        if(linkLanguage) activateLanguage(linkLanguage);
+        else show('choice');
+      },6500);
+    }
+    start.onclick=playFilm;
     back.onclick=()=>show('start');
+    if(linkLanguage) playFilm();
     document.addEventListener('keydown',event=>{
       if(!lang&&event.key==='Escape'&&gate.dataset.stage!=='start'){
         event.preventDefault();event.stopImmediatePropagation();show('start');
