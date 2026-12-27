@@ -1,10 +1,11 @@
+import * as Wadi from "./westBank.js?v=3.40.0";
 import {surfaceY} from './north.js?v=3.39.0-r1';
 import {currents} from './hydrology.js?v=3.33.0';
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 import {wetlands} from "./marsh.js?v=3.33.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.39.2";
+import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.40.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -24,6 +25,8 @@ export function tile(col,row,fine){
  }
  const step=fine?1:4;
  for(let j=0;j<N;j+=step)for(let i=0;i<N;i+=step){
+   // Open only the eight cells joined to the Wadi David arch.
+   if(fine&&row===11&&col===1&&j===1&&i>=13&&i<21)continue;
    const a=put(i,j),b=put(i,j+step),d=put(i+step,j+step),e=put(i+step,j);
    if(fine||i*j>0&&i<36&&j<36)idx.push(a,b,e,b,d,e);
    else{
@@ -78,6 +81,15 @@ export function earth(color,x,y,z){
      const side=s(x,4100,4530)*(1-s(x,4940,5250))*(1-s(abs(z-2600),290,580));
      const seam=sin(.049*y+2.9*bedding+.009*z+.23*run);
      color.lerp(marl,.24*side).multiplyScalar(1+side*(.08*bedding-.19*s(seam,.61,1)));
+   }
+   if(x>4900&&x<6420&&z>9300&&z<15500){
+     const cliff=Math.max(1-s(abs(z-10000),360,700),1-s(abs(z-14690),430,660));
+     const layer=sin(y*.093+1.8*run+.005*z+.01*x);
+     color.lerp(marl,.33*cliff).multiplyScalar(1+cliff*(.11*run-.16*s(layer,.6,1)));
+     if(x>5650&&z<10200){
+       const water=1-s(abs(z-Wadi.channel(x)),Wadi.courseRadius(x),Wadi.courseRadius(x)+75);
+       color.lerp(sage,.58*water).multiplyScalar(1-.28*water);
+     }
    }
    if(y<level)color.multiplyScalar(.73);
    return color;
@@ -242,6 +254,7 @@ function details(a,b,mobile,material){
  }
  for(let i=0;i<(mobile?48:94);i++){
    const x=rim+(a+rand())*span,z=(b+rand())*span-rim;
+   if(x>5400&&x<6340&&z>9760&&z<10960)continue;
    const d=shore(x,z);if(d<0)continue;
    const size=.8+rand()**3*7;
    if(rand()<.2&&d>202)tussock(x,z,5+rand()*10);
@@ -295,7 +308,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.39.2',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.40.0',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
@@ -352,7 +365,7 @@ export function landscape(scene,terrain,mobile){
    for(const {id,i,j,d} of queue){
      if(d>range*range)break;
      let q=live.get(id);
-     const fine=d<((mobile?940:1410)+(q?.high?225:0))**2;
+     const fine=d<((i===1&&(j===10||j===11||j===14)?1950:mobile?940:1410)+(q?.high?225:0))**2;
      if(!q||fine!==q.high){
        // A warp can touch four surrounding tiles. The playable cell
        // must be exact immediately, all other geometry can stream in.

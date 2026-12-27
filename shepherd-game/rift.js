@@ -1,3 +1,4 @@
+import * as Wadi from "./westBank.js?v=3.40.0";
 import {ridge} from "./azazel.js?v=3.39.2";
 import {shoreAt,relief,toe} from "./saltCoast.js?v=3.39.0-r1";
 // Compressed gameplay coordinates. East = +X, south = +Z. One triangulated
@@ -91,7 +92,8 @@ function height(x,z,row,start){
    }
    if(Number.isFinite(floor))y=mix(floor+grain*2,y,s(Math.hypot(a-x,b-z),325,650));
  }
- return mix(beach,ridge(x,z,y,grain,fold),s(d,130,355));
+ const land=mix(beach,ridge(x,z,y,grain,fold),s(d,130,355));
+ return x<4740||x>6500||z<9260||z>15480?land:mix(land,Wadi.westernRelief(x,z,land,grain,fold),s(d,130,264));
 }
 const tanhSoft=x=>Math.tanh(3*x);
 export const ledges=[[4980,-2570],[5540,-760],[4610,1030],[4690,3530],[4690,7610],[4690,10300],[4490,13600],[4650,20900]];
