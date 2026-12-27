@@ -166,13 +166,16 @@ export function podium(sorted,hero,pt,mobile,audio,outlaw){
  const base=new T.CylinderGeometry(27,29,4,36);
  for(const rank of [0,3]){
   const actor=sorted[rank],isDavid=actor===hero,model=isDavid?actor.userData.importedAvatar:actor.userData.importedModel;
-  const origin=actor.position.clone(),turn=actor.quaternion.clone(),parent=actor.parent,visible=actor.visible,shown=model.visible;
+  // Movement edits yaw alone. A quaternion round trip in XYZ can turn a
+  // yaw beyond 90 degrees into an equivalent pose with X and Z both at pi.
+  // Preserve the original Euler angles AND their order across the podium.
+  const origin=actor.position.clone(),turn=actor.rotation.clone(),parent=actor.parent,visible=actor.visible,shown=model.visible;
   const rig={},joints=[];
   model.traverse(b=>{if(b.isBone&&/^(Head|Spine0[12]|[LR]_(Thigh|Calf|Upperarm|Forearm|Hand))$/.test(b.name)){
    rig[b.name]=b;joints.push([b,b.quaternion.clone()]);
   }});
   const restore=()=>{for(const [b,orig] of joints)b.quaternion.copy(orig)};
-  saved.push(()=>{restore();parent.add(actor);actor.position.copy(origin);actor.quaternion.copy(turn);actor.visible=visible;model.visible=shown});
+  saved.push(()=>{restore();parent.add(actor);actor.position.copy(origin);actor.rotation.copy(turn);actor.visible=visible;model.visible=shown});
   scene.add(actor);actor.visible=model.visible=true;
   const first=rank===0;
   actor.rotation.set(0,first?.19:-.23,0);
