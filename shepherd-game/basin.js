@@ -4,7 +4,7 @@ import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 import {wetlands} from "./marsh.js?v=3.33.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.39.0-r1";
+import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.39.2";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -73,6 +73,12 @@ export function earth(color,x,y,z){
    const green=(1-s(d+47*run+22*tussock,15,205+60*n))*(1-lake)*(.86+.19*run+.14*tussock);
    color.setHex(0xd8b488).lerp(sand,.44+.35*n).lerp(marl,.19+.15*bedding)
       .lerp(sage,green*.86).lerp(salt,crust).multiplyScalar(.95+.12*n+.038*bedding);
+   if(x>4100&&x<5250&&z>1980&&z<3180){
+     // Lithic ribs and darker recesses follow the exposed cliff beds.
+     const side=s(x,4100,4530)*(1-s(x,4940,5250))*(1-s(abs(z-2600),290,580));
+     const seam=sin(.049*y+2.9*bedding+.009*z+.23*run);
+     color.lerp(marl,.24*side).multiplyScalar(1+side*(.08*bedding-.19*s(seam,.61,1)));
+   }
    if(y<level)color.multiplyScalar(.73);
    return color;
 }
@@ -289,7 +295,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.39.0-r1',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.39.2',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }

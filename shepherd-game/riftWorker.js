@@ -1,8 +1,8 @@
 // One in-flight tile. Transfer the typed arrays, never a scene or a material.
-import {tile} from './basin.js?v=3.39.0-r1';
+import {tile} from './basin.js?v=3.39.2';
 self.onmessage=async({data})=>{
  const {col,row,fine}=data;
- const {g,waterGeo}=data.step?{g:(await import('./northView.js?v=3.39.0-r1')).tile(col,row,data.step)}:tile(col,row,fine),buffers=[];
+ const {g,waterGeo}=data.step?{g:(await import('./northView.js?v=3.39.2')).tile(col,row,data.step)}:tile(col,row,fine),buffers=[];
  function pack(geometry){
    if(!geometry)return null;
    const attrs=[];

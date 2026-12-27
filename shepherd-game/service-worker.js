@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.39.1";
+const CACHE_VERSION = "protect-the-flock-v3.39.2";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -8,11 +8,11 @@ const SHELL_FILES = [
   "./game.css?v=3.39.0-r1", "./journey.css", "./journey.js", "./journeyText.js",
   "./i18n.js", "./arrival.css", "./animalSteps.js",
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
-  "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.39.0-r1",
+  "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.39.2",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.39.1",
+  "./install-pwa.js?v=3.39.2",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.39.0-r1", "./living.js", "./portrait.js", "./game.js?v=3.39.0-r1", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.39.0-r1",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.39.2", "./living.js", "./portrait.js", "./game.js?v=3.39.2", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.39.2",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -20,7 +20,7 @@ const SHELL_FILES = [
   "./town.js",
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
-  "./north.js?v=3.39.0-r1", "./northView.js?v=3.39.0-r1", "./ridgeData.js", "./northMap.js?v=3.39.0-r1",
+  "./north.js?v=3.39.0-r1", "./northView.js?v=3.39.2", "./ridgeData.js", "./northMap.js?v=3.39.2",
   "./parkour.js","./racePaths.js","./raceArt.js","./raceUI.js","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
@@ -28,12 +28,12 @@ const SHELL_FILES = [
   "./caveAnimals.js",
   "./bandit.js",
   "./waystone.js",
-  "./field.js?v=3.39.0-r1", "./wells.js?v=3.39.0-r1", "./atlas.js?v=3.39.0-r1", "./dawn.js", "./assets/ui/dawn.webp",
+  "./field.js?v=3.39.2", "./wells.js?v=3.39.2", "./atlas.js?v=3.39.2", "./dawn.js", "./assets/ui/dawn.webp",
   "./assets/ui/quarry-ko.webp", "./assets/ui/quarry-en.webp", "./assets/ui/quarry-he.webp",
   "./limestone.js",
-  "./geography.js?v=3.39.0-r1",
-  "./rift.js?v=3.39.0-r1", "./jordan.js?v=3.39.0-r1", "./marsh.js",
-  "./basin.js?v=3.39.0-r1",
+  "./geography.js?v=3.39.2",
+  "./azazel.js?v=3.39.2", "./rift.js?v=3.39.2", "./jordan.js?v=3.39.0-r1", "./marsh.js",
+  "./basin.js?v=3.39.2",
   "./landscape.js",
   "./flock.js",
   "./soundscape.js",

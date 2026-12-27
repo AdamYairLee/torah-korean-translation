@@ -1,7 +1,7 @@
 import {drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.39.0-r1";
-import * as R from "./travel.js?v=3.39.0-r1";
-import {peak,trail} from "./wells.js?v=3.39.0-r1";
+import * as hills from "./northMap.js?v=3.39.2";
+import * as R from "./travel.js?v=3.39.2";
+import {peak,drawTrail} from "./wells.js?v=3.39.2";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){
@@ -82,7 +82,7 @@ export function bindAtlas(mt,changed,previewCity){
   c.restore();
   const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=1.3;c.strokeStyle='#fff2c1';c.stroke()};
   c.strokeStyle='#754221';c.lineWidth=2*u;c.setLineDash([4*u,4*u]);c.beginPath();
-  for(const [x,z] of trail)c.lineTo(X(x),Y(z));c.stroke();c.setLineDash([]);
+  drawTrail(c,mt.wells,X,Y);c.setLineDash([]);
   for(const a of mt.wells||[])well(c,X(a.x),Y(a.z),5*u);
   c.fillStyle='#69371c';c.beginPath();c.moveTo(X(peak.x),Y(peak.z)-8*u);c.lineTo(X(peak.x)+7*u,Y(peak.z)+4*u);c.lineTo(X(peak.x)-7*u,Y(peak.z)+4*u);c.fill();
   for(const site of hills.sites)if(site.id||scale>.026)dot(X(site.x),Y(site.z),(site.id?5:3)*u,site.id?"#863514":"#445b26");
@@ -135,6 +135,12 @@ export function bindAtlas(mt,changed,previewCity){
     c.font='bold '+fs+'px Georgia,"Noto Serif CJK KR",serif';
     const half=Math.min(c.measureText(name).width/2,w*.17),gap=half+9*u;
     const options=offset?[[offset*gap,0],[-offset*gap,0],[0,-fs-5],[0,fs+6]]:[[0,0],[0,-fs-6],[0,fs+6],[gap,0],[-gap,0]];
+    // At the summit the player marker covers the mountain symbol.
+    // Keep the destination name legible beside it on narrow screens.
+    if(s==='아자젤 산'&&me&&Math.hypot(px-tx,py-ty)<48){
+      const side=half+29*mark+3;
+      options.push([px-tx-side,py-ty],[px-tx+side,py-ty],[px-tx,py-ty+fs+26*mark]);
+    }
     for(const [dx,dy] of options){
       const a=tx+dx,b=ty+dy;
       if(a<half+1||a>w-half-1||b<fs*.6||b>h-fs*.6)continue;

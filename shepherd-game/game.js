@@ -2599,6 +2599,12 @@ function collisionPenetrationScore(point, clearance = 18) {
   return score;
 }
 function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
+  // Do not snap uphill through the Azazel cliff, even at short frame steps.
+  if(candidate.x>4250&&candidate.x<5120&&candidate.z>2050&&candidate.z<3130){
+    const rise=te(candidate.x,candidate.z)-te(current.x,current.z);
+    if(rise>2.05*Math.hypot(candidate.x-current.x,candidate.z-current.z)+.001 &&
+       te(candidate.x,candidate.z)>current.y-pt+.05)return false;
+  }
   if(mount&&mt.camel===mount){
     const x=candidate.x,z=candidate.z;
     if(rift.depth(x,z)>10||jt(candidate,23)||Yt(x,z,58))return false;
@@ -3446,7 +3452,7 @@ function regionAt(p,inside){
   if(mt.jericho?.contains(p))return "예릭호";
   const landmark=mt.landmarks?.near(p);if(landmark)return landmark;
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
-  if(!inside&&p.x>4200&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
+  if(!inside&&mt.wells&&watering.atSummit(p))return "아자젤 산";
   if(!inside)return geo.district(p.x,p.z);
   if(Math.hypot(Math.max(0,Math.abs(p.x+45)-386),Math.max(0,Math.abs(p.z+1062.5)-235))<115)
     return "다비드 왕가의 궁전";
