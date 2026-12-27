@@ -10,7 +10,7 @@
   try { savedLang = localStorage.getItem('shepherdLanguage'); }
   catch (error) { console.warn('Could not read the language setting:', error); }
   const pwaLaunch = urlParams.get('pwa') === '1';
-  // An arcade link preselects the language, not the end of the opening film.
+  // On the web the arcade language only sets initial focus in the picker.
   const linkLanguage = supported.includes(urlLang) ? urlLang : null;
   const installedLanguage = supported.includes(savedLang) ? savedLang : null;
   let lang = pwaLaunch ? (linkLanguage || installedLanguage) : null;
@@ -731,10 +731,6 @@
     const url = new URL(location.href);
     url.searchParams.set('lang', next);
     try{history.replaceState(history.state,'',url.toString())}catch{}
-    activateLanguage(next);
-  }
-
-  function activateLanguage(next) {
     lang=next;
     applyLanguage();
     window.dispatchEvent(new CustomEvent('shepherd:language-changed',{detail:next}));
@@ -751,14 +747,14 @@
       for(const [id,name] of [['launchView','start'],['developerFilm','film'],['languageView','choice']])
         document.getElementById(id).hidden=stage!==name;
       if(stage==='start')start.focus({preventScroll:true});
-      if(stage==='choice')gate.querySelector('[data-lang]').focus({preventScroll:true});
+      if(stage==='choice'){
+        const preferred=linkLanguage || 'en';
+        gate.querySelector(`[data-lang="${preferred}"]`).focus({preventScroll:true});
+      }
     }
     function playFilm(){
       show('film');
-      timer=setTimeout(()=>{
-        if(linkLanguage) activateLanguage(linkLanguage);
-        else show('choice');
-      },6500);
+      timer=setTimeout(()=>show('choice'),6500);
     }
     start.onclick=playFilm;
     back.onclick=()=>show('start');
