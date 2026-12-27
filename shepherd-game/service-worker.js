@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.39.0-r1";
+const CACHE_VERSION = "protect-the-flock-v3.39.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -10,7 +10,7 @@ const SHELL_FILES = [
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.39.0-r1",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.39.0-r1",
+  "./install-pwa.js?v=3.39.1",
   "./gd-sdk.js", "./flock-metrics.js",
   "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.39.0-r1", "./living.js", "./portrait.js", "./game.js?v=3.39.0-r1", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.39.0-r1",
   "./attire.js",
@@ -24,7 +24,7 @@ const SHELL_FILES = [
   "./parkour.js","./racePaths.js","./raceArt.js","./raceUI.js","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
-  "./shaftArt.js",
+  "./shaftArt.js?v=3.39.1",
   "./caveAnimals.js",
   "./bandit.js",
   "./waystone.js",
