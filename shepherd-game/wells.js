@@ -1,14 +1,14 @@
 import {currents} from './hydrology.js?v=3.33.0';
 import * as T from "./three.module.js";
-import * as R from "./travel.js?v=3.33.0";
-import {harodZ} from "./north.js?v=3.33.0";
+import * as R from "./travel.js?v=3.39.0";
+import {harodZ} from "./north.js?v=3.39.0";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 
 // Gameplay destination on a local summit of the compressed eastern terrain.
-export const peak={x:8472,z:6212};
-export const trail=[[1020,-120],[1680,420],[2780,1060],[3860,1920],[4700,2580],[5400,3450],[6190,3880],[7140,4960],[7760,5330],[peak.x,peak.z]];
+export const peak={x:5230,z:6212};
+export const trail=[[1020,-120],[1680,420],[2780,1060],[3860,1920],[4390,2580],[4780,3180],[5080,3860],[4790,4570],[5120,5330],[peak.x,peak.z]];
 export function sites(key){
  const random=seed(key),wells=[];
  for(let j=3;j<9;j++){

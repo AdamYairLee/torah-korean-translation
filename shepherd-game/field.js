@@ -1,9 +1,9 @@
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.26.0";
-import {pin,well} from "./atlas.js?v=3.26.0";
-import * as rift from "./rift.js?v=3.17.0";
+import * as hills from "./northMap.js?v=3.39.0";
+import {pin,well} from "./atlas.js?v=3.39.0";
+
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.26.0";
+import * as geo from "./geography.js?v=3.39.0";
 import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
@@ -13,27 +13,12 @@ function atlas(quarter,stairs,route){
   const size=1024,ratio=size/(geo.HALF*2),mid=size/2;
   const map=document.createElement("canvas");map.width=map.height=size;
   const c=map.getContext("2d"),s=256;
-  const relief=document.createElement("canvas");relief.width=relief.height=s;
-  const g=relief.getContext("2d"),im=g.createImageData(s,s);
-  for(let j=0,k=0;j<s;j++)for(let i=0;i<s;i++,k+=4){
-    const x=(i+.5-s/2)*2*geo.HALF/s,z=(j+.5-s/2)*2*geo.HALF/s;
-    const h=geo.ground(x,z),d=geo.ground(x+34,z+34)-geo.ground(x-34,z-34);
-    const contour=1-T.MathUtils.smoothstep(Math.abs(h-115*Math.round(h/115)),0,14);
-    const light=d>0;
-    im.data[k]=light?255:94;im.data[k+1]=light?247:55;im.data[k+2]=light?192:28;
-    im.data[k+3]=Math.min(64,Math.abs(d)*1.7+contour*26);
-  }
-  g.putImageData(im,0,0);c.drawImage(relief,0,0,size,size);
   c.translate(mid,mid);c.scale(ratio,ratio);c.lineCap=c.lineJoin="round";
   function stroke(points,color,width,fill){
     c.beginPath();points.forEach(({x,z},n)=>n?c.lineTo(x,z):c.moveTo(x,z));
     if(fill){c.closePath();c.fillStyle=fill;c.fill();}
     c.strokeStyle=color;c.lineWidth=width;c.stroke();
   }
-  c.strokeStyle="#705332a8";c.lineWidth=17;
-  // Leave the eastern approach open on the same scale as the river atlas.
-  c.beginPath();c.moveTo(geo.HALF,-geo.HALF);c.lineTo(-geo.HALF,-geo.HALF);
-  c.lineTo(-geo.HALF,geo.HALF);c.lineTo(geo.HALF,geo.HALF);c.stroke();
   geo.drawMap(c,p=>p,1/ratio);
   for(const [a,b] of geo.cropRuns){
     for(const side of [68,114,160]){
@@ -77,7 +62,7 @@ export function fieldMap(quarter,stairs,route,state){
   if(state)state.cityChart=map;
   // Prepare both immutable chart layers behind the loading overlay. Neither
   // a northward pan nor crossing the first wadi should paint 680k pixels.
-  const east=rift.chart();
+
   hills.relief();
   return (c,mt,yaw,goal)=>{
     const player=mt.player.position;
@@ -86,10 +71,8 @@ export function fieldMap(quarter,stairs,route,state){
     const hero={x:player.x+view.dx,z:player.z+view.dz};
     c.save();c.clearRect(0,0,mapSize,mapSize);c.translate(mapCenter,mapCenter);
     c.save();c.rotate(yaw+Math.PI);
-    if(hero.z-150/scale< -3800)hills.drawNorth(c,(-3800-hero.x)*scale,(hills.chart.top-hero.z)*scale,hills.chart.width*scale,hills.chart.height*scale);
-    if(hero.x+150/scale>3800){
-      c.drawImage(east,(3800-hero.x)*scale-1,(-3800-hero.z)*scale,19000*scale+1,15200*scale);
-    }
+    c.save();c.scale(scale,scale);c.translate(-hero.x,-hero.z);
+    hills.paint(c,hero.x,hero.z,148/scale,148/scale);c.restore();
     if(mt.jericho){
       const {x,z,rx,rz}=mt.jericho;
       c.save();c.strokeStyle="#865337";c.lineWidth=2;c.setLineDash([6,3]);c.beginPath();
@@ -113,12 +96,22 @@ export function fieldMap(quarter,stairs,route,state){
       const [kx,ky]=project({x:9380,z:-33700},hero,yaw);
       if(Math.abs(kx)<62&&Math.abs(ky)<88)waterName("키네레트",kx,ky);
     }
-    if(hero.x+130/scale>8400&&hero.z-130/scale<430&&hero.z+130/scale> -31600){
+    if(hero.x+130/scale>8100&&hero.z-130/scale<430&&hero.z+130/scale> -31600){
       for(const offset of [-62,62,-42,42,0]){
         const z=hero.z+offset/scale;if(z< -31400||z>420)continue;
         const b=hills.banks(z),[x,y]=project({x:(b.left+b.right)*.5,z},hero,yaw);
         if(Math.abs(x)>54||Math.abs(y)>84||Math.hypot(x,y)<39)continue;
         waterName("야르덴 강",x,y);break;
+      }
+    }
+    if(hero.z>650&&hero.z<24600&&hero.x>3900){
+      for(const [a,b] of [[49,0],[38,-34],[38,34],[12,-53],[12,53],[-46,0]]){
+        const z=hero.z+b/scale,wx=hero.x+a/scale;
+        if(z<720||z>23400)continue;
+        const row=hills.banks(z);
+        if(wx<row.left+14/scale||wx>row.right-14/scale)continue;
+        const [x,y]=project({x:wx,z},hero,yaw);
+        waterName("사해",x,y);break;
       }
     }
     // A north-independent garment, contained inside the house footprint.

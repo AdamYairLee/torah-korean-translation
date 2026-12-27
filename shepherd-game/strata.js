@@ -229,7 +229,7 @@ export function finishTerrain(mat,mobile,region){
       strataN=objectNormal;`)
     .replace('#include <begin_vertex>','#include <begin_vertex>\nstrataPos=position;soilInfo=soil;');
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
-     '1.-smoothstep(15600.,16500.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
+     '1.-smoothstep(4200.,5400.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
    q.fragmentShader=(compat?'#define SHEPHERD_COMPAT\n':'')+'uniform vec4 rootShade[8];\n#define SHEPHERD_GROUND\n'+vary+q.fragmentShader.replace('void main() {',fragment.replace('BED_LIMIT',mobile?'382.':'524.').replace('DETAIL_LIMIT',mobile?'740.':'1330.')+'\nvoid main() {')
     .replace('#include <color_fragment>',`#include <color_fragment>

@@ -8,7 +8,7 @@ const SHELL_FILES = [
   "./game.css", "./journey.css", "./journey.js", "./journeyText.js",
   "./i18n.js", "./arrival.css", "./animalSteps.js",
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
-  "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js",
+  "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js", "./saltCoast.js", "./assets/ui/watershed.webp",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
   "./install-pwa.js",
   "./gd-sdk.js", "./flock-metrics.js",

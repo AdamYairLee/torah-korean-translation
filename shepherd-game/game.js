@@ -2349,7 +2349,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.38.4",
+  Wt = "3.39.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3431,7 +3431,8 @@ function plantPalacePalms(){
       collisionRevision++;
     }
   }
-  for(const [x,w,size] of [[16180,-115,.95],[16210,246,.82],[16673,-304,1.07],[16817,287,.91],[17137,-93,1.14],[17175,-125,.87]]){
+  for(const [localX,w,size] of [[16180,-115,.95],[16210,246,.82],[16673,-304,1.07],[16817,287,.91],[17137,-93,1.14],[17175,-125,.87]]){
+    const x=localX-8950;
     const y=te(x,w);sites.push({x,y,z:w,size});Ot(x,w,15,15,0,"date-palm",y-5,y+130*size);
   }
   const place=template=>{
@@ -3445,7 +3446,7 @@ function regionAt(p,inside){
   if(mt.jericho?.contains(p))return "예릭호";
   const landmark=mt.landmarks?.near(p);if(landmark)return landmark;
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
-  if(!inside&&p.x>7800&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
+  if(!inside&&p.x>4200&&mt.wells&&Math.hypot(p.x-watering.peak.x,p.z-watering.peak.z)<405)return "아자젤 산";
   if(!inside)return geo.district(p.x,p.z);
   if(Math.hypot(Math.max(0,Math.abs(p.x+45)-386),Math.max(0,Math.abs(p.z+1062.5)-235))<115)
     return "다비드 왕가의 궁전";
@@ -3990,8 +3991,8 @@ function desertCamp(p,previous){
   for(let j=0;j<104;j++){
     const a=j*2.399963+ut.worldTime*6.28;
     const radius=1550+((j*397)%1660);
-    const x=t.MathUtils.clamp(p.x+Math.cos(a)*radius,4270,15600);
-    const z=t.MathUtils.clamp(p.z+Math.sin(a)*radius,-3240,10800);
+    const x=t.MathUtils.clamp(p.x+Math.cos(a)*radius,4270,8160);
+    const z=t.MathUtils.clamp(p.z+Math.sin(a)*radius,-3240,rift.southLimit-600);
     const gap=Math.hypot(x-p.x,z-p.z);
     if(gap<1260||Math.hypot(x-previous.x,z-previous.z)<1350||
        st.some(a=>Math.hypot(x-a.x,z-a.z)<860)||!le(x,z))continue;
@@ -4002,7 +4003,7 @@ function desertCamp(p,previous){
   if(best)return best;
   // Widely spaced benches sampled on the ground mesh. Check live well
   // locations and colliders again before using a fallback.
-  const benches=[[11510,5500],[5130,7700],[5350,-2090],[5130,5170],[4250,3520],[4250,9130],[6560,9680],[4250,550],[7550,-1760],[10190,-2310],[8980,7810],[6670,10670],[12720,7590],[12500,-3300],[9530,4840],[11620,-1100],[8540,6820],[6780,5390],[8430,10010],[10520,4950],[12940,-660],[10850,10450],[15690,10230],[7440,7810],[4360,6380],[7880,3850],[4580,2200],[11400,-2420],[12060,8910],[5790,-110],[14150,0],[13490,-2860],[8980,-2530],[5680,-3080],[10520,2860],[7550,9570],[9530,1430],[10850,6270],[15800,660],[9750,6930],[7330,2530],[15800,-2860],[11840,6820],[7550,1100],[10850,7810],[6560,7040],[7440,-2970],[7550,6600],[8650,2420],[11510,1540],[13820,4180],[15470,-770],[4250,-2750],[5460,2750],[12830,9570]];
+  const benches=rift.ledges;
   for(const [x,z] of benches){
     const gap=Math.hypot(p.x-x,p.z-z);
     if(gap<970||Math.hypot(previous.x-x,previous.z-z)<1150)continue;
@@ -4137,7 +4138,7 @@ function le(e, o) {
   if(e>=4200){
     // Allow negative elevations along the descent. Keep the site and its
     // approach clear of wells, steep wadi banks and the salt marsh.
-    if(rift.outside(e,o,360)||rift.saline(e,o)||rift.shore(e,o)<1250||e>15900||
+    if(rift.outside(e,o,360)||rift.saline(e,o)||rift.shore(e,o)<880||e>8200||
        mt.wells?.some(w=>Math.hypot(w.x-e,w.z-o)<450)||he(e,o,62)>.23)return false;
     const y=te(e,o);
     if(!Number.isFinite(y)||jt({x:e,y:y+pt,z:o},340))return false;
@@ -13898,6 +13899,7 @@ function buildSaveRecord() {
   };
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    valleyRevision:1,
     raceStats: mt.raceStats,
     version: Wt,
     savedAt: Date.now(),
@@ -14057,7 +14059,7 @@ function savedNumber(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 function no() {
-  const saved = readStoredGameSave();
+  const saved = rift.restoreValley(readStoredGameSave());
   if (!saved) return refreshContinueAvailability(), !1;
   mt.greeter=null;mt.helloWait=0;resetPassage();mt.tunnel=null;mt.lastJar=-1;document.body.classList.remove("underground","shaftFight","onRope");
   if(mt.buck)finishBuck(mt.player);
@@ -14106,6 +14108,11 @@ function no() {
     }
     if (saved.goal && Number.isFinite(Number(saved.goal.x)) && Number.isFinite(Number(saved.goal.z))) {
       Z.set(Number(saved.goal.x), 0, Number(saved.goal.z));
+      if(saved.reprojected&&Z.x>3800&&Z.z>=-3800&&!le(Z.x,Z.z)){
+        const fixed=rift.ledges.filter(([x,z])=>le(x,z)).sort(([a,b],[c,d])=>
+          Math.hypot(a-Z.x,b-Z.z)-Math.hypot(c-Z.x,d-Z.z))[0];
+        if(fixed)Z.set(fixed[0],0,fixed[1]);else Z.set(-1150,0,1050);
+      }
       if (
         Ft.some((city) => Math.hypot(Z.x - city.x, Z.z - city.z) < city.r + 300) ||
         he(Z.x, Z.z) > 0.65
