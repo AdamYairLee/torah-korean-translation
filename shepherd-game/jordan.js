@@ -1,6 +1,6 @@
 // North is -Z. This is a compressed game route between the authored lake
 // and the original southern reach, not a survey of the river.
-import * as south from "./rift.js?v=3.17.0";
+import * as south from "./rift.js?v=3.39.0";
 const {sin,cos,max,min,sqrt}=Math;
 const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)};
 export const seam=-3800,lakeZ=-33700,lakeX=9380,lakeY=(-208-715)*1.28;
@@ -10,8 +10,8 @@ export function waterLevel(z){
 export function banks(z){
  if(z>=seam)return south.banks(z);
  const d=seam-z,t=ease(d/1360),u=ease((d-1300)/26300);
- const bend=219*sin(.00117*z)+108*sin(.00305*z)+39*sin(.0073*z);
- const x=18420-(18420-lakeX)*u+bend*(1-ease((d-24800)/2800));
+ const bend=147*sin(.00117*z)+79*sin(.00305*z)+32*sin(.0073*z);
+ const x=9140+(lakeX-9140)*u+bend*(1-ease((d-24800)/2800));
  const r=166+24*cos(z*.004)+13*sin(z*.0074)+9*cos(z*.012);
  const old=t<1?south.banks(z):null;
  const left=old?old.left+(x-r-old.left)*t:x-r;

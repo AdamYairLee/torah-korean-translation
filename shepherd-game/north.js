@@ -1,5 +1,6 @@
+import {profile} from "./valleyData.js?v=3.39.0";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.26.0";
+import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.39.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
 const blend=(a,b,k)=>a+(b-a)*k;
@@ -52,17 +53,44 @@ function dem(x,z){
 }
 export const seaY=lakeY;
 export const waterY=(-26-715)*1.28;
+// Reproject the measured western watershed to the game's long, winding
+// river. Fade out before the authored Harod basin and the Gilboa pass.
+function influence(x,z){
+ return ease(x,2375,4420)*ease(-z,3800,5860)*(1-ease(-z,23400,26010));
+}
+function descent(x,z,y,amount){
+ if(!amount)return y;
+ const row=banks(z),d=row.left-x;
+ if(d< -450)return y;
+ // Do not imprint every meander on the mountain ridges.
+ const end=8970+240*ease(-z,5100,31400);
+ const t=(x-2375)/(end-2375);
+ const elevation=profile(t,(-z-3800)/95);
+ const river=profile(1,(-z-3800)/95);
+ const rise=max(0,elevation-river);
+ const grade=1-ease(t,.04,.92);
+ const ridge=blend(row.level+rise*1.28,(elevation-715)*1.28,grade);
+ const measured=blend(ridge,row.level+max(0,d-960)*.228,.32*ease(t,.04,.44));
+ // Broad alluvial floor, interrupted by wadi fans and a low bank lip.
+ const flood=max(0,d),alluvium=row.level+9+.028*flood+
+   (6*sin(x*.0033+z*.004)+3*cos(z*.013+x*.005))*ease(flood,90,680);
+ const fan=1110+145*sin(z*.0017)+90*cos(z*.004);
+ const foothills=blend(alluvium,max(alluvium,measured),ease(flood,fan*.72,fan*2.34));
+ return blend(y,foothills,amount*ease(d,-450,0));
+}
 function shape(x,z){
- let y=(dem(x,z)-715)*1.28;
+ const amount=influence(x,z);
+ let y=descent(x,z,(dem(x,z)-715)*1.28,amount);
+ const roughness=amount?blend(1,.09+.91*ease(banks(z).left-x,550,3400),amount):1;
  const warp=noise(x*.0016,z*.0012,92);
  const fold=noise(x*.0035+.41*warp,z*.0021,79);
  const channel=abs(noise(x*.0016+fold*.21,z*.0019+warp*.28,73));
  const crag=4*noise(x*.014,z*.012,89)+6*fold;
  // Keep the measured ridge silhouette and protect roads, camps and springs.
  const wild=ease(abs(x-road(z)),135,510)*ease(-z,4000,5800)*(1-ease(x,8200,12300));
- y+=wild*(33*warp+15*fold-48*(1-ease(channel,.012,.25))+
+ y+=roughness*wild*(33*warp+15*fold-48*(1-ease(channel,.012,.25))+
        4.2*Math.tanh(2.4*sin(y*.09+.021*x+fold)));
- y+=crag*(.32+.68*ease(abs(x-road(z)),40,130));
+ y+=roughness*crag*(.32+.68*ease(abs(x-road(z)),40,130));
  for(const site of towns){
    const v=abs(z-site.z);if(v>880)continue;
    const d=hypot((x-site.x)/site.rx,v/site.rz);
@@ -70,7 +98,7 @@ function shape(x,z){
  }
  for(const [cx,cz] of camps){
   const v=abs(z-cz);if(v>600||abs(x-cx)>600)continue;
-  y=blend((dem(cx,cz)-715)*1.28+.06*crag,y,ease(hypot(x-cx,v),335,595));
+  y=blend(descent(cx,cz,(dem(cx,cz)-715)*1.28,influence(cx,cz))+.06*crag,y,ease(hypot(x-cx,v),335,595));
  }
  if(z< -26200){
   // A sightline over the valley toward the distant Kinneret backdrop.
@@ -85,6 +113,9 @@ function shape(x,z){
 }
 // Cache just the sampled grid in 38x38 pages. Same triangles for movement,
 // shadows, map shading and the near terrain. Do not allocate a full world mesh.
+function stoneFold(x,z){
+ return 109*noise(x*.0017,z*.0013,27)+68*noise(x*.004,z*.003,67)+16*sin(x*.007+z*.009);
+}
 const pages=new Map();
 export function vertex(i,j,base){
  const col=Math.floor(i/38),row=Math.floor(j/38),key=col+1000*row;
@@ -93,22 +124,51 @@ export function vertex(i,j,base){
  if(!Number.isNaN(page[k]))return page[k];
  const x=i*unit,z=start-j*unit;
  let h=shape(x,z);
- // East of the playable ridge, retain the low Jordan valley instead of
- // stretching the last elevation sample into a kilometre-high vertical lip.
- const basinSide=ease(x,11400,17300);
- if(basinSide>0){
-   const bank=base(x,start),rise=ease(x,18700,21600);
-   const folds=93*sin(x*.0031+sin(z*.002))+58*cos(z*.005+x*.0027)+27*cos(x*.016-z*.01);
-   const valley=bank+ease(j,0,125)*(85+folds+rise*278);
-   h=blend(h,valley,basinSide*(1-ease(j,285,480)));
+ // Behind the river: gradually rise into the eastern plateau. No
+ // extrusion of the DEM's final column or the desert's northern edge.
+ if(x>7800){
+   const b=banks(z),d=x-b.right;
+   if(d>0){
+     const folds=stoneFold(x,z);
+     const rise=610*ease(d+folds*1.35,680,5260)+365*ease(d,3400,7900);
+     const far=b.level+32+rise+folds*ease(d,270,3100);
+     h=blend(h,far,ease(d,0,490)*max(ease(z,-31300,-28400),ease(d,2650,4150)));
+   }
  }
- const width=45+126*ease(x,8200,14500);
- if(j<width)h=blend(base(x,start),h,ease(j,0,width));
- if(j>0&&x>6800){
+ const width=45+31*ease(x,4300,9200)+12*sin(x*.0021)*ease(x,3800,6400);
+ if(j<width){
+   const weight=ease(j,0,width);
+   let rim=base(x,start);
+   if(j>0&&x>3980){
+     const radius=min(380,j*10);
+     const relaxed=(base(x-radius,start)+base(x+radius,start)+
+       base(x-.46*radius,start)+base(x+.46*radius,start)+rim)/5;
+     rim=blend(rim,relaxed,ease(j,0,18))+
+       stoneFold(x,z)*ease(j,0,26)*.32;
+   }
+   h=blend(rim,h,weight)+ease(x,3550,5400)*(1-ease(x,13800,16300))*sin(weight*Math.PI)*.72*stoneFold(x,z);
+ }
+ if(j>0&&x>6500){
   const original=h;h=channel(x,z,h);
-  if(h!==original)for(const [cx,cz] of camps){
-   if(abs(x-cx)<880&&abs(z-cz)<880)h=blend(original,h,ease(hypot(x-cx,z-cz),354,880));
+  const strength=ease(-z,4050,5700)*(1-ease(-z,24450,26200));
+  if(strength){
+   const bank=banks(z),d=bank.left-x;
+   // Keep the wet channel itself and its collision depth unchanged.
+   const plain=bank.level+9+.028*d+3*sin(x*.004+z*.005);
+   const terrain=blend(plain,original,ease(d,1040,2220));
+   h=blend(h,terrain,strength*ease(d,88,230));
   }
+  if(h!==original)for(const [cx,cz] of camps){
+   if(abs(x-cx)<880&&abs(z-cz)<880)h=blend(original,h,max(ease(hypot(x-cx,z-cz),354,740),1-ease(banks(z).left-x,195,336)));
+  }
+ }
+ // Keep the Beit Shean foundation level and the nearby camp above
+ // the active channel. Preserve inundation only in the actual water mesh.
+ if(z< -24800 && z> -30000 && x>6650){
+   const town=towns[2],b=banks(z),d=b.left-x;
+   const protect=1-ease(hypot((x-town.x)/town.rx,(z-town.z)/town.rz),1.065,1.65);
+   h=blend(h,(town.base-715)*1.28,protect);
+   if(d>0)h=max(h,b.level+min(14,.071*d)*ease(d,0,85));
  }
  // Carve last, so neither the long-distance vista nor the Jordan bank can dam the tributary.
  if(z< -27600&&z> -29500&&x>2700&&x<9500){

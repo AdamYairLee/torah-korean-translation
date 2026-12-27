@@ -1154,16 +1154,29 @@ body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:aut
 }
 
 #worldPanel,#penMenu{z-index:13100;pointer-events:auto;background:rgba(15,11,8,.83)}
-.atlasFrame{width:min(94vw,calc((100dvh - 106px)*1.75),1220px);color:#f9ebca;box-shadow:0 10px 36px #0009;border:1px solid #b89757;box-sizing:content-box;background:#34271c}
-.atlasFrame header,.atlasFrame footer{display:flex;align-items:center;justify-content:space-between;padding:7px 14px;gap:8px}
-.atlasFrame header b{font-size:20px}
-.atlasFrame button{color:#ffedc5;background:#5f4629;border:1px solid #b9945b;padding:6px 16px;cursor:pointer}
-.atlasFrame footer{justify-content:center;gap:4vw;font-size:14px}
-.atlasFrame footer span:before{display:inline-block;content:'';width:.65em;height:.65em;margin-inline-end:.45em;border-radius:50%;background:#113861;border:2px solid #fff2c1}
+.atlasFrame{--trim:clamp(15px,4.4vh,44px);width:min(96vw,148dvh,1400px);height:min(96dvh,1000px);display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:4px;color:#f9ebca;font-family:Georgia,"Noto Serif CJK KR",serif}
+.atlasFrame header,.atlasFrame footer{display:flex;align-items:center;justify-content:space-between;padding:0 4%;gap:10px}
+.atlasFrame header b{font-size:clamp(16px,2.5vh,25px);white-space:nowrap}
+#atlasHint{font-size:clamp(11px,1.7vh,16px);color:#e7d4b3;text-align:center}
+.atlasFrame button{font:inherit;color:#ffedc5;background:linear-gradient(#684928,#392314);border:1px solid #ccaa70;box-shadow:inset 0 0 0 2px #29190988,0 1px 4px #240f0966;border-radius:5px;cursor:pointer;padding:6px 16px;white-space:nowrap}
+.atlasFrame button:disabled{opacity:.54;cursor:default}
+.atlasFrame button:is(:hover,:focus-visible){color:#fff;background:#85512a;outline:1px solid #ffdfa2}
+.atlasFrame footer{justify-content:center;gap:4vw;font-size:clamp(12px,1.82vh,16px)}
+.atlasFrame footer span:before{display:inline-block;content:'';width:.65em;height:.65em;margin-inline-end:.45em;border-radius:50%;background:#078cfc;border:2px solid #fff2c1}
 .atlasFrame footer span:nth-child(2):before{background:#097e90}
 .atlasFrame footer span:nth-child(3):before{background:#ba351d;border-bottom-right-radius:0;transform:rotate(45deg)}
 .atlasFrame footer span:last-child:before{border:0;border-top:2px dashed #f2d499;width:1.4em;border-radius:0;height:.2em}
-#worldChart{display:block;background:#ecd097;width:100%;aspect-ratio:7/4;height:auto;cursor:crosshair;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.worldSheet{position:relative;flex:1 1 auto;min-height:0;border:var(--trim) solid transparent;border-image:url("assets/ui/minimap-scroll.webp") 32 32 fill / var(--trim) stretch;background:linear-gradient(#e0c496,#dec18a) content-box;direction:ltr}
+#worldChart{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-touch-callout:none;box-shadow:inset 0 0 0 1px #65380e61,inset 0 0 12px 2px #55280043}
+#worldChart:active{cursor:grabbing}
+.mapTools{position:absolute;right:1.5%;top:50%;transform:translateY(-50%);display:grid;gap:5px}
+.mapTools button{display:grid;place-items:center;font:bold 23px/1 Georgia,serif;width:clamp(34px,5.9vh,44px);height:clamp(34px,5.9vh,44px);padding:0;touch-action:manipulation}
+.mapTools button[hidden]{display:none}
+@media(max-height:540px){
+ .atlasFrame{width:min(96vw,157dvh);gap:2px}
+ .atlasFrame header,.atlasFrame footer,#atlasHint{font-size:clamp(10px,2.9vh,13px);gap:6px}
+ .atlasFrame footer{gap:2.7vw}.atlasFrame header b{font-size:14px}.atlasFrame #closeWorld{padding:5px 10px}
+}
 #penMenu button[hidden]{display:none}
 #penMenu .stone-panel{max-width:min(450px,95vw);min-width:min(300px,90vw)}
 #penMenu h2{margin:4px 0 8px}
@@ -1171,9 +1184,6 @@ body.mobile-device.underground.shaftFight #shaftVitals{grid-template-columns:aut
 #penMenu button:is(:focus,:hover){outline:2px solid #ffe9af;background:#784422}
 #settingsPanel .settings-panel{max-height:96dvh;overflow-y:auto}
 @media(max-height:540px){
- .atlasFrame{width:min(94vw,calc((100dvh - 71px)*1.75))}
- .atlasFrame header,.atlasFrame footer{padding:4px 9px;font-size:clamp(10px,2.9vh,14px);gap:6px}
- .atlasFrame footer{gap:2.7vw}.atlasFrame header b{font-size:14px}.atlasFrame button{padding:5px 10px}
  #penMenu .stone-panel{padding:8px 14px;font-size:14px}
  #penMenu button{padding:8px 14px}
 }

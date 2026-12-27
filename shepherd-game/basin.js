@@ -1,10 +1,10 @@
-import {surfaceY} from './north.js?v=3.33.0';
+import {surfaceY} from './north.js?v=3.39.0';
 import {currents} from './hydrology.js?v=3.33.0';
-import {terrainField,finishTerrain} from "./strata.js?v=3.31.0";
+import {terrainField,finishTerrain} from "./strata.js?v=3.39.0";
 import {wetlands} from "./marsh.js?v=3.33.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.33.0";
+import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.39.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -45,7 +45,7 @@ export function tile(col,row,fine){
  for(const [key,id] of ids){
    const i=key%41,j=Math.floor(key/41),u=N*col+i,w=N*row+j;
    if(!fine&&i>0&&i<40&&j>0&&j<40)continue;
-   v.set(vertex(max(0,u-1),w)-vertex(min(600,u+1),w),2*unit,vertex(u,max(0,w-1))-vertex(u,min(480,w+1))).normalize();
+   v.set(vertex(max(0,u-1),w)-vertex(min(nx,u+1),w),2*unit,vertex(u,max(0,w-1))-vertex(u,min(nz,w+1))).normalize();
    normals.setXYZ(id,v.x,v.y,v.z);
  }
  terrainField(g,floor,(x,y,z)=>.044+.13*(1-s(abs(z-wadi(x)),50,221))+
@@ -90,7 +90,7 @@ function materials(terrain,mobile,air,rings){
      float gravel=texture2D(map,st*.00258).r;
      float coast=texture2D(map,mat2(.005,.008,-.008,.005)*st+gravel*.033).r;
      diffuseColor.rgb*=.073+gravel*.68+.52*coast;
-     if(site.x>15600. && site.y< -1810.){
+     if(site.x>4200. && site.y< -1810.){
        float crust=(1.-smoothstep(1.,18.,abs(site.y+1860.)+11.*coast-3.))*smoothstep(380.,1290.,site.z);
        float moist=1.-smoothstep(.3,5.,abs(site.y+1860.)+coast*2.-gravel);
        float clump=smoothstep(.26,.61,.61*gravel+.6*coast+.07*sin(site.x*.06+site.z*.08));
@@ -237,8 +237,8 @@ function details(a,b,mobile,material){
    if(rand()<.2&&d>202)tussock(x,z,5+rand()*10);
    if(d<195)for(let j=0;j<4;j++)shard(x+rand()*44,z+rand()*38,size*(.4+rand()),size*.65,d<195&&z>610?0xeee7d9:rand()>.5?0xa78569:0x94765f);
  }
- if(a>=8)for(let k=0;k<(mobile?101:184);k++){
-   const z=(b+rand())*span-rim;if(z>10280)continue;
+ if(a>=1)for(let k=0;k<(mobile?101:184);k++){
+   const z=(b+rand())*span-rim;if(z>23500)continue;
    const edge=banks(z);
    for(const side of [-1,1]){
      const x=(side===1?edge.right:edge.left)+side*(2+rand()**2*92);
@@ -285,7 +285,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.33.0',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.39.0',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
@@ -299,6 +299,8 @@ export function landscape(scene,terrain,mobile){
  const rings=Array.from({length:4},()=>new T.Vector4());
  const {rock,water}=materials(terrain,mobile,terrain.userData.air,rings);
  finishTerrain(rock,mobile,"east");
+ terrain.userData.riftWater=water;
+ terrain.userData.attachWater?.(water);
  const breeze={value:0};
  const gravel=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85});
  gravel.onBeforeCompile=q=>{
@@ -319,7 +321,7 @@ export function landscape(scene,terrain,mobile){
  // the replacement is complete. Teleports and the walkable ring are eager.
  // Reuse a single queue. A large relocation previously built the entire
  // eastern view in one tick, including distant low resolution tiles.
- const queue=Array.from({length:12*15},(_,id)=>({id,i:id%15,j:Math.floor(id/15),d:0}));
+ const queue=Array.from({length:rowsCount*columns},(_,id)=>({id,i:id%columns,j:Math.floor(id/columns),d:0}));
  let px=-99999,pz=-99999,pending=false;
  function update(x,z){
    if(x<rim-(mobile?4500:5420)&&!live.size)return;

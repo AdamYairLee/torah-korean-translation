@@ -1,121 +1,104 @@
+import {shoreAt,relief,toe} from "./saltCoast.js?v=3.39.0";
 // Compressed gameplay coordinates. East = +X, south = +Z. One triangulated
 // surface for soles, the river bed, shore depth and the render tiles.
 import * as T from "./three.module.js";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
 const {sin,cos,abs,min,max}=Math,{smoothstep:s,lerp:mix,clamp}=T.MathUtils;
-export const rim=3800,unit=rim/120,nx=600,nz=480,level=-1860;
+export const rim=3800,unit=rim/120,nx=360,nz=920,level=-1860;
 const heights=new Float32Array((nx+1)*(nz+1)).fill(NaN);
 const bell=x=>Math.exp(-x*x);
+export const southLimit=nz*unit-rim-80;
+export const columns=nx/40,rowsCount=nz/40;
 export function banks(z){
- const sea=s(z,350,2540);
- const x=18420+328*sin(z*.00135)+147*sin(z*.0035)+65*sin(z*.0063)+sea*(446+238*cos(z*.00127));
- const width=(135+22*cos(z*.004)+12*sin(z*.009))*(1-s(z,10040,10300))+
-  sea*(2210+213*sin(z*.0027)+91*cos(z*.0054)+39*sin(z*.011));
- const neck=s(z,8080,9530);
- const center=mix(x,18600+46*sin(z*.0041),neck);
- const radius=mix(width,1420+105*sin(z*.004)+44*cos(z*.011),neck);
- const half=radius*Math.sqrt(max(0,1-(max(0,z-9050)/1240)**2));
- return {left:center-half,right:center+half,level};
+ // Keep the Jordan in the same rift as the Kinneret. Its mouth is a
+ // little west of the outlet, with local bends instead of a diagonal.
+ const x=9140+87*sin(z*.0021)+61*sin(z*.0048)+27*sin(z*.0091);
+ const width=141+15*cos(z*.004)+12*sin(z*.009);
+ if(z<400)return {left:x-width,right:x+width,level};
+ const k=s(z,400,1030),[a,b]=shoreAt(z);
+ return {left:mix(x-width,a,k),right:mix(x+width,b,k),level};
 }
 const rows=Array.from({length:nz+1},(_,j)=>banks(j*unit-rim));
 function distance(x,z,row){
  const lateral=max(row.left-x,x-row.right);
- if(z<9560)return lateral;
- // Round the closed southern shore without a cusp in the collision field.
- const end=Math.hypot((x-18600-46*sin(z*.0041))*.87,z-9050)-1240;
- return mix(lateral,end,s(z,9560,10140));
+ return z<=toe?lateral:Math.hypot(lateral,z-toe);
 }
 export function shore(x,z){
  return distance(x,z,banks(z));
 }
-export function saline(x,z){return x>14600&&z>510&&shore(x,z)<840}
+export function saline(x,z){return x>4200&&z>510&&shore(x,z)<840}
 export function district(x,z){
  if(x<3800)return;
  if(shore(x,z)<(z>580?450:260))return z>580?"사해":"야르덴 강";
  return "유대 광야";
 }
 export function outside(x,z,pad=0){
- return x< -3720+pad||z< -3720+pad||x>22720-pad||z>11320-pad||
+ return x< -3720+pad||z< -3720+pad||x>15120-pad||z>southLimit-pad||
   (z>3720-pad&&x<3880+pad);
 }
 export function confine(p){
- p.x=clamp(p.x,-3720,22720);
- p.z=clamp(p.z,-3720,p.x<3880?3720:11320);
+ p.x=clamp(p.x,-3720,15120);
+ p.z=clamp(p.z,-3720,p.x<3880?3720:southLimit);
 }
 // An incised drainage with a slower, winding grade along the floor.
 // Side gullies leave isolated spurs, exposing gently dipping bedding.
-export const wadi=x=>-690+493*sin((x-3800)*.00077)+208*sin((x-3800)*.00169)+
-  2950*s(x,8900,17300);
-// Offset feeder basins, listed by confluence, bank, reach, upstream drift
-// and incision. They merge into the broad walkable wash instead of cutting
-// across it. These are authored game features, not surveyed valley locations.
-const feeders=[
- [5930,1,1550,.54,112],[6940,-1,2630,.34,146],[8220,1,2880,.46,168],
- [9130,-1,1730,.76,133],[10310,1,3950,.62,201],[11400,-1,3370,.41,218],
- [12650,1,2100,.52,178],[14040,-1,3980,.63,160],[15020,1,2930,.61,166]
-];
-function erosion(x,z,offset,fold,branch,ripple,bed,raw){
- const side=abs(offset),bank=offset<0?-1:1;
- const shield=s(x,4230,5850)*(1-s(x,14600,16430));
- const bend=noise(x*.00132,3.2*bank,84);
- const width=117+49*bend+23*branch;
- const bankDist=side-width;
- const seam=bankDist+64*fold+21*branch+11*ripple;
- // Broken caprock, foot scree and a sloping, softer intermediate bed.
- const steep=s(seam,94,231+39*bend);
- const profile=.22*s(bankDist,0,184)+.38*steep+.24*s(seam,172,446)+.16*s(seam,324,730);
- const shoulder=bed+(266+65*fold+49*bend+29*branch)*profile;
- const edge=s(side,366,884);
- let y=mix(shoulder,raw,edge);
- let cut=0;
- for(const [mouth,sign,len,drift,depth] of feeders){
-   if(sign!==bank||side>len||x>mouth+580||x<mouth-len*drift-1310)continue;
-   const t=side/len;
-   const u=x-mouth+drift*side+(123*fold+52*branch+9*ripple)*s(side,0,440);
-   const radius=54+217*(1-t)+31*branch;
-   const channel=1-s(abs(u),radius*.11,radius*1.32);
-   const fork=1-s(abs(u+(side-.39*len)*.59),17,161);
-   const overlap=max(channel,.71*fork*s(t,.35,.59));
-   cut=max(cut,depth*overlap*s(bankDist,0,435)*(1-s(t,.65,1)));
- }
- y-=min(cut,max(0,y-bed-12));
- // Beds rise gently across the valley, with unequal intervals and strength.
- const plane=y+.034*x-.017*z+10*fold+4*branch;
- const layer=sin(plane*.074)+.32*sin(plane*.174+.5*fold);
- y+=s(bankDist,25,181)*(7.1*Math.tanh(2.7*layer)+3.2*layer+2.3*ripple);
- return mix(raw,y,shield);
-}
+export const wadi=x=>-690+325*sin((x-3800)*.0012)+167*sin((x-3800)*.0031)+
+  1670*s(x,5100,8800);
+// A narrow, dry walking shelf above the salt shore and the cliffs behind
+// it. Smooth the playable strip without straightening the measured banks.
 function height(x,z,row,start){
  const dx=x-rim;
  if(dx<=.001)return start;
- const d=distance(x,z,row);
- const salt=s(z,380,1350);
- const ripple=noise(x*.007,z*.008,42);
- if(d<0)return level-(31.8+1.45*ripple+salt*8)*s(-d,0,86);
- const sand=noise(x*.00175,z*.002,47);
- const beach=level+.105*d+(.7*ripple+2.9*sand+1.2*sin(d*.094+2*ripple))*s(d,0,79);
- if(d<140)return beach;
- const rift=mix(x>row.right?1:0,s(x,17500,21600),s(z,9980,10380));
- const t=clamp(dx/13200,0,1);
- const branch=noise(.0015*x,.0021*z,51);
- const fold=noise(x*.00068+branch*.12,z*.00095,5);
- const u=abs(noise(x*.00093+.23*fold,z*.00127+.14*branch,3));
- const offset=z-wadi(x),side=abs(offset);
- const ravine=s(side,106,610+115*branch);
- const hills=138*fold+54*branch+48*sand+16*ripple-117*bell(u*5)+94*u;
- const base=139-1280*t-248*s(t,.36,.58)-386*s(t,.72,.89);
- const bed=base-176+15*sin(x*.002)+13*sand+3*ripple;
- let y=mix(mix(bed,base+71+hills,ravine),level+65+.48*d+hills,rift);
- const strata=y*.071+.0021*x+3.1*fold+1.7*branch;
- y+=ravine*(4.1*Math.tanh(3*sin(strata))+4.5*sin(strata*.46));
- if(x<16500&&x>4230)y=erosion(x,z,offset,fold,branch,ripple,bed,y);
- y=mix(beach,max(level+18+.032*d+14*branch+6*ripple,y),s(d,140,2040-790*rift));
- return dx<1640?mix(start,y,s(dx,0,1640))+sin(dx*Math.PI/1640)*(hills*.25-dx*.055):y;
+ const d=distance(x,z,row),salt=s(z,400,1130);
+ const grain=noise(x*.008,z*.008,42);
+ if(d<0)return level-(31.8+1.45*grain+salt*8)*s(-d,0,86);
+ const sand=noise(x*.00175,z*.002,47),fold=noise(x*.00078+.1*sand,z*.0013,5);
+ const beach=level+.094*d+(1.5*grain+2.9*sand+1.2*sin(d*.064+2*fold))*s(d,0,82);
+ if(d<130)return beach;
+ const west=x<=row.left;
+ const u=abs(noise(x*.00126+.23*fold,z*.0018+.14*sand,3));
+ const hills=92*fold+34*sand+14*grain-61*bell(u*5)+52*u;
+ let y;
+ if(west){
+   const shoreWidth=max(1150,row.left-rim);
+   const t=clamp(dx/shoreWidth,0,1);
+   const ravine=1-s(abs(z-wadi(x)),54,335+48*sand);
+   const down=t+.112*sin(3.141593*t)+.044*sin(6.283185*t);
+   const slope=mix(start,level+32,down);
+   const strata=4*tanhSoft(sin(slope*.084+fold*2+grain*.21));
+   y=slope+(hills+strata-ravine*(88+23*fold))*s(dx,0,420)*(1-s(t,.69,.93));
+ }else y=level+48+min(2420,d*.49)+hills;
+ if(z>1400){
+   const elevation=relief(x,z),cliff=level+max(20,(elevation+390)*1.36);
+   const shoreland=cliff+.31*hills;
+   const w=s(z,1400,5600)*(west?s(dx,0,min(1400,max(860,row.left-rim-600))):1);
+   y=mix(y,shoreland,w);
+ }
+ const plain=level+15+.048*d+6*grain+8*sand;
+ y=mix(plain,max(plain,y),s(d,280,west?1100:940));
+ const shelf=Math.hypot((x-7650)/540,(z-50)/475);
+ if(shelf<1.77)y=mix(level+121+grain*2,y,s(shelf,1.04,1.77));
+ // Keep viable, dry camp clearings on the shortened desert.
+ for(const [a,b] of ledges){
+   if(abs(z-b)>650||abs(x-a)>650)continue;
+   const key=a+100000*b;
+   let floor=terraces.get(key);
+   if(floor===undefined){
+    terraces.set(key,NaN);
+    floor=height(a,b,banks(b),starts[Math.round((b+rim)/unit)]);
+    terraces.set(key,floor);
+   }
+   if(Number.isFinite(floor))y=mix(floor+grain*2,y,s(Math.hypot(a-x,b-z),325,650));
+ }
+ return mix(beach,y,s(d,130,355));
 }
+const tanhSoft=x=>Math.tanh(3*x);
+export const ledges=[[4980,-2570],[5540,-760],[4610,1030],[4690,3530],[4690,7610],[4690,10300],[4490,13600],[4650,20900]];
+const terraces=new Map();
 const starts=new Float32Array(nz+1);
 export function setRim(west){
  for(let j=0;j<=nz;j++)starts[j]=west(j*unit-rim);
- heights.fill(NaN);
+ terraces.clear();heights.fill(NaN);
 }
 export function vertex(i,j){
  const k=i+j*(nx+1),h=heights[k];
@@ -129,21 +112,4 @@ export function floor(x,z){
  return u+v<=1?vertex(i,j)*(1-u-v)+vertex(i+1,j)*u+vertex(i,j+1)*v:
  vertex(i+1,j)*(1-v)+vertex(i,j+1)*(1-u)+vertex(i+1,j+1)*(u+v-1);
 }
-export const depth=(x,z)=>x<15000?0:max(0,level-floor(x,z));
-export function chart(){
- const map=document.createElement('canvas');map.width=600;map.height=480;
- const c=map.getContext('2d'),pixels=c.createImageData(600,480);
- for(let j=0;j<480;j++)for(let i=0;i<600;i++){
-   const x=rim+i*unit,z=j*unit-rim,d=shore(x,z);
-   const k=(j*600+i)*4,relief=noise(x*.001,z*.002,7)*22+noise(x*.009,z*.006,41)*7;
-   const v=d<0?0:relief+(d<167&&z>580?31:0);
-   const water=d<0;
-   pixels.data[k]=water?64:200+v;pixels.data[k+1]=water?137:164+v;
-   pixels.data[k+2]=water?152:102+v;
-   pixels.data[k+3]=water?209:min(145,i*4);
- }
- c.putImageData(pixels,0,0);
- c.beginPath();for(let i=0;i<407;i++)c.lineTo(i,(wadi(rim+i*unit)+rim)/unit);
- c.strokeStyle='#96653f';c.lineWidth=1.4;c.stroke();
- return map;
-}
+export const depth=(x,z)=>x<rim?0:max(0,level-floor(x,z));

@@ -3,7 +3,7 @@
 import * as T from './three.module.js';
 import {seed} from './limestone.js?v=3.4.0';
 import {mineral} from './flints.js?v=3.36.0-r1';
-export const site={x:16600,z:50,rx:493,rz:422};
+export const site={x:7650,z:50,rx:493,rz:422};
 const {sin,cos,PI,hypot}=Math;
 function block(kind,lite){
  const g=kind===2?new T.IcosahedronGeometry(.57,0):new T.BoxGeometry(1,1,1,kind===3?1:lite?2:3,kind===3?1:2,kind===3?1:lite?2:3);

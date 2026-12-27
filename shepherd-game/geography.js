@@ -1,5 +1,5 @@
-import * as north from "./north.js?v=3.33.0";
-import * as rift from "./rift.js?v=3.17.0";
+import * as north from "./north.js?v=3.39.0";
+import * as rift from "./rift.js?v=3.39.0";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:
@@ -241,7 +241,7 @@ export function seatCluster(group,terrain) {
 function slopeEnd(z){
  if(z<=HALF)return ground(HALF,z);
  const d=z-HALF;
- return mix(ground(HALF,HALF),215+135*sin(d*.002)+96*noise(z*.002,11,0),s(d,0,1260));
+ return mix(ground(HALF,HALF),-845+145*sin(d*.002)+96*noise(z*.002,11,0),s(d,0,4590));
 }
 rift.setRim(slopeEnd);
 export const banks=rift.banks;
@@ -265,7 +265,9 @@ function ridgeFallback(group,material){
    if(cache.has(key))return cache.get(key);
    const v=north.vertex(i,j,ground);cache.set(key,v);return v;
  }
- for(let x0=-5;x0<12;x0+=4){
+ // Group at most 20 cells per mask. The old five rows ended at z=-13300.
+ for(let row0=0;row0<18;row0+=5)for(let x0=-5;x0<8;x0+=4){
+
    const p=[],c=[],ids=new Map(),list=[];
    function vertex(i,j){
      const key=i+4096*j;if(ids.has(key))return ids.get(key);
@@ -274,7 +276,7 @@ function ridgeFallback(group,material){
      const l=.84+.16*noise(i*.073,j*.079,67);
      c.push(.57*l,.38*l,.21*l);ids.set(key,idx);return idx;
    }
-   for(let row=0;row<5;row++)for(let col=x0;col<Math.min(x0+4,12);col++){
+   for(let row=row0;row<Math.min(18,row0+5);row++)for(let col=x0;col<Math.min(x0+4,8);col++){
      const indices=[],put=(u,v)=>vertex(60*col+u,60*row+v);
      for(let j=0;j<60;j+=12)for(let i=0;i<60;i+=12){
        const a=put(i,j),b=put(i+12,j),d=put(i+12,j+12),e=put(i,j+12);
@@ -295,7 +297,7 @@ function ridgeFallback(group,material){
    g.setIndex(list.flatMap(v=>v.indices));g.computeVertexNormals();g.computeBoundingSphere();
    g.index.setUsage(T.DynamicDrawUsage);
    const mesh=new T.Mesh(g,material);mesh.name='Northern ridge continuation';group.add(mesh);
-   zones.push({g,list,mask:0});
+   zones.push({g,list,mesh,mask:0});
  }
  group.userData.northCoverage=cells=>{
    for(const sector of zones){
@@ -303,6 +305,7 @@ function ridgeFallback(group,material){
      const {g,list}=sector;
      for(let j=0;j<list.length;j++)if(cells.get(list[j].id)?.obj.visible)mask|=1<<j;
      if(sector.mask===mask)continue;
+     sector.mesh.visible=mask!==((1<<list.length)-1);
      sector.mask=mask;
      let out=0;
      for(let j=0;j<list.length;j++)if(!(mask&(1<<j))){
@@ -337,7 +340,7 @@ export function buildVista(terrain,mobile=false) {
     }
   }
   const extension=[48,115,204,313,440,580,730,890,1060,1240,1430,1640,1870,
-    2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7600].map(v=>HALF+Math.round(v/rift.unit)*rift.unit);
+    2130,2420,2730,3060,3420,3810,4240,4700,5220,5800,6550,7600,8700,10000,11400,13000,14800,16600,18400,20000,21533].map(v=>HALF+Math.round(v/rift.unit)*rift.unit);
 
   function highlands(x,z) {
     const d=Math.max(-x,abs(z))-HALF;
@@ -400,7 +403,7 @@ export function buildVista(terrain,mobile=false) {
     const k=i+601*j;
     if(ids.has(k))return ids.get(k);
     const x=HALF+i*rift.unit,z=j*rift.unit-HALF,y=rift.vertex(i,j);
-    const id=point(x,z,Math.max(y,rift.level),y<rift.level?0x50868c:0xc59873,1,-1);
+    const id=point(x,z,y,y<rift.level?0x50868c:0xc59873,1,-1);
     ids.set(k,id);return id;
   }
   for(let i=0;i<rift.nx;i+=8)for(let j=0;j<rift.nz;j+=8){
@@ -431,15 +434,15 @@ export function buildVista(terrain,mobile=false) {
         return point(x,z,y,x>20000?0xad8479:0xb79570,1+.19*fold+.12*rib);
       }
       const row=Array.from({length:n+1},(_,j)=>{
-        const a=j/n,x=side?HALF+a*19000+(2*a-1)*d:22800+d;
-        const z=side?11400+d:-HALF+a*(15200+d);
+        const a=j/n,x=side?HALF+a*11400+(2*a-1)*d:15200+d;
+        const z=side?(rift.nz*rift.unit-HALF)+d:-HALF+a*(rift.nz*rift.unit+d);
         return plateau(x,z,rift.floor(x,z));
       });
       if(!side){
         const extra=[];
-        for(let j=300;j>0;j-=i===0?1:10){
+        for(let j=1080;j>0;j-=i===0?1:10){
           const z=-3800-j*rift.unit;
-          extra.push(plateau(22800+d,z,north.vertex(720,j,ground)+d*.23));
+          extra.push(plateau(15200+d,z,north.vertex(480,j,ground)+d*.23));
         }
         // Stitch independently so both sides meet at exactly z=-3800.
         extra.push(row[0]);if(last)stitch(last.extra,extra);row.extra=extra;
@@ -567,22 +570,40 @@ export function buildVista(terrain,mobile=false) {
   belts.name=mesh.name;belts.userData.air=air;
   for(let i=0;i<indices.length;i+=3){
     const a=indices[i]*3,x=positions[a],z=positions[a+2];
-    if((z+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])< -11400.01&&x<22800)continue;
+    if((z+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])< -11400.01&&x<15200)continue;
     const cell=water[indices[i]]<0;
     const tileX=cell?Math.floor(((positions[a]+positions[indices[i+1]*3]+positions[indices[i+2]*3])/3-3800)/1266.6666667):0;
     const tileZ=cell?Math.floor(((positions[a+2]+positions[indices[i+1]*3+2]+positions[indices[i+2]*3+2])/3+3800)/1266.6666667):0;
-    const key=cell?1000+tileX+tileZ*15:x>=3800?100+Math.floor((x-3800)/5600)*9+Math.floor((z+12000)/5400):Math.floor((Math.atan2(z,x)+Math.PI)*6/Math.PI)%12;
+    const key=cell?1000+tileX+tileZ*rift.columns:x>=3800?100+Math.floor((x-3800)/5600)*9+Math.floor((z+12000)/5400):Math.floor((Math.atan2(z,x)+Math.PI)*6/Math.PI)%12;
     if(!zones.has(key))zones.set(key,[]);
     zones.get(key).push(indices[i],indices[i+1],indices[i+2]);
   }
-  // Batch the far tiles into nine sectors. Repack indices only for a
+  // Batch the far tiles by sector. Repack indices only for a
   // sector whose membership changed when crossing a streaming threshold.
-  const groups=Array.from({length:9},()=>[]);
+  const groups=Array.from({length:Math.ceil(rift.rowsCount/4)*2},()=>[]);
   for(const [key,section] of zones)if(key>=1000){
     const id=key-1000;
-    groups[Math.floor(id/60)*3+Math.floor(id%15/5)].push({id,section});
+    groups[Math.floor(id/(4*rift.columns))*2+Math.floor(id%rift.columns/5)].push({id,section});
     zones.delete(key);
   }
+  // Keep the reflective surface present even on the first frame after
+  // loading a save. Reuse the horizon triangulation and its coverage
+  // masks so that no two transparent layers overlap when tiles stream in.
+  const seaPos=[],depths=[],compact=new Map(),seaBatches=[];
+  function waterIndex(i){
+    if(compact.has(i))return compact.get(i);
+    const id=depths.length;
+    seaPos.push(positions[3*i],rift.level,positions[3*i+2]);
+    depths.push(rift.level-positions[3*i+1]);compact.set(i,id);return id;
+  }
+  for(const list of groups)for(const m of list){
+    const a=m.section,out=m.sea=[];
+    for(let j=0;j<a.length;j+=3){
+      if(Math.min(positions[3*a[j]+1],positions[3*a[j+1]+1],positions[3*a[j+2]+1])>=rift.level)continue;
+      out.push(waterIndex(a[j]),waterIndex(a[j+1]),waterIndex(a[j+2]));
+    }
+  }
+  const surface=new T.Float32BufferAttribute(seaPos,3),column=new T.Float32BufferAttribute(depths,1);
   const batches=[];
   groups.forEach((members,j)=>zones.set(1000+j,members.flatMap(m=>m.section)));
   terrain.userData.rangeEast=live=>{
@@ -598,6 +619,14 @@ export function buildVista(terrain,mobile=false) {
       }
       b.geometry.setDrawRange(0,n);
       b.geometry.index.needsUpdate=true;
+      if(b.sea){
+        let k=0;
+        for(let i=0;i<b.list.length;i++)if(!(mask&(1<<i))){
+          const part=b.list[i].sea;
+          b.sea.index.array.set(part,k);k+=part.length;
+        }
+        b.sea.setDrawRange(0,k);b.sea.index.needsUpdate=true;
+      }
     }
   };
   for(const [key,section] of zones){
@@ -609,9 +638,25 @@ export function buildVista(terrain,mobile=false) {
     sector.renderOrder=4;belts.add(sector);
     if(key>=1000){
       shape.index.setUsage(T.DynamicDrawUsage);
-      batches.push({list:groups[key-1000],geometry:shape,mask:0});
+      const batch={list:groups[key-1000],geometry:shape,mask:0};
+      batches.push(batch);
+      const waterIds=batch.list.flatMap(m=>m.sea);
+      if(waterIds.length){
+        const geom=batch.sea=new T.BufferGeometry();
+        geom.setAttribute('position',surface);geom.setAttribute('column',column);
+        geom.setIndex(waterIds);geom.index.setUsage(T.DynamicDrawUsage);
+        geom.boundingSphere=shape.boundingSphere.clone();
+        seaBatches.push(geom);
+      }
     }
   }
+  terrain.userData.attachWater=material=>{
+    for(const g of seaBatches){
+      const mesh=new T.Mesh(g,material);mesh.renderOrder=3;belts.add(mesh);
+    }
+    delete terrain.userData.attachWater;
+  };
+  if(terrain.userData.riftWater)terrain.userData.attachWater(terrain.userData.riftWater);
   ridgeFallback(belts,mat);
   return belts;
 }
