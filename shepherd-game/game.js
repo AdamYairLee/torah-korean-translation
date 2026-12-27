@@ -1,3 +1,5 @@
+import * as Wadi from "./westBank.js?v=3.40.0";
+import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.38.4-r1';
 import {say as raceText} from './raceUI.js?v=3.38.1';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
@@ -14,15 +16,15 @@ import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
-import {miniControls} from "./northMap.js?v=3.33.0";
+import {miniControls} from "./northMap.js?v=3.40.0";
 import * as north from "./north.js?v=3.33.0";
-import {highlands} from "./northView.js?v=3.36.1";
+import {highlands} from "./northView.js?v=3.40.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.33.0";
-import {bindAtlas} from "./atlas.js?v=3.36.0-r1";
-import * as rift from "./travel.js?v=3.33.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.36.1";
+import {bindAtlas} from "./atlas.js?v=3.40.0";
+import * as rift from "./travel.js?v=3.40.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.40.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -32,7 +34,7 @@ import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.36.0-r1";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.40.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
@@ -41,7 +43,7 @@ import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.35.0";
-import * as geo from "./geography.js?v=3.26.0";
+import * as geo from "./geography.js?v=3.40.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.36.1";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
@@ -2278,6 +2280,7 @@ async function runGameStartup(e) {
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
   },weatheredStone,mt.dirtNormal);
   mt.impacts=createImpacts(i,IS_MOBILE_DEVICE);
+  mt.wadi=buildWadi(i,geo.ground,IS_MOBILE_DEVICE,Ot,mt.terrain.userData.air);
   mt.jericho=buildJericho(i,geo.ground,Ot,IS_MOBILE_DEVICE);
   mt.flints=scatter(i,IS_MOBILE_DEVICE,(x,y,z)=>jt({x,y:y+pt,z},21)||
     mt.wells?.some(w=>Math.hypot(x-w.x,z-w.z)<85)||
@@ -2512,6 +2515,7 @@ function campTreePoint(camp){
   return d.treeXZ;
 }
 function jt(t, e = 18) {
+  if(Wadi.blocked(t.x,t.y,t.z,e))return true;
   if (rift.outside(t.x,t.z)) return !0;
   indexedCollisionRevision !== collisionRevision && rebuildCollisionIndex();
   collisionQueryStamp++;
@@ -2599,6 +2603,12 @@ function collisionPenetrationScore(point, clearance = 18) {
   return score;
 }
 function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
+  if(candidate.x>4740&&candidate.x<6500&&candidate.z>9200&&candidate.z<15480){
+    if(Wadi.blocked(candidate.x,current.y,candidate.z,clearance))return false;
+    const a=samplePlayerSurface(current.x,current.z,current.y);
+    const b=samplePlayerSurface(candidate.x,candidate.z,current.y);
+    if(b>current.y-pt+.05&&b-a>2.05*Math.hypot(candidate.x-current.x,candidate.z-current.z)+.001)return false;
+  }
   // Do not snap uphill through the Azazel cliff, even at short frame steps.
   if(candidate.x>4250&&candidate.x<5120&&candidate.z>2050&&candidate.z<3130){
     const rise=te(candidate.x,candidate.z)-te(current.x,current.z);
@@ -2656,6 +2666,7 @@ function playerInCity(margin=0) {
 }
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
+  if(currentPlayerY>=-1300&&Wadi.inside(worldX,worldZ))surface=geo.ground(worldX,worldZ);
   // Level tread over the narrow gaps between the livestock stall boards.
   const deck=mt.penSite;
   if(deck&&Math.abs(worldX-deck.x)<82.5&&worldZ>=deck.z-64&&worldZ<=deck.z+68)
@@ -2829,6 +2840,10 @@ function updatePlayerHeight(player, delta, jump) {
       }
     }
     position.y += (data.verticalVelocity + 455 * 0.5 * Math.max(0, delta - 1/60)) * delta;
+    if(Wadi.low(position.x,position.y,position.z)){
+      const limit=Wadi.ceiling(position.x,position.z)-pt;
+      if(position.y>limit){position.y=Math.max(floor,limit);data.verticalVelocity=0}
+    }
     if (position.y > floor) return;
   }
   position.y = floor;
@@ -3449,6 +3464,7 @@ function plantPalacePalms(){
   else loadDatePalmModel().then(place).catch(()=>{});
 }
 function regionAt(p,inside){
+  const shoreName=Wadi.region(p);if(shoreName)return shoreName;
   if(mt.jericho?.contains(p))return "예릭호";
   const landmark=mt.landmarks?.near(p);if(landmark)return landmark;
   if(isInsideTempleCourt(p.x,p.z))return "성전산";
@@ -3509,6 +3525,7 @@ function initializeCourt(n, s) {
   };
 }
 function te(e, o) {
+  if(Wadi.inside(e,o))return Wadi.bed(o-Wadi.lip.z);
   const s = dt;
   if (s && e >= s.courtXMin && e <= s.courtXMax &&
       o >= s.courtZMin && o <= s.courtZMax) {
@@ -12390,6 +12407,7 @@ function _e(o, n) {
       mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
         performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
       mt.scree?.update(o.position.x,o.position.z);
+      mt.wadi?.update(o.position,e);
       mt.jericho?.update(o.position,performanceState.slowFrameFor>1.4);
       if(!mt.journey)mt.flints?.update(o.position.x,o.position.z);
       mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
@@ -12592,6 +12610,10 @@ function _e(o, n) {
         shortenCameraBoom(focus,eye);
         b.lerp(focus,grip.blend);r.position.lerp(eye,grip.blend);
         shortenCameraBoom(focus,r.position);
+      }
+      if(!G&&!v&&!musicView&&o.position.y< -1300&&Math.abs(o.position.x-Wadi.lip.x)<239&&
+        o.position.z>Wadi.lip.z-170&&o.position.z<Wadi.lip.z+Wadi.lip.length+1){
+        mt.wadi?.camera(o.position,r.position,b,y,mobileFollowView);
       }
       if(mt.journey&&!G)mt.journey.frameWolf(r.position,b);
       if (

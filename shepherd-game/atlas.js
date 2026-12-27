@@ -1,6 +1,7 @@
+import * as Wadi from "./westBank.js?v=3.40.0";
 import {drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.39.2";
-import * as R from "./travel.js?v=3.39.2";
+import * as hills from "./northMap.js?v=3.40.0";
+import * as R from "./travel.js?v=3.40.0";
 import {peak,drawTrail} from "./wells.js?v=3.39.2";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
@@ -137,7 +138,7 @@ export function bindAtlas(mt,changed,previewCity){
     const options=offset?[[offset*gap,0],[-offset*gap,0],[0,-fs-5],[0,fs+6]]:[[0,0],[0,-fs-6],[0,fs+6],[gap,0],[-gap,0]];
     // At the summit the player marker covers the mountain symbol.
     // Keep the destination name legible beside it on narrow screens.
-    if(s==='아자젤 산'&&me&&Math.hypot(px-tx,py-ty)<48){
+    if((s==='아자젤 산'||s==='엔 게디'||s==='마짜다')&&me&&Math.hypot(px-tx,py-ty)<48){
       const side=half+29*mark+3;
       options.push([px-tx-side,py-ty],[px-tx+side,py-ty],[px-tx,py-ty+fs+26*mark]);
     }
@@ -154,6 +155,9 @@ export function bindAtlas(mt,changed,previewCity){
   label('쇼므론 산지',5100,-14220,19,0,true);
   label('키네레트',9380,-33700,16,1);
   const seaZ=clamp(cz,5700,22000),sea=hills.banks(seaZ);
+  label('엔 게디',Wadi.gedi.x,Wadi.gedi.z,15,-1);
+  label('마짜다',Wadi.masada.x,Wadi.masada.z,15,-1);
+  if(scale>.11){label('다비드의 동굴',Wadi.lip.x,Wadi.lip.z,13,-1);label('다비드 폭포',Wadi.cascade.x,Wadi.cascade.z,13,-1)}
   label('사해',(sea.left+sea.right)/2,seaZ,19,1);
   for(const site of hills.sites)if(site.id||site.name==='베이트 엘')
     label(site.name,site.x,site.z,15,-1);

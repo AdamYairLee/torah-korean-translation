@@ -1,7 +1,8 @@
+import * as Wadi from "./westBank.js?v=3.40.0";
 import {mapSize} from "./mapMarker.js?v=3.38.5";
 import {banks} from "./jordan.js?v=3.39.0-r1";
 import {sites,pens,spring,path,harodZ} from './north.js?v=3.39.0-r1';
-import {wadi} from './rift.js?v=3.39.2';
+import {wadi} from './rift.js?v=3.40.0';
 export const chart={left:-3800,top:-37050,width:19000,height:62383.33333333333};
 export {sites,pens,banks};
 // This WebP is hillshaded from the very same ground(x,z) grid used by
@@ -10,11 +11,12 @@ let tile,tracks;
 export function relief(){
  if(!tile){
   tile=new Image();tile.decoding='async';
-  tile.src=new URL('./assets/ui/watershed.webp?v=3.39.2',import.meta.url).href;
+  tile.src=new URL('./assets/ui/watershed.webp?v=3.40.0',import.meta.url).href;
  }
  return tile;
 }
 function paths(){
+ const brook=new Path2D();for(let x=5700;x<=6148;x+=12)brook.lineTo(x,Wadi.channel(x));
  const road=new Path2D(),water=new Path2D(),wash=new Path2D(),towns=new Path2D();
  for(const [x,z] of path)road.lineTo(x,z);
  for(let x=spring.x;x<=banks(harodZ(x)).right;x+=24)water.lineTo(x,harodZ(x));
@@ -22,7 +24,7 @@ function paths(){
  for(const p of sites)if(p.id){
    towns.moveTo(p.x+p.rx,p.z);towns.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);
  }
- return {road,water,wash,towns};
+ return {road,water,wash,towns,brook};
 }
 // Caller supplies world-to-screen transform. Only sample the visible
 // extent so a close minimap never enlarges the whole north-south sheet.
@@ -35,9 +37,10 @@ export function paint(c,cx,cz,rx,rz){
   const k=image.naturalWidth/width;
   c.drawImage(image,(x-left)*k,(z-top)*k,w*k,h*k,x,z,w,h);
  }
- const {road,water,wash,towns}=tracks??=paths();
+ const {road,water,wash,towns,brook}=tracks??=paths();
  const stroke=(p,color,t)=>{c.lineWidth=t;c.strokeStyle=color;c.stroke(p)};
  c.lineCap=c.lineJoin='round';
+ if(z<10100&&z+h>9800&&x<6200&&x+w>5650)stroke(brook,'#267a87',32);
  if(z< -3750){
    stroke(road,'#784d2f',70);stroke(road,'#f3d493',34);
    if(z< -27900)stroke(water,'#267a87',88);
