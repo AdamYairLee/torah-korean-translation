@@ -1,35 +1,31 @@
 import {currents} from './hydrology.js?v=3.33.0';
 import * as T from "./three.module.js";
-import * as R from "./travel.js?v=3.39.0-r1";
+import * as R from "./travel.js?v=3.39.2";
 import {harodZ} from "./north.js?v=3.39.0-r1";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
 
-// Gameplay destination on a local summit of the compressed eastern terrain.
-export const peak={x:5230,z:6212};
-export const trail=[[1020,-120],[1680,420],[2780,1060],[3860,1920],[4390,2580],[4780,3180],[5080,3860],[4790,4570],[5120,5330],[peak.x,peak.z]];
+import {peak,stops,trail,summit} from "./azazel.js?v=3.39.2";
+export {peak,trail};
+export const atSummit=p=>summit(p)&&R.floor(p.x,p.z)>-145;
 export function sites(key){
- const random=seed(key),wells=[];
- for(let j=3;j<9;j++){
-  const [x,z]=trail[j],[u,v]=trail[j+1];
-  let best,score=Infinity;
-  for(let k=0;k<32;k++){
-   const f=j===8?.04+random()*.18:.21+random()*.48,a=x+(u-x)*f+random()*140-70,b=z+(v-z)*f+random()*140-70;
-   const h=R.floor(a,b);
-   let slope=0;
-   for(let n=0;n<12;n++){
-    const radius=n<6?32:74;
-    slope=Math.max(slope,Math.abs(R.floor(a+Math.cos(n*1.047)*radius,b+Math.sin(n*1.047)*radius)-h)/radius);
-   }
-   slope=Math.round(slope*1000)/1000;
-   if(slope<score){best={x:a,z:b,y:h};score=slope;}
-   if(score<.09)break;
-  }
-  best.y=R.floor(best.x,best.z);
-  wells.push(best);
+ const random=seed(key);
+ return stops.map(([cx,cz])=>{
+   const angle=random()*Math.PI*2,radius=33*Math.sqrt(random());
+   const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
+   return {x,z,y:R.floor(x,z)};
+ });
+}
+// Both maps use the same path, including the three actual well centres.
+export function drawTrail(c,wells,X,Z){
+ c.beginPath();
+ for(let i=0;i<trail.length;i++){
+  const w=i>=4&&i<4+stops.length?wells?.[i-4]:null;
+  const x=X(w?.x??trail[i][0]),z=Z(w?.z??trail[i][1]);
+  if(i)c.lineTo(x,z);else c.moveTo(x,z);
  }
- return wells;
+ c.stroke();
 }
 // A narrow drinking channel around the shaft lets lambs reach water without
 // climbing the coping. This is also the target surface used by the rig.

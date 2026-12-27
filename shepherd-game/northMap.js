@@ -1,7 +1,7 @@
 import {mapSize} from "./mapMarker.js?v=3.38.5";
 import {banks} from "./jordan.js?v=3.39.0-r1";
 import {sites,pens,spring,path,harodZ} from './north.js?v=3.39.0-r1';
-import {wadi} from './rift.js?v=3.39.0-r1';
+import {wadi} from './rift.js?v=3.39.2';
 export const chart={left:-3800,top:-37050,width:19000,height:62383.33333333333};
 export {sites,pens,banks};
 // This WebP is hillshaded from the very same ground(x,z) grid used by
@@ -10,7 +10,7 @@ let tile,tracks;
 export function relief(){
  if(!tile){
   tile=new Image();tile.decoding='async';
-  tile.src=new URL('./assets/ui/watershed.webp?v=3.39.0-r1',import.meta.url).href;
+  tile.src=new URL('./assets/ui/watershed.webp?v=3.39.2',import.meta.url).href;
  }
  return tile;
 }

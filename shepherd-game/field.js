@@ -1,9 +1,10 @@
+import {peak,drawTrail} from "./wells.js?v=3.39.2";
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.39.0-r1";
-import {pin,well} from "./atlas.js?v=3.39.0-r1";
+import * as hills from "./northMap.js?v=3.39.2";
+import {pin,well} from "./atlas.js?v=3.39.2";
 
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.39.0-r1";
+import * as geo from "./geography.js?v=3.39.2";
 import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
@@ -79,6 +80,11 @@ export function fieldMap(quarter,stairs,route,state){
       c.ellipse((x-hero.x)*scale,(z-hero.z)*scale,rx*scale,rz*scale,0,0,Math.PI*2);c.stroke();c.restore();
     }
     c.drawImage(map,-side/2-hero.x*scale,-side/2-hero.z*scale,side,side);
+    if(!mt.journey && hero.z+148/scale> -120 && hero.z-148/scale<peak.z &&
+      hero.x+148/scale>1020 && hero.x-148/scale<peak.x){
+      c.save();c.strokeStyle='#754221';c.lineWidth=1.25;c.setLineDash([3,3]);
+      drawTrail(c,mt.wells,x=>(x-hero.x)*scale,z=>(z-hero.z)*scale);c.restore();
+    }
     c.restore();
     // Keep water names upright when the parchment rotates. Pick a
     // station away from the player arrow even when looking along the river.
@@ -141,6 +147,15 @@ export function fieldMap(quarter,stairs,route,state){
       c.fillStyle="#53351f";c.beginPath();c.arc(x,y,4,Math.PI,2*Math.PI);c.fill();
     }
     for(const p of geo.markers)mark(p,3.6,"#c17537");
+    if(!mt.journey){
+      const [a,b]=project(peak,hero,yaw);
+      if(Math.abs(a)<88&&Math.abs(b)<88){
+        c.save();c.fillStyle='#69371c';c.strokeStyle='#ffefbc';c.lineWidth=1.2;
+        c.beginPath();c.moveTo(a,b-7);c.lineTo(a+6,b+4);c.lineTo(a-6,b+4);c.closePath();
+        c.fill();c.stroke();c.restore();
+        if(Math.abs(a)<60&&Math.abs(b-12)<82&&Math.hypot(a,b-12)>36)waterName('아자젤 산',a,b-12);
+      }
+    }
     for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<92&&Math.abs(b)<92){
         const pulse=mt.journey?.blink&&w===mt.wells[0];
         c.save();

@@ -124,7 +124,7 @@
     });
 
     if ("serviceWorker" in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register("./service-worker.js?v=3.39.1", {
+      navigator.serviceWorker.register("./service-worker.js?v=3.39.2", {
         scope: "./",
         updateViaCache: "none",
       }).catch((error) => {
