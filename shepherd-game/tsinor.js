@@ -1,3 +1,4 @@
+import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
 import {currents} from './hydrology.js?v=3.33.0';
 import {health,hurt,fallDirection} from "./bandit.js?v=3.27.0";
 import {equipment,adversary,animate,pottery,crawler} from "./shaftArt.js?v=3.34.0";
@@ -790,38 +791,40 @@ export function create(mobile=false,baked=null,grain=null){
 // Cartography follows the same centre lines as walking and pursuit.
 // Cache static relief. Only the player, sound source and rope marker change.
 const charts=new Map();
+// Shaft ticks and rope progress share the same 13 m projection.
+const shaftY=metres=>178-metres*12;
 function drawBase(ctx,level,u,v){
-  const bg=ctx.createRadialGradient(93,106,8,90,116,142);
+  const bg=ctx.createRadialGradient(98,93,8,mapCenter,mapCenter,142);
   bg.addColorStop(0,"#344548");bg.addColorStop(1,"#142025");
-  ctx.fillStyle=bg;ctx.fillRect(0,0,180,232);
+  ctx.fillStyle=bg;ctx.fillRect(0,0,mapSize,mapSize);
   const random=seed(868);
   ctx.lineJoin=ctx.lineCap="round";
   function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
   function stroke(w,c){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();}
-  for(let i=0;i<28;i++){
+  for(let i=0;i<24;i++){
     ctx.beginPath();
-    for(let x=-5;x<190;x+=3){
+    for(let x=-5;x<210;x+=3){
       ctx.lineTo(x,i*10-12+13*noise(x*.024,i*.14,2)+8*Math.cos(x*.051+i*.51));
     }
     stroke(.76,"#a3bfa321");
   }
-  for(let i=0;i<1050;i++)dot(random()*180,random()*232,random()*.83,"#dbc69418");
+  for(let i=0;i<1050;i++)dot(random()*mapSize,random()*mapSize,random()*.83,"#dbc69418");
   if(level===2){
     for(const side of [-1,1]){
-      ctx.beginPath();ctx.moveTo(90+side*76,3);
-      for(let k=0;k<=30;k++)ctx.lineTo(90+side*(22+random()*14),8+k*7.2);
-      ctx.lineTo(90+side*76,228);ctx.closePath();
+      ctx.beginPath();ctx.moveTo(100+side*84,3);
+      for(let k=0;k<=30;k++)ctx.lineTo(100+side*(22+random()*14),7+k*6.2);
+      ctx.lineTo(100+side*84,197);ctx.closePath();
       ctx.fillStyle="#171f24";ctx.fill();stroke(2,"#8d7653");
     }
     for(let k=0;k<=13;k++){
-      const y=202-k*13.2;
-      ctx.beginPath();ctx.moveTo(75,y);ctx.lineTo(104,y);stroke(1,"#6f5d42");
+      const y=shaftY(k);
+      ctx.beginPath();ctx.moveTo(85,y);ctx.lineTo(115,y);stroke(1,"#6f5d42");
       if(!(k%3)||k===13){
-        ctx.font="bold 11px sans-serif";ctx.fillStyle="#f5dca5";ctx.textAlign="right";ctx.fillText(k+" m",51,y+4);
+        ctx.font="bold 11px sans-serif";ctx.fillStyle="#f5dca5";ctx.textAlign="right";ctx.fillText(k+" m",56,y+4);
       }
     }
-    ctx.beginPath();ctx.moveTo(90,23);ctx.lineTo(90,206);stroke(5,"#704628");stroke(2,"#eeb666");
-    for(let k=0;k<=29;k++){ctx.beginPath();ctx.moveTo(88,27+6*k);ctx.lineTo(92,25+6*k);stroke(1,"#f8db98");}
+    ctx.beginPath();ctx.moveTo(100,17);ctx.lineTo(100,183);stroke(5,"#704628");stroke(2,"#eeb666");
+    for(let k=0;k<=29;k++){ctx.beginPath();ctx.moveTo(98,20+5.5*k);ctx.lineTo(102,18+5.5*k);stroke(1,"#f8db98");}
   }else{
     const route=level?upper:lower;
     function trace(way){
@@ -857,31 +860,28 @@ function drawBase(ctx,level,u,v){
     dot(u(0),h,8.3,"#3c2918");dot(u(0),h,6.4,"#ffb348");
     ctx.strokeStyle="#533017";ctx.lineWidth=1.6;ctx.strokeRect(u(0)-2.5,h-4,5,8);
     ctx.beginPath();ctx.moveTo(u(0)-2,h);ctx.lineTo(u(0)+2,h);ctx.stroke();
-    ctx.fillStyle="#e9cc93";ctx.font="bold 10px serif";ctx.textAlign="center";ctx.fillText("N",157,22);
-    ctx.beginPath();ctx.moveTo(157,24);ctx.lineTo(153,35);ctx.lineTo(157,32);ctx.lineTo(161,35);ctx.fill();
+    ctx.fillStyle="#e9cc93";ctx.font="bold 10px serif";ctx.textAlign="center";ctx.fillText("N",177,22);
+    ctx.beginPath();ctx.moveTo(177,24);ctx.lineTo(173,35);ctx.lineTo(177,32);ctx.lineTo(181,35);ctx.fill();
   }
-  ctx.lineWidth=.9;ctx.strokeStyle="#e1b77870";ctx.strokeRect(8,6,164,220);
+  ctx.lineWidth=.9;ctx.strokeStyle="#e1b77870";ctx.strokeRect(6,6,188,188);
 }
 export function drawMap(ctx,p,yaw,time=0){
   const level=p.rope!=null?2:p.z<0?1:0;
-  const scale=level?17.4:10.8,u=x=>90+(x+(level?1.5:.5))*scale,v=z=>116+(z+(level?5.5:-8.5))*scale;
-  ctx.save();ctx.clearRect(0,0,180,232);
+  const scale=level?16.7:10;
+  const u=x=>mapCenter+(x+(level?1.5:.5))*scale,v=z=>mapCenter+(z+(level?5.5:-8.5))*scale;
+  ctx.save();ctx.clearRect(0,0,mapSize,mapSize);
   if(typeof document!=="undefined"){
     if(!charts.has(level)){
-      const canvas=document.createElement("canvas");canvas.width=360;canvas.height=464;
+      const canvas=document.createElement("canvas");canvas.width=canvas.height=mapSize*2;
       const g=canvas.getContext("2d");g.scale(2,2);drawBase(g,level,u,v);charts.set(level,canvas);
     }
-    ctx.drawImage(charts.get(level),0,0,180,232);
+    ctx.drawImage(charts.get(level),0,0,mapSize,mapSize);
   }else drawBase(ctx,level,u,v);
-  const x=level===2?90:u(p.x/span),y=level===2?202-p.rope/40*13.2:v(p.z/span);
+  const x=level===2?mapCenter:u(p.x/span),y=level===2?shaftY(p.rope/40):v(p.z/span);
   if(level===2){
-    ctx.fillStyle="#ffd785";ctx.fillRect(88,y,4,202-y);
+    ctx.fillStyle="#ffd785";ctx.fillRect(mapCenter-2,y,4,shaftY(0)-y);
   }
-  ctx.save();ctx.translate(x,y);
-  ctx.rotate(level===2?(p.descending?0:Math.PI):-yaw);
-  ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(-6,-6);ctx.lineTo(0,-3.8);ctx.lineTo(6,-6);ctx.closePath();
-  ctx.lineWidth=3.8;ctx.strokeStyle="#10253c";ctx.stroke();
-  ctx.fillStyle="#8df6ff";ctx.fill();ctx.restore();
+  drawPlayer(ctx,x,y,level===2?(p.descending?Math.PI:0):Math.PI-yaw,.79);
   const f=p.foe;
   if(level!==2&&f?.hp>0&&f.mode!=="waiting"&&(f.z<0)===(p.z<0)){
     const a=u(f.x/span),b=v(f.z/span);
@@ -889,7 +889,7 @@ export function drawMap(ctx,p,yaw,time=0){
     // centred on the actual enemy, even when their markers would overlap.
     ctx.beginPath();ctx.arc(a,b,7+2*Math.sin(time*6),0,Math.PI*2);
     ctx.strokeStyle="#ff705c";ctx.lineWidth=1.6;ctx.stroke();
-    if(Math.hypot(a-x,b-y)<10){ctx.restore();return;}
+    if(Math.hypot(a-x,b-y)<13){ctx.restore();return;}
     ctx.translate(a,b);ctx.rotate(Math.PI/4);ctx.fillStyle="#530b0b";ctx.fillRect(-5,-5,10,10);
     ctx.fillStyle="#ff4b35";ctx.fillRect(-3.5,-3.5,7,7);
   }

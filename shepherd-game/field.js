@@ -1,9 +1,10 @@
+import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
 import * as hills from "./northMap.js?v=3.26.0";
 import {pin,well} from "./atlas.js?v=3.26.0";
 import * as rift from "./rift.js?v=3.17.0";
 import * as T from "./three.module.js";
 import * as geo from "./geography.js?v=3.26.0";
-import {parchment,roads,cityMouth} from "./town.js?v=3.9.0";
+import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
 // Keep the page still and rotate one baked relief map. The two axes and all
@@ -71,7 +72,7 @@ function project(p,hero,yaw){
   return [z*Math.sin(yaw)-x*Math.cos(yaw),-x*Math.sin(yaw)-z*Math.cos(yaw)];
 }
 export function fieldMap(quarter,stairs,route,state){
-  const map=atlas(quarter,stairs,route),sheet=parchment(360,464);
+  const map=atlas(quarter,stairs,route);
   const view=state?.miniView??{dx:0,dz:0,scale:.061};
   if(state)state.cityChart=map;
   // Prepare both immutable chart layers behind the loading overlay. Neither
@@ -83,7 +84,7 @@ export function fieldMap(quarter,stairs,route,state){
     view.yaw=yaw;scale=view.scale;
     const side=scale*2*geo.HALF;
     const hero={x:player.x+view.dx,z:player.z+view.dz};
-    c.save();c.drawImage(sheet,0,0,180,232);c.translate(90,116);
+    c.save();c.clearRect(0,0,mapSize,mapSize);c.translate(mapCenter,mapCenter);
     c.save();c.rotate(yaw+Math.PI);
     if(hero.z-150/scale< -3800)hills.drawNorth(c,(-3800-hero.x)*scale,(hills.chart.top-hero.z)*scale,hills.chart.width*scale,hills.chart.height*scale);
     if(hero.x+150/scale>3800){
@@ -106,11 +107,11 @@ export function fieldMap(quarter,stairs,route,state){
     }
     if(mt.jericho){
       const [x,y]=project(mt.jericho,hero,yaw);
-      if(Math.abs(x)<70&&Math.abs(y)<105)waterName("예릭호",x,y-22);
+      if(Math.abs(x)<70&&Math.abs(y-22)<85)waterName("예릭호",x,y-22);
     }
     if(hero.z< -26000){
       const [kx,ky]=project({x:9380,z:-33700},hero,yaw);
-      if(Math.abs(kx)<62&&Math.abs(ky)<102)waterName("키네레트",kx,ky);
+      if(Math.abs(kx)<62&&Math.abs(ky)<88)waterName("키네레트",kx,ky);
     }
     if(hero.x+130/scale>8400&&hero.z-130/scale<430&&hero.z+130/scale> -31600){
       for(const offset of [-62,62,-42,42,0]){
@@ -123,7 +124,7 @@ export function fieldMap(quarter,stairs,route,state){
     // A north-independent garment, contained inside the house footprint.
     if(mt.loomHouse){
       const [x,y]=project(mt.loomHouse,hero,yaw);
-      if(Math.abs(x)<85&&Math.abs(y)<108){
+      if(Math.abs(x)<94&&Math.abs(y)<94){
         c.save();c.translate(x,y);
         const k=Math.min(1,scale*Math.min(mt.loomHouse.width,mt.loomHouse.depth)/9.4);
         c.scale(k,k);c.lineWidth=.95;c.lineJoin="round";c.strokeStyle="#192b42";
@@ -137,7 +138,7 @@ export function fieldMap(quarter,stairs,route,state){
     }
     function mark(p,r,color,edge="#452713"){
       const [x,y]=project(p,hero,yaw);
-      if(Math.abs(x)>86||Math.abs(y)>106)return;
+      if(Math.abs(x)>95||Math.abs(y)>95)return;
       c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
       c.lineWidth=1;c.strokeStyle=edge;c.stroke();
     }
@@ -147,7 +148,7 @@ export function fieldMap(quarter,stairs,route,state){
       c.fillStyle="#53351f";c.beginPath();c.arc(x,y,4,Math.PI,2*Math.PI);c.fill();
     }
     for(const p of geo.markers)mark(p,3.6,"#c17537");
-    for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<84&&Math.abs(b)<104){
+    for(const w of mt.wells||[]){const [a,b]=project(w,hero,yaw);if(Math.abs(a)<92&&Math.abs(b)<92){
         const pulse=mt.journey?.blink&&w===mt.wells[0];
         c.save();
         if(pulse){c.shadowBlur=6;c.shadowColor="#fff8c5";c.globalAlpha=.25+.75*(mt.journey.blinkSize-4.6)/5.4;}
@@ -156,7 +157,7 @@ export function fieldMap(quarter,stairs,route,state){
       }}
     for(const p of hills.sites){
       const [x,y]=project(p,hero,yaw);
-      if(Math.abs(x)>94||Math.abs(y)>119)continue;
+      if(Math.abs(x)>94||Math.abs(y-8)>93)continue;
       mark(p,p.id?4.3:3,p.id?"#8f3e20":"#61805a");
       if(scale<.015&&!p.id&&p.name!=="베이트 엘"&&p.name!=="길보아산")continue;
       c.font="bold 11px Georgia,serif";c.textAlign="center";c.lineWidth=3;
@@ -167,7 +168,7 @@ export function fieldMap(quarter,stairs,route,state){
     if(scale>.026)for(const p of hills.pens)mark(p,3.1,mt.northernPen?.id===p.id?"#245bc4":"#fff8db");
     if(!mt.northernPen)for(const sheep of mt.sheep)mark(sheep.position,2.2,"#fffae2","#694b30");
     for(const enemy of mt.enemies)if(enemy.userData.hp>0)mark(enemy.position,3.5,"#d5321f","#61160d");
-    const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/73,Math.abs(dy)/94);
+    const [dx,dy]=project(goal,hero,yaw),k=Math.max(1,Math.abs(dx)/84,Math.abs(dy)/84);
     const x=dx/k,y=dy/k;
     if(!mt.journey||mt.journey.showCamp){
     c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
@@ -176,17 +177,14 @@ export function fieldMap(quarter,stairs,route,state){
     c.lineWidth=5;c.strokeStyle="#774917";c.stroke();c.lineWidth=2.7;c.strokeStyle="#ffe761";c.stroke();c.restore();
     }
     const [px,py]=project(player,hero,yaw);
-    c.save();c.translate(px,py);
-    c.beginPath();c.moveTo(0,-12);c.lineTo(-6,7);c.lineTo(0,4);c.lineTo(6,7);
-    c.closePath();c.lineWidth=2;c.strokeStyle="#fff4d3";c.stroke();c.fillStyle="#183754";c.fill();
-    c.restore();
-    let compassX=x>42&&y< -62?-64:64;
+    let compassX=x>49&&y< -52?-76:76;
     if(mt.pin){
-      const [a,b]=project(mt.pin,hero,yaw),edge=Math.max(1,Math.abs(a)/80,Math.abs(b)/89);
-      if(Math.abs(a/edge-compassX)<24&&b/edge< -58)compassX=-compassX;
+      const [a,b]=project(mt.pin,hero,yaw),edge=Math.max(1,Math.abs(a)/89,Math.abs(b)/(b<0?78:91));
+      if(Math.abs(a/edge-compassX)<24&&b/edge< -48)compassX=-compassX;
       pin(c,a/edge,b/edge,.92);
     }
-    c.translate(compassX,-86);
+    c.save();
+    c.translate(compassX,-76);
     c.fillStyle="#f7e5b8e0";c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();
     c.strokeStyle="#78542c";c.lineWidth=.9;c.stroke();
     c.rotate(yaw+Math.PI);c.fillStyle="#9d311b";c.beginPath();c.moveTo(0,-10);c.lineTo(3,2);c.lineTo(-3,2);c.fill();
@@ -194,6 +192,8 @@ export function fieldMap(quarter,stairs,route,state){
     c.rotate(-yaw-Math.PI);
     c.fillStyle="#3d2316";c.textAlign="center";c.font="bold 10px serif";
     c.fillText("N",-15*Math.sin(yaw),15*Math.cos(yaw)+3);
+    c.restore();
+    drawPlayer(c,px,py);
     c.restore();
   };
 }

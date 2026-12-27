@@ -1,3 +1,4 @@
+import {mapSize} from "./mapMarker.js?v=3.38.5";
 import {banks,lakeX,lakeZ,lakeEdge} from "./jordan.js?v=3.26.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 import {eastLimit,sites,pens,spring,path,harodZ} from './north.js?v=3.33.0';
@@ -76,7 +77,7 @@ export function miniControls(el,state){
  el.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const b=el.getBoundingClientRect();
-  move((e.clientX-drag.x)*180/b.width,(e.clientY-drag.y)*232/b.height);
+  move((e.clientX-drag.x)*mapSize/b.width,(e.clientY-drag.y)*mapSize/b.height);
   drag.x=e.clientX;drag.y=e.clientY;e.stopPropagation();
  });
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,e=>{if(drag?.id===e.pointerId)end()});
