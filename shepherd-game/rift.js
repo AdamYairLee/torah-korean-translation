@@ -1,4 +1,4 @@
-import {shoreAt,relief,toe} from "./saltCoast.js?v=3.39.0";
+import {shoreAt,relief,toe} from "./saltCoast.js?v=3.39.0-r1";
 // Compressed gameplay coordinates. East = +X, south = +Z. One triangulated
 // surface for soles, the river bed, shore depth and the render tiles.
 import * as T from "./three.module.js";

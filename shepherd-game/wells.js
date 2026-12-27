@@ -1,7 +1,7 @@
 import {currents} from './hydrology.js?v=3.33.0';
 import * as T from "./three.module.js";
-import * as R from "./travel.js?v=3.39.0";
-import {harodZ} from "./north.js?v=3.39.0";
+import * as R from "./travel.js?v=3.39.0-r1";
+import {harodZ} from "./north.js?v=3.39.0-r1";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";

@@ -1,6 +1,6 @@
 // North is -Z. This is a compressed game route between the authored lake
 // and the original southern reach, not a survey of the river.
-import * as south from "./rift.js?v=3.39.0";
+import * as south from "./rift.js?v=3.39.0-r1";
 const {sin,cos,max,min,sqrt}=Math;
 const ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)};
 export const seam=-3800,lakeZ=-33700,lakeX=9380,lakeY=(-208-715)*1.28;
