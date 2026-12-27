@@ -1256,7 +1256,7 @@ function renderPlay(dt){
   const step=mt.journey?.step;
   const film=step==="about"||step==="finale"||step==="title"||step==="pet";
   const distance=film&&mt.player?camera.position.distanceTo(mt.player.position):0;
-  lens.draw(scene,camera,{shop:!!mt.insideLoom,cave:!!mt.tunnel,hot:performanceState.mobileThermalTier>=1||
+  lens.draw(scene,camera,{shop:!!mt.insideLoom,cave:!!mt.tunnel,hot:!!mt.race?.active||performanceState.mobileThermalTier>=1||
     performanceState.slowFrameFor>1.4,aim:G||P,cinematic:film,focus:distance>900?1900:distance,
     sun:mt.sunAmount>.015?mt.sunVector:null,blur:panBlur&&!specialSlingAttack.active&&!mt.crossing},dt);
 }
@@ -9735,6 +9735,20 @@ function challengeRoof(){
   const before=buildSaveRecord();
   openRace({
     track,fullDetail:()=>mt.runnerDetail?.reset(mt),
+    raceBudget(){
+      // Allocate once behind the start curtain. No upward reallocations
+      // while racing. Keep the normal thermal protection on slower devices.
+      const size=c.getSize(new t.Vector2());
+      const cap=Math.sqrt((IS_MOBILE_DEVICE?400000:1382400)/Math.max(1,size.x*size.y));
+      const ratio=Math.min(performanceState.currentPixelRatio,IS_MOBILE_DEVICE?1.08:.86,cap);
+      if(ratio<performanceState.currentPixelRatio-.015){
+        c.setPixelRatio(ratio);
+        performanceState.currentPixelRatio=ratio;
+        performanceState.pendingDPR=null;
+        performanceState.lastDPR=performance.now();
+      }
+      performanceState.nextAdaptiveQualityAt=performanceState.nextTreesAt=0;
+    },
     host:e('#gameScreen'),hero:actor,scene:i,camera:r,world:mt,stats,pt,bandit:raceBandit,
     ground:te,surface:samplePlayerSurface,colliders:z,solid:jt,sweep:movePlayerWithSweptCollision,
     vertical:updatePlayerHeight,temple:isInsideTempleCourt,wall:aboveCityWall,shorten:shortenCameraBoom,
@@ -11597,7 +11611,8 @@ function updateAdaptiveRendering(now) {
   // Area transitions still select foliage, fog and geometry budgets.
   // Resizing the backbuffer also synchronizes queued GPU work. Only act
   // on sustained pressure, with a much longer recovery than attack.
-  const ratio=chooseResolution(performanceState,now,targetPixelRatio(!n&&consistentlySlow,false,false),
+  const target=targetPixelRatio(!n&&consistentlySlow,false,false);
+  const ratio=chooseResolution(performanceState,now,mt.race?.active?Math.min(target,performanceState.currentPixelRatio):target,
     n,specialSlingAttack.active||!!mt.crossing);
   if(ratio!==performanceState.currentPixelRatio){
     performanceState.currentPixelRatio=ratio;
@@ -11886,6 +11901,7 @@ function poseEquipment(hero,dt,moving,running){
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(specialSlingAttack.elapsed-specialSlingAttack.releaseAt)/1000:null});
 }
 
+const playerStride=new t.Vector3();
 function _e(o, n) {
   if(mt.race?.overlay)return;
   if(mt.race)mt.race.cleanPose();
@@ -12112,7 +12128,7 @@ function _e(o, n) {
       }
       geo.updateVista(mt.distantMountains, l, v, s, n);
       mt.lighting?.frame(s,n,mt.journey?.skyline?mt.journey.sunTarget:mt.player.position,
-        caveDepth(mt.player.position),performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0,
+        caveDepth(mt.player.position),!!mt.race?.active||performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0,
         specialSlingAttack.active);
       if (mt.stars?.material?.uniforms) {
         let starAmount = 0;
@@ -12162,7 +12178,7 @@ function _e(o, n) {
     (function () {
       const t = mt.player?.position;
       if (!t) return;
-      if (frameNow < performanceState.nextRegionUiAt) return;
+      if (mt.race||frameNow < performanceState.nextRegionUiAt) return;
       performanceState.nextRegionUiAt =
         frameNow + (IS_MOBILE_DEVICE ? 295 : 120);
       const o = playerInCity(-70),
@@ -12306,7 +12322,7 @@ function _e(o, n) {
             (isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
             (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
-          moveStep = c.clone().multiplyScalar(moveSpeed * e);
+          moveStep = playerStride.copy(c).multiplyScalar(moveSpeed * e);
         mt.journey?.bound(moveStep);
         movePlayerWithSweptCollision(o, moveStep);
         let l =
@@ -12410,14 +12426,18 @@ function _e(o, n) {
       const inAir=!o.userData.grounded;
       if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
-      mt.landmarks?.frame(o.position);
-      mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
-        performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
-      mt.scree?.update(o.position.x,o.position.z);
-      mt.wadi?.update(o.position,e);
-      mt.jericho?.update(o.position,performanceState.slowFrameFor>1.4);
-      if(!mt.journey)mt.flints?.update(o.position.x,o.position.z);
-      mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
+      // All timed courses stay within Jerusalem. Keep the surrounding
+      // scenery, but defer distant streaming and tile uploads until safe.
+      if(!mt.race?.running){
+        mt.landmarks?.frame(o.position);
+        mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
+          performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
+        mt.scree?.update(o.position.x,o.position.z);
+        mt.wadi?.update(o.position,e);
+        mt.jericho?.update(o.position,performanceState.slowFrameFor>1.4);
+        if(!mt.journey)mt.flints?.update(o.position.x,o.position.z);
+        mt.east?.frame(o,e,Math.hypot(o.position.x-startX,o.position.z-startZ),inAir&&o.userData.grounded);
+      }
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
@@ -12444,7 +12464,7 @@ function _e(o, n) {
         const rise=rift.level-o.position.y-1.95+.93*Math.sin(2.35*w.time);
         h.position.y=t.MathUtils.lerp(o.userData.bodyBaseY,rise/o.scale.y,u);
       }
-      poseEquipment(o,e,hasMovementInput,running);
+      if(!mt.race?.running)poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
       if (IS_MOBILE_DEVICE) {
         if(!G)I=F[A].firstPerson?mobileInput.eyePitch:-Math.PI/4;

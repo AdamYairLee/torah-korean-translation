@@ -48,7 +48,7 @@ export function display(host,action){
  const pixels=mobile?Math.min(440,Math.max(224,Math.ceil(Math.min(innerWidth*.14,innerHeight*.25)*devicePixelRatio))):440;
  map.width=map.height=pixels;
  const goal=new T.Vector3(),runner=new T.Vector3();
- let messageUntil=0,next=0;
+ let messageUntil=0,next=0,mapAt=0,lastGate=-1;
  const button=(k,main=false)=>`<button type="button" data-act="${k}" class="${main?'gold':''}">${say(k)}</button>`;
  function menu(mode,course,stats,lines=[]){
   main.dataset.mode=mode;
@@ -84,8 +84,8 @@ export function display(host,action){
  // and adds competitors and the route, instead of walking every wall mesh.
  let atlas=null;
  function city(buildings){
-  const a=document.createElement('canvas');a.width=848;a.height=1632;
-  const c=a.getContext('2d');c.scale(.4,.4);c.translate(1060,1060);
+  const a=document.createElement('canvas');a.width=mobile?424:848;a.height=mobile?816:1632;
+  const c=a.getContext('2d');const scale=mobile?.2:.4;c.scale(scale,scale);c.translate(1060,1060);
   c.fillStyle='#7d583348';c.strokeStyle='#885d37';c.lineWidth=3;
   for(const s of buildings){
    c.save();c.translate(s.x,s.z);c.rotate(-s.rotation||0);c.fillRect(-s.w/2,-s.d/2,s.w,s.d);c.strokeRect(-s.w/2,-s.d/2,s.w,s.d);c.restore();
@@ -93,7 +93,7 @@ export function display(host,action){
   return a;
  }
  function hud(time,order,j,points,racers,cam,yaw,buildings){
-  if(time<next)return;next=time+.05;
+  if(time+1e-6<next)return;next=time+.05;
   const set=(el,s)=>{if(el.textContent!==s)el.textContent=s};
   set(clock,stamp(time));set(pos,say('place')+'  '+(1+order.indexOf(0))+' / 4');set(count,say('goal')+'  '+Math.min(j,points.length-1)+' / '+(points.length-1));
   const hero=racers[0].body.position;
@@ -114,6 +114,10 @@ export function display(host,action){
    const tag=tags[id];tag.hidden=dist>600||p.z>1||p.z< -1||Math.abs(p.x)>.9||Math.abs(p.y)>.83;
    if(!tag.hidden){tag.style.left=(p.x+1)*50+'%';tag.style.top=(1-p.y)*50+'%';set(tag,(order.indexOf(id)+1)+' · '+names[id])}
   }
+  // Keep clock and steering hints responsive. Paint the map on its
+  // own cadence and always update immediately on passing a gate.
+  if(time<mapAt&&j===lastGate)return;
+  mapAt=time+(mobile?.095:.064);lastGate=j;
   const c=map.getContext('2d');
   const ratio=pixels/440;
   c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,440,440);
@@ -127,7 +131,7 @@ export function display(host,action){
   for(const id of [1,2,3])dot(racers[id].body.position,19,['','#b33a23','#72347a','#241c19'][id]);
   c.setTransform(ratio,0,0,ratio,pixels/2,pixels/2);c.beginPath();c.moveTo(0,-22);c.lineTo(-13,14);c.lineTo(0,9);c.lineTo(13,14);c.closePath();c.fillStyle='#0e3960';c.fill();c.lineWidth=3;c.stroke();
  }
- return {names,menu,sketch,ranks,hud,reset(){next=0;hint.textContent='';counter.textContent='';tags.forEach(n=>n.hidden=true)},
+ return {names,menu,sketch,ranks,hud,reset(){next=mapAt=0;lastGate=-1;hint.textContent='';counter.textContent='';tags.forEach(n=>n.hidden=true)},
   toast(k){hint.textContent=say(k);messageUntil=performance.now()+1550},
   frame(fade,text){curtain.style.opacity=fade;if(counter.textContent!==text)counter.textContent=text;if(hint.textContent&&performance.now()>messageUntil)hint.textContent=''},
   dispose(){main.remove();document.body.classList.remove("race-card")}
