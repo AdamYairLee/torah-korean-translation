@@ -10,7 +10,8 @@ const CONFIG_FALLBACK = {
 };
 const SITE_CONFIG = (typeof CONFIG !== 'undefined') ? { ...CONFIG_FALLBACK, ...CONFIG } : CONFIG_FALLBACK;
 
-let UI_LANG = localStorage.getItem('ui_lang') || 'he';
+let UI_LANG = 'he';
+try { if (localStorage.getItem('ui_lang') === 'en') UI_LANG = 'en'; } catch (_) {}
 let currentVoice = null;
 let currentCategory = null;
 let currentTestData = [];
@@ -21,7 +22,7 @@ let singleModeIndex = -1;
 let singleModeKind = '';
 let singleModeFlipped = false;
 let singleModeTitle = { he: '', en: '', ko: '' };
-let singleModeViewCount = 0;
+
 
 const UI = {
   he: {
@@ -176,7 +177,7 @@ function dirAttr() { return isHebrewMode() ? 'dir="rtl" class="hebrew"' : 'dir="
 function textByLang(obj) { if (!obj) return ''; return typeof obj === 'string' ? obj : (obj[UI_LANG] || (UI_LANG === 'he' ? obj.he : obj.en) || ''); }
 function itemTranslation(item) { return item[UI_LANG] || (UI_LANG === 'he' ? (item.he || item.he_sound || '') : (item.en || item.en_sound || '')); }
 function itemSoundHint(item) { return UI_LANG === 'he' ? (item.he_sound || item.he || '') : (item.en_sound || item.en || ''); }
-function setLang(lang) { UI_LANG = lang; localStorage.setItem('ui_lang', lang); renderMain(); if (typeof window.refreshInstallPromo === 'function') window.refreshInstallPromo(); }
+function setLang(lang) { UI_LANG = lang; try { localStorage.setItem('ui_lang', lang); } catch (_) {} renderMain(); if (typeof window.refreshInstallPromo === 'function') window.refreshInstallPromo(); }
 function renderLangSwitch() {
   return `<div class="lang-switch" aria-label="Language selector">
     <span>${t('chooseLanguage')}</span>
@@ -255,13 +256,21 @@ function renderBusinessInquiry() {
 }
 
 function renderMain() {
+  stopListening();
+  const query = document.getElementById('lookup-input')?.value || '';
+  app.scrollTop = 0;
   removeRandomButton();
   app.className = 'fade-in';
   app.innerHTML = `
     ${renderLangSwitch()}
     <h1 class="main-title">Don't study,<br />Just read first!</h1>
+    <div id="lookup"></div>
     ${renderTodayExpressionPlaceholder()}
     <div class="btn-group main-menu">
+      <button type="button" class="book-entry" onclick="openBook()">
+        ${isHebrewMode() ? 'האזנה לספר 1 · שיחות ומילים' : 'Book 1 · Dialogues and vocabulary'}
+        <span class="korean-sub">1권 회화 및 단어 듣기</span>
+      </button>
       <button type="button" onclick="showCurriculumMenu(); trackEvent('open_curriculum')">${t('mainCourse')}<span class="korean-sub">(자·모음 마스터 코스)</span></button>
       <button type="button" onclick="loadPhraseMode('pronunciation'); trackEvent('open_real_conversation')">${t('realConversation')}<span class="korean-sub">(실전 회화 읽기)</span></button>
       <button type="button" onclick="loadWordMode('daily'); trackEvent('open_daily')">${t('daily')}<span class="korean-sub">(일상 필수 표현)</span></button>
@@ -277,6 +286,7 @@ function renderMain() {
     ${renderBusinessInquiry()}
     <p class="beta-note">${t('beta')}</p>
   `;
+  mountLookup(document.getElementById('lookup'), query);
   hydrateTodayExpression();
 }
 
@@ -285,7 +295,26 @@ function getVoicesSafely() {
   currentVoice = voices.find(v => v.lang === 'ko-KR' && v.name.includes('Google')) || voices.find(v => v.lang === 'ko-KR' && /Yuna|한국|Korean|ko-KR/i.test(v.name)) || voices.find(v => v.lang === 'ko-KR') || voices.find(v => v.lang && v.lang.startsWith('ko')) || null;
 }
 if ('speechSynthesis' in window) { getVoicesSafely(); window.speechSynthesis.onvoiceschanged = getVoicesSafely; }
-function speak(text, rate = 0.72) { if (!('speechSynthesis' in window)) return; window.speechSynthesis.cancel(); getVoicesSafely(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.pitch = 1.05; u.rate = rate; u.volume = 1.0; if (currentVoice) u.voice = currentVoice; window.speechSynthesis.speak(u); }
+function speak(text, rate = 0.72, lang = 'ko-KR', onFailure = () => {}, onEnd = null) {
+  const synth = window.speechSynthesis;
+  if (!synth || !window.SpeechSynthesisUtterance) return onFailure();
+  try {
+    synth.cancel();
+    getVoicesSafely();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.pitch = 1.05;
+    u.rate = rate;
+    const voice = lang === 'ko-KR' ? currentVoice
+      : synth.getVoices().find(v => /^(he|iw)(-|$)/i.test(v.lang));
+    if (voice) u.voice = voice;
+    u.onend = onEnd;
+    u.onerror = event => {
+      if (!['interrupted', 'canceled'].includes(event.error)) onFailure();
+    };
+    synth.speak(u);
+  } catch (_) { onFailure(); }
+}
 async function loadJson(path) { const res = await fetch(path, { cache: 'no-store' }); if (!res.ok) throw new Error(`${path} 로드 실패`); return res.json(); }
 
 function showError(message) { removeRandomButton(); app.innerHTML = `<div class="btn-row"><button class="nav-btn" onclick="renderMain()">${t('home')} <span class="korean-sub">(메인으로)</span></button></div><h2 class="section-title">${t('error')} <span class="korean-sub">(오류)</span></h2><p class="section-desc">${message}</p>`; }
@@ -343,34 +372,6 @@ function flipCurrentCard() { const item = currentTestData[currentTestIndex]; if 
 function nextTestCard() { currentTestIndex += 1; currentTestFlipped = false; renderTestCard(); }
 
 
-function shouldShowLearningSupportPrompt() {
-  return !localStorage.getItem('kofiLearningPromptShown') && singleModeViewCount >= 15;
-}
-
-function maybeShowLearningSupportPrompt() {
-  if (!shouldShowLearningSupportPrompt()) return;
-  localStorage.setItem('kofiLearningPromptShown', '1');
-  trackEvent('show_kofi_learning_prompt', { mode: singleModeKind });
-  const overlay = document.createElement('div');
-  overlay.className = 'support-modal-overlay';
-  overlay.innerHTML = `
-    <div class="support-modal">
-      <h2>${t('kofiPopupTitle')}</h2>
-      <p ${isHebrewMode() ? 'dir="rtl" class="hebrew"' : 'dir="ltr"'}>${t('kofiPopupText')}</p>
-      <div class="support-modal-actions">
-        <button type="button" class="primary-btn" onclick="outbound(SITE_CONFIG.KOFI_URL, 'click_kofi_learning_prompt'); this.closest('.support-modal-overlay').remove();">${t('supportOnKofi')}</button>
-        <button type="button" onclick="trackEvent('dismiss_kofi_learning_prompt'); this.closest('.support-modal-overlay').remove();">${t('maybeLater')}</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-}
-
-function registerSingleModeCardView() {
-  singleModeViewCount += 1;
-  setTimeout(maybeShowLearningSupportPrompt, 150);
-}
-
 async function loadWordMode(kind) {
   try {
     removeRandomButton();
@@ -381,15 +382,13 @@ async function loadWordMode(kind) {
     singleModeData = await loadJson(`data/${file}.json`);
     singleModeKind = kind;
     singleModeTitle = title;
-    singleModeViewCount = 0;
     singleModeIndex = pickRandomIndex(singleModeData.length);
     singleModeFlipped = false;
-    registerSingleModeCardView();
     renderSingleModeCard();
   }
   catch (err) { showError(err.message); }
 }
-async function loadPhraseMode() { try { removeRandomButton(); singleModeData = await loadJson('data/pronunciation.json'); singleModeKind = 'pronunciation'; singleModeTitle = { he: UI.he.realConversation, en: UI.en.realConversation, ko: '실전 회화 읽기' }; singleModeViewCount = 0; singleModeIndex = pickRandomIndex(singleModeData.length); singleModeFlipped = false; registerSingleModeCardView(); renderSingleModeCard(); } catch (err) { showError(err.message); } }
+async function loadPhraseMode() { try { removeRandomButton(); singleModeData = await loadJson('data/pronunciation.json'); singleModeKind = 'pronunciation'; singleModeTitle = { he: UI.he.realConversation, en: UI.en.realConversation, ko: '실전 회화 읽기' }; singleModeIndex = pickRandomIndex(singleModeData.length); singleModeFlipped = false; renderSingleModeCard(); } catch (err) { showError(err.message); } }
 
 function renderSingleModeCard() {
   const item = singleModeData[singleModeIndex]; if (!item) { showError(t('noData')); return; }
@@ -399,6 +398,6 @@ function renderSingleModeCard() {
   app.innerHTML = `${renderLangSwitch()}<div class="btn-row"><button class="nav-btn" onclick="renderMain()">${t('home')} <span class="korean-sub">(메인으로)</span></button></div><h2 class="section-title">${singleModeTitle[UI_LANG] || singleModeTitle.he} <span class="korean-sub">(${singleModeTitle.ko})</span></h2><p class="section-desc" ${isHebrewMode() ? 'dir="rtl"' : 'dir="ltr"'}>${description}</p><section class="single-card-shell"><div class="progress">${singleModeIndex + 1} / ${singleModeData.length}</div><article class="single-practice-card ${singleModeFlipped ? 'is-flipped' : ''}" onclick="flipSingleModeCard()"><div class="phrase-ko">${item.ko}</div>${singleModeFlipped ? `<div class="roman">${item.roman || ''}</div><div class="phrase-he" ${isHebrewMode() ? 'dir="rtl"' : 'dir="ltr"'}>${translated}</div>` : `<div class="hint-text">${t('readFirst')}</div>`}</article><div class="btn-row single-controls"><button class="primary-btn" onclick="flipSingleModeCard()">${t('showTranslation')} <span class="korean-sub">(정답/번역 보기)</span></button><button onclick="speak(singleModeData[singleModeIndex].speak || singleModeData[singleModeIndex].ko, ${isPhrase ? '0.78' : '0.82'}); trackEvent('listen_single_card', { mode: singleModeKind })">${t('listen')}</button><button onclick="nextSingleRandomCard()">${t('nextRandom')} <span class="korean-sub">(다음 랜덤 카드)</span></button></div></section>`;
 }
 function flipSingleModeCard() { singleModeFlipped = !singleModeFlipped; renderSingleModeCard(); }
-function nextSingleRandomCard() { singleModeIndex = pickRandomIndex(singleModeData.length, singleModeIndex); singleModeFlipped = false; registerSingleModeCardView(); renderSingleModeCard(); }
+function nextSingleRandomCard() { singleModeIndex = pickRandomIndex(singleModeData.length, singleModeIndex); singleModeFlipped = false; renderSingleModeCard(); }
 
 renderMain();

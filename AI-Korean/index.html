@@ -1,31 +1,43 @@
 <!DOCTYPE html>
 <html lang="he" translate="no">
 <head>
-  <!-- Monetag In-Page Push: AIKOREAN_IPP
-       Load at most once per browser/app session. Closing and reopening the
-       site in a new session allows one new ad load. -->
+  <meta charset="UTF-8" />
+  <!-- One IPP loader for the app. Position and creative refresh are set by Monetag. -->
   <script>
   (() => {
-    const sessionKey = 'aik_monetag_ipp_loaded_11514634';
-    let alreadyLoaded = false;
-    try {
-      alreadyLoaded = sessionStorage.getItem(sessionKey) === '1';
-    } catch (_) {}
+    const key = 'aik_monetag_ipp_loaded_11514634';
+    const lastRequest = key + '_at';
+    const cooldown = 30 * 60 * 1000;
+    function loadOnce() {
+      if (document.querySelector('script[data-zone="11514634"]')) return;
+      try {
+        if (sessionStorage.getItem(key) === '1') return;
+      } catch (_) {}
+      let recorded = false;
+      try {
+        const now = Date.now();
+        const age = now - Number(localStorage.getItem(lastRequest));
+        if (age >= 0 && age < cooldown) return;
+        localStorage.setItem(lastRequest, String(now));
+        recorded = true;
+      } catch (_) {}
+      try {
+        sessionStorage.setItem(key, '1');
+        recorded = true;
+      } catch (_) {}
+      if (!recorded) return;
 
-    if (alreadyLoaded) return;
-
-    try {
-      sessionStorage.setItem(sessionKey, '1');
-    } catch (_) {}
-
-    const adScript = document.createElement('script');
-    adScript.dataset.zone = '11514634';
-    adScript.src = 'https://nap5k.com/tag.min.js';
-    adScript.async = true;
-    (document.head || document.documentElement).appendChild(adScript);
+      const adScript = document.createElement('script');
+      adScript.dataset.zone = '11514634';
+      adScript.src = 'https://nap5k.com/tag.min.js';
+      adScript.async = true;
+      document.head.appendChild(adScript);
+    }
+    // Serialize simultaneous launches across tabs when Web Locks are available.
+    if (navigator.locks) navigator.locks.request(key, loadOnce).catch(loadOnce);
+    else loadOnce();
   })();
   </script>
-  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
   <title>AI Korean Master v1.4</title>
@@ -44,7 +56,7 @@
   <link rel="manifest" href="manifest.json?v=6" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/style.css?v=7" />
+<link rel="stylesheet" href="css/style.css?v=8" />
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-TNJDSEN912"></script>
 <script>
@@ -89,7 +101,10 @@ gtag('config', 'G-TNJDSEN912');
   </main>
 
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="game/game-data.js"></script>
+  <script src="js/book.js?v=1"></script>
+  <script src="js/search.js?v=1"></script>
+  <script src="js/app.js?v=8"></script>
   <script src="js/install.js?v=2"></script>
   <script>
     if ('serviceWorker' in navigator) {
