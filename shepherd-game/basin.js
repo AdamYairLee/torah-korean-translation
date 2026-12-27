@@ -187,7 +187,11 @@ function materials(terrain,mobile,air,rings){
  float rim=1.-smoothstep(0.,3.6,dep+g.y*2.+sin(.13*p.x+t));
  rgb+=vec3(.44,.47,.43)*(crest+rim*lake*.72);
  rgb*=mix(vec3(.04,.084,.18),vec3(.9,.96,1.),day)+vec3(.24,.07,.02)*air.y;
- gl_FragColor=vec4(rgb,clamp(.21+.49*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96));
+ // Fade out the seabed in deep water before switching terrain LOD.
+ // The shallows and the player's submerged limbs stay translucent.
+ float opacity=clamp(.21+.49*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96);
+ float offshore=lake*smoothstep(9.,29.,dep)*smoothstep(170.,320.,length(cameraPosition-at));
+ gl_FragColor=vec4(rgb,mix(opacity,1.,offshore));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
