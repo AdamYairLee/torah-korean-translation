@@ -1,10 +1,10 @@
-import {terrainField,finishTerrain} from "./strata.js?v=3.39.0";
+import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.39.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.39.0';
+import {ground} from './geography.js?v=3.39.0-r1';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.39.0-r1';
 import {carve,stoneFinish} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
@@ -12,8 +12,8 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.39.0";
-import {banks,waterLevel,margin} from "./jordan.js?v=3.39.0";
+import {earth,fromWorker} from "./basin.js?v=3.39.0-r1";
+import {banks,waterLevel,margin} from "./jordan.js?v=3.39.0-r1";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
  const p=[],n=[],uv=[],colors=[],idx=[],ids=new Map();
@@ -322,7 +322,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.39.0',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.39.0-r1',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }

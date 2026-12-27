@@ -1,7 +1,7 @@
 import {drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.39.0";
-import * as R from "./travel.js?v=3.39.0";
-import {peak,trail} from "./wells.js?v=3.39.0";
+import * as hills from "./northMap.js?v=3.39.0-r1";
+import * as R from "./travel.js?v=3.39.0-r1";
+import {peak,trail} from "./wells.js?v=3.39.0-r1";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){

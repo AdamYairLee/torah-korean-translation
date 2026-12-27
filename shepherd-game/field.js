@@ -1,9 +1,9 @@
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.39.0";
-import {pin,well} from "./atlas.js?v=3.39.0";
+import * as hills from "./northMap.js?v=3.39.0-r1";
+import {pin,well} from "./atlas.js?v=3.39.0-r1";
 
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.39.0";
+import * as geo from "./geography.js?v=3.39.0-r1";
 import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 

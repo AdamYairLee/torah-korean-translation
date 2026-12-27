@@ -1,8 +1,8 @@
-import * as north from "./north.js?v=3.39.0";
-import * as basin from "./rift.js?v=3.39.0";
-import {banks,waterLevel,seam} from "./jordan.js?v=3.39.0";
-import {ground} from "./geography.js?v=3.39.0";
-export * from "./rift.js?v=3.39.0";
+import * as north from "./north.js?v=3.39.0-r1";
+import * as basin from "./rift.js?v=3.39.0-r1";
+import {banks,waterLevel,seam} from "./jordan.js?v=3.39.0-r1";
+import {ground} from "./geography.js?v=3.39.0-r1";
+export * from "./rift.js?v=3.39.0-r1";
 export {banks,waterLevel};
 export function midstream(z){
  const b=banks(Math.min(23500,z));

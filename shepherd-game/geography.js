@@ -1,5 +1,5 @@
-import * as north from "./north.js?v=3.39.0";
-import * as rift from "./rift.js?v=3.39.0";
+import * as north from "./north.js?v=3.39.0-r1";
+import * as rift from "./rift.js?v=3.39.0-r1";
 import {waystone} from "./waystone.js?v=3.9.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:

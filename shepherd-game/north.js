@@ -1,6 +1,6 @@
-import {profile} from "./valleyData.js?v=3.39.0";
+import {profile} from "./valleyData.js?v=3.39.0-r1";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.39.0";
+import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.39.0-r1";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
 const blend=(a,b,k)=>a+(b-a)*k;
