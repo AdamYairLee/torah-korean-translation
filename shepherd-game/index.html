@@ -35,6 +35,21 @@
     <link rel="stylesheet" href="arrival.css?v=3.37.2" />
     <link rel="stylesheet" href="race.css?v=3.38.1" />
     <style>
+      #arcadeBack {
+        position:absolute; top:max(2.5vh,env(safe-area-inset-top)); right:max(2vw,env(safe-area-inset-right));
+        display:inline-flex; align-items:center; gap:.6em; min-height:44px; max-width:45vw;
+        padding:.55em 1em; border:1px solid #c2985c; border-radius:4px;
+        background:linear-gradient(110deg,#251910f5,#382817e8); color:#ffebbe;
+        font-size:clamp(13px,1.9vh,19px); font-weight:bold; text-decoration:none;
+        box-shadow:0 2px 7px #1b0f0444; touch-action:manipulation;
+      }
+      #arcadeBack:is(:hover,:focus-visible){outline:2px solid #ffe1a0;outline-offset:2px;background:#754421}
+      #arcadeBack svg{width:1.25em;height:1.25em;flex:none;color:#f7c57b}
+      #arcadeBack kbd{border:1px solid #d9b37888;border-radius:3px;padding:.12em .38em;font:inherit;font-size:.82em}
+      #arcadeBack span{display:none}
+      html:lang(ko) #arcadeBack [lang=ko],html:lang(he) #arcadeBack [lang=he],html:lang(en) #arcadeBack [lang=en]{display:inline}
+      html:lang(he) #arcadeBack svg{transform:scaleX(-1)}
+      @media(pointer:coarse),(max-width:640px){#arcadeBack kbd{display:none}#arcadeBack{padding:.45em .7em}}
       #metricsChoice{box-sizing:border-box;width:min(92vw,430px);max-height:92dvh;overflow:auto;touch-action:pan-y;margin:auto;padding:clamp(14px,3vh,25px);border:2px solid #b69157;border-radius:14px;background:#251b12;color:#fff5dd;font:16px/1.5 system-ui,sans-serif;text-align:start}
       #metricsChoice::backdrop{background:#160e087d}
       #metricsChoice h2{font-size:1.17em;margin:0;color:#ffe1a9}
@@ -85,6 +100,15 @@
     </aside>
     <div id="titleScreen" class="screen active">
       <div class="title-bg"></div>
+      <a id="arcadeBack" href="https://play.koreanjewish.chatgpt.site/" aria-keyshortcuts="B" data-no-i18n>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4 3 10l6 6M3 10h12a6 6 0 0 1 0 12h-2"/>
+        </svg>
+        <span lang="ko">통합 아케이드로 돌아가기</span>
+        <span lang="en">Back to Arcade</span>
+        <span lang="he">חזרה לארקייד</span>
+        <kbd aria-hidden="true">B</kbd>
+      </a>
       <div class="title-wrap">
         <div class="title-copy">
           <h1 class="stone-title">양 떼를 지켜라</h1>
@@ -465,6 +489,19 @@
         <button type="button" value="yes"></button>
       </div>
     </dialog>
+    <script>
+      document.addEventListener('keydown', event => {
+        if (event.code !== 'KeyB' || event.repeat || event.defaultPrevented || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            event.target.closest('input,textarea,select,[contenteditable]')) return;
+        const back = document.querySelector('#titleScreen.active #arcadeBack');
+        if (!back || document.querySelector('dialog[open],.overlay:not(.hidden),#installBanner:not(.hidden)')) return;
+        const rect = back.getBoundingClientRect();
+        if (!back.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2))) return;
+        event.preventDefault();
+        back.click();
+      });
+    </script>
     <script src="i18n.js?v=3.37.2"></script>
     <script src="flock-metrics.js?v=3.38.4-r1"></script>
     <script src="gd-sdk.js?v=1.1.0"></script>
