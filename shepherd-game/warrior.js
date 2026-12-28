@@ -4,7 +4,7 @@ import {band} from './warBand.js?v=3.43.4';
 import {groundSet,effects} from './warArt.js?v=3.43.4';
 import {combat,posture} from './warMoves.js?v=3.43.4';
 import {hud} from './warHud.js?v=3.43.4';
-import {tr,title,campAsset} from './warCamp.js?v=3.43.4';
+import {tr,title,campAsset} from './warCamp.js?v=3.43.6';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
@@ -42,7 +42,7 @@ export function encounter(env){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,innerWidth/innerHeight,2,7500);
  const count=10+Math.floor(Math.random()*6),keys={},controls=new AbortController();
  const ui=hud(count),saved=[],oldRatio=renderer.getPixelRatio();
- let mode='prepare',prev=0,time=0,closed=false,paused=false,held=null,heldAt=0,cam=PI,pitch=.62;
+ let mode='prepare',prev=0,prevGap=0,time=0,closed=false,paused=false,held=null,heldAt=0,cam=PI,pitch=.62;
  let game,crowd,fx,weather,resizeTo=0,ready=false,performanceDebt=0,checkAt=2,finishing=0;
  const flock=world.boarded?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
  const dog=flock.length?world.dog:null,camel=world.camel&&dog?new world.camel.constructor({mobile:true}):null;
@@ -66,8 +66,10 @@ export function encounter(env){
   d.restoreFallPose?.();
   for(const [m,visible] of fleece)m.visible=visible;
   camel?.dispose();
+  // Locomotion edits Euler yaw alone. Converting a saved quaternion to XYZ
+  // folds headings past 90 degrees and leaves half-turns on X and Z.
   for(const [actor,parent,pos,rot,vis] of saved){
-   parent?.add(actor);actor.position.copy(pos);actor.quaternion.copy(rot);actor.visible=vis;
+   parent?.add(actor);actor.position.copy(pos);actor.rotation.copy(rot);actor.visible=vis;
   }
   if(dog){dog.parts.visible=true;dog.far.visible=false}
   root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);
@@ -184,7 +186,7 @@ export function encounter(env){
   weather=groundSet(scene,world.dirtMap,tents,world.openTent);fx=effects(scene);fx.combo=ui.combo;
   crowd=band(scene,models);game=combat(count,fx,voices(env.audio));
   for(const o of allies){
-   saved.push([o,o.parent,o.position.clone(),o.quaternion.clone(),o.visible]);
+   saved.push([o,o.parent,o.position.clone(),o.rotation.clone(),o.visible]);
    scene.add(o);o.visible=true;
   }
   if(dog){dog.parts.visible=true;dog.far.visible=false}
@@ -288,7 +290,9 @@ export function encounter(env){
  function frame(stamp){
   if(!ready||paused||closed||mode==='result'||mode==='leaving')return;
   try{
-   const dt=min(.075,max(.001,prev?(stamp-prev)/1000:1/60));prev=stamp;time+=dt;
+   const elapsed=prev?(stamp-prev)/1000:1/60;
+   const dt=elapsed>.18&&prevGap<.1?1/60:min(.075,max(.001,elapsed));
+   prevGap=elapsed;prev=stamp;time+=dt;
    if(camera.aspect!==innerWidth/innerHeight){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);else fight(dt);
    crowd.draw(game.foes,camera,time);weather(time,crowd.view);

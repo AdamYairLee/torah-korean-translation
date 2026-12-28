@@ -101,7 +101,8 @@ function placeShelters(camp,ground,asset,full){
   for(let j=0;j<=N;j++)for(let k=0;k<=N;k++)heights.push(ground(q.x+x+(k-6)*cell,q.z+z+(j-6)*cell)-q.y-y);
   for(let j=0;j<attr.count;j++){
    const u=(attr.getX(j)-x)/cell+6,v=(attr.getZ(j)-z)/cell+6;
-   const a=Math.floor(u),b=Math.floor(v),i=a+b*(N+1),tx=u-a,tz=v-b;
+   const a=T.MathUtils.clamp(Math.floor(u),0,N-1),b=T.MathUtils.clamp(Math.floor(v),0,N-1),i=a+b*(N+1);
+   const tx=T.MathUtils.clamp(u-a,0,1),tz=T.MathUtils.clamp(v-b,0,1);
    const h=(heights[i]*(1-tx)+heights[i+1]*tx)*(1-tz)+(heights[i+N+1]*(1-tx)+heights[i+N+2]*tx)*tz;
    attr.setY(j,attr.getY(j)-4.1-5.6*(1-T.MathUtils.smoothstep(attr.getY(j)-y,0,27))+h*(1-T.MathUtils.smoothstep(attr.getY(j)-y,3,size*.53)));
   }
@@ -149,19 +150,21 @@ export function outposts(scene,ground,valid,mobile,full){
   flame.position.y=16;flame.scale.set(41,72,1);group.add(flame);
   sites.push({group,site,smoke,flame});
  }
- return {sites,near:null,update(p,time,open){
+ // Prepare the small fixed set behind the loading curtain. Keep the lazy
+ // path for tutorial worlds or a slow connection, sharing the same promise.
+ function prepare(camp){
+   return camp.pending??=campAsset().then(asset=>placeShelters(camp,ground,asset,full())).catch(error=>{
+     console.warn('Camp tent unavailable',error);
+   });
+ }
+ return {sites,near:null,prepare:()=>Promise.all(sites.map(prepare)),update(p,time,open){
   this.near=null;
   for(const camp of sites){
    const {group,site,smoke,flame}=camp;
    const q=group.position,gap=Math.hypot(q.x-p.x,q.z-p.z);
    group.visible=open&&gap<4400;
    if(!group.visible)continue;
-   if(gap<3300&&!camp.pending){
-    camp.pending=true;
-    campAsset().then(asset=>placeShelters(camp,ground,asset,full())).catch(error=>{
-     console.warn('Camp tent unavailable',error);
-    });
-   }
+   if(gap<3300&&!camp.pending)prepare(camp);
    site.visible=flame.visible=gap<2740;
    if(gap<210&&Math.abs(q.y-p.y)<140)this.near=camp;
    flame.scale.y=61+Math.sin(time*23)*8;
