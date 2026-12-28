@@ -1,11 +1,11 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
-import {peak,drawTrail} from "./wells.js?v=3.39.2";
+import {peak,drawTrail} from "./wells.js?v=3.41.0";
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.40.0";
-import {pin,well} from "./atlas.js?v=3.40.0";
+import * as hills from "./northMap.js?v=3.41.0";
+import {pin,well} from "./atlas.js?v=3.41.0";
 
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.40.0";
+import * as geo from "./geography.js?v=3.41.0";
 import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 
@@ -93,15 +93,15 @@ export function fieldMap(quarter,stairs,route,state){
       const name=window.ShepherdI18n?.tr?.(label)??label;
       c.save();c.font='bold 10px Georgia,"Noto Serif CJK KR",serif';c.textAlign="center";
       c.fillStyle="#fff9dc";c.strokeStyle="#18525b";c.lineWidth=2.7;
-      c.strokeText(name,x,y,69);c.fillText(name,x,y,69);c.restore();
+      c.strokeText(name,x,y,112);c.fillText(name,x,y,112);c.restore();
     }
     if(mt.jericho){
       const [x,y]=project(mt.jericho,hero,yaw);
       if(Math.abs(x)<70&&Math.abs(y-22)<85)waterName("예릭호",x,y-22);
     }
     if(hero.z< -26000){
-      const [kx,ky]=project({x:9380,z:-33700},hero,yaw);
-      if(Math.abs(kx)<62&&Math.abs(ky)<88)waterName("키네레트",kx,ky);
+      const [kx,ky]=project({x:9530,z:-33900},hero,yaw);
+      if(Math.abs(kx)<62&&Math.abs(ky)<88)waterName("키네레트(갈릴리) 호수",kx,ky);
     }
     if(hero.x+130/scale>8100&&hero.z-130/scale<430&&hero.z+130/scale> -31600){
       for(const offset of [-62,62,-42,42,0]){

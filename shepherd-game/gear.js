@@ -202,7 +202,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
   let lightStaff;
-  return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0,swim=null}){
     club.scale.y=1;
     const original=staff.userData.optimizedModel;
     if(original){
@@ -218,6 +218,22 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       if(idle>8&&!disabled&&out)musicPlayer.warm(ctx);
     }
     action.visible=finishTime!==null;
+    if(swim){
+      staff.visible=club.visible=action.visible=false;
+      const cycle=swim.phase,stroke=Math.cos(cycle),sweep=Math.sin(cycle);
+      for(const side of ["L","R"]){
+        const sign=side==="L"?1:-1;
+        const base=local(rig[side+"_Upperarm"]);
+        const extension=Math.max(0,stroke);
+        // Simultaneous breaststroke pull, outward recovery and frog kick.
+        const goal=base.add(V(sign*(5+30*Math.max(0,sweep)),34*stroke+9,10-7*extension));
+        reach(side,goal,V(sign*.14,.8*stroke,.48),palms[side],true);
+        const bend=.5-.5*Math.cos(cycle-.6);
+        leg(side,V(sign*(.09+.45*bend),-1,.54*bend),V(-sign*.23*bend,-1+.67*bend,-.94*bend));
+      }
+      if(rig.Head){posed.push([rig.Head,rig.Head.quaternion.clone()]);rig.Head.rotateX(-.67*swim.blend)}
+      return;
+    }
     if(afloat>0){
       staff.visible=club.visible=action.visible=false;
       const u=smooth(afloat);

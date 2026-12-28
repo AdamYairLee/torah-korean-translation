@@ -1,11 +1,11 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
-import {surfaceY} from './north.js?v=3.39.0-r1';
+import {surfaceY} from './north.js?v=3.41.0';
 import {currents} from './hydrology.js?v=3.33.0';
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
-import {wetlands} from "./marsh.js?v=3.33.0";
+import {wetlands} from "./marsh.js?v=3.41.0";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.40.0";
+import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.41.0";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -136,7 +136,7 @@ function materials(terrain,mobile,air,rings){
    `);
  };
  // Separate slow salt-water swells and a south-flowing, greener current.
- const water=new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,
+ const water=new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,side:T.DoubleSide,forceSinglePass:true,
  uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),air:{value:air},waves:{value:currents(mobile)},skyProbe:{value:null},useProbe:{value:false},sunAxis:{value:new T.Vector3(.2,.9,.4)},rings:{value:rings}},
  vertexShader:`attribute float column;varying vec3 at;varying float dep;
  #include <fog_pars_vertex>
@@ -194,8 +194,16 @@ function materials(terrain,mobile,air,rings){
  river=mix(river,vec3(.165,.151,.071),.42*silt);
  river=mix(river,mix(vec3(.135,.292,.189),vec3(.026,.147,.117),smoothstep(0.,16.,dep)),brook);
  vec3 dye=mix(river,mix(vec3(.095,.486,.463),vec3(.009,.213,.273),smoothstep(1.,43.,dep)),lake);
- float reservoir=1.-smoothstep(-32600.,-31300.,at.z);
- dye=mix(dye,vec3(.036,.236,.302),reservoir);
+ float reservoir=1.-smoothstep(-31500.,-31100.,at.z);
+ float shelf=1.-smoothstep(5.,42.,dep);
+ float lap=.5+.5*sin(dep*.71-2.1*t+g.r*4.4+.75*sin(p.x*.05+p.y*.038));
+ float shoreWave=reservoir*shelf*pow(lap,8.)*(1.-smoothstep(230.,900.,length(cameraPosition-at)));
+ dye=mix(dye,mix(vec3(.015,.115,.194),vec3(.105,.337,.321),shelf)+.037*f.r,reservoir);
+ if(at.z< -31120.&&cameraPosition.y<at.y){
+    float rays=clamp(.52+g.r+f.g+sin(dot(w,vec2(4.,1.)))*.31,0.,1.);
+    vec3 below=mix(vec3(.061,.23,.293),vec3(.21,.53,.54),rays);
+    gl_FragColor=vec4(mix(below,vec3(.062,.25,.29),smoothstep(72.,490.,length(cameraPosition-at)))*(.36+.64*day),1.);return;
+ }
  float fade=1.-smoothstep(120.,470.,length(cameraPosition-at));
  float caustic=fade*sin(p.x*.29+p.y*.12+4.*g.y+t)*sin(p.y*.34+3.*f.x-t*.74);
  float streak=sin(dot(p,vec2(.034,.106))+t*.91+3.2*sin(p.x*.027-p.y*.005-g.y)+g.y*8.);
@@ -203,11 +211,11 @@ function materials(terrain,mobile,air,rings){
  vec3 rgb=mix(dye,sky,.1+.77*sheen)+mix(.52,.9,lake)*spec+.12*w.x+.022*caustic+glimmer*vec3(.16,.225,.226);
  rgb+=vec3(.20,.28,.31)*pow(max(0.,dot(r,normalize(vec3(.12,.89,-.31)))),16.);
  float rim=1.-smoothstep(0.,3.6,dep+g.y*2.+sin(.13*p.x+t));
- rgb+=vec3(.44,.47,.43)*(crest+rim*lake*.72);
+ rgb+=vec3(.44,.47,.43)*(crest*(1.-.75*reservoir)+rim*lake*.72+shoreWave*.43);
  rgb*=mix(vec3(.04,.084,.18),vec3(.9,.96,1.),day)+vec3(.24,.07,.02)*air.y;
  // Fade out the seabed in deep water before switching terrain LOD.
  // The shallows and the player's submerged limbs stay translucent.
- float opacity=clamp(.21+.49*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96);
+ float opacity=clamp(.21+.22*reservoir+.49*smoothstep(0.,33.,dep)+.33*sheen+crest*.36+rim*.22,.18,.96);
  float offshore=lake*smoothstep(9.,29.,dep)*smoothstep(170.,320.,length(cameraPosition-at));
  gl_FragColor=vec4(rgb,mix(opacity,1.,offshore));
  #include <tonemapping_fragment>
@@ -308,7 +316,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.40.0',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.41.0',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
@@ -403,7 +411,7 @@ export function landscape(scene,terrain,mobile){
  const spray=Array.from({length:drops.count},()=>({life:0})),dummy=new T.Object3D();
  let next=0,ring=0,was=false,travel=0,age=0;
  function splash(x,z,big){
-   rings[ring++%4].set(x,z,0,1);
+   rings[ring++%4].set(x,z,0,z< -31100?.47:1);
    for(let k=0;k<(big?spray.length:8);k++){
      const a=Math.random()*6.28,v=8+Math.random()*(big?42:19);
      Object.assign(spray[next++%spray.length],{x,z,y:0,dx:cos(a)*v,dz:sin(a)*v,vy:(big?65:28)*(1+Math.random()),life:1});
@@ -412,10 +420,10 @@ export function landscape(scene,terrain,mobile){
  function frame(hero,dt,dist,plunge){
    const {x,z,y}=hero.position;
    breeze.value+=dt;update(x,z);rushes(x,z,dt);
-   const wet=depth(x,z)>.1&&y-hero.userData.groundOffset<surfaceY(x,z);
+   const wet=y>surfaceY(x,z)-12&&depth(x,z)>.1&&y-hero.userData.groundOffset<surfaceY(x,z);
    travel+=dist;age+=dt;
-   if(wet&&(plunge||!was||travel>17||age>1.18)){
-     if(plunge||!was||travel>17)splash(x,z,plunge||!was&&dist<16);
+   if(wet&&(plunge||!was||travel>(z< -31100?37:17)||age>1.18)){
+     if(plunge||!was||travel>(z< -31100?37:17))splash(x,z,plunge||!was&&dist<16);
      else rings[ring++%4].set(x,z,0,.44);
      travel=age=0;
    }

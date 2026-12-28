@@ -1,7 +1,8 @@
-import * as north from "./north.js?v=3.39.0-r1";
+import * as Lake from "./kinneret.js?v=3.41.0";
+import * as north from "./north.js?v=3.41.0";
 import * as basin from "./rift.js?v=3.40.0";
-import {banks,waterLevel,seam} from "./jordan.js?v=3.39.0-r1";
-import {ground} from "./geography.js?v=3.40.0";
+import {banks,waterLevel,seam} from "./jordan.js?v=3.41.0";
+import {ground} from "./geography.js?v=3.41.0";
 export * from "./rift.js?v=3.40.0";
 export {banks,waterLevel};
 export function midstream(z){
@@ -9,6 +10,7 @@ export function midstream(z){
  return (b.left+b.right)*.5;
 }
 export function shore(x,z){
+ if(z< -31100)return Lake.distance(x,z);
  if(z>=seam)return basin.shore(x,z);
  const b=banks(z);return Math.max(b.left-x,x-b.right);
 }
@@ -16,15 +18,18 @@ export function floor(x,z){return z<seam?ground(x,z):basin.floor(x,z)}
 export function depth(x,z){
  if(z>=seam)return basin.depth(x,z);
  if(north.inHarod(x,z))return Math.max(0,north.surfaceY(x,z)-ground(x,z));
+ if(z< -31100)return Lake.distance(x,z)>45?0:Math.max(0,Lake.surface-ground(x,z));
  if(x<8490||shore(x,z)>40)return 0;
  return Math.max(0,waterLevel(z)-ground(x,z));
 }
 export function outside(x,z,pad=0){
+ if(z< -29600){const [l,r]=Lake.range(z,midstream(z));return z<north.end+pad||x<l+pad||x>r-pad}
  if(z<seam)return z<north.end+pad||x< -3720+pad||x>north.eastLimit(z)-pad;
  return x< -3720+pad||x>midstream(z)-pad||z>basin.southLimit-pad||(z>3720-pad&&x<3880+pad);
 }
 export function confine(p){
  p.z=Math.max(north.end,Math.min(p.z,p.x<3880?3720:basin.southLimit));
+ if(p.z< -29600){const [l,r]=Lake.range(p.z,midstream(p.z));p.x=Math.max(l,Math.min(r,p.x));return}
  p.x=Math.max(-3720,Math.min(p.x,midstream(p.z)));
 }
 // Convert only the in-memory copy of a pre-valley save. Do not rescale

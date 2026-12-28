@@ -1,11 +1,12 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 import {profile} from "./valleyData.js?v=3.39.0-r1";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.39.0-r1";
+import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.41.0";
 import {samples,cols,rows} from './ridgeData.js?v=3.24.0';
 const {min,max,floor,hypot,sin,cos,abs}=Math;
 const blend=(a,b,k)=>a+(b-a)*k;
 export function ease(v,a,b){const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
-export const start=-3800,end=-29700,unit=95/3;
+export const start=-3800,end=-37160,unit=95/3;
 export const towns=[
  {id:1,name:'쉴로',x:1525,z:-11990,rx:472,rz:382,base:713,gates:[4,12]},
  {id:2,name:'슉헴',x:1316,z:-17236,rx:552,rz:355,base:531,gates:[0,10]},
@@ -24,6 +25,7 @@ export function road(z){
 }
 export const eastLimit=z=>{const b=banks(z);return (b.left+b.right)*.5};
 export function district(x,z){
+ if(z< -29710)return Lake.region(x,z);
  if(x>8400&&x>banks(z).left-260)return "야르덴 강";
  for(const t of sites)if(hypot(x-t.x,z-t.z)<(t.id?575:t===spring?348:t===sites[5]?1390:505))return t.name;
  return z< -27700?'하로드 골짜기':'쇼므론 산지';
@@ -105,10 +107,6 @@ function shape(x,z){
   const d=-z-26310,cut=ease(d,0,440)*(1-ease(d,5450,6060))*(1-ease(abs(x-4732-.63*d),420,1170));
   y=blend(y,min(y,-420-.127*d+crag),cut);
  }
- if(z< -30000){
-  const d=hypot((x-9380+280*sin(z*.003))/1630,(z+33700)/2110);
-  y=blend(seaY-45+92*ease(d,.85,1.15),y,ease(d,1.18,1.5));
- }
  return y;
 }
 // Cache just the sampled grid in 38x38 pages. Same triangles for movement,
@@ -123,6 +121,11 @@ export function vertex(i,j,base){
  const k=i-col*38+38*(j-row*38);
  if(!Number.isNaN(page[k]))return page[k];
  const x=i*unit,z=start-j*unit;
+ // Where the northern DEM has full weight, skip the discarded Shomron
+ // erosion, valley and former channel calculations. Keep the same grid.
+ if(z<=-31050&&x>=5100){
+   page[k]=Lake.height(x,z,0);return page[k];
+ }
  let h=shape(x,z);
  // Behind the river: gradually rise into the eastern plateau. No
  // extrusion of the DEM's final column or the desert's northern edge.
@@ -176,9 +179,11 @@ export function vertex(i,j,base){
    if(d<415){
      const campWeight=ease(hypot(x-6760,z+29120),345,454),prior=h;
      const level=surfaceY(x,z),edge=x<8980?1:ease(banks(z).left-x,0,145);
-     const raised=blend(level+12,h,ease(d,152,415));
-     const profile=level-14+26*ease(d,50,152);
+     const raised=blend(level+8,Math.max(level+8,h),ease(d,152,415));
+     const profile=level-6+14*ease(d,38,152);
      h=blend(min(h,blend(profile,h,ease(d,84,143))),d<152?profile:raised,edge);
+     // A shallow gravel bar under the west side of the Jordan confluence.
+     if(x>8910&&d<390)h=max(h,level-5-34*ease(d,235,385));
      if(campWeight<1)h=blend(prior,h,campWeight);
    }
  }
@@ -188,6 +193,7 @@ export function vertex(i,j,base){
    const r=site===altarSite?144:51;if(abs(x-site.x)>r+85)continue;
    h=blend(shape(site.x,site.z),h,ease(hypot(x-site.x,d),r,r+85));
  }
+ if(z< -29520)h=Lake.height(x,z,h);
  page[k]=h;return page[k];
 }
 export function height(x,z,base){

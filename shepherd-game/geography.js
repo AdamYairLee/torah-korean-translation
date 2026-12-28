@@ -1,6 +1,6 @@
-import * as north from "./north.js?v=3.39.0-r1";
+import * as north from "./north.js?v=3.41.0";
 import * as rift from "./rift.js?v=3.40.0";
-import {waystone} from "./waystone.js?v=3.9.0";
+import {waystone} from "./waystone.js?v=3.41.0";
 // Jerusalem, schematic early eastern-ridge city. North = -Z, east = +X.
 // Deliberately compressed game units, not survey metres. Valley topology:
 // IAA Hadashot Arkheologiyot 125 (id 4343) and 134 (id 26253), Silwan.
@@ -18,7 +18,7 @@ export const kidron=z=>1450-160*s(z,-1800,600)-485*s(z,1200,3370)+42*sin(z*.0021
 export const central=z=>-1275-48*cos(z*.002)+610*s(z,0,3000)-110*s(z,450,1500)*(1-s(z,2120,2840));
 export const road=z=>z<0 ? -72*s(-z,3010,3420)+174*s(-z,3370,3920)
   : -48*s(z,3010,3430)+138*s(z,3430,3870);
-export const markers=[{z:-3590,side:-1,lines:["쇼므론","키네레트"]},
+export const markers=[{z:-3590,side:-1,lines:["쇼므론","키네레트(갈릴리) 호수"]},
                       {z:3590,side:1,lines:["베이트 렉헴"]}];
 for(const m of markers) m.x=road(m.z)+m.side*188;
 function hinnom(x,z) {

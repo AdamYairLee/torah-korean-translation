@@ -1,7 +1,8 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 import {currents} from './hydrology.js?v=3.33.0';
 import * as T from "./three.module.js";
-import * as R from "./travel.js?v=3.39.2";
-import {harodZ} from "./north.js?v=3.39.0-r1";
+import * as R from "./travel.js?v=3.41.0";
+import {harodZ,basin,surfaceY} from "./north.js?v=3.41.0";
 import {finish} from "./craft.js?v=3.9.0";
 import {seed,tint,surface,limestone} from "./limestone.js?v=3.4.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
@@ -158,6 +159,62 @@ export function install(mt,scene,colliders,key,mobile=false){
   colliders.push({shape:'circle',type:'well',r:33,x:w.x,z:w.z});
  }
 }
+// Sample the rendered bed at each slot. Keep targets stable while the shepherd
+// is standing still or swimming, including the inlet and the rounded spring.
+function freshwater(mt,p){
+ const lake=Lake.zone(p.x,p.z),brook=p.z< -27900&&p.z> -29200&&p.x>3100&&p.x<9250&&basin(p.x,p.z)<440;
+ if(!lake&&!brook)return;
+ const old=mt.freshBank;
+ if(old&&old.lake===lake&&Math.hypot(p.x-old.x,p.z-old.z)<75)return old;
+ const level=lake?()=>Lake.surface:surfaceY;
+ const signed=lake?Lake.distance:(x,z)=>basin(x,z)-85;
+ let x=p.x,z=p.z;
+ // Project onto a local segment, then walk along the shoreline by its tangent.
+ function project(x,z){
+   let u,v;
+   for(let k=0;k<5;k++){
+     const h=signed(x,z);
+     u=(signed(x+9,z)-signed(x-9,z))/18;
+     v=(signed(x,z+9)-signed(x,z-9))/18;
+     if(u*u+v*v<.03){u=0;v=1}
+     const step=h/(u*u+v*v);
+     x-=step*u;z-=step*v;
+     if(Math.abs(h)<.8)break;
+   }
+   const n=Math.hypot(u,v);
+   return {x,z,u:u/n,v:v/n};
+ }
+ if(brook&&x<3470){x=3470;z=harodZ(x)+(p.z<harodZ(p.x)?-55:55)}
+ if(brook&&x>=3470)z=harodZ(x)+(p.z<harodZ(x)?-55:55);
+ const center=project(x,z),slots=[];
+ function add(q){
+   const {x,z,u,v}=q;
+   if(R.outside(x,z,36)||Math.abs(x-8550)<220&&Math.abs(z+33270)<47||
+      Math.abs(x-10670)<50&&Math.abs(z+36111)<175||Math.hypot(x-8500,z+35710)<108)return;
+   const test=t=>R.floor(x+u*t,z+v*t)-level(x+u*t,z+v*t);
+   let low=-32,high=28;
+   if(test(low)>0||test(high)<0)return;
+   for(let i=0;i<8;i++){
+    const mid=(low+high)*.5;
+    if(test(mid)<0)low=mid;else high=mid;
+   }
+   const a=x+u*high,b=z+v*high;
+   if(test(high+8)>3.75||test(high-6)>0)return;
+   if(slots.some(s=>Math.hypot(s.x-a,s.z-b)<41))return;
+   slots.push({x:a,z:b,level:level(a,b),face:Math.atan2(v,-u),u,v});
+ }
+ add(center);
+ let left=center,right=center;
+ for(let j=1;j<=18&&slots.length<Math.max(4,mt.sheep.length);j++){
+   left=project(left.x-51*left.v,left.z+51*left.u);
+   right=project(right.x+51*right.v,right.z-51*right.u);
+   add(left);add(right);
+ }
+ if(!slots.length)return;
+ return mt.freshBank={fresh:true,river:true,lake,x:p.x,z:p.z,slots,
+   valid:p=>Math.abs(R.floor(p.x,p.z)-level(p.x,p.z))<4.6};
+}
+
 export function source(mt,p,mobile){
  if(!mt.wells)return;
  clock.value=performance.now()*.001;
@@ -174,6 +231,9 @@ export function source(mt,p,mobile){
  }
  if(mt.boarded)return;
  if(site)return site;
+ const water=freshwater(mt,mt.swim?.entry??p);
+ if(water)return water;
+ if(p.z< -31100)return;
  if(p.x>8400&&p.z<430&&R.shore(p.x,p.z)<300){
   return {river:true,z:p.z};
  }
@@ -218,7 +278,12 @@ export function forage(site,s,j,count,time){
  if(!site){d.feeding=null;return}
  const target=d.waterTarget??=new T.Vector3(),scale=2*s.scale.y;
  let x,z,kind='water',face;
- if(site.river){
+ if(site.fresh){
+  const q=site.slots[j%site.slots.length],back=6*scale+Math.floor(j/site.slots.length)*48;
+  x=q.x+q.u*back;z=q.z+q.v*back;face=q.face;
+  d.sipSurface=q.level;
+  if(j>=site.slots.length)kind=null;
+ }else if(site.river){
   const m=Math.min(count,8),row=Math.floor(j/m);
   z=Math.min(292,Math.max(-29470,site.z))+((j%m)-(m-1)/2)*47+row*7;
   // Avoid assigning a drink stop on the submerged mouth of the tributary.
