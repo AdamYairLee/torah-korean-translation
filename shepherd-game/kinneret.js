@@ -38,7 +38,7 @@ export function distance(x,z){
 export const beach=(x,z)=>z< -31100&&z> -33100&&x>9700;
 export const zone=(x,z)=>z< -31135&&z>=-37160&&distance(x,z)<360;
 export const ports=[
- {name:'티베리야 성',x:7850,z:-33270,rx:493,rz:422,id:4,gates:[0,4,8,12]},
+ {name:'티베리야',x:7850,z:-33270,rx:493,rz:422,id:4,gates:[0,4,8,12]},
  {name:'그슈르 성',x:10670,z:-36660,rx:320,rz:257,id:5,gates:[4,12]}
 ];
 export const cliff={name:'아르벨 산',x:7210,z:-34650},job={name:'이요브의 샘물',x:8600,z:-35710};
@@ -95,11 +95,11 @@ export function range(z,river){
  if(z> -29600)return [-3720,river];
  const e=edges(z),north=ease(-z,29600,31260);
  const arbel=1-ease(abs(z+34650),180,700);
- const town=1-ease(abs(z+33270),490,940);
- const approach=blend(-3720,6860,ease(-z,29600,31100));
- const west=min(e.left-283-910*arbel-1300*town,blend(8110,8520,ease(-z,35400,36140)));
+ // Keep the full Harod plain and the western approach open through
+ // Arbel. Beyond its latitude only the ridge and the lakeshore are playable.
+ const west=z>=cliff.z ? -3720 : min(e.left-283-910*arbel,blend(8110,8520,ease(-z,35400,36140)));
  const east=max(e.right+315,11210*ease(-z,35550,36100));
- return [blend(approach,west,ease(-z,31000,31500)),blend(river,east,north)];
+ return [west,blend(river,east,north)];
 }
 // Both piers use the same local axes, u extending towards deep water.
 export const piers=[{x:8550,z:-33270,angle:0},{x:10670,z:-36111,angle:-Math.PI/2}];

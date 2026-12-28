@@ -13,7 +13,27 @@
   // On the web the arcade language only sets initial focus in the picker.
   const linkLanguage = supported.includes(urlLang) ? urlLang : null;
   const installedLanguage = supported.includes(savedLang) ? savedLang : null;
-  let lang = pwaLaunch ? (linkLanguage || installedLanguage) : null;
+  // A quit is a one-time return in this history entry. Never use the
+  // mere presence of a saved language to skip a fresh arcade launch.
+  function takeMenuLanguage(){
+    try {
+      const state=history.state;
+      if(supported.includes(state?.flockMenu)){
+        const {flockMenu,...rest}=state;
+        history.replaceState(rest,'');
+        return flockMenu;
+      }
+    } catch {}
+    try {
+      const saved=sessionStorage.getItem('flockMenu');
+      if(saved){
+        sessionStorage.removeItem('flockMenu');
+        if(supported.includes(saved)&&performance.getEntriesByType('navigation')[0]?.type==='reload')return saved;
+      }
+    } catch {}
+    return null;
+  }
+  let lang = takeMenuLanguage() || (pwaLaunch ? (linkLanguage || installedLanguage) : null);
 
   const he = {
     '효과음 출처':'מקורות הצלילים',
@@ -66,7 +86,7 @@
     "갈릴리 호수": "הכנרת",
     "키네레트(갈릴리) 호수": "הכנרת",
     "그슈르 성": "עיר גשור",
-    "티베리야 성": "טבריה",
+    "티베리야": "טבריה",
     "이요브의 샘물": "עין איוב",
     "야르덴 강 상류": "הירדן העליון",
     "아르벨 산": "הר ארבל",
@@ -341,7 +361,7 @@
     "갈릴리 호수": "Sea of Galilee",
     "키네레트(갈릴리) 호수": "Lake Kinneret (Sea of Galilee)",
     "그슈르 성": "Geshur",
-    "티베리야 성": "Tiberias",
+    "티베리야": "Tiberias",
     "이요브의 샘물": "Ein Iyov",
     "야르덴 강 상류": "Upper Jordan River",
     "아르벨 산": "Mount Arbel",
