@@ -1,7 +1,16 @@
 #derby{position:absolute;inset:0;pointer-events:none;z-index:34;color:#fff0c9;font:700 clamp(14px,2vh,23px) system-ui;text-shadow:0 2px 4px #1e100a;user-select:none}
-#derby .lap,#derby button{background:linear-gradient(#623819ef,#351c0bf5);border:2px solid #ddb472;box-shadow:0 3px 9px #25150960;border-radius:17px;color:inherit;padding:.58em 1em;font:inherit}
-#derby .lap{position:absolute;top:4%;left:50%;transform:translateX(-50%);display:flex;gap:1em;align-items:center;white-space:nowrap}
-#derby progress{accent-color:#e7ad4d;width:20vw;height:.74em}
+#derby button{background:linear-gradient(#623819ef,#351c0bf5);border:2px solid #ddb472;box-shadow:0 3px 9px #25150960;border-radius:17px;color:inherit;padding:.58em 1em;font:inherit}
+#derby .place{
+ position:absolute;top:calc(2.8% + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+ font:italic 1000 clamp(46px,10.5vh,104px)/1.08 "Arial Black",Arial,sans-serif;
+ font-variant-numeric:tabular-nums;padding:0 .19em;color:#eef5ff;text-shadow:none;
+ -webkit-text-stroke:1px #e9f4ff;
+ filter:drop-shadow(0 2px 0 #55616b) drop-shadow(0 3px 3px #121924c9)
+}
+@supports ((background-clip:text) or (-webkit-background-clip:text)){
+ #derby .place{background:linear-gradient(167deg,#8296ad 6%,#fff 29%,#e4ecf7 43%,#778598 48%,#cad7e6 65%,#fff 75%,#8c9db1 96%);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+}
 #derby .go{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(48px,13vh,145px);text-shadow:0 3px #915425,0 7px 8px #34210c}
 #derby .tip{position:absolute;bottom:6%;left:18%;right:18%;text-align:center;white-space:pre-line}
 #derby button{pointer-events:auto;cursor:pointer;touch-action:none}
@@ -16,14 +25,13 @@ body.lakeRace :is(#mobileJump,#mobileCollectBtn,#notice,#dangerNotice,#regionNam
 
 body.lakeRace.mobile-device .mobile-action-cluster{grid-template-areas:"run";grid-template-columns:var(--key);grid-template-rows:var(--key);bottom:5%;right:4%;width:var(--key);height:var(--key)}
 body.lakeRace.mobile-device #derby .use{bottom:calc(7% + clamp(52px,16vh,96px));min-height:42px}
-#derby .courseDir{display:block;color:#ffdc89;line-height:1;font:900 1.6em/1 system-ui}
 body.lakeRace #derby .tip{left:23%;right:23%}
-body #gameScreen #dangerNotice.diveAlert:not(:empty){
- z-index:45;position:absolute;top:max(env(safe-area-inset-top),9%);bottom:auto;left:50%;right:auto;
- transform:translateX(-50%);pointer-events:none;text-align:center;white-space:normal;
- width:max-content;max-width:45vw;font:800 clamp(16px,2.65vh,25px)/1.32 system-ui;
- color:#fff1c5;background:linear-gradient(90deg,#310d07cc,#631609f5,#310d07cc);
- border:1px solid #ffbf73;border-radius:9px;padding:.45em .95em;box-shadow:0 3px 14px #001a2580;
- text-shadow:0 1px 3px #240703
+/* Leave the common red danger type and shadow intact. Match the seated
+   prompt's bottom offset plus its height and a small gap. */
+body #gameScreen #dangerNotice.diveAlert{
+ top:auto;bottom:calc(8% + 66px);pointer-events:none;text-align:center
 }
-body.mobile-device #gameScreen #dangerNotice.diveAlert:not(:empty){top:26%;font-size:clamp(13px,3.6vh,18px);max-width:56vw}
+body.mobile-device #gameScreen #dangerNotice.diveAlert{
+ left:47%;bottom:calc(env(safe-area-inset-bottom,0px) + 59px + 42px + 12px)
+}
+#dangerNotice.diveAlert:not(:empty) ~ #worldRegionLabel{visibility:hidden}
