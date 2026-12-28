@@ -197,8 +197,8 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     club.position.copy(left).lerp(right,.5).addScaledVector(direction,13*club.scale.y);
     staff.visible=false;club.visible=true;equipTime=.32;
   }
-  // Only the wilderness encounter calls this two-hand grip and footwork layer.
-  root.userData.warPose=function({yaw,lift,turn,wind,bend,knee,plant,nod,lean,swing,extend,moving}){
+  // Share the footwork layer. Place both grips on the selected weapon.
+  root.userData.warPose=function({yaw,lift,turn,wind,bend,knee,plant,nod,lean,swing,extend,moving},shortClub=false){
     g.visible=club.visible=action.visible=false;
     staff.visible=true;
     if(lightStaff)lightStaff.visible=false;
@@ -234,6 +234,14 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     }
     const dir=V(Math.sin(yaw)*Math.cos(lift),Math.sin(lift),Math.cos(yaw)*Math.cos(lift));
     const grip=V(22*Math.sin(turn),25-bend+18*Math.sin(lift)-lean*9,26+12*extend+9*plant-9*wind);
+    if(shortClub){
+      staff.visible=false;club.visible=true;club.scale.y=1;equipTime=.32;
+      const right=reach('R',grip.clone().addScaledVector(dir,-4.5),V(.32,-.14,1));
+      const left=reach('L',grip.clone().addScaledVector(dir,4.5),V(-.32,-.14,1));
+      club.quaternion.setFromUnitVectors(up,dir);
+      club.position.copy(right).lerp(left,.5).addScaledVector(dir,13);
+      return;
+    }
     const right=reach('R',grip.clone().addScaledVector(dir,-10),V(.32,-.14,1));
     const left=reach('L',grip.clone().addScaledVector(dir,10),V(-.32,-.14,1));
     staff.quaternion.setFromUnitVectors(up,dir);
@@ -499,7 +507,7 @@ export function viewHands(root,grip,spin,stone,small=false){
   bead(head,honey,0,12,0,1.78,1.9,1.78);
   const axis=V(-.84,0,.54).normalize();
   let phase=0,release=1,draw=0,wasPulling=false,castFrom=0,castTo=0;
-  return (dt,cam,isFork,charging,power,loaded,eyeRod,swing,look)=>{
+  return (dt,cam,isFork,charging,power,loaded,eyeRod,swing,look,attack,hold=0)=>{
     wardrobe.dress(look);
     const half=30*Math.tan(cam.fov*Math.PI/360),edge=Math.min(18,half*cam.aspect*.87);
     rod.visible=eyeRod;old.visible=!isFork&&!eyeRod;fork.visible=isFork&&!eyeRod;
@@ -507,6 +515,16 @@ export function viewHands(root,grip,spin,stone,small=false){
       const a=1-swing/.36,h=Math.sin(Math.PI*clamp((a-.24)/.76));
       head.position.set(-edge*.64+7*h,-6,-25-9*h);
       head.rotation.set(-.23-1.48*h,0,-.24-.6*h);
+      if(attack||hold){
+        const p=attack?attack.time/attack.len:0,mode=attack?.mode;
+        const hit=attack?.contact||.5,dir=mode==="right"||mode==="low"?-1:1;
+        const coil=attack?Math.sin(Math.PI*.5*clamp(p/hit))*(1-smooth(clamp((p-hit+.2)/.21))):clamp(hold/.4);
+        const drive=Math.sin(Math.PI*clamp(p<hit?.5*p/hit:.5+.5*(p-hit)/(1-hit)));
+        const overhead=mode==="slam",jab=mode==="jab",lift=mode==="lift",low=mode==="low";
+        const cross=dir*(drive*(jab?5:11)-coil*3);
+        head.position.set(-edge*.64+cross,-6+coil*(overhead?10:3)+drive*(lift?4:low?-3:0),-25+3*coil-drive*(jab?15:9));
+        head.rotation.set(-.23+.27*coil-drive*(overhead?1.83:1.37),0,-.24-cross*.071);
+      }
       holdRod(head.position,edge);
       return;
     }
