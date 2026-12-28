@@ -138,6 +138,24 @@ function behindRidge(eye,b,grid){
 export function portViews(scene,mt,cells,ground){
  const prior=scene.onBeforeRender,afterView=scene.onAfterRender,off=[],packs=[];
  let seam=null,eyeForPort=null,clipped=false;
+ // The south-facing bend also sees the origin with the world camera's
+ // 36,500-unit far plane. Only remove small, remote city props. Keep the
+ // entire terrain, horizon mesh, atmospheric sky, waterways and all
+ // Kinneret scenery. Recheck world positions, never hide a moving rider.
+ let lastRun=null;
+ const remoteCity=[],sphere=new T.Sphere();
+ function cityDetail(obj){
+   if(!obj.visible||!obj.geometry?.boundingSphere)return false;
+   sphere.copy(obj.geometry.boundingSphere).applyMatrix4(obj.matrixWorld);
+   const p=sphere.center,r=sphere.radius;
+   return r<650&&p.z-r> -5800&&p.z+r<5800&&Math.abs(p.x)+r<7400;
+ }
+ function select(obj){
+   if((!obj.isMesh&&!obj.isLine&&!obj.isPoints)||obj.isSkinnedMesh||obj.isInstancedMesh||
+      obj.children.length||!obj.geometry||obj.parent===mt.distantMountains||obj.name==="Jerusalem terrain")return;
+   if(!obj.geometry.boundingSphere&&obj.geometry.attributes.position?.count<6000)obj.geometry.computeBoundingSphere();
+   if(cityDetail(obj))remoteCity.push(obj);
+ }
  function hide(obj){off.push(obj);obj.visible=false}
  function pack(mesh){
   if(!mesh.visible)return;
@@ -159,6 +177,12 @@ export function portViews(scene,mt,cells,ground){
   const eye=camera.position;
   view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   eyeForPort=eye;
+  const race=mt.race?.lake&&mt.race.active&&camera.isPerspectiveCamera&&eye.z< -30200?mt.race:null;
+  if(race!==lastRun){
+   lastRun=race;remoteCity.length=0;
+   if(race)scene.traverseVisible(select);
+  }
+  if(race)for(const obj of remoteCity)if(cityDetail(obj))hide(obj);
   if(camera.isPerspectiveCamera&&eye.z< -32340&&eye.x>6800&&eye.x<9610&&mt.goalSite?.visible&&
      mt.goalSite.position.z> -31300&&mt.goalSite.position.distanceToSquared(eye)>3000**2&&
      cells.get(1404)?.obj.visible&&cells.get(1504)?.obj.visible){

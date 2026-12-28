@@ -214,6 +214,8 @@ function bankView(scene,templates){
 // stable placement on either side of the old southern map boundary.
 export function wetlands(scene,mobile){
  const time={value:0},templates=[],matrix=new T.Object3D(),tone=new T.Color();
+ // Static, seeded shore rows only. LOD selection and wind remain live.
+ const shoreRows=new Map();
  const ranges=mobile?[103,291,676]:[149,378,1000];
  let px=Infinity,pz=Infinity;
  function prepare(){
@@ -236,11 +238,11 @@ export function wetlands(scene,mobile){
    const nearRiver=z< -31000||x>7500&&z<600+radius&&abs(banks(z).left-x)<radius*2+480;
    if(!nearSpring&&!nearRiver){capture(false);for(const m of templates){m.count=0;m.visible=false}return}
    for(const m of templates)m.count=0;
-   function plant(u,v,kind,rand,size,water){
+   function plant(u,v,kind,rand,size,water,point){
      const d=hypot(u-x,v-z);
      if(d>radius||Lake.onBridge(u,v,18))return;
      const m=templates[kind+(d<ranges[0]?0:d<ranges[1]?3:6)];
-     const y=ground(u,v);
+     const y=point?(point.y??=ground(u,v)):ground(u,v);
      if(y<water-12||y>water+14||m.count>=m.instanceMatrix.count)return;
      matrix.position.set(u,y-1.1,v);matrix.rotation.y=rand*6.283;
      matrix.scale.set(size,size*(.88+.24*rand),size);matrix.updateMatrix();
@@ -267,14 +269,19 @@ export function wetlands(scene,mobile){
      }
    }
    if(z< -30500)for(let k=Math.floor((z-radius)/15);k*15<Math.min(z+radius,-31120);k++){
-    const v=k*15,rows=Lake.edges(v);
-    for(const side of [-1,1]){
-     const rng=seed(5813*k+side);
-     if(Math.sin(k*.178+side)<-.18)continue;
-     const u=(v< -36250?Lake.upper(v)+side*124:side<0?rows.left:rows.right);
-     if(Math.hypot(u-8560,v+35710)<95||Lake.beach(u,v)||Math.abs(u-x)>radius||Math.abs(v+33270)<212&&side<0||Math.abs(u-10670)<248&&v< -35850)continue;
-     for(let j=0;j<2;j++)plant(u+side*(rng()*34-14),v+rng()*11,j,rng(),.48+.42*rng(),Lake.surface);
+    let strip=shoreRows.get(k);
+    if(!strip){
+     strip=[];shoreRows.set(k,strip);
+     const v=k*15,rows=Lake.edges(v);
+     for(const side of [-1,1]){
+      if(Math.sin(k*.178+side)<-.18)continue;
+      const u=(v< -36250?Lake.upper(v)+side*124:side<0?rows.left:rows.right);
+      if(Math.hypot(u-8560,v+35710)<95||Lake.beach(u,v)||Math.abs(v+33270)<212&&side<0||Math.abs(u-10670)<248&&v< -35850)continue;
+      const rng=seed(5813*k+side);
+      for(let j=0;j<2;j++)strip.push({base:u,u:u+side*(rng()*34-14),v:v+rng()*11,j,rand:rng(),size:.48+.42*rng()});
+     }
     }
+    for(const a of strip)if(abs(a.base-x)<=radius)plant(a.u,a.v,a.j,a.rand,a.size,Lake.surface,a);
    }
    if(nearSpring){
      const {x:sx,z:sz}=spring;

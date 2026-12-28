@@ -1,3 +1,4 @@
+import {mergeGeometries} from './BufferGeometryUtils.js';
 import * as T from './three.module.js';
 import * as Lake from './kinneret.js?v=3.42.4';
 import {borrow,trumpet} from './raceArt.js?v=3.42.6';
@@ -68,11 +69,12 @@ function kit(env){
  const ring=mesh(new T.TorusGeometry(21,.8,5,26),new T.MeshBasicMaterial({color:0xffdb79}),pastry);
  ring.rotation.x=PI*.45;
  for(let i=0;i<3;i++){const m=pastry.clone();root.add(m);pool.push(m)}
- const banana=new T.Group();root.add(banana);
+ const banana=new T.Group(),peels=[];root.add(banana);
  for(let i=0;i<3;i++){
-  const peel=mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(0,9,0),V(4,2,0),V(9,1,0),V(14,3,0)]),8,2.8,5),0xffcc28,banana);
-  peel.rotation.y=i*2*PI/3;
+  const peel=new T.TubeGeometry(new T.CatmullRomCurve3([V(0,9,0),V(4,2,0),V(9,1,0),V(14,3,0)]),8,2.8,5);
+  peels.push(peel.rotateY(i*2*PI/3));
  }
+ mesh(mergeGeometries(peels),0xffcc28,banana);
  mesh(new T.CylinderGeometry(1.22,2,6,6),0x8a5122,banana).position.y=11;
  const hook=new T.Group();root.add(hook);
  const rope=mesh(new T.CylinderGeometry(.85,.85,1,6),0xc69453,root);
@@ -85,10 +87,10 @@ function kit(env){
   route.point(0,s*94,mark);
   mesh(new T.CylinderGeometry(2,3,145,7),0x764527).position.set(mark.x,banner.position.y-61,mark.z);
  }
- for(let i=0;i<14;i++){
-  const m=mesh(new T.BoxGeometry(6,6,3.4),0xffdb97,banner);
-  m.position.x=(i-6.5)*13;m.rotation.z=PI/4;
- }
+ // Preserve all 14 raised diamonds, with a single index buffer and draw.
+ const diamonds=Array.from({length:14},(_,j)=>new T.BoxGeometry(6,6,3.4)
+    .rotateZ(PI/4).translate((j-6.5)*13,0,0));
+ mesh(mergeGeometries(diamonds),0xffdb97,banner);
  const dir=V(),axis=V(0,1,0);
  return {root,pool,banana,hook,rope,span(a,b){
   dir.subVectors(b,a);rope.scale.y=dir.length();rope.position.lerpVectors(a,b,.5);
@@ -105,7 +107,8 @@ function display(env,act){
  env.host.append(div);
  const q=sel=>div.querySelector(sel),card=q('.card'),button=q('.use');
  button.onpointerdown=e=>{e.stopPropagation();e.preventDefault();act('use')};
- let previous=-1,last='';
+ let previous=-1,last='',percent=-1;
+ const progress=q('progress'),readout=q('span'),place=q('b');
  return {div,card,fade:q('.fade'),go:q('.go'),tip:q('.tip'),
   show(sub,primary,back){
    card.hidden=false;
@@ -114,8 +117,9 @@ function display(env,act){
   },
   status(rank,f,item){
    const v=rank+' / 4';
-   if(last!==v){q('b').textContent=v;last=v}
-   q('progress').value=f;q('span').textContent=Math.floor(f*100)+'%';
+   if(last!==v){place.textContent=v;last=v}
+   progress.value=f;const value=Math.floor(f*100);
+   if(percent!==value){percent=value;readout.textContent=value+'%'}
    if(previous!==item){
     previous=item;button.disabled=!item;button.textContent=(env.mobile?'':'Space · ')+itemName(item);
    }
@@ -131,7 +135,9 @@ export function openDerby(env){
  const rig=hero.userData,body=rig.bodyRoot,rot=body.rotation.clone(),oldY=body.position.y;
  const route=track(),names=words('다비드|남자 1|여자 1|여자 2','David|Man 1|Woman 1|Woman 2','דוד|איש 1|אישה 1|אישה 2').split('|');
  const keyPlay=words('참가하기','Race','להתחרות'),back=words('돌아가기','Back','חזרה');
- const ui=display(env,act),hidden=[],guests=[],crowd=[],riders=[],props=[];
+ const ui=display(env,act),hidden=[],guests=[],crowd=[],riders=[],axes={};
+ const prizes=[];
+ let warmStep,warmed=false;
  const noise=k=>trumpet(...env.audio(),k);
  const hint=env.mobile?words('조이스틱 위로 가속 · 좌우 이동 · 아이템 버튼','Stick up to accelerate · Steer sideways · Tap item','דחפו קדימה להאצה ולצדדים להיגוי · לחצו על הפריט'):
   words('W 가속 · S 감속 · A D 좌우 이동 · Space 아이템','W accelerate · S brake · A D steer · Space use item','W האצה · S האטה · A D היגוי · רווח לשימוש בפריט');
@@ -175,8 +181,13 @@ export function openDerby(env){
   env.lock(true);env.save();
  }
  function warm(){
+  if(warmed)return true;
   if(!w.lakeKit){w.lakeKit=kit(env);return false}
-  return env.mounts(true).length===4;
+  const mounts=env.mounts(true);
+  if(mounts.length<4)return false;
+  if(warmStep===undefined)warmStep=env.prepareLakePrograms(w.lakeKit,mounts,[hero,...people]);
+  warmed=!warmStep||warmStep();
+  return warmed;
  }
  function setup(){
   env.raceBudget();
@@ -200,8 +211,12 @@ export function openDerby(env){
    const j=crowd.length,p=borrow(actor,!!actor.userData.isKohen);
    guests.push(p);crowd.push(p);
    route.point(Math.floor(j/2)*32-36,j%2?85:-86,actor.position);
-   actor.position.y=env.surface(actor.position.x,actor.position.z,0);
+   p.floor=actor.position.y=env.surface(actor.position.x,actor.position.z,0);
    actor.rotation.y=j%2?-PI/2:PI/2;
+  }
+  for(let k=0;k<placements.length;k++){
+   const pos=V();route.point(placements[k],prizeLane(k),pos);
+   pos.y=env.ground(pos.x,pos.z)+42;prizes.push(pos);
   }
   mode='count';phase=0;ui.tip.textContent=hint;tipEnd=5.4;
  }
@@ -283,8 +298,7 @@ export function openDerby(env){
    const d=placements[k+j],m=art.pool[j];
    m.visible=!!d&&d-me.d<(env.mobile?780:1380);
    if(m.visible){
-    route.point(d,prizeLane(k+j),m.position);
-    m.position.y=env.ground(m.position.x,m.position.z)+42+5*sin(clock*3);
+    m.position.copy(prizes[k+j]);m.position.y+=5*sin(clock*3);
     m.rotation.y=clock*2;m.rotation.x=.27*sin(clock*2);
    }
   }
@@ -328,7 +342,9 @@ export function openDerby(env){
   phase+=dt;clock+=dt;tick++;
   if(mode==='fade'){
    ui.fade.style.opacity=min(1,phase*2);
-   if(phase<.52||!warm())return;
+   // Warm from the first invitation or fade frame, even on immediate Enter.
+   const ready=warm();
+   if(phase<.52||!ready)return;
    setup();
   }
   const me=riders[0];
@@ -340,7 +356,7 @@ export function openDerby(env){
   }else if(mode==='go'){
    elapsed+=dt;lasso.timer=max(0,lasso.timer-dt);
    if(phase>.75&&ui.go.textContent)ui.go.textContent='';
-   const input=env.input();
+   const input=env.input(axes);
    for(const r of riders)advance(r,dt,input);
    order.sort((a,b)=>riders[b].d-riders[a].d||(laps[a]||0)-(laps[b]||0));
   }
@@ -350,7 +366,7 @@ export function openDerby(env){
    const p=crowd[i];p.actor.visible=nearby;
    if(nearby&&!(tick%2)){
     p.pose('cheer',clock*6+i);
-    p.actor.position.y=env.surface(p.actor.position.x,p.actor.position.z,0)+max(0,sin(clock*5+i))*6;
+    p.actor.position.y=p.floor+max(0,sin(clock*5+i))*6;
    }
   }
   if(clock>=tipEnd&&ui.tip.textContent)ui.tip.textContent='';
@@ -382,6 +398,7 @@ export function openDerby(env){
    for(const p of crowd)if(p.actor.visible&&!inView(p.actor))p.actor.visible=false;
   },drawResult(){if(mode==='offer')warm()},
   get state(){return {mode,riders,order,finish,elapsed,trap,lasso,placements,course:route}},
+  get behindCurtain(){return mode==='fade'&&phase>=.5},
   get active(){return riders.length>0},get running(){return mode==='go'},
   get stopped(){return mode!=='go'},get overlay(){return ['offer','pause','result'].includes(mode)},
   key(e){
