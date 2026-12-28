@@ -1338,6 +1338,41 @@ async function presentFrame(){
   }
   await paintFrame();
 }
+// The finisher cuts to the opposite side of the player. Shader compilation
+// alone does not upload the buffers, textures or driver pipelines in that view.
+// Submit only the first representative of each heavy surface while covered by
+// the loading screen, with the play pass's lights, fog and target format.
+function primeReverseView(){
+  const batch=new t.Scene(),saved=[],seen=new Set();
+  batch.matrixWorldAutoUpdate=false;batch.environment=i.environment;batch.fog=i.fog;
+  const viewport=c.getViewport(new t.Vector4());
+  const shadow=c.shadowMap,auto=shadow.autoUpdate,update=shadow.needsUpdate;
+  function pick(o){
+    if(!o?.isMesh||!o.material||seen.has(o.material))return;
+    seen.add(o.material);
+    saved.push([o,o.visible,o.frustumCulled]);
+    o.visible=true;o.frustumCulled=false;
+    // Non-owning references, never detach the live rig from the game.
+    batch.children.push(o);
+  }
+  try{
+    i.traverseVisible(o=>{if(o.isLight)batch.children.push(o)});
+    for(const name of ["Distant rampart","Altar smoke","Stitched hide awning","Silwan cave 2",
+                       "Club afterglow","Impact fragments","Spiralling light"])pick(i.getObjectByName(name));
+    const grove=i.getObjectByName("OliveGroveSpatialBatch");
+    if(grove)pick(grove.children.at(-1));
+    i.traverse(o=>{if(o.name.startsWith("Waystone · "))pick(o)});
+    mt.southGateGuard?.userData.importedModel?.traverse(pick);
+    for(const o of i.userData.prewarm||[])if(o.name==="Impact fragments")pick(o);
+    shadow.autoUpdate=shadow.needsUpdate=false;
+    const draw=()=>{c.setViewport(0,0,4,4);c.render(batch,r)};
+    if(lens&&!directTouchView(i))lens.warm(draw);else draw();
+  }finally{
+    for(const [o,visible,culled] of saved){o.visible=visible;o.frustumCulled=culled}
+    shadow.autoUpdate=auto;shadow.needsUpdate=update;
+    c.setViewport(viewport);batch.children.length=0;
+  }
+}
 async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
   // Compile the dressed mesh, including its mobile surface, before play.
   if(mt.player?.userData.avatarReady)await settleWithin(mt.player.userData.avatarReady,4200,"David rig");
@@ -1350,7 +1385,7 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
   // Distance culling hides these materials from traverseVisible at spawn.
   // Register one representative per variant without changing visibility or LOD.
   const warm=i.userData.prewarm??=[];
-  const sample=o=>{if(o.geometry&&o.material)warm.push(o)};
+  const sample=o=>{if(o?.geometry&&o.material)warm.push(o)};
   mt.wellGroup?.children[0]?.traverse(sample);
   const camp=mt.outposts?.sites[0];
   if(camp){
@@ -1360,7 +1395,7 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
       if(tex?.image)c.initTexture(tex);
   }
   for(const field of (mt.grainFields||[]).slice(0,1))sample(field);
-  for(const name of ["Striped awnings","Window returns and cedar shutters","Evening windows","Fire","Torch glow"]){
+  for(const name of ["Distant rampart","Altar smoke","Striped awnings","Window returns and cedar shutters","Evening windows","Fire","Torch glow"]){
     const part=i.getObjectByName(name);
     if(part)sample(part);
   }
@@ -1379,6 +1414,9 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
     }
     await settleWithin(directTouchView(scene)?compileWorld(c,scene,camera):lens.warm(()=>compileWorld(c,scene,camera)),n?5500:14000,"GPU shader warmup");
   }catch(error){console.warn("Shader warmup skipped",error);}
+  if(scene===i&&!lessonMode){
+    try{primeReverseView()}catch(err){console.warn("Reverse view warmup skipped",err)}
+  }
   await presentFrame();
   if (loadingBar) loadingBar.style.width = "97%";
   if (loadingPercent) loadingPercent.textContent = "97%";
@@ -5345,36 +5383,87 @@ function loadLionModel() {
   });
   return lionModelPromise;
 }
-function applyLionModel(enemy, fallbackModel) {
-  loadLionModel()
-    .then((template) => {
-      if (!enemy.parent || enemy.userData.type !== "lion") return;
-      const model = cloneSkinnedModel(template);
-      model.name = "Lion3DModel";
-      model.updateMatrixWorld(true);
-      const initialBox = new t.Box3().setFromObject(model);
-      const initialSize = initialBox.getSize(new t.Vector3());
-      const scale = town.predatorHeight("lion") / (enemy.userData.baseSize * Math.max(initialSize.y,.001));
-      model.scale.setScalar(scale);
-      model.updateMatrixWorld(true);
-      const box = new t.Box3().setFromObject(model);
-      const center = box.getCenter(new t.Vector3());
-      model.position.x -= center.x;
-      model.position.z -= center.z;
-      model.position.y -= box.min.y;
-      model.rotation.y = IMPORTED_ANIMAL_FACING_Y.lion;
-      enemy.add(model);
-      fallbackModel.visible = false;
-      enemy.userData.animalRig = createRiggedAnimalAnimation(model, "lion");
-      enemy.userData.lion3D = model;
-      enemy.userData.importedModel = model;
-      enemy.userData.importedModelBaseY = model.position.y;
-    })
-    .catch(() => {
-      fallbackModel.visible = true;
-    });
-}
+// Pool the render rig only. Each encounter gets a new target identity so
+// projectiles from the previous one can never home in on a recycled enemy.
+const animalSlots={lion:[],wolf:[],fox:[]};
+const packLimits={lion:1,wolf:3,fox:2};
+const predatorScale={lion:1.18,wolf:.68,fox:.54};
+const predatorLoader={lion:loadLionModel,wolf:loadWolfModel,fox:loadFoxModel};
 
+function makeAnimalSlot(template,type){
+  const model=cloneSkinnedModel(template),parent=new t.Group();
+  model.name=type[0].toUpperCase()+type.slice(1)+"3DModel";
+  const box=new t.Box3().setFromObject(model);
+  model.scale.setScalar(town.predatorHeight(type)/(predatorScale[type]*Math.max(.001,box.max.y-box.min.y)));
+  // The lion was centred before its forward-axis correction in the original asset.
+  if(type!=="lion")model.rotation.set(0,IMPORTED_ANIMAL_FACING_Y[type],model.rotation.z);
+  model.updateMatrixWorld(true);box.setFromObject(model);
+  const center=box.getCenter(new t.Vector3());
+  model.position.x-=center.x;model.position.z-=center.z;model.position.y-=box.min.y;
+  model.rotation.y=IMPORTED_ANIMAL_FACING_Y[type];
+  parent.scale.setScalar(predatorScale[type]);parent.add(model);
+  const rig=createRiggedAnimalAnimation(model,type);
+  parent.remove(model);
+  return {model,rig};
+}
+function attachPredator(enemy,slot,type=enemy.userData.type){
+  const d=enemy.userData,{model,rig}=slot;
+  enemy.add(model);d.renderSlot=slot;
+  d.importedModel=model;d.importedModelBaseY=model.position.y;
+  if(type==="lion")d.lion3D=model;
+  d.animalRig=rig;
+}
+function releaseAnimal(enemy){
+  const d=enemy.userData,slots=animalSlots[d.type];
+  if(!slots||mt.journey)return;
+  enemy.removeFromParent();
+  const slot=d.renderSlot;
+  if(slot){
+    const {model,rig}=slot;
+    model.removeFromParent();
+    d.renderSlot=d.lion3D=d.importedModel=d.animalRig=null;
+    if(slots.length<packLimits[d.type]){
+      for(const key in rig.bones){
+        const bone=rig.bones[key];
+        bone.quaternion.copy(bone.userData.animalRestQuaternion);
+      }
+      rig.weight=rig.speed=rig.lastUpdateAt=rig.nextUpdateAt=0;
+      slots.push(slot);
+    }else model.traverse(mesh=>{
+      if(!mesh.isSkinnedMesh)return;
+      mesh.skeleton.dispose();
+      // mobileActors only clones materials for short joint palettes.
+      const count=mesh.skeleton.bones.length;
+      if(IS_MOBILE_DEVICE&&count>0&&count<=48)
+        for(const m of [mesh.material].flat())m.dispose();
+    });
+  }
+  clearAnimalFallback(enemy);
+}
+function clearAnimalFallback(enemy){
+  // Only procedural fallback meshes are owned by the actor. Imported
+  // geometries and texture maps are shared with the persistent GLB.
+  for(const child of enemy.children){
+    child.traverse(part=>{part.geometry?.dispose();part.material?.dispose()});
+  }
+  enemy.clear();
+}
+function loadAnimalFallback(enemy,type){
+  predatorLoader[type]().then(template=>{
+    if(!enemy.parent||enemy.userData.hp<=0)return;
+    const slot=animalSlots[type].pop()||makeAnimalSlot(template,type);
+    clearAnimalFallback(enemy);
+    attachPredator(enemy,slot);
+  }).catch(()=>{}); // Keep the procedural body if the asset is unavailable.
+}
+function readyAnimal(type){
+  if(!animalSlots[type])return null;
+  const ready=animalSlots[type].pop();
+  if(ready)return ready;
+  const template=type==="wolf"?wolfModelTemplate:type==="lion"?lionModelTemplate:foxModelTemplate;
+  if(template)try{return makeAnimalSlot(template,type)}catch{}
+  return null;
+}
 function prepareImportedAnimalModel(model) {
   model.traverse((obj) => {
     if (!(obj.isMesh || obj.isSkinnedMesh)) return;
@@ -6782,48 +6871,6 @@ function applyBanditModel(enemy) {
       if (fallback) fallback.visible = true;
     });
 }
-function applyImportedPredatorModel(enemy, type) {
-  const config = {
-    fox: {
-      load: loadFoxModel,
-      rotationY: IMPORTED_ANIMAL_FACING_Y.fox,
-      rotationX: 0,
-    },
-    wolf: {
-      load: loadWolfModel,
-      rotationY: IMPORTED_ANIMAL_FACING_Y.wolf,
-      rotationX: 0,
-    },
-  }[type];
-  if (!config) return;
-  const fallbackChildren = [...enemy.children];
-  config.load()
-    .then((template) => {
-      if (!enemy.parent || enemy.userData.type !== type) return;
-      const model = cloneSkinnedModel(template);
-      model.name = type === "fox" ? "Fox3DModel" : "Wolf3DModel";
-      model.updateMatrixWorld(true);
-      const initialBox = new t.Box3().setFromObject(model);
-      const initialSize = initialBox.getSize(new t.Vector3());
-      const scale = town.predatorHeight(type) / (enemy.userData.baseSize * Math.max(initialSize.y,.001));
-      model.scale.setScalar(scale);
-      model.rotation.x = config.rotationX || 0;
-      model.rotation.y = config.rotationY;
-      model.updateMatrixWorld(true);
-      const box = new t.Box3().setFromObject(model);
-      const center = box.getCenter(new t.Vector3());
-      model.position.x -= center.x;
-      model.position.z -= center.z;
-      model.position.y -= box.min.y;
-      enemy.add(model);
-      fallbackChildren.forEach((child) => { child.visible = false; });
-      enemy.userData.importedModel = model;
-      enemy.userData.importedModelBaseY = model.position.y;
-      enemy.userData.importedModelPhase = Math.random() * Math.PI * 2;
-      enemy.userData.animalRig = createRiggedAnimalAnimation(model, type);
-    })
-    .catch(() => fallbackChildren.forEach((child) => { child.visible = true; }));
-}
 function projectileTouchesActor(from,p,actor){
   const kind=actor.userData.type,base=actor.position;
   const watch=actor.userData.isSouthGateGuard||actor.userData.isEastGateGuard;
@@ -6850,7 +6897,7 @@ function Pe(o = "lion") {
         speed: 60,
         body: 11631160,
         head: 10117677,
-        scale: 1.18,
+        scale: predatorScale.lion,
         label: "사자",
       },
       wolf: {
@@ -6858,7 +6905,7 @@ function Pe(o = "lion") {
         speed: 78,
         body: 7368553,
         head: 5132364,
-        scale: 0.68,
+        scale: predatorScale.wolf,
         label: "늑대",
       },
       fox: {
@@ -6866,7 +6913,7 @@ function Pe(o = "lion") {
         speed: 88,
         body: 12150322,
         head: 9257765,
-        scale: 0.54,
+        scale: predatorScale.fox,
         label: "여우",
       },
       bandit: {
@@ -6879,7 +6926,10 @@ function Pe(o = "lion") {
       },
     },
     a = s[o] || s.lion;
-  if ("bandit" === o) {
+  const prepared=readyAnimal(o);
+  if(prepared){
+    attachPredator(n,prepared,o);
+  }else if ("bandit" === o) {
     n.add(banditFallback);
     n.userData.banditFallback = banditFallback;
     ze(banditFallback, 9, 14, 52, [0, 40, 0], a.body, 7),
@@ -6945,7 +6995,7 @@ function Pe(o = "lion") {
     (i.rotation.z = 1.12), i.position.set(-70, 55, 0), n.add(i);
   }
   return (
-    (n.userData = {
+    Object.assign(n.userData,{
       hp: a.hp,
       maxHp: a.hp,
       speed: a.speed,baseSize:a.scale,
@@ -6956,8 +7006,7 @@ function Pe(o = "lion") {
     }),
     n.scale.setScalar(a.scale),
     i.add(n),
-    "lion" === o && applyLionModel(n, lionFallback),
-    ("wolf" === o || "fox" === o) && applyImportedPredatorModel(n, o),
+    !prepared&&animalSlots[o]&&loadAnimalFallback(n,o),
     "bandit" === o && applyBanditModel(n),
     mt.enemies.push(n),
     (function (t) {
@@ -8437,6 +8486,7 @@ function Te() {
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
   mt.duel?.cancel();fieldMusic.stop();mt.impacts?.reset();
+  for(const enemy of mt.enemies){Ge(enemy);releaseAnimal(enemy)}
   [mt.player, mt.sheepShop, mt.southGateGuard, mt.eastGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
     .forEach((t) => i.remove(t)),
@@ -10870,10 +10920,7 @@ function showSpecialAttackAnnouncement() {
   announcement.textContent =
     window.ShepherdI18n?.tr?.("필살기가 발동되었습니다!") ||
     "필살기가 발동되었습니다!";
-  announcement.classList.remove("show");
-  // Restart the entrance animation even when two activations happen close
-  // together without adding another timer to the combat loop.
-  void announcement.offsetWidth;
+  // finishSpecialSlingAttack removes this class before the next cast.
   announcement.classList.add("show");
 }
 function createSpecialSlingEnergy() {
@@ -11134,7 +11181,7 @@ function clubImpact(player,forward){
   specialSlingAttack.released=true;
   const hero=heroFeet();
   let hit=null;
-  for(const enemy of [...mt.enemies]){
+  for(const enemy of mt.enemies){
     const data=enemy.userData;
     if(data.hp<=0)continue;
     const offset=enemy.position.clone().sub(player.position);
@@ -12318,12 +12365,49 @@ function pendingEnemy(inside){
 }
 function prepareEnemy(inside){
   const kind=mt.nextEnemy=pendingEnemy(inside);
-  if(!IS_MOBILE_DEVICE)return;
-  const load={lion:loadLionModel,wolf:loadWolfModel,fox:loadFoxModel,bandit:loadBanditModel}[kind];
-  load().then(template=>{
-    if(!S||!c||!template||!c.compileAsync||!c.extensions.has("KHR_parallel_shader_compile"))return;
-    return c.compileAsync(template,r,i);
-  }).catch(()=>{}); // Pe retains the offline fallback.
+  if(inside){
+    if(IS_MOBILE_DEVICE)loadBanditModel().then(template=>{
+      if(S&&c?.compileAsync&&c.extensions.has("KHR_parallel_shader_compile"))return c.compileAsync(template,r,i);
+    }).catch(()=>{});
+    return;
+  }
+  // The warning gives us 18 s. Spread independent rigs and initial GPU
+  // uploads over idle frames. Never block the spawn on this optional work.
+  const slots=animalSlots[kind],world=i;
+  if(slots.length>=packLimits[kind])return;
+  predatorLoader[kind]().then(template=>{
+    const pending=[],maps=new Set();
+    function schedule(){
+      if(window.requestIdleCallback)window.requestIdleCallback(build,{timeout:450});
+      else requestAnimationFrame(()=>setTimeout(build,0));
+    }
+    function build(){
+      if(!S||!c||i!==world||mt.nextEnemy!==kind||mt.enemies.length)return;
+      try{
+        if(pending.length)pending.pop()();
+        else if(slots.length<packLimits[kind]){
+          const slot=makeAnimalSlot(template,kind);
+          slots.push(slot);
+          if(slots.length===1){
+            slot.model.traverse(part=>{
+              if(!part.isMesh)return;
+              for(const m of [part.material].flat())
+                for(const map of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap,m.aoMap])
+                  if(map?.image)maps.add(map);
+            });
+            for(const tex of maps)pending.push(()=>c.initTexture(tex));
+            if(IS_MOBILE_DEVICE)pending.push(()=>{
+              if(c.compileAsync&&c.extensions.has("KHR_parallel_shader_compile"))
+                c.compileAsync(slot.model,r,i).catch(()=>{});
+              else c.compile(slot.model,r,i);
+            });
+          }
+        }
+        if(pending.length||slots.length<packLimits[kind])schedule();
+      }catch{} // Immediate attachment or procedural geometry remains available.
+    }
+    schedule();
+  }).catch(()=>{});
 }
 function dangerCue(){
   kt("danger");
@@ -14387,7 +14471,7 @@ function _e(o, n) {
           ),
       )),
         mt.enemies.length && (mt.enemies = mt.enemies.filter(
-          (t) => !(t.userData.hp <= 0 && (Ge(t), 1)),
+          (t) => !(t.userData.hp <= 0 && (Ge(t), releaseAnimal(t), 1)),
         )),
         at.active &&
           !mt.journey && !at.hit &&
@@ -14406,29 +14490,23 @@ function _e(o, n) {
         return;
       performanceState.nextEnemyHealthUiAt =
         frameNow + (IS_MOBILE_DEVICE ? 100 : 0);
-      const t = mt.player;
-      if (t)
-        for (const e of mt.enemies) {
-          const o = e.userData.healthUI;
-          if (!o) continue;
-          const n = e.position.distanceTo(t.position);
-          if (!(e.userData.hp > 0 && n < 520)) {
-            o.wrap.style.display = "none";
-            continue;
-          }
-          const s = e.position.clone();
-          if (((s.y += 75), s.project(r), s.z < -1 || s.z > 1)) {
-            o.wrap.style.display = "none";
-            continue;
-          }
-          const i = (0.5 * s.x + 0.5) * a.clientWidth,
-            c = (0.5 * -s.y + 0.5) * a.clientHeight;
-          (o.wrap.style.left = i + "px"),
-            (o.wrap.style.top = c + "px"),
-            (o.wrap.style.display = "block"),
-            (o.fill.style.width =
-              Math.max(0, (e.userData.hp / e.userData.maxHp) * 100) + "%");
+      if(!mt.player||!mt.enemies.length)return;
+      // CSS pixels from renderer state. No DOM size reads after HUD writes.
+      c.getSize(enemySize);
+      for(const enemy of mt.enemies){
+        const d=enemy.userData,ui=d.healthUI;
+        if(!ui)continue;
+        const p=enemyScreen.copy(enemy.position);
+        let show=d.hp>0&&p.distanceToSquared(mt.player.position)<520*520;
+        if(show){p.y+=75;p.project(r);show=p.z>=-1&&p.z<=1}
+        if(ui.show!==show){ui.wrap.style.display=show?"block":"none";ui.show=show}
+        if(!show)continue;
+        const x=(.5*p.x+.5)*enemySize.x,y=(.5-.5*p.y)*enemySize.y;
+        ui.wrap.style.transform="translate3d("+x+"px,"+y+"px,0) translate(-50%,-100%)";
+        if(ui.hp!==d.hp){
+          ui.fill.style.width=Math.max(0,d.hp/d.maxHp*100)+"%";ui.hp=d.hp;
         }
+      }
     })(),
     (function (o) {
       if (
@@ -14725,7 +14803,7 @@ function cullResidents(){
     d.importedModel.visible=pedestrianFrustum.intersectsSphere(actorSphere);
   }
 }
-const greetingPoint=new t.Vector3();
+const greetingPoint=new t.Vector3(),enemyScreen=new t.Vector3(),enemySize=new t.Vector2();
 function displayGreeting(){
   const who=mt.greeter,label=e("#greeting");
   if(!who?.visible||!who.parent||mt.tunnel||mt.crossing||ut.respect<=80||mt.southGateGuard?.userData.alerted||mt.eastGateGuard?.userData.alerted){

@@ -120,7 +120,7 @@
 /* v1.1.0 enemy bars and cleaner painterly presentation */
 #enemyHealthLayer{position:absolute;inset:0;z-index:5;pointer-events:none}
 .enemy-health{
-  position:absolute;transform:translate(-50%,-100%);
+  position:absolute;top:0;left:0;will-change:transform;transform:translate(-50%,-100%);
   width:92px;height:9px;border:1px solid #ead8b7;border-radius:5px;
   background:#271c18cc;box-shadow:0 2px 6px #0008;overflow:hidden;display:none
 }

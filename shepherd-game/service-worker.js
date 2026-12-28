@@ -1,4 +1,4 @@
-const CACHE_VERSION = "protect-the-flock-v3.43.7";
+const CACHE_VERSION = "protect-the-flock-v3.43.8";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
@@ -17,14 +17,14 @@ const SHELL_FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./game.css?v=3.43.7", "./journey.css", "./journey.js", "./journeyText.js",
+  "./game.css?v=3.43.8", "./journey.css", "./journey.js", "./journeyText.js",
   "./i18n.js?v=3.42.5", "./arrival.css", "./animalSteps.js",
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.43.7",
+  "./install-pwa.js?v=3.43.8",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.43.7", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.42.7", "./living.js", "./portrait.js", "./game.js?v=3.43.7", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.43.7", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.42.7", "./living.js", "./portrait.js", "./game.js?v=3.43.8", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
