@@ -4,11 +4,11 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function hurt(f,damage,club,random=Math.random){
   if(f.hp<=0)return;
-  f.hp=Math.max(0,f.hp-(club?38:Math.min(52,damage)));
+  f.hp=Math.max(0,f.hp-(f.field?damage:club?38:Math.min(52,damage)));
   if(club)f.blows=(f.blows||0)+1;
   f.moving=false;f.stun=0;f.dodge=0;
   if(!f.hp){f.mode="fallen";f.timer=fallTime;}
-  else if(club&&f.blows>=2&&random()<.22){
+  else if(club&&f.blows>=(f.field?5:2)&&random()<(f.field?.12:.22)){
     f.hp=0;f.mode="escape";f.timer=fleeTime;
   }else{
     f.mode="chase";f.stun=.22;f.timer=0;f.cool=.33;

@@ -1278,3 +1278,14 @@ body #titleScreen .stone-title{height:min(11vw,21vh)}
 
 /* Keep the touch target and belt slot in place when mounting. */
 #weaponIcon.staff.mounted,#mobileWeaponIcon.staff.mounted{background-image:url("assets/ui/weapon-staff.svg")}
+
+#fieldChain{position:absolute;pointer-events:none;opacity:0;top:37%;left:10%;z-index:6;
+  font:italic 1000 clamp(23px,4vw,62px)/1.1 system-ui,sans-serif;color:#fffef2;
+  -webkit-text-stroke:1px #124077;paint-order:stroke fill;letter-spacing:-.045em;
+  text-shadow:1px 3px #2ec6ff,2px 6px #102352,3px 7px 7px #06081799;
+  padding:.17em .46em;transform:rotate(-9deg)}
+#fieldChain:before{content:"";position:absolute;inset:8% -8% -14%;z-index:-1;
+  background:linear-gradient(100deg,#0f2d5e00,#0b295be8 32%,#117badcc 74%,#0e96f500);
+  clip-path:polygon(0 14%,83% 6%,76% 16%,100% 10%,86% 44%,98% 48%,72% 76%,86% 74%,5% 97%,17% 77%,0 80%,12% 37%)}
+#fieldChain:not(.show){display:none}
+#damageEdge{inset:-6px;box-shadow:inset 12px 8px 32px #c0091399,inset -12px -8px 32px #c0091399}

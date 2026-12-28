@@ -1,3 +1,4 @@
+import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.43.6';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
@@ -11,7 +12,7 @@ import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
-import {createImpacts} from "./pulses.js?v=3.36.1";
+import {createImpacts} from "./pulses.js?v=3.43.7";
 import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0-r1";
 import {buildJericho} from "./jericho.js?v=3.36.0-r1";
 import {cinema,followPivot} from "./lens.js?v=3.36.1";
@@ -42,10 +43,10 @@ import {frameDavid} from "./follow.js?v=3.13.1";
 import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.42.0";
-import * as raider from "./bandit.js?v=3.27.0";
+import * as raider from "./bandit.js?v=3.43.7";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.43.1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.43.7";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -976,7 +977,7 @@ function Vt(t) {
     ));
 }
 function pauseAllGameAudio() {
-  raceMusic("suspend");desertScore("suspend");
+  raceMusic("suspend");desertScore("suspend");fieldMusic.pause();musicCheck=0;
   stopIdle();
   const audioTracks = [
     Lt.wind,
@@ -2361,6 +2362,7 @@ async function runGameStartup(e) {
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
   },weatheredStone,mt.dirtNormal);
   mt.impacts=createImpacts(i,IS_MOBILE_DEVICE);
+  mt.duel=clubFight(i,IS_MOBILE_DEVICE,landClub,()=>Ut(145,.13,.055,"triangle",-97));
   mt.wadi=buildWadi(i,geo.ground,IS_MOBILE_DEVICE,Ot,mt.terrain.userData.air);
   mt.jericho=buildJericho(i,geo.ground,Ot,IS_MOBILE_DEVICE);
   mt.flints=scatter(i,IS_MOBILE_DEVICE,(x,y,z)=>jt({x,y:y+pt,z},21)||
@@ -3358,12 +3360,21 @@ function wildSpawn(origin,index,camp=null){
 }
 function pursueWildAnimal(animal,target,delta,now){
   const p=animal.position,d=animal.userData,guide=mt.huntGuide;
+  if(d.recoil>0){
+    d.recoil=Math.max(0,d.recoil-delta);
+    const bend=Math.sin(Math.PI*d.recoil/d.recoilMax);
+    animal.rotation.x=bend*(d.recoilMax>.3?-.48:-.17);
+    p.y=te(p.x,p.z)+1+bend*(d.recoilMax>.3?11:2);
+    return "recover";
+  }
+  const leap=pounce(animal,target,delta,guide,te);
+  if(leap)return leap;
   const goal=target.position,gap=Math.hypot(goal.x-p.x,goal.z-p.z);
   // A short horizontal distance does not give a bite through stone.
-  if(gap<=42 && Math.abs(te(goal.x,goal.z)-te(p.x,p.z))<=32 &&
+  if(gap<=(d.contact||42)+2 && Math.abs(te(goal.x,goal.z)-te(p.x,p.z))<=32 &&
      !guide.closed(p.x,p.z,16) && guide.clear(p,goal,13)){
     d.blockedTime=0;
-    return "attack";
+    return "recover";
   }
   const path=d.huntPath,last=path?.at(-1);
   if(d.huntTarget!==target || (last && Math.hypot(goal.x-last.x,goal.z-last.z)>42 && now>=d.huntRefresh)){
@@ -5343,7 +5354,7 @@ function applyLionModel(enemy, fallbackModel) {
       model.updateMatrixWorld(true);
       const initialBox = new t.Box3().setFromObject(model);
       const initialSize = initialBox.getSize(new t.Vector3());
-      const scale = town.predatorHeight("lion") / (enemy.scale.y * Math.max(initialSize.y,.001));
+      const scale = town.predatorHeight("lion") / (enemy.userData.baseSize * Math.max(initialSize.y,.001));
       model.scale.setScalar(scale);
       model.updateMatrixWorld(true);
       const box = new t.Box3().setFromObject(model);
@@ -5424,7 +5435,23 @@ function createRiggedAnimalAnimation(model, type) {
         .filter(Boolean),
     ),
   };
+  if(type!=="sheep"&&model.parent){
+    // Each animal asset has different joint axes. Store the root pitch
+    // axis in bind space once, so the paws reach forward in every heading.
+    model.updateWorldMatrix(true,true);
+    const actor=model.parent,inv=actor.matrixWorld.clone().invert();
+    const pitch=new t.Vector3(1,0,0).applyQuaternion(actor.getWorldQuaternion(new t.Quaternion()));
+    for(const chain of [...rig.legs,rig.head]){
+      const joint=chain[0];if(!joint)continue;
+      chain.front=new t.Vector3().setFromMatrixPosition(joint.matrixWorld).applyMatrix4(inv).z>0;
+      for(const bone of chain)bone.userData.pitch=pitch.clone().applyQuaternion(bone.getWorldQuaternion(new t.Quaternion()).invert());
+    }
+  }
   return rig;
+}
+function pitchPredator(bone,angle){
+  bone.quaternion.copy(bone.userData.animalRestQuaternion)
+    .multiply(animalAnimationOffset.setFromAxisAngle(bone.userData.pitch,angle));
 }
 function setAnimalBoneRotation(bone, x = 0, y = 0, z = 0) {
   if (!bone?.userData?.animalRestQuaternion) return;
@@ -5460,7 +5487,7 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
       : distance < 780
         ? 105
         : 260;
-  if (now < rig.nextUpdateAt) return;
+  if (now < rig.nextUpdateAt&&!owner.userData.leap) return;
   const step = Math.min(0.18, Math.max(0.016, (now - (rig.lastUpdateAt || now - interval)) / 1000));
   rig.lastUpdateAt = now;
   rig.nextUpdateAt = now + interval + (interval<=30?0:((owner.id || 0) % 4) * 4);
@@ -5475,7 +5502,8 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
   const counter = Math.sin(rig.phase + Math.PI);
   const breathe = Math.sin(rig.idlePhase);
   const gaitAmount = rig.weight*(.21+.44*intensity);
-  const attackPulse = attacking ? Math.sin(Math.min(Math.PI, (rig.phase % Math.PI))) : 0;
+  const spring=owner.userData.spring||0,crouch=owner.userData.crouch||0;
+  const attackPulse=attacking?spring:0;
 
   rig.legs.forEach((chain, index) => {
     const trot=index===0||index===3?wave:counter;
@@ -5489,7 +5517,11 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
         : joint === 1
           ? -diagonal * gaitAmount * 0.72
           : Math.max(0, -diagonal) * gaitAmount * 0.36;
-      setAnimalBoneRotation(bone, 0, 0, bend);
+      if((spring||crouch)&&bone.userData.pitch){
+        const stretch=(chain.front?-1:1)*(index%2?.92:1)*spring;
+        const leap=joint===0?(.89+(rig.type==="lion"?.12:0))*stretch+.26*crouch:joint===1?.18*stretch-.49*crouch:joint===2?-.24*stretch+.23*crouch:0;
+        pitchPredator(bone,leap);
+      }else setAnimalBoneRotation(bone,0,0,bend);
     });
   });
   const drinking=rig.type==="sheep"&&!moving&&owner.userData.feeding==="water"&&Number.isFinite(owner.userData.sipSurface);
@@ -5511,7 +5543,10 @@ function updateRiggedAnimalAnimation(owner, moving, intensity, attacking = false
       nod += graze * (index === 0 ? 0.16 : 0.07);
       look += Math.sin(rig.idlePhase * 0.23) * 0.025;
     }
-    if (attacking) nod -= attackPulse * (index === 0 ? 0.2 : 0.08);
+    if(attacking&&bone.userData.pitch){
+      pitchPredator(bone,(.55*crouch+attackPulse)*(index===0?.26:.055));
+      return;
+    }
     setAnimalBoneRotation(bone, 0, look*(1-settle), nod*(1-settle)+dip*(index?.08:.36));
   });
   rig.tail.forEach((bone, index) => {
@@ -6770,7 +6805,7 @@ function applyImportedPredatorModel(enemy, type) {
       model.updateMatrixWorld(true);
       const initialBox = new t.Box3().setFromObject(model);
       const initialSize = initialBox.getSize(new t.Vector3());
-      const scale = town.predatorHeight(type) / (enemy.scale.y * Math.max(initialSize.y,.001));
+      const scale = town.predatorHeight(type) / (enemy.userData.baseSize * Math.max(initialSize.y,.001));
       model.scale.setScalar(scale);
       model.rotation.x = config.rotationX || 0;
       model.rotation.y = config.rotationY;
@@ -6811,7 +6846,7 @@ function Pe(o = "lion") {
     banditFallback = new t.Group(),
     s = {
       lion: {
-        hp: 210,
+        hp: mt.journey?210:480,
         speed: 60,
         body: 11631160,
         head: 10117677,
@@ -6819,7 +6854,7 @@ function Pe(o = "lion") {
         label: "사자",
       },
       wolf: {
-        hp: 52,
+        hp: mt.journey?52:225,
         speed: 78,
         body: 7368553,
         head: 5132364,
@@ -6827,7 +6862,7 @@ function Pe(o = "lion") {
         label: "늑대",
       },
       fox: {
-        hp: 34,
+        hp: mt.journey?34:160,
         speed: 88,
         body: 12150322,
         head: 9257765,
@@ -6835,7 +6870,7 @@ function Pe(o = "lion") {
         label: "여우",
       },
       bandit: {
-        hp: raider.health,
+        hp: 340,
         speed: 126,
         body: 7031863,
         head: 10118985,
@@ -6913,7 +6948,7 @@ function Pe(o = "lion") {
     (n.userData = {
       hp: a.hp,
       maxHp: a.hp,
-      speed: a.speed,
+      speed: a.speed,baseSize:a.scale,
       state: "hunt",
       type: o,
       label: a.label,
@@ -7039,7 +7074,7 @@ function wallBandit(){
 }
 function fighter(body){
   const p=body.position;
-  return body.userData.fighter??=raider.start(p,te(p.x,p.z));
+  return body.userData.fighter??={...raider.start(p,te(p.x,p.z)),hp:body.userData.hp,field:true};
 }
 function settleBandit(f){
   const message=raider.reward(f,ut,mt.sheep.length);
@@ -7069,7 +7104,7 @@ function cityDuel(body,dt,safe,inside,onWall){
     (mt.departures??=[]).push(body);
     return;
   }
-  const hero=heroFeet(),swing=mt.player.userData.staffSwing;
+  const hero=heroFeet(),swing=mt.duel?.attack&&!mt.duel.attack.done ? .36 : mt.player.userData.staffSwing;
   const aimed=(f.x-hero.x)*Math.sin(B)+(f.z-hero.z)*Math.cos(B)>.72*raider.distance(hero,f);
   const event=raider.pursue(f,hero,dt,banditNav(),onWall,
     aimed&&(swing>.17?"club":G&&P&&T>.55?"stone":null));
@@ -8401,7 +8436,7 @@ function Te() {
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
   specialSlingAttack.active && finishSpecialSlingAttack();
-  mt.impacts?.reset();
+  mt.duel?.cancel();fieldMusic.stop();mt.impacts?.reset();
   [mt.player, mt.sheepShop, mt.southGateGuard, mt.eastGateGuard, ...(mt.kohanim || []), ...mt.cityCitizens, ...mt.sheep, ...mt.rocks, ...mt.enemies, ...mt.projectiles]
     .filter(Boolean)
     .forEach((t) => i.remove(t)),
@@ -8571,7 +8606,7 @@ function Be(t) {
 }
 function Ie() {
   if(lessonMode)return;
-  mobileInput.cancelAll?.();
+  mt.duel?.cancel();mobileInput.cancelAll?.();
   resetMobileMovement();
   mobileInput.running = false;
   const pauseSound = e("#pauseSoundEnabled");
@@ -8652,6 +8687,7 @@ function applySupply(id) {
 }
 const marketText = key => window.ShepherdI18n?.tr?.(key) || key;
 function selectBelt(id) {
+  if(id!=="staff")mt.duel?.cancel();
   L=id;
   G=P=false;
   T=0;
@@ -8742,6 +8778,9 @@ function beltKey(event) {
     return true;
   }
   if (key==="ControlLeft" || key==="ControlRight") {
+    if(S&&!b&&L==="staff"&&!event.altKey&&!event.metaKey&&!event.repeat&&fieldReady()&&threat()){
+      event.preventDefault();beginField(key);return true;
+    }
     if (S && !b && !event.repeat && !event.metaKey && !event.altKey &&
         !at.active && wares.some(item=>item.id===L)) {
       event.preventDefault();
@@ -8828,17 +8867,23 @@ function Re() {
 function triggerCombatFeedback(kind) {
   const now = performance.now();
   if (kind === "damage" && now - combatFeedback.lastDamagePulseAt < 420) return;
-  const duration = kind === "damage" ? 240 : 145;
+  const hurt=kind==="damage";
+  const duration=hurt?315:178;
+  if(!hurt&&now-combatFeedback.lastDamagePulseAt<195)return;
   combatFeedback.shakeUntil = now + duration;
   combatFeedback.shakeDuration = duration;
-  combatFeedback.shakeStrength = kind === "damage" ? 4.2 : 2.15;
+  combatFeedback.shakeStrength = (hurt?6.8:3.9)*(IS_MOBILE_DEVICE?.76:1);
   if (kind === "damage") {
     combatFeedback.lastDamagePulseAt = now;
     const overlay = e("#damageEdge");
     if (overlay) {
-      overlay.classList.remove("pulse");
-      overlay.offsetWidth;
-      overlay.classList.add("pulse");
+      overlay.animate([
+        {opacity:.12,transform:"translate(0)"},
+        {opacity:.95,transform:"translate(4px,-3px)",offset:.12},
+        {opacity:.68,transform:"translate(-5px,3px)",offset:.31},
+        {opacity:.47,transform:"translate(3px,1px)",offset:.51},
+        {opacity:0,transform:"translate(0)"}
+      ],{duration:360,easing:"ease-out"});
     }
   }
 }
@@ -10282,7 +10327,7 @@ function diveFight(hero,dt,w){
   if(prev<a.time&&u>=0){
    const hit=hunter.strike(p,hero.rotation.y,a.power);
    if(a.power)ut.clubCharge=0;
-   else if(++ut.clubCharge===fullCharge)eo("필살기 준비 완료");
+   else if(hit)earnCharge("clubCharge");
    showWeaponCharge();
    Ut(hit?153:92,.115,hit?.11:.028,"triangle",-76);
    if(hit||a.power){triggerCombatFeedback("hit");Ut(a.power?118:88,.19,.085,"sine",-52)}
@@ -10449,7 +10494,7 @@ async function challengeDesert(){
    stopIdle();N=ct=false;
    for(const key in K)K[key]=false;
    // A pending overworld hit must not fire on the first frame back.
-   k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
+   mt.duel?.cancel();fieldMusic.stop();k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
  };
  clear();
  const entry=mt.outposts.near;
@@ -10747,7 +10792,7 @@ function canTriggerSpecialSlingAttack() {
     player &&
     !at.active &&
     (player.userData.specialSlingReady || forkOwned) &&
-    !playerInCity(0)
+    (!playerInCity(0)||mt.enemies.some(a=>a.userData.type==="bandit"&&a.userData.hp>0))
   );
 }
 function findSpecialSlingAnimalTarget() {
@@ -10757,7 +10802,7 @@ function findSpecialSlingAnimalTarget() {
   let best = null;
   let bestScore = -Infinity;
   for (const enemy of mt.enemies) {
-    if (enemy.userData.hp <= 0 || enemy.userData.type === "bandit") continue;
+    if(enemy.userData.hp<=0)continue;
     const aimPoint = enemy.position.clone().add(new t.Vector3(0, 28, 0));
     const offset = aimPoint.sub(r.position);
     const distance = offset.length();
@@ -10765,7 +10810,7 @@ function findSpecialSlingAnimalTarget() {
     const alignment = offset.normalize().dot(cameraDirection);
     if (alignment < 0.48) continue;
     const score = alignment * 2.2 - distance / 1500;
-    if (score > bestScore) {
+    if (score > bestScore && banditSight(enemy.position,heroFeet())) {
       bestScore = score;
       best = enemy;
     }
@@ -10912,7 +10957,6 @@ function launchSpecialSlingStone() {
   const hasTarget = !!(
     specialSlingAttack.targetLocked &&
     target?.userData.hp > 0 &&
-    target.userData.type !== "bandit" &&
     mt.enemies.includes(target)
   );
   player.userData.releaseSpecialSlingAnimation?.();
@@ -10966,7 +11010,8 @@ function applySpecialSlingImpact(stone, target) {
     return false;
   stone.userData.specialImpactApplied = true;
   stone.userData.life = 0;
-  target.userData.hp -= stone.userData.damage;
+  const bandit=target.userData.type==="bandit";
+  if(bandit)hurtBandit(target,stone.userData.damage);else target.userData.hp-=stone.userData.damage;
   ut.skill = Math.min(50, ut.skill + 2);
   Ae(stone.position, "enemy");
   triggerCombatFeedback("hit");
@@ -10976,7 +11021,7 @@ function applySpecialSlingImpact(stone, target) {
   combatFeedback.shakeStrength = 7.2;
   eo(target.userData.label + "에게 필살기 명중!");
   Ut(58, 0.32, 0.13, "triangle", -24);
-  target.userData.hp <= 0 && Ue(target);
+  if(!bandit&&target.userData.hp<=0)Ue(target);
   return true;
 }
 function finishSpecialSlingAttack() {
@@ -10996,6 +11041,89 @@ function finishSpecialSlingAttack() {
     r.fov = specialSlingAttack.previousFov || F[A].fov;
     r.updateProjectionMatrix();
   }
+}
+
+const fieldMusic=score();
+let musicCheck=0;
+function threat(){
+  if(mt.race||mt.journey||mt.tunnel||mt.insideLoom||at.active||mt.swim||mt.voyage||mt.float||battle)return null;
+  const p=mt.player?.position;
+  if(p)for(const enemy of mt.enemies)
+    if(enemy.userData.hp>0&&p.distanceToSquared(enemy.position)<1550**2)return enemy;
+  return null;
+}
+function updateScore(dt){
+  if(!y||!v||document.hidden||b||!S||battle){
+    if(fieldMusic.playing)fieldMusic.pause();musicCheck=0;return;
+  }
+  if((musicCheck-=dt)>0)return;
+  musicCheck=.16;
+  const a=threat();
+  if(!a){fieldMusic.stop();return}
+  if(!m)Rt();
+  fieldMusic.sync(a.userData.type==="bandit"?"alley":"wild",m,M);
+}
+window.addEventListener("blur",()=>mt.duel?.cancel());
+document.addEventListener("visibilitychange",()=>{if(document.hidden){mt.duel?.cancel();fieldMusic.pause()}musicCheck=0});
+function earnCharge(key){
+  if(mt.journey||at.active||mt.race||battle||ut[key]>=fullCharge)return;
+  ut[key]=(ut[key]||0)+1;showWeaponCharge();
+  if(ut[key]===fullCharge)eo("필살기 준비 완료");
+}
+function fieldReady(){
+  return L==="staff"&&!mount&&!G&&!P&&!specialSlingAttack.active&&!mt.journey&&!mt.race&&!battle&&
+    !mt.insideLoom&&!mt.crossing&&!mt.buck&&!!mt.duel&&clubEligible();
+}
+function beginField(input){
+  const hero=mt.player;
+  if(k>0||mt.duel.held!==null)return;
+  if(ut.clubCharge===fullCharge){
+    if(!mt.duel.active&&startSpecialSlingAttack(null,1,new t.Vector3(Math.sin(hero.rotation.y),0,Math.cos(hero.rotation.y)),true)){
+      ut.clubCharge=0;showWeaponCharge();
+    }
+    return;
+  }
+  mt.duel.press(input);
+}
+function repel(enemy,x,z,travel,heavy){
+  if(mt.journey)return;
+  const p=enemy.position,d=enemy.userData;
+  const goal={x:p.x+x*travel,z:p.z+z*travel};
+  if(mt.huntGuide.clear(p,goal,17)){p.x=goal.x;p.z=goal.z}
+  endJump(enemy,te,heavy?.75:.35);
+  d.recoil=d.recoilMax=heavy?.49:.21;d.huntPath=null;d.huntRefresh=0;
+}
+function landClub(a){
+  const hero=heroFeet(),heading=mt.player.rotation.y,ux=Math.sin(heading),uz=Math.cos(heading);
+  const heavy=a.mode==="charge"||a.step===5||a.mode==="slam";
+  let hits=0;
+  for(const enemy of mt.enemies){
+    const data=enemy.userData;
+    if(data.hp<=0)continue;
+    const bandit=data.type==="bandit",q=bandit?fighter(enemy):enemy.position;
+    const x=q.x-hero.x,z=q.z-hero.z,r=Math.hypot(x,z);
+    if(r>a.range||Math.abs(q.y-hero.y)>52||(r>1&&(ux*x+uz*z)<a.arc*r)||!banditSight(hero,q))continue;
+    if(bandit){
+      hurtBandit(enemy,a.power,true);
+      if(heavy&&data.hp>0)q.stun=.36;
+    }else{
+      data.hp=Math.max(0,data.hp-a.power);
+      if(data.hp)repel(enemy,r?x/r:ux,r?z/r:uz,heavy?36:7,heavy);
+      else Ue(enemy);
+    }
+    if(++hits<=(IS_MOBILE_DEVICE?1:3)){
+      const contact=Math.min(r,bandit?11:town.shoulders[data.type]*.85)/(r||1);
+      mt.impacts.burst(new t.Vector3(hero.x+x*(1-contact),q.y+(bandit?34:town.shoulders[data.type]*.76),hero.z+z*(1-contact)),"club");
+    }
+  }
+  if(a.mode==="slam"){
+    mt.impacts.burst(new t.Vector3(hero.x,hero.y+3,hero.z),"crush");
+    Ut(112,.24,.11,"triangle",-73);
+  }
+  if(!hits)return false;
+  earnCharge("clubCharge");kt("staff");triggerCombatFeedback("hit");
+  if(heavy)combatFeedback.shakeStrength=Math.max(combatFeedback.shakeStrength,IS_MOBILE_DEVICE?4.3:6.2);
+  return true;
 }
 function clubEligible(){
   const d=mt.player?.userData;
@@ -11023,7 +11151,7 @@ function clubImpact(player,forward){
       if(data.hp<=0)Ue(enemy);
     }
   }
-  for(const guard of [mt.southGateGuard,mt.eastGateGuard]){
+  if(!hit&&!threat())for(const guard of [mt.southGateGuard,mt.eastGateGuard]){
     if(!guard||Math.abs(guard.position.y-hero.y)>50)continue;
     const v=guard.position.clone().sub(player.position);v.y=0;
     if(v.lengthSq()<=183**2&&v.normalize().dot(forward)>-.15&&banditSight(guard.position,hero)){
@@ -11043,7 +11171,6 @@ function startSpecialSlingAttack(target, charge, aimDirection,club=false) {
   specialSlingAttack.club=club;
   const validTarget = !!(
     target?.userData.hp > 0 &&
-    target.userData.type !== "bandit" &&
     mt.enemies.includes(target)
   );
   const shotDirection = validTarget
@@ -11421,7 +11548,7 @@ for(const type of ["pointerup","click"])
               : Ie());
     }
   }),
-  document.addEventListener("keyup", (t) => {K[t.code]=false;if(t.code==="KeyM")mt.miniView?.end()}),
+  document.addEventListener("keyup", (t) => {mt.duel?.release(t.code);K[t.code]=false;if(t.code==="KeyM")mt.miniView?.end()}),
   window.addEventListener("blur",()=>{K.KeyM=false;mt.miniView?.end()}),
   document.addEventListener("wheel",e=>{
     if(!b&&S&&!mt.tunnel&&document.pointerLockElement===c?.domElement)mt.miniView?.zoom(e);
@@ -11506,7 +11633,8 @@ for(const type of ["pointerup","click"])
         ? (function () {
             const o = mt.player;
             if (!o || k > 0) return;
-            if(ut.clubCharge===fullCharge&&clubEligible()&&
+            if(fieldReady()&&(threat()||mt.duel.active)){beginField("mouse");return}
+            if(ut.clubCharge===fullCharge&&clubEligible()&&threat()&&
                startSpecialSlingAttack(null,1,new t.Vector3(Math.sin(o.rotation.y),0,Math.cos(o.rotation.y)),true)){
               ut.clubCharge=0;showWeaponCharge();return;
             }
@@ -11514,7 +11642,7 @@ for(const type of ["pointerup","click"])
             const n = e("#weaponIcon");
             n?.classList.remove("swing"), n?.classList.add("swing");
             o.userData.strike=()=>{
-              let s = !1;
+              let s = !1,enemyHit=false;
               const a = new t.Vector3(
                 Math.sin(o.rotation.y),
                 0,
@@ -11528,15 +11656,15 @@ for(const type of ["pointerup","click"])
                 if(t.userData.type==="bandit"){
                   const f=fighter(t),hero=heroFeet();
                   if(n<99&&n>0&&e.normalize().dot(a)>.04&&Math.abs(f.y-hero.y)<42&&banditSight(f,hero)){
-                    hurtBandit(t,38,true);s=true;triggerCombatFeedback("hit");
+                    hurtBandit(t,38,true);s=enemyHit=true;triggerCombatFeedback("hit");
                   }
                   continue;
                 }
                 n < 155 &&
                   n > 0 &&
                   e.normalize().dot(a) > -0.18 &&
-                  ((t.userData.hp -= 38),
-                  t.position.addScaledVector(a, 48),
+                  ((t.userData.hp -= 38),enemyHit=true,
+                  repel(t,a.x,a.z,32,false),
                   (s = !0),
                   triggerCombatFeedback("hit"),
                   t.userData.hp <= 0 && Ue(t));
@@ -11612,10 +11740,7 @@ for(const type of ["pointerup","click"])
                 o.userData.urgedSheep
                   ? eo(isCamel()?"지팡이로 양들을 재촉했습니다.":"몽둥이로 양들을 재촉했습니다.")
                   : s && eo(isCamel()?"지팡이로 상대를 밀쳐냈습니다.":"몽둥이로 상대를 밀쳐냈습니다.");
-              if(!mt.journey&&clubEligible()&&(ut.clubCharge||0)<fullCharge){
-                ut.clubCharge=(ut.clubCharge||0)+1;showWeaponCharge();
-                if(ut.clubCharge===fullCharge)eo("필살기 준비 완료");
-              }
+              if(enemyHit)earnCharge("clubCharge");
             };
           })()
         : 0 === o.button &&
@@ -11624,6 +11749,7 @@ for(const type of ["pointerup","click"])
           ((P = !0), (T = 0), (e("#charge").style.display = "block")));
   }),
   document.addEventListener("mouseup", (o) => {
+    if(o.button===0)mt.duel?.release("mouse");
     if(mt.race){
       if(!mt.race.overlay&&!IS_MOBILE_DEVICE&&!document.pointerLockElement&&o.target===c.domElement)
         c.domElement.requestPointerLock?.()?.catch?.(()=>{});
@@ -11655,7 +11781,7 @@ for(const type of ["pointerup","click"])
           r.getWorldPosition(e);
           const o = new t.Vector3();
           r.getWorldDirection(o).normalize();
-          const specialTarget = findSpecialSlingAnimalTarget();
+          const specialTarget = ut.slingCharge>=fullCharge?findSpecialSlingAnimalTarget():null;
           if (
             canTriggerSpecialSlingAttack() &&
             ut.slingCharge>=fullCharge &&
@@ -11664,9 +11790,6 @@ for(const type of ["pointerup","click"])
             ut.slingCharge=0;
             $e();
             return;
-          }
-          if(!mt.journey && !at.active && !playerInCity(0) && ut.slingCharge<fullCharge){
-            if(++ut.slingCharge===fullCharge)eo("필살기 준비 완료");
           }
           const n = forkOwned?0:(0.024 + 0.035 * T) * (1 - 0.008 * ut.skill);
           (o.x += (Math.random() - 0.5) * n),
@@ -11681,7 +11804,8 @@ for(const type of ["pointerup","click"])
               velocity: launch?.velocity||o.multiplyScalar(340 + 360 * T),
               fork:forkOwned,
               life: 4,
-              damage: ("큰 돌" === ut.quality ? 55 : 35) * (0.55 + 0.75 * T),
+              damage: ("큰 돌" === ut.quality ? 60 : 48) + Math.round(20*T),
+              practice:!!(mt.journey||at.active),
               previous: s.position.clone(),
             });
           const l = mt.impacts.trail(s.position);
@@ -11984,9 +12108,20 @@ function setupMobileControls() {
     // One melee slot. Equipment resolves the staff or the belt rod.
     L = "staff";
     Re();
+    if(fieldReady()&&(threat()||mt.duel.active)){
+      if(mt.duel.held===null){
+        weaponButton.setPointerCapture?.(event.pointerId);
+        beginField(event.pointerId);
+      }
+      return;
+    }
     document.dispatchEvent(
       new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true }),
     );
+  });
+  weaponButton?.addEventListener("pointerup",ev=>mt.duel?.release(ev.pointerId));
+  for(const type of ["pointercancel","lostpointercapture"])weaponButton?.addEventListener(type,ev=>{
+    if(mt.duel?.held===ev.pointerId)mt.duel.cancel();
   });
   press(collectButton,()=>{
     if(mt.race)return mt.race.reset();
@@ -12085,7 +12220,7 @@ function setupMobileControls() {
     };
     attackButton.setPointerCapture?.(event.pointerId);
     attackButton.classList.add("pressed");
-    L = "sling";
+    mt.duel?.cancel();L = "sling";
     Re();
     document.dispatchEvent(
       new MouseEvent("mousedown", { button: 2, bubbles: true, cancelable: true }),
@@ -12175,6 +12310,20 @@ function Oe(t = !1) {
   o || "저녁" !== n || ((s *= 0.62), (a *= 0.66));
   const routeFactor = o ? 1 : routeChoice.spawnMultiplier || 1;
   return (s + Math.random() * (a - s)) / routeFactor;
+}
+// Start fetching only the upcoming model at the existing 18 second cue.
+function pendingEnemy(inside){
+  const roll=Math.random();
+  return inside?"bandit":roll<.24?"lion":roll<.7?"wolf":"fox";
+}
+function prepareEnemy(inside){
+  const kind=mt.nextEnemy=pendingEnemy(inside);
+  if(!IS_MOBILE_DEVICE)return;
+  const load={lion:loadLionModel,wolf:loadWolfModel,fox:loadFoxModel,bandit:loadBanditModel}[kind];
+  load().then(template=>{
+    if(!S||!c||!template||!c.compileAsync||!c.extensions.has("KHR_parallel_shader_compile"))return;
+    return c.compileAsync(template,r,i);
+  }).catch(()=>{}); // Pe retains the offline fallback.
 }
 function dangerCue(){
   kt("danger");
@@ -12670,6 +12819,7 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
+  if(mt.duel?.active&&fieldReady()&&mt.duel.pose(hero,moving)){idleFor=0;return}
   const disabled=!!(mt.race||G||mount||mt.float||mt.voyage||mt.swim||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
   const safe=!!d.gearPose&&!rift.depth(hero.position.x,hero.position.z)&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
@@ -12688,6 +12838,7 @@ function poseEquipment(hero,dt,moving,running){
 
 const playerStride=new t.Vector3();
 function _e(o, n) {
+  mt.duel?.unpose();
   if(mt.race?.overlay)return;
   if(mt.race)mt.race.cleanPose();
   if(mt.camel&&!isCamel()&&(mt.insideLoom||mt.tunnel))stableCamel();
@@ -13039,6 +13190,7 @@ function _e(o, n) {
       const o = mt.player;
       if (!o) return;
       k=Math.max(0,k-e);
+      if(mt.duel?.pending)mt.duel.tick(e,fieldReady(),ut.clubCharge===fullCharge);
       o.userData.staffSwing=Math.max(0,o.userData.staffSwing-e);
       if(o.userData.strike && o.userData.staffSwing<=.15){
         if(L==="staff"&&!specialSlingAttack.active)o.userData.strike();
@@ -13453,6 +13605,7 @@ function _e(o, n) {
           r.position.y += (Math.random() - 0.5) * strength * 0.72;
           r.position.z += (Math.random() - 0.5) * strength;
           r.lookAt(b);
+          r.rotateZ(.0026*strength*Math.sin(remaining*.135));
         })(),
         r.updateMatrixWorld(),
         (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.voyage || !!mt.swim || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
@@ -13461,7 +13614,7 @@ function _e(o, n) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
         mt.aimRig.visible=G||eyeRod;
         if(G)mobileInput.waitingForSight=false;
-        if(mt.aimRig.visible)mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing,o.userData.currentAttire());
+        if(mt.aimRig.visible)mt.aimRig.userData.pose(e,r,forkOwned,G&&P,P?T:0,ut.stones>0,eyeRod,o.userData.staffSwing,o.userData.currentAttire(),mt.duel?.attack,mt.duel?.hold);
         if(G&&forkOwned&&ut.stones>0)drawForkGuide(P?T:0);
         else mt.arc(r,null);
       }
@@ -13934,6 +14087,7 @@ function _e(o, n) {
           !H &&
           j<=18 &&
           ((H = !0),
+          prepareEnemy(inside),
           dangerCue(),
           je(
             inside
@@ -13946,14 +14100,7 @@ function _e(o, n) {
           ((function () {
             const t = mt.player.position,
               e = playerInCity(-80),
-              o = Math.random(),
-              n = e
-                ? "bandit"
-                : o < 0.24
-                  ? "lion"
-                  : o < 0.7
-                    ? "wolf"
-                    : "fox",
+              n = H && mt.nextEnemy && (mt.nextEnemy==="bandit")===e ? mt.nextEnemy : pendingEnemy(e),
               s =
                 "밤" === Ze(ut.worldTime).name
                   ? "wolf" === n
@@ -13965,6 +14112,7 @@ function _e(o, n) {
                     ? 2
                     : 1,
               a = "wolf" === n ? ++it : 0;
+            mt.nextEnemy=null;
             for (let o = 0; o < s; o++) {
               if(!e){
                 const spawn=wildSpawn(t,o,nightWatch.active?nightWatch.camp:null);
@@ -14022,7 +14170,7 @@ function _e(o, n) {
           !o ||
           (o !== mt.player && !validSheep.includes(o)) ||
           (o !== mt.player && o.userData.safeHold);
-        if (targetInvalid || now >= (e.userData.nextTargetAt || 0)) {
+        if (targetInvalid || (!e.userData.leap&&now >= (e.userData.nextTargetAt || 0))) {
           if (validSheep.length && Math.random() < 0.58) {
             o = validSheep[Math.floor(Math.random() * validSheep.length)];
           } else {
@@ -14043,16 +14191,16 @@ function _e(o, n) {
         }
         {
           const moving=action==="move";
-          updateRiggedAnimalAnimation(e,moving,moving?Math.min(1,e.userData.speed/88):0,action==="attack");
+          updateRiggedAnimalAnimation(e,moving,moving?Math.min(1,e.userData.speed/88):0,action==="bite"||action==="leap");
           if(moving)e.position.y=te(e.position.x,e.position.z)+1;
-          if(action!=="attack")continue;
+          if(action!=="bite")continue;
         }
         if (o === mt.player) {
           // Ground pursuers cannot reach David through an elevated roof.
           const onPlatform = samplePlayerSurface(o.position.x, o.position.z, o.position.y) >
             te(o.position.x, o.position.z) + 0.001;
           if (!ut.invincible && !onPlatform) {
-            ut.hp -= 8.5 * t;
+            ut.hp -= e.userData.bite;
             triggerCombatFeedback("damage");
           }
         } else if (now >= (e.userData.nextSheepAttackAt || 0)) {
@@ -14141,8 +14289,8 @@ function _e(o, n) {
               .addScaledVector(travelled, closestAmount);
             if (
               animal.userData.hp > 0 &&
-              animal.userData.type !== "bandit" &&
-              closestPoint.distanceTo(animalPoint) < 48
+              closestPoint.distanceTo(animalPoint) < 48 &&
+              banditSight(animal.position,heroFeet())
             ) {
               n = applySpecialSlingImpact(o, animal);
               break;
@@ -14173,6 +14321,7 @@ function _e(o, n) {
               triggerCombatFeedback("hit");
               eo(t.userData.label+" 명중!");
               n=true;
+              if(!o.userData.practice)earnCharge("slingCharge");
               if(bandit)hurtBandit(t,o.userData.damage);
               else{
                 t.userData.hp=mt.journey?Math.max(1,t.userData.hp-o.userData.damage):t.userData.hp-o.userData.damage;
@@ -14626,6 +14775,7 @@ function Qe(stamp) {
   const delta=n?touchStep(performanceState,step,isolated?null:previous):Math.min(.05,step);
   mt.outposts?.update(mt.player.position,now/1e3,!mt.journey&&!mt.race&&!mt.tunnel&&!mt.insideLoom);
   _e(delta,now/1e3);
+  updateScore(delta);
   mt.journey?.frame(delta);
   if(!mt.insideLoom&&!mt.race)cullResidents();
   if(!mt.race?.behindCurtain){

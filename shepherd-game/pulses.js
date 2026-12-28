@@ -15,24 +15,30 @@ export function createImpacts(scene,mobile){
    chips.name='Impact fragments';chips.instanceMatrix.setUsage(T.DynamicDrawUsage);
    chips.boundingSphere=new T.Sphere(new T.Vector3(),36);
    group.add(flash,rim,chips);
-   return {group,flash,rim,chips,age:0,radius:1,fall:0};
+   return {group,flash,rim,chips,stretch:new T.Matrix4(),age:0,radius:1,fall:0};
  }
  function pose(b){
    const {flash,rim,chips,age,fall}=b,f=age/.46;
    flash.scale.setScalar(b.radius*(1+2.5*f));rim.scale.setScalar(1+5.5*f);
    flash.material.opacity=Math.max(0,1-1.35*f);rim.material.opacity=Math.max(0,.9-1.2*f);
-   flash.visible=flash.material.opacity>0;rim.visible=rim.material.opacity>0;
+   flash.visible=!b.strike&&flash.material.opacity>0;rim.visible=!b.strike&&rim.material.opacity>0;
    chips.material.opacity=1-f;
    for(let j=0;j<10;j++){
      const size=1.2+j%3*.5,a=j*Math.PI/5,d=(28+j%4*8)*age;
-     transform.makeScale(size,size,size).setPosition(Math.cos(a)*d,2+(18+j%3*9)*age-fall,Math.sin(a)*d);
+     if(b.strike){
+       const reach=(b.crush?2.45:1.21)*d;
+       transform.makeRotationZ(j*2.18+age*7).multiply(b.stretch.makeScale(size*.63,size*(b.crush?1.38:2.3),size*.55));
+       transform.setPosition(Math.cos(a)*reach,1+((b.crush?66:32)+j%4*13)*age-4*fall,Math.sin(a)*reach);
+     }else transform.makeScale(size,size,size).setPosition(Math.cos(a)*d,2+(18+j%3*9)*age-fall,Math.sin(a)*d);
      chips.setMatrixAt(j,transform);
    }
    chips.instanceMatrix.needsUpdate=true;
  }
  function burst(point,kind){
    const b=free.pop()||makeBurst();b.age=b.fall=0;b.radius=kind==='target'?1.5:1;
-   const color=kind==='target'?16766298:kind==='enemy'?16730930:14205851;
+   b.crush=kind==="crush";b.strike=b.crush||kind==="club";
+   b.chips.boundingSphere.radius=b.crush?72:36;
+   const color=b.crush?0xc19a6b:b.strike?0x75d6ff:kind==='target'?16766298:kind==='enemy'?16730930:14205851;
    for(const m of b.group.children)m.material.color.setHex(color);
    b.group.position.copy(point);pose(b);scene.add(b.group);active.push(b);
  }
