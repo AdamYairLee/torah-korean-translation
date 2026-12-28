@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.0";
+import * as Lake from "./kinneret.js?v=3.42.2";
 import * as north from "./north.js?v=3.42.0";
 import * as basin from "./rift.js?v=3.40.0";
 import {banks,waterLevel,seam} from "./jordan.js?v=3.42.0";
@@ -27,9 +27,21 @@ export function outside(x,z,pad=0){
  if(z<seam)return z<north.end+pad||x< -3720+pad||x>north.eastLimit(z)-pad;
  return x< -3720+pad||x>midstream(z)-pad||z>basin.southLimit-pad||(z>3720-pad&&x<3880+pad);
 }
-export function confine(p){
+export function confine(p,previousX,previousZ){
  p.z=Math.max(north.end,Math.min(p.z,p.x<3880?3720:basin.southLimit));
- if(p.z< -29600){const [l,r]=Lake.range(p.z,midstream(p.z));p.x=Math.max(l,Math.min(r,p.x));return}
+ if(p.z< -29600){
+  const [l,r]=Lake.range(p.z,midstream(p.z));
+  if(p.x>=l&&p.x<=r)return;
+  // A knockback or a ledge snap must never sweep a player sideways to
+  // the shore. Prefer undoing just the north/south part of that step.
+  if(Number.isFinite(previousZ)&&Number.isFinite(previousX)&&!outside(previousX,previousZ)){
+   p.z=previousZ;
+   if(outside(p.x,p.z))p.x=previousX;
+  }else if(p.x<l&&p.z<Lake.cliff.z&&p.x>=-3720){
+   p.z=Lake.cliff.z;
+  }else p.x=Math.max(l,Math.min(r,p.x));
+  return;
+ }
  p.x=Math.max(-3720,Math.min(p.x,midstream(p.z)));
 }
 // Convert only the in-memory copy of a pre-valley save. Do not rescale

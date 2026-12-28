@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.0";
+import * as Lake from "./kinneret.js?v=3.42.2";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
@@ -25,7 +25,7 @@ import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
-import * as rift from "./travel.js?v=3.42.0";
+import * as rift from "./travel.js?v=3.42.2";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.42.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
@@ -591,8 +591,18 @@ function trackDefeat(reason) {
   if (!lessonMode && e('#gameOver').classList.contains('hidden')) track('game_over', {reason});
 }
 
-function exitJourney(){
-  S=false;document.exitPointerLock?.();location.reload();
+// Release the current world, input handlers and renderer on navigation.
+// The language gate consumes this only once, before the first paint.
+function exitToMenu(){
+  const flockMenu=window.ShepherdI18n.getLanguage();
+  S=false;
+  document.exitPointerLock?.();
+  try {
+    history.replaceState({...history.state,flockMenu},'');
+  } catch {
+    try {sessionStorage.setItem('flockMenu',flockMenu)} catch {}
+  }
+  location.reload();
 }
 async function enterJourney(mode){
   if(lessonMode||startupPromise||startupComplete)return;
@@ -611,7 +621,7 @@ function setupJourney(){
   Object.assign(ut,{worldTime:.268,stones:0,thirst:18,lowThirstWarned:true});
   $e();
   mt.journey=journey(lessonMode,{
-    mt,state:ut,scene:i,camera:r,camp:Z,feet:pt,ground:te,rock:be,spawn:Pe,mobile,exit:exitJourney,
+    mt,state:ut,scene:i,camera:r,camp:Z,feet:pt,ground:te,rock:be,spawn:Pe,mobile,exit:exitToMenu,
     animate:updateRiggedAnimalAnimation,bleat:kt,
     position(q){
       Jt(q.x,q.z);mt.player.rotation.y=B=2.65;I=-.16;
@@ -2363,7 +2373,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.42.1",
+  Wt = "3.42.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2649,6 +2659,8 @@ function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
         te(candidate.x,candidate.z)>te(current.x,current.z)+.01)return false;
   }
   if (!jt(candidate, clearance)) return !0;
+  // Reducing contact with a prop cannot authorize leaving the map.
+  if (candidate.z < -29600 && rift.outside(candidate.x,candidate.z)) return false;
   // The first axis of a step may already be over a low course. Compare
   // both overlaps at the probe height so it cannot "pay" for pushing
   // the second axis into a different, taller stone before the floor snap.
@@ -10580,7 +10592,7 @@ for(const type of ["pointerup","click"])
       if(mt.race.overlay)return;
     }
     if(lessonMode){
-      if(t.code==="Escape"){if(!t.repeat)exitJourney();return}
+      if(t.code==="Escape"){if(!t.repeat)exitToMenu();return}
       if(!mt.journey||mt.journey.locked&&!["KeyA","KeyW","KeyS","KeyD","Space"].includes(t.code))return;
       if(t.code==="KeyE"&&mt.journey.step==="club"){if(!G)selectBelt("staff");return}
       if(!["KeyA","KeyW","KeyS","KeyD","ShiftLeft","ShiftRight","Space","KeyZ","KeyR"].includes(t.code))return;
@@ -11064,7 +11076,7 @@ for(const type of ["pointerup","click"])
     setTimeout(() => ke(e("#quitConfirm"), 0), 0);
   }),
   (e("#quitCancelBtn").onclick = cancelQuitConfirm),
-  (e("#quitNoSaveBtn").onclick = () => location.reload()),
+  (e("#quitNoSaveBtn").onclick = exitToMenu),
   (e("#quitSaveBtn").onclick = async () => {
     const saveButton = e("#quitSaveBtn");
     const noSaveButton = e("#quitNoSaveBtn");
@@ -11073,7 +11085,7 @@ for(const type of ["pointerup","click"])
     noSaveButton.disabled = true;
     cancelButton.disabled = true;
     try {
-      if (await oo(!1)) location.reload();
+      if (await oo(!1)) exitToMenu();
       else e("#quitSaveStatus").textContent =
         window.ShepherdI18n?.tr?.("저장 실패 · 종료하지 않았습니다. 다시 시도해 주세요.") ||
         "저장 실패 · 종료하지 않았습니다. 다시 시도해 주세요.";
@@ -12477,7 +12489,7 @@ function _e(o, n) {
           templeRecoveryArmed = !0;
         }
       }
-      rift.confine(o.position);
+      rift.confine(o.position,startX,startZ);
       const inAir=!o.userData.grounded;
       if(mt.swim)strokeFrame(o,e,hasMovementInput);
       else if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
