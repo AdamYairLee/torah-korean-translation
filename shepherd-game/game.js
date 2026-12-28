@@ -1,4 +1,4 @@
-import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.2';
+import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.3';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -10324,21 +10324,23 @@ function waterCamera(eye,focus,p,w){
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
 }
-let battle=null;
+let battle=null,restoreBattleRatio=null;
 function atOutpost(){
  return !!mt.outposts?.near&&!mt.race&&!mt.journey&&!mt.swim&&!mt.voyage&&!mt.float&&!mt.seat&&!mt.tunnel&&!mt.insideLoom&&!G&&!P&&!mount?.userData.warned;
 }
 let reducedBandit;
 async function desertBandits(){
-  const full=await loadBanditModel();
-  if(!reducedBandit){
+  if(reducedBandit)return [await loadBanditModel(),reducedBandit];
+  // Neither rig depends on the other. Keep both requests local to PC participation.
+  const [full,lod]=await Promise.all([loadBanditModel(),(async()=>{
     try{
       const glb=await new GLTFLoader().loadAsync('./assets/models/mobile/bandit_rigged_game.glb');
       const lod=finishHuman(prepareImportedAnimalModel(glb.scene),true);
-      fitSword(lod);reducedBandit=lod;
-    }catch(e){console.warn('Bandit LOD unavailable',e);return [full,full]}
-  }
-  return [full,reducedBandit];
+      fitSword(lod);return lod;
+    }catch(e){console.warn('Bandit LOD unavailable',e);return null}
+  })()]);
+  if(lod)reducedBandit=lod;
+  return [full,lod||full];
 }
 async function challengeDesert(){
  if(IS_MOBILE_DEVICE)return eo(warText('해당 게임은 PC에서만 할 수 있습니다','This game is available on PC only.','אפשר לשחק במשחק הזה במחשב בלבד.'));
@@ -10347,15 +10349,16 @@ async function challengeDesert(){
  const clear=()=>{stopIdle();N=ct=false;for(const key in K)K[key]=false;};
  clear();
  const entry=mt.outposts.near;
- const reset=()=>{
+ const reset=ratio=>{
+   restoreBattleRatio=ratio??null;
    battle=null;clear();performanceState.lastDisplayAt=null;performanceState.nextHudAt=0;
    e('#notice').innerText='';$e();
  };
  battle={frame(){}};
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const {encounter}=await import('./warrior.js?v=3.43.2');
-  battle=encounter({bandits:desertBandits,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.3'),desertBandits()]);
+  battle=encounter({bandits:()=>models,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
     ut.money=Math.min(1e7,ut.money+coins);ut.respect=Math.min(100,ut.respect+respect);
@@ -14487,6 +14490,10 @@ function Qe(stamp) {
     if(idleFor>0)stopIdle();
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
     return;
+  }
+  if(restoreBattleRatio!==null){
+    if(c.getPixelRatio()!==restoreBattleRatio)c.setPixelRatio(restoreBattleRatio);
+    restoreBattleRatio=null;
   }
   if(battle){battle.frame(stamp);return;}
   const now=performance.now();

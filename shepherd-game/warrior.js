@@ -1,10 +1,10 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.43.2';
-import {groundSet,effects} from './warArt.js?v=3.43.2';
-import {combat,posture} from './warMoves.js?v=3.43.2';
-import {hud} from './warHud.js?v=3.43.2';
-import {tr,title,campAsset} from './warCamp.js?v=3.43.2';
+import {band} from './warBand.js?v=3.43.3';
+import {groundSet,effects} from './warArt.js?v=3.43.3';
+import {combat,posture} from './warMoves.js?v=3.43.3';
+import {hud} from './warHud.js?v=3.43.3';
+import {tr,title,campAsset} from './warCamp.js?v=3.43.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
@@ -43,7 +43,7 @@ export function encounter(env){
  const count=10+Math.floor(Math.random()*6),keys={},controls=new AbortController();
  const ui=hud(count),saved=[],oldRatio=renderer.getPixelRatio();
  let mode='prepare',prev=0,time=0,closed=false,paused=false,held=null,heldAt=0,cam=PI,pitch=.62;
- let game,crowd,fx,weather,ready=false,performanceDebt=0,checkAt=2,finishing=0;
+ let game,crowd,fx,weather,resizeTo=0,ready=false,performanceDebt=0,checkAt=2,finishing=0;
  const flock=world.boarded?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
  const dog=flock.length?world.dog:null,camel=world.camel&&dog?new world.camel.constructor({mobile:true}):null;
  if(camel)camel.scale.copy(world.camel.scale);
@@ -64,10 +64,14 @@ export function encounter(env){
   if(dog){dog.parts.visible=true;dog.far.visible=false}
   root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);
   for(const o of allies)if(o.parent===scene)scene.remove(o);
-  if(renderer.getPixelRatio()!==oldRatio)renderer.setPixelRatio(oldRatio);
-  ui.destroy();env.exit();
-  for(const p of crowd?.pools||[])p.vat.dispose();
-  release(scene);
+  ui.destroy();env.exit(oldRatio);
+  // Return input immediately. Retire only encounter-owned GPU objects.
+  const retire=()=>{
+   for(const p of crowd?.pools||[])p.vat.dispose();
+   release(scene);
+  };
+  if(window.requestIdleCallback)window.requestIdleCallback(retire,{timeout:800});
+  else setTimeout(retire,80);
  }
  function halt(){
   if(mode==='result'||mode==='prepare')return;
@@ -124,12 +128,33 @@ export function encounter(env){
   root.position.set(0,d.bodyBaseY,0);root.rotation.set(0,0,0);
   d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving,h.moving);
   posture(h,t);h.pose.nod+=nod;if(mode==="intro"&&time<delay){h.pose.yaw=-1.45;h.pose.lift=-.26;}
-  root.userData.warPose?.(h.pose);hero.updateMatrixWorld(true);
+  root.userData.warPose?.(h.pose);
+ }
+ // compileAsync alone leaves buffer creation, first uploads and pipeline setup
+ // to the first displayed frame. Exercise the actual screen shader variants.
+ async function prime(){
+  const scissor=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest();
+  const gl=renderer.getContext();
+  try{
+   renderer.setScissor(0,0,16,16);renderer.setScissorTest(true);
+   renderer.render(scene,camera);
+  }finally{
+   renderer.setScissor(scissor);renderer.setScissorTest(test);
+  }
+  if(!gl.fenceSync)return;
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)return;
+  gl.flush();
+  try{
+   while(!closed&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+  }finally{gl.deleteSync(fence)}
  }
  async function prepare(){
   await new Promise(r=>requestAnimationFrame(r));
   if(closed)return;
   if(!root.userData.warPose)throw Error('David rig unavailable');
+  ui.el.style.background="#090604";
   for(let k=1;k<=5;k++)ui.combo(k);ui.combo(0);
   const cap=Math.min(oldRatio,Math.sqrt(1450000/(innerWidth*innerHeight)));
   if(cap<oldRatio)renderer.setPixelRatio(cap);
@@ -144,13 +169,18 @@ export function encounter(env){
   for(const [m] of fleece)m.visible=true;
   for(const o of flock)o.userData.fleece?.(420**2,true,o.userData.animalRig,false);
   d.staff.visible=true;
+  for(const actor of animals)actor.position.set(0,0,0);
   camera.position.set(0,160,370);camera.lookAt(0,30,0);
   heroPose(0,0);
-  weather(0);crowd.draw(game.foes,camera,time);
+  crowd.draw(game.foes,camera,time);weather(0,crowd.view);
   fx.slam(0,0,true);fx.frame(.02,game.actors,d.staff,true,camera);
   fx.frame(.02,game.actors,d.staff,true,camera);
   await compileWorld(renderer,scene,camera);
   if(closed)return;
+  await prime();
+  if(closed)return;
+  ui.el.style.background="";
+  ui.fade.style.opacity=1;
   // Drain the warm-up burst without showing it on the opening shot.
   fx.frame(2,game.actors,d.staff,false,camera);ready=true;prev=0;mode='intro';ui.call();
  }
@@ -239,15 +269,17 @@ export function encounter(env){
    const dt=min(.075,max(.001,prev?(stamp-prev)/1000:1/60));prev=stamp;time+=dt;
    if(camera.aspect!==innerWidth/innerHeight){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);else fight(dt);
-   weather(time);crowd.draw(game.foes,camera,time);
+   crowd.draw(game.foes,camera,time);weather(time,crowd.view);
    const a=game.h.attack;
    fx.frame(dt,game.actors,d.staff,a&&Math.abs(a.time/a.len-a.contact)<.29?a:null,camera,mode==="intro"?animals:null);
+   // setPixelRatio clears the drawing buffer. Never discard a finished frame.
+   if(resizeTo){renderer.setPixelRatio(resizeTo);resizeTo=0}
    renderer.render(scene,camera);
    if(mode==='fight'){
     ui.draw(game,camera,dt);
     performanceDebt=max(0,performanceDebt+(dt>.029?dt:-dt*.56));
     if(time>checkAt&&performanceDebt>.91&&renderer.getPixelRatio()>.69){
-     renderer.setPixelRatio(max(.68,renderer.getPixelRatio()*.9));performanceDebt=0;checkAt=time+6;
+     resizeTo=max(.68,renderer.getPixelRatio()*.9);performanceDebt=0;checkAt=time+6;
     }
    }
   }catch(error){fail(error)}

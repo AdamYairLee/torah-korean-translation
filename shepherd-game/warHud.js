@@ -1,4 +1,4 @@
-import {tr,title} from './warCamp.js?v=3.43.2';
+import {tr,title} from './warCamp.js?v=3.43.3';
 import {Vector3} from './three.module.js';
 const css=`
 body.desertDuel #gameScreen>:not(#rendererHost):not(#warHUD){display:none!important}
@@ -33,9 +33,14 @@ export function hud(n){
  const cached=[],pos=new Vector3(),energy=tr('필살기','Special','מכה מיוחדת'),ready=tr('필살기 준비 완료','Special ready','מכה מיוחדת מוכנה');
  function text(node,s){if(node.textContent!==s)node.textContent=s}
  document.querySelector('#gameScreen').append(el);document.body.classList.add('desertDuel');
- let comboTime=0;
+ let comboTime=0,lastTitle,lastLine;
+ function bar(node,value){
+  if(node._fraction===value)return;
+  node._fraction=value;node.style.width=value*100+'%';
+ }
  return {el,fade,call(a='',b=''){
-  red.style.opacity=0;card.hidden=!a;panel.hidden=true;text(get('strong'),a);text(get('.call span'),b);
+  if(panel.hidden&&a===lastTitle&&b===lastLine)return;
+  lastTitle=a;lastLine=b;red.style.opacity=0;card.hidden=!a;panel.hidden=true;text(get('strong'),a);text(get('.call span'),b);
  },combo(k,line){
   if(!k){comboTime=0;canvas.style.opacity=0;return}
   comboTime=.82;
@@ -61,17 +66,17 @@ export function hud(n){
   text(caps[0],h.meter===100?ready+'  Q / E':energy+'  '+h.meter+'%');
   text(caps[1],foes+'  '+kill+' / '+n);
   text(enemy,target.id===0?boss:role[target.kind]);
-  bars[0].style.width=h.hp/h.max*100+'%';bars[1].style.width=h.meter+'%';bars[2].style.width=target.hp/target.max*100+'%';
+  bar(bars[0],h.hp/h.max);bar(bars[1],h.meter/100);bar(bars[2],target.hp/target.max);
   comboTime=Math.max(0,comboTime-dt);canvas.style.opacity=Math.min(1,comboTime*5);
   canvas.style.transform='scale('+(1+Math.max(0,comboTime-.7)*2)+')';
   red.style.opacity=h.pain;red.style.transform='translateX('+Math.sin(game.time*89)*h.pain*2+'%)';
   const w=innerWidth,ht=innerHeight;for(const a of list){
-   const t=tags[a.id];pos.set(a.x,a.y+(a.down&&a.y<3?29:76*a.height),a.z).project(camera);
+   const t=tags[a.id];if(!a.hp){if(!t.hidden)t.hidden=true;continue}pos.set(a.x,a.y+(a.down&&a.y<3?29:76*a.height),a.z).project(camera);
    const hide=!a.hp||pos.z<0||pos.z>1||Math.abs(pos.x)>1||Math.abs(pos.y)>.88;
    if(t.hidden!==hide)t.hidden=hide;
    if(!hide){
     t.style.transform='translate3d('+Math.round(w*(1+pos.x)/2)+'px,'+Math.round(ht*(1-pos.y)/2)+'px,0)';
-    t.firstChild.style.width=a.hp/a.max*100+'%';t.classList.toggle('ready',a.mode==='strike'&&a.phase<.67);
+    bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',a.mode==='strike'&&a.phase<.67);
    }
   }
  },destroy(){el.remove();document.body.classList.remove('desertDuel')}};
