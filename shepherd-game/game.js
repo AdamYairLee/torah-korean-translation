@@ -2356,7 +2356,10 @@ async function runGameStartup(e) {
     loadingStatus,
   );
   scheduleDeferredMobileAssetWarmup();
-  if (!n&&!lessonMode) c.domElement.requestPointerLock?.();
+  if (!n&&!lessonMode) {
+    performanceState.firstLookUntil=performance.now()+1200;
+    c.domElement.requestPointerLock?.();
+  }
   if(!playerInCity(-70) || mt.player.position.z> -827.5)eo(
     `다비드의 도시 · 성전산 · 키드론 골짜기 · 올리브산
 성문과 골목을 따라 성전산까지 올라갈 수 있습니다.`,
@@ -10765,6 +10768,18 @@ for(const type of ["pointerup","click"])
     if(!b&&S&&!mt.tunnel&&document.pointerLockElement===c?.domElement)mt.miniView?.zoom(e);
   },{passive:false}),
   document.addEventListener("mousemove", (e) => {
+    // Some desktop browsers recenter the pointer on the very first
+    // capture. Ignore only that one synthetic delta, never a general turn.
+    if(!document.pointerLockElement){
+      performanceState.pointerX=e.clientX;performanceState.pointerY=e.clientY;
+    }else if(performanceState.firstLookUntil&&(e.movementX||e.movementY)){
+      const {pointerX:x,pointerY:y,firstLookUntil:until}=performanceState;
+      performanceState.firstLookUntil=0;
+      if(performance.now()<until&&Math.hypot(e.movementX,e.movementY)>72){
+        const u=x+e.movementX,v=y+e.movementY;
+        if(Math.hypot(u,v)<3||Math.hypot(u-innerWidth/2,v-innerHeight/2)<3)return;
+      }
+    }
     if(mt.miniView&&K.KeyM&&S&&!b&&!mt.tunnel&&document.pointerLockElement===c?.domElement){
       mt.miniView?.move(e.movementX,e.movementY);performanceState.nextMinimapAt=0;return;
     }
