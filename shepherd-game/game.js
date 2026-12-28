@@ -1,10 +1,11 @@
+import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.42.9';
-import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.9';
+import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.11';
 import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
@@ -333,15 +334,15 @@ function targetPixelRatio(slow = false, onOliveMount = false, insideCity = false
   // over a million shaded pixels every frame.
   let pixelBudget =
     performanceState.mobileThermalTier >= 2
-      ? 205000
+      ? 171000
       : performanceState.mobileThermalTier === 1
-        ? 290000
-        : 420000;
+        ? 235000
+        : 330000;
   if (onOliveMount || insideCity) pixelBudget *= 0.93;
   if (slow) pixelBudget *= 0.9;
   const budgetRatio = Math.sqrt(pixelBudget / cssPixels);
   // Fit the existing pixel budget on high-DPR phones as well as tablets.
-  const cap = performanceState.mobileThermalTier >= 2 ? .78 : performanceState.mobileThermalTier ? .92 : 1.06;
+  const cap = performanceState.mobileThermalTier >= 2 ? .72 : performanceState.mobileThermalTier ? .85 : .98;
   return Math.min(dpr,cap,Math.max(.42,budgetRatio));
 }
 let D = "",
@@ -1273,10 +1274,22 @@ function renderPlay(dt){
   }
   renderView(dt);
 }
+function directTouchView(scene){
+  return IS_MOBILE_DEVICE&&scene===i&&!mt.journey&&!mt.tunnel;
+}
 function renderView(dt){
   const [scene,camera]=playView();
   if(scene===i)mt.runnerDetail?.view(mt,camera);
-  if(!lens){c.render(scene,camera);return}
+  // Lake views already clip their resident ridge cells in portViews.
+  // Apply the same exact view planes to the distant northern panorama.
+  if(IS_MOBILE_DEVICE&&scene===i&&camera.position.z>=-30900){
+    pedestrianFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    mt.distantMountains?.userData.northCoverage?.(null,pedestrianFrustum);
+  }
+  // Mobile free-roam and racing render directly to the sRGB back buffer.
+  // Keep ACES and material lighting. Reserve the HDR post chain for the
+  // cinematic sequences and the shaft, including its exposure transition.
+  if(!lens||directTouchView(scene)){c.render(scene,camera);return}
   const step=mt.journey?.step;
   const film=step==="about"||step==="finale"||step==="title"||step==="pet";
   const distance=film&&mt.player?camera.position.distanceTo(mt.player.position):0;
@@ -1329,7 +1342,7 @@ async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, lo
       cave.pose(passage.begin(0,null,()=>.68),Math.PI,-.12,r.aspect,0,1,mt.player?.userData.currentAttire?.());
       await settleWithin(lens.warm(()=>compileWorld(c,cave.scene,cave.camera)),n?2300:4500,"Gihon shader warmup");
     }
-    await settleWithin(lens.warm(()=>compileWorld(c,scene,camera)),n?5500:14000,"GPU shader warmup");
+    await settleWithin(directTouchView(scene)?compileWorld(c,scene,camera):lens.warm(()=>compileWorld(c,scene,camera)),n?5500:14000,"GPU shader warmup");
   }catch(error){console.warn("Shader warmup skipped",error);}
   await presentFrame();
   if (loadingBar) loadingBar.style.width = "97%";
@@ -1449,7 +1462,7 @@ async function runGameStartup(e) {
   await paintFrame();
   t.ColorManagement.enabled=true;
   t.ColorManagement.workingColorSpace=t.LinearSRGBColorSpace;
-  c??=new t.WebGLRenderer({antialias:false,powerPreference:n?'low-power':'high-performance',failIfMajorPerformanceCaveat:false});
+  c??=new t.WebGLRenderer({antialias:false,powerPreference:n?'default':'high-performance',failIfMajorPerformanceCaveat:false});
   const floraReady=mt.flora||settleWithin(prepareFlora(),8000,"Regional vegetation");
   const shellReady=settleWithin(passage.prepareShell(IS_MOBILE_DEVICE),6500,"Gihon mesh");
   const texturesReady=Promise.all([
@@ -2303,6 +2316,9 @@ async function runGameStartup(e) {
     .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));
   finishTerrain(mt.terrain.material,IS_MOBILE_DEVICE,"central");
   mt.landTiles=geo.tileGround(mt.terrain);
+  // Each ground tile owns its index buffers. Reuse the harbour frustum
+  // filter on mobile, preserving the full collision surface and seams.
+  if(IS_MOBILE_DEVICE)for(const tile of mt.landTiles||[])clipTouchGround(tile);
   mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
     if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
     if(z< -3800)return z> -30000&&x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
@@ -9920,7 +9936,7 @@ function prepareLakePrograms(kit,animals,runners){
      compiling++;
      c.compileAsync(batch,r,i).then(settled,settled);
    };
-   try{if(lens)lens.warm(compile);else compile()}
+   try{if(lens&&!directTouchView(i))lens.warm(compile);else compile()}
    catch(err){console.warn('Race shader warmup unavailable',err);return true}
    if(pos===pending.length)deadline=performance.now()+1200;
    return false;
@@ -11672,11 +11688,11 @@ function advanceTouch(dt){
     pad.forward=pad.strafe=pad.magnitude=0;
     return;
   }
-  pad.magnitude+=(pad.targetMagnitude-pad.magnitude)*(1-Math.exp(-25*dt));
+  pad.magnitude+=(pad.targetMagnitude-pad.magnitude)*(1-Math.exp(-36*dt));
   const turn=pad.targetSteeringAngle-pad.steeringAngle;
   const error=Math.atan2(Math.sin(turn),Math.cos(turn));
-  const limit=(7.1-3.4*pad.precision)*dt;
-  const step=error*(1-Math.exp(-(14-7*pad.precision)*dt));
+  const limit=(8.3-3.9*pad.precision)*dt;
+  const step=error*(1-Math.exp(-(17-7*pad.precision)*dt));
   pad.steeringAngle+=t.MathUtils.clamp(step,-limit,limit);
   pad.forward=Math.cos(pad.steeringAngle)*pad.magnitude;
   pad.strafe=Math.sin(pad.steeringAngle)*pad.magnitude;
@@ -11717,7 +11733,7 @@ function setupMobileControls() {
     e("#stickValue").textContent=String(value);
     // Preserve the saved setting, but let it govern steering precision too.
     mobileInput.precision=(100-value)/90;
-    mobileInput.response=.9+.33*mobileInput.precision;
+    mobileInput.response=.81+.29*mobileInput.precision;
   }
   setResponse(45);
   try{setResponse(localStorage.getItem("shepherd-stick"));}catch{}
@@ -11749,7 +11765,7 @@ function setupMobileControls() {
     const precision=mobileInput.precision;
     mobileInput.active = magnitude > (mobileInput.active ? .12 : .165);
     mobileInput.targetMagnitude = mobileInput.active
-      ? Math.pow(Math.min(1,(magnitude-.12)/.82),mobileInput.response) : 0;
+      ? Math.pow(Math.min(1,(magnitude-.12)/.76),mobileInput.response) : 0;
     mobileInput.targetForward=mobileInput.targetStrafe=0;
     if (mobileInput.active) {
       // Keep straight travel inside a soft cone. A deliberate horizontal
@@ -11933,7 +11949,7 @@ function setupMobileControls() {
   attackButton.addEventListener("lostpointercapture", finishAttack);
   let travel=0;
   a.addEventListener("pointerdown",ev=>{
-    if(!S||b||G||specialSlingAttack.active||mt.journey?.locked||mobileInput.lookPointerId!==null)return;
+    if(!S||b||G||mt.race?.lake||specialSlingAttack.active||mt.journey?.locked||mobileInput.lookPointerId!==null)return;
     ev.preventDefault();
     mobileInput.lookPointerId=ev.pointerId;
     mobileInput.lookX=ev.clientX;mobileInput.lookY=ev.clientY;
@@ -12877,7 +12893,7 @@ function _e(o, n) {
         o.userData.strike=null;
       }
       const derby=mt.race?.lake?mt.race:null;
-      if(derby&&!derby.running)return;
+      if(derby&&(IS_MOBILE_DEVICE||!derby.running))return;
       const riding=!!mount||!!derby;
       const freeze=mt.race?.stopped||mt.journey?.locked||mt.journey?.drill;
       const forwardInput = freeze?0:t.MathUtils.clamp(
@@ -13196,7 +13212,7 @@ function _e(o, n) {
         // Desktop orbit shares this frame's heading with WASD. Keep the
         // spring for zoom/FOV and mobile follow, never for pointer yaw.
         mobileFollowView && !o.userData.inTent && o.userData.wasFollowing &&
-          r.position.distanceToSquared(D)<600**2 ? r.position.lerp(D,f) : r.position.copy(D);
+          r.position.distanceToSquared(D)<600**2 ? r.position.lerp(D,mobileInput.active?1-Math.exp(-11*e):f) : r.position.copy(D);
       const follow=mobileFollowView && !o.userData.inTent;
       if(IS_MOBILE_DEVICE){
         // Increase depth precision along the valley. First-person gear
@@ -14309,18 +14325,18 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
   const ratio=Math.min(2,frameDeltaMs/interval);
   p.deadlineRatio=(p.deadlineRatio??1)*.90+ratio*.10;
   const elapsed=Math.min(70,frameDeltaMs);
-  const stressed=p.deadlineRatio>1.14||p.mobileRenderCostMs>interval*.81;
+  const stressed=p.deadlineRatio>1.12||p.mobileRenderCostMs>interval*.77;
   const light=p.deadlineRatio<1.065&&p.mobileRenderCostMs<interval*.59;
   p.mobileThermalPressure=t.MathUtils.clamp(p.mobileThermalPressure+
     elapsed*(stressed ? .0015 : light ? -.00032 : 0),0,8);
   if(now<p.nextThermalEvaluationAt)return;
   p.nextThermalEvaluationAt=now+400;
   const old=p.mobileThermalTier,pressure=p.mobileThermalPressure;
-  p.mobileThermalTier=pressure>3.3||old===2&&pressure>1.9?2:
-    pressure>1.1||old>0&&pressure>.35?1:0;
+  p.mobileThermalTier=pressure>2.2||old===2&&pressure>1.4?2:
+    pressure>.85||old>0&&pressure>.29?1:0;
   if(old!==p.mobileThermalTier)p.nextAdaptiveQualityAt=0;
   if(p.mobileTargetFps>30&&stressed){
-    p.mobileBackoffUntil=now+7500;
+    p.mobileBackoffUntil=now+12000;
     setTouchRate(p,30);
   }
 }
@@ -14334,14 +14350,18 @@ function setTouchRate(p,fps){
 // Spread one late refresh over neighbouring steps. Keep the timing
 // measurement raw for load control and drop any backlog on resume.
 function touchStep(p,raw,previous){
-  const dt=Math.min(.05,raw);
-  if(previous==null||raw>.085){
+  // Sustained slow frames must not lower ground speed. Let swept
+  // movement cover up to 1/13 s, while ignoring stalls and tab returns.
+  const cap=raw>.10||mt.race||mt.journey||mt.tunnel||mt.insideLoom||
+    !mt.player?.userData.grounded||mt.player.userData.climb||N||specialSlingAttack.active ? .05 : .076;
+  const dt=Math.min(cap,raw);
+  if(previous==null||raw>.10){
     p.stepCarry=0;
     return dt;
   }
   const budget=p.mobileFrameInterval*.001;
   const total=dt+(p.stepCarry||0);
-  const smooth=t.MathUtils.clamp(budget+(total-budget)*.55,.004,.05);
+  const smooth=t.MathUtils.clamp(budget+(total-budget)*.68,.004,cap);
   p.stepCarry=t.MathUtils.clamp(total-smooth,-.008,.012);
   return smooth;
 }
@@ -14353,6 +14373,9 @@ function touchFrameDue(p,stamp,now,moving){
   if(gap>5&&gap<19){
     p.refreshMs=p.refreshMs==null?gap:p.refreshMs+.13*(gap-p.refreshMs);
   }
+  // Never spend the first touch waiting for the next idle frame.
+  if(moving&&!p.hadMotion)p.nextDisplayAt=stamp;
+  p.hadMotion=moving;
   if(moving)p.motionUntil=now+650;
   if(now>=(p.motionUntil||0))setTouchRate(p,30);
   else if(moving&&p.mobileTargetFps===30&&p.mobileThermalTier===0&&

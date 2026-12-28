@@ -107,16 +107,51 @@ function kit(env){
 const itemName=i=>[
  words('아이템','Item','פריט'),words('바나나','Banana','בננה'),
  words('갈고리 밧줄','Grapple','וו וחבל'),words('질주 양','Turbo sheep','כבשת בזק')][i];
-function display(env,act){
+function display(env,act,total){
  const div=document.createElement('div');div.id='derby';div.dataset.noI18n="";
  const rtl=window.ShepherdI18n.getLanguage()==='he';div.dir=rtl?'rtl':'ltr';
- div.innerHTML='<b class="place" dir="ltr"></b><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
+ div.innerHTML='<b class="place" dir="ltr" hidden><span></span><small>/'+total+'</small></b><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
  env.host.append(div);
  const q=sel=>div.querySelector(sel),card=q('.card'),button=q('.use');
  button.onpointerdown=e=>{e.stopPropagation();e.preventDefault();act('use')};
  let previous=-1,last=0;
+ // Steering belongs to this overlay only. Independent pointer capture
+ // keeps the other thumb free for items. No window listeners survive exit.
+ let steer=0,pointer=null,held=null,tap=0;
+ function release(){
+  held?.classList.remove('held');held=null;pointer=null;steer=0;
+ }
+ function reset(){release();tap=0}
+ if(env.mobile){
+  const pad=document.createElement('div');pad.className='rails';pad.dir='ltr';
+  for(const dir of [-1,1]){
+   const key=document.createElement('button');key.type='button';
+   key.setAttribute('aria-label',dir<0?words('왼쪽으로','Steer left','שמאלה'):words('오른쪽으로','Steer right','ימינה'));
+   key.onpointerdown=event=>{
+    if(pointer!==null||event.button!==0)return;
+    event.stopPropagation();event.preventDefault();key.setPointerCapture(event.pointerId);
+    pointer=event.pointerId;held=key;steer=dir;tap=dir*.078;key.classList.add('held');
+   };
+   key.onpointerup=event=>{if(event.pointerId===pointer)release()};
+   key.onlostpointercapture=key.onpointercancel=event=>{if(event.pointerId===pointer)reset()};
+   pad.append(key);
+  }
+  div.insertBefore(pad,q('.fade'));
+  window.addEventListener('blur',reset);
+  document.addEventListener('visibilitychange',reset);
+ }
  const place=q('.place'),rankLabel=words('현재 순위','Current place','מקום נוכחי');
- return {div,card,fade:q('.fade'),go:q('.go'),tip:q('.tip'),
+ const numeral=place.querySelector('span');
+ return {div,card,fade:q('.fade'),go:q('.go'),tip:q('.tip'),reset,
+  dispose(){
+   reset();window.removeEventListener('blur',reset);document.removeEventListener('visibilitychange',reset);
+   div.remove();
+  },
+  direction(dt){
+   const sign=Math.sign(tap);
+   tap=sign*max(0,abs(tap)-dt);
+   return steer||sign;
+  },
   show(sub,primary,back){
    card.hidden=false;
    card.innerHTML='<article><h2>'+title()+'</h2><p>'+sub+'</p><button>'+primary+'</button><button>'+back+'</button></article>';
@@ -124,8 +159,8 @@ function display(env,act){
   },
   status(rank,item){
    if(last!==rank){
-    place.textContent=rank;last=rank;
-    place.setAttribute('aria-label',rankLabel+' '+rank);
+    numeral.textContent=rank;place.hidden=false;last=rank;
+    place.setAttribute('aria-label',rankLabel+' '+rank+' / '+total);
    }
    if(previous!==item){
     previous=item;button.disabled=!item;button.textContent=(env.mobile?'':'F · ')+itemName(item);
@@ -142,7 +177,7 @@ export function openDerby(env){
  const rig=hero.userData,body=rig.bodyRoot,rot=body.rotation.clone(),oldY=body.position.y;
  const route=track(),names=words('다비드|남자 1|여자 1|여자 2','David|Man 1|Woman 1|Woman 2','דוד|איש 1|אישה 1|אישה 2').split('|');
  const keyPlay=words('참가하기','Race','להתחרות'),back=words('돌아가기','Back','חזרה');
- const ui=display(env,act),hidden=[],guests=[],crowd=[],riders=[],stride=V();
+ const ui=display(env,act,names.length),hidden=[],guests=[],crowd=[],riders=[],stride=V();
  let running=false,board,show;
  function drive(step,run){
   running=run;
@@ -151,7 +186,7 @@ export function openDerby(env){
  const prizes=[];
  let warmStep,warmed=false;
  const noise=k=>trumpet(...env.audio(),k);
- const hint=env.mobile?words('조이스틱 이동 · 달리기 버튼 길게 · 아이템 터치','Stick to move · Hold Run · Tap item','הזיזו את המוט לתנועה · החזיקו לריצה · געו בפריט'):
+ const hint=env.mobile?words('자동 달리기 · ◀ ▶ 방향 조절 · 아이템 터치','Auto-run · Steer with ◀ ▶ · Tap to use an item','ריצה אוטומטית · לחצו על החצים כדי לפנות ועל הפריט כדי להשתמש בו'):
   words('WASD 이동 · 마우스 시점 · Space 달리기 · F 아이템','WASD move · Mouse look · Hold Space to run · F item','WASD לתנועה · עכבר למבט · רווח לריצה · F לפריט');
  const dest=V(),aim=V(),eye=V(),origin=V(),target=V();
  // Six opportunities per rider, each at a fixed arc length on the lap.
@@ -160,7 +195,9 @@ export function openDerby(env){
  const laps=[],order=[0,1,2,3],finish=[],lane=[-51,-17,17,51];
  const trap={d:-1,side:0,owner:-1},lasso={timer:0};
  const guide=words('티베리야에서 북쪽으로 출발해 두 돌다리를 건너 호수를 한 바퀴 돌아오세요.','Head north from Tiberias, cross both bridges and finish one lap.','צאו מטבריה צפונה, חצו את שני הגשרים והקיפו את הכינרת פעם אחת.');
- const instructions=words('6곳에 4개씩 놓인 쑤프가니야에 직접 닿으면 바나나, 갈고리 밧줄, 질주 양 중 하나를 얻습니다.','Touch one of four sufganiyot at each of six stops for a banana, grapple or speed boost.','געו באחת מארבע הסופגניות בכל אחת משש הנקודות כדי לקבל בננה, וו וחבל או האצה.');
+ const instructions=words('코스 6곳에 아이템이 4개씩 놓여 있습니다. 가까이 지나가면 무작위로 아이템 하나를 얻습니다. 경기를 뒤집을 멋진 기회를 잡으세요!',
+  'Look for four items at each of six spots. Ride close to pick up a random item and seize your chance to turn the race around!',
+  'בשש נקודות לאורך המסלול מחכים לכם ארבעה פריטים בכל נקודה. עברו קרוב כדי לקבל פריט אקראי שייתן לכם הזדמנות נהדרת להפוך את המרוץ לטובתכם!');
  function panel(){
   ui.show(guide+'\n'+instructions+'\n'+hint,keyPlay,back);env.lock(false)
  }
@@ -178,7 +215,7 @@ export function openDerby(env){
   if(mode==='offer'||mode==='result')return exit();
   if(mode==='finish')return;
   if(mode==='pause')return act('play');
-  previous=mode;mode='pause';env.score('pause');env.clear();env.lock(false);
+  ui.reset();previous=mode;mode='pause';env.score('pause');env.clear();env.lock(false);
   document.body.classList.add('race-card');
   ui.show(hint,words('계속하기','Resume','להמשיך'),words('경기 포기','Leave race','פרישה'));
  }
@@ -191,7 +228,7 @@ export function openDerby(env){
   art?.root.removeFromParent();body.position.y=oldY;body.rotation.copy(rot);hero.visible=true;
   rig.staff.visible=true;rig.waistClub.visible=true;
   env.place(anchor,heading);env.view(view);env.clear();env.fullDetail();
-  w.race=null;ui.div.remove();document.body.classList.remove('racing','lakeRace','race-card');
+  w.race=null;ui.dispose();document.body.classList.remove('racing','lakeRace','race-card');
   env.lock(true);env.save();
  }
  function warm(){
@@ -260,7 +297,7 @@ export function openDerby(env){
   if(!r.id)noise('gate');
   r.item=0;
  }
- // Only the opponents follow the racing line. Project the player's actual
+ // Desktop retains free riding. Project the player's actual
  // world displacement back onto the course for timing and shoulder limits.
  const centre=V(),edge=V(),stepTarget=V();
  function manual(r,dt,pace){
@@ -285,8 +322,8 @@ export function openDerby(env){
   const across=-(stepTarget.x-centre.x)*cos(yaw)+(stepTarget.z-centre.z)*sin(yaw);
   r.side=54*clamp(across/edge.distanceTo(centre),-1,1);r.d=d;
  }
- // Crossings are resolved in time order, including boosted riders who can
- // cross an entire pickup in one frame. A miss never grants a fallback.
+ // Resolve the nearest available pickup at the instant of crossing, even
+ // when a boost crosses the row between frames. Never award a whole empty lane.
  const claims=[];
  function collect(){
   claims.length=0;
@@ -295,19 +332,44 @@ export function openDerby(env){
    if(d===undefined||r.d<d||r.old>=d)continue;
    r.slot++;
    if(r.item)continue;
-   const u=(d-r.old)/(r.d-r.old),side=r.oldSide+u*(r.side-r.oldSide);
-   for(const prize of prizes[k])if(!prize.taken&&abs(side-prize.side)<=13){
-    r.cross=u;r.prize=prize;claims.push(r);break;
-   }
+   r.cross=(d-r.old)/(r.d-r.old);
+   r.crossSide=r.oldSide+r.cross*(r.side-r.oldSide);
+   claims.push(r);
   }
+  if(!claims.length)return;
   claims.sort((a,b)=>a.cross-b.cross);
   for(const r of claims){
-   if(r.prize.taken)continue;
-   r.prize.taken=true;r.item=1+Math.floor(Math.random()*3);
+   const k=r.slot-1;
+   let nearest=null,gap=Infinity;
+   for(const prize of prizes[k]){
+    const distance=abs(r.crossSide-prize.side);
+    if(!prize.taken&&distance<=25&&distance<gap){gap=distance;nearest=prize}
+   }
+   if(!nearest)continue;
+   nearest.taken=true;
+   // Count riders ahead at the line, not from the previous HUD refresh.
+   let ahead=0;
+   for(const q of riders)if(q!==r){
+    const diff=q.old+(q.d-q.old)*r.cross-placements[k];
+    if(diff>.00001||abs(diff)<=.00001&&order.indexOf(q.id)<order.indexOf(r.id))ahead++;
+   }
+   const lastPair=k>=placements.length-2&&ahead===riders.length-1;
+   r.item=lastPair?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*3);
    if(r.item===2&&riders.every(q=>q.d<=r.d||q.done||q.d>r.d+590))r.item=3;
    r.cd=.4+Math.random()*.65;
    if(!r.id){toast(itemName(r.item));noise('gate')}
   }
+ }
+ // The course tangent drives automatic travel. Buttons steer the sheep
+ // across the track, with a short ease-out and no return to the middle.
+ let lean=0;
+ function assisted(r,dt,speed){
+  const input=ui.direction(dt);
+  lean=damp(lean,r.slip?0:input,input?15:24,dt);
+  const side=r.side;
+  r.side=clamp(side+(r.slip?0:lean*118*dt),-54,54);
+  r.speed=speed;
+  r.d+=dt*Math.sqrt(max(0,speed*speed-((r.side-side)/dt)**2));
  }
  function advance(r,dt){
   r.old=r.d;r.oldSide=r.side;
@@ -325,7 +387,7 @@ export function openDerby(env){
    r.side=damp(r.side,r.aim,8,dt);
   }
   r.cd-=dt;
-  const pace=ai?239+4*r.id+9*sin(r.id+elapsed*.84):stride.length()/dt;
+  const pace=ai?239+4*r.id+9*sin(r.id+elapsed*.84):env.mobile?250:stride.length()/dt;
   r.slip=max(0,r.slip-dt);r.boost=max(0,r.boost-dt);r.hook=max(0,r.hook-dt);
   const pull=r.hook>.09&&r.hook<1.03;
   if(pull&&r.hook>.83)r.mark.snare=.36;
@@ -343,7 +405,8 @@ export function openDerby(env){
   const old=r.d;
   if(ai){
    r.speed=damp(r.speed,speed,r.slip?14:5.8,dt);r.d+=r.speed*dt;
-  }else manual(r,dt,speed);
+  }else if(env.mobile)assisted(r,dt,speed);
+  else manual(r,dt,speed);
   if(trap.d>0&&trap.owner!==r.id&&abs(r.d-trap.d)<22&&abs(r.side-trap.side)<26){
    trap.d=-1;r.slip=1.17;r.boost=r.hook=0;
    if(!ai)toast(words('미끄러졌습니다!','Slipped!','החלקתם!'));
@@ -393,6 +456,11 @@ export function openDerby(env){
   if(!id){
    const x=p.x,z=p.z;
    r.yaw=route.point(r.d,r.side,actor.position);
+   if(env.mobile){
+    const angle=r.yaw-(r.slip||r.done?0:Math.atan2((r.side-(r.oldSide??r.side))/dt,max(1,r.speed)));
+    const diff=angle-actor.rotation.y;
+    actor.rotation.y+=Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-17*dt));
+   }
    actor.position.y=env.ground(actor.position.x,actor.position.z)+pt;
    const still=mode==='count'||r.done;
    if(still)rig.restoreFallPose?.();
@@ -455,16 +523,22 @@ export function openDerby(env){
   if(clock>=tipEnd&&ui.tip.textContent)ui.tip.textContent='';
   updateProps(me);
   if(me.done||clock-lastHud>.095){lastHud=clock;ui.status(order.indexOf(0)+1,me.item)}
-  steer=env.heading();
+  if(env.mobile){
+   // Preview curves, including both bridge entrances. Keep the horizon
+   // steady while steering, slipping or drifting across a lane.
+   const forward=route.point(me.d+52,0,centre);
+   const delta=forward-steer;
+   steer=mode==='count'?forward:steer+Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-10*dt));
+  }else steer=env.heading();
   const high=mode==='count'?1:max(0,1-phase*1.8);
   const range=184+high*26+(me.boost?32:0);
-  aim.copy(hero.position);aim.y+=17+clamp(env.pitch()+.17,-.62,.65)*155;aim.x+=sin(steer)*43;aim.z+=cos(steer)*43;
+  aim.copy(hero.position);aim.y+=17+(env.mobile?0:clamp(env.pitch()+.17,-.62,.65)*155);aim.x+=sin(steer)*43;aim.z+=cos(steer)*43;
   eye.copy(hero.position);eye.y+=82+high*36;eye.x-=range*sin(steer);eye.z-=range*cos(steer);
   eye.y=max(eye.y,env.ground(eye.x,eye.z)+39);
   if(mode==='count')camera.position.copy(eye);else camera.position.lerp(eye,1-Math.exp(-13*dt));
   camera.lookAt(aim);
   if(mode==='go'&&me.done){
-   mode='finish';phase=0;env.clear();env.score('end');noise('end');
+   mode='finish';phase=0;ui.reset();env.clear();env.score('end');noise('end');
   }
   if(mode==='finish'&&(phase>=3.5||phase>.8&&finish.length===4))results();
  }
