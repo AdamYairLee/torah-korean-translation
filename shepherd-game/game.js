@@ -4,7 +4,7 @@ import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.42.6';
-import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.6';
+import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.7';
 import {say as raceText} from './raceUI.js?v=3.42.6';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
@@ -22,14 +22,14 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.42.4";
-import {highlands} from "./northView.js?v=3.42.6";
+import {highlands} from "./northView.js?v=3.42.7";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.42.6";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.42.7";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -9828,6 +9828,52 @@ function derbyMounts(warm=false){
  }
  return mt.lakeMounts;
 }
+// Compile against the actual light setup and the lens render target. Keep
+// only references: do not clone, attach, move or reveal the source meshes.
+function prepareLakePrograms(kit,animals,runners){
+ if(kit.warmed===c)return null;
+ const pending=[],seen=new Set(),batch=new t.Group();
+ batch.traverse=visit=>batch.children.forEach(visit);
+ batch.traverseVisible=()=>{};
+ function consider(o){
+   if(!o?.isMesh||!o.geometry||!o.material?.isMaterial)return;
+   const key=o.material.id*8+(o.isSkinnedMesh?1:0)+(o.isInstancedMesh?2:0)+(o.instanceColor?4:0);
+   if(seen.has(key))return;
+   seen.add(key);pending.push(o);
+ }
+ const models=[kit.root,...animals,...runners,...mt.north.raceModels(),...mt.landTiles,mt.north.cities.at(-1)];
+ for(const model of models)model?.traverse(consider);
+ for(const b of mt.north.cells.values())b.detail?.traverse(consider);
+ for(const o of i.children){
+   if(o.name.startsWith('Galilee wild mustard')||o.name.startsWith('Reed bed ')||o.name==='Wadi sling stones')consider(o);
+   if(o.name==='Kinneret basalt crossing'||o.name==='Upper Jordan footbridge')o.traverse(consider);
+ }
+ for(const o of mt.distantMountains.children)if(o.name==='Northern ridge continuation'){consider(o);break}
+ const parallel=c.extensions.has('KHR_parallel_shader_compile');
+ // Poll for completion without stalling a resize behind a queue of GPU
+ // commands. Fall back to the normal draw if the context cannot report it.
+ let pos=0,compiling=0,deadline=0;
+ function settled(){compiling--}
+ return ()=>{
+   if(pos>=pending.length){
+     if(compiling>0&&performance.now()<deadline)return false;
+     kit.warmed=c;
+     return true;
+   }
+   batch.children.length=0;
+   const end=Math.min(pos+(parallel?10:4),pending.length);
+   while(pos<end)batch.children.push(pending[pos++]);
+   const compile=()=>{
+     if(!parallel||!c.compileAsync)return c.compile(batch,r,i);
+     compiling++;
+     c.compileAsync(batch,r,i).then(settled,settled);
+   };
+   try{if(lens)lens.warm(compile);else compile()}
+   catch(err){console.warn('Race shader warmup unavailable',err);return true}
+   if(pos===pending.length)deadline=performance.now()+1200;
+   return false;
+ };
+}
 function challengeRoof(lake=false){
   if(mt.race||!(lake?canRaceLake():raceHost(mt))||mount||G||P)return;
   const actor=mt.player;
@@ -9835,11 +9881,12 @@ function challengeRoof(lake=false){
   const before=buildSaveRecord();
   (lake?openDerby:openRace)({
     lakeStats:mt.lakeRaceStats??={done:0,won:0},restart:()=>challengeRoof(true),
-    ready:()=>!!sheepModelTemplate,mounts:derbyMounts,animate:updateRiggedAnimalAnimation,
-    input:()=>({
-      x:t.MathUtils.clamp((K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.strafe,-1,1),
-      y:t.MathUtils.clamp((K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.forward,-1,1)
-    }),
+    prepareLakePrograms,ready:()=>!!sheepModelTemplate,mounts:derbyMounts,animate:updateRiggedAnimalAnimation,
+    input:(axes={})=>{
+      axes.x=t.MathUtils.clamp((K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.strafe,-1,1);
+      axes.y=t.MathUtils.clamp((K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.forward,-1,1);
+      return axes;
+    },
     track,fullDetail:()=>mt.runnerDetail?.reset(mt),
     raceBudget(){
       // Allocate once behind the start curtain. No upward reallocations
@@ -11966,7 +12013,13 @@ function updateAdaptiveRendering(now) {
   // Refresh tree distances separately: a sprint can cover 279 units between
   // the slower resolution and fog checks. Only upload changed instance lists.
   const consistentlySlow=performanceState.slowFrameFor>1.4 || performanceState.mobileThermalTier>0;
-  if((mt.updateAcacias || mt.oliveGrove || mt.palacePalms) && now >= (performanceState.nextTreesAt||0)){
+  // The Jerusalem grove is already out of range before entering Tiberias.
+  // Update once on entry (including a restored game), then again on exit.
+  const lakeRun=!!mt.race?.lake;
+  if(!lakeRun&&performanceState.lakeTreesOff)performanceState.nextTreesAt=0;
+  if(!lakeRun)performanceState.lakeTreesOff=false;
+  if(!performanceState.lakeTreesOff&&(mt.updateAcacias || mt.oliveGrove || mt.palacePalms) && (lakeRun||now >= (performanceState.nextTreesAt||0))){
+    performanceState.lakeTreesOff=lakeRun;
     performanceState.nextTreesAt=now+(n?(player.x>1150?95:230):155);
     const hot=n && performanceState.mobileThermalTier>=2;
     const near=n?(hot?105:consistentlySlow?130:168):consistentlySlow?182:252;
@@ -12825,8 +12878,7 @@ function _e(o, n) {
       else if(mt.swim)strokeFrame(o,e,hasMovementInput);
       else if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
-      // All timed courses stay within Jerusalem. Keep the surrounding
-      // scenery, but defer distant streaming and tile uploads until safe.
+      // Rooftop races stay in Jerusalem. Lake races stream separately.
       if(!mt.race?.running){
         mt.landmarks?.frame(o.position);
         mt.crossingView?.(o.position);
@@ -13088,6 +13140,9 @@ function _e(o, n) {
       mt.race.frame(o);
       if(mt.race?.lake){
         const h=mt.player;
+        // Lake racing bypasses free-roam. Keep both bridge LODs tied to
+        // the moving rider, not frozen at the distance from Tiberias.
+        mt.crossingView?.(h.position);
         mt.north?.frame(h.position,o,r.position,true,true);
         mt.east?.frame(h,o,0,false);
         mt.scree?.update(h.position.x,h.position.z);
@@ -14205,7 +14260,7 @@ function Qe(stamp) {
   _e(Math.min(.05,rawDelta),now/1e3);
   mt.journey?.frame(Math.min(.05,rawDelta));
   if(!mt.insideLoom&&!mt.race)cullResidents();
-  renderPlay(Math.min(.05,rawDelta));
+  if(!mt.race?.behindCurtain)renderPlay(Math.min(.05,rawDelta));
   if(!mt.insideLoom&&!mt.race)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;

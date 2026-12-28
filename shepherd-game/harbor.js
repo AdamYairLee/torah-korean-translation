@@ -1,5 +1,5 @@
 import {mustard} from './mustard.js?v=3.42.1';
-import {portInstances,clipBatch} from './portView.js?v=3.42.1';
+import {portInstances,clipBatch} from './portView.js?v=3.42.7';
 import {catchTray} from './lakeFish.js?v=3.42.1';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
@@ -243,19 +243,22 @@ function shingle(scene,ground,mobile){
  const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.73}),n);
  const anchors=[];
  for(let i=0;i<n;i++){
-  anchors.push([rng(),rng(),rng(),rng()]);
+  anchors.push({a:rng(),b:rng(),c:rng(),r:rng(),x:NaN,z:NaN,y:0});
   stones.setColorAt(i,colour.setHex([0x574f48,0x797268,0x403d39,0x978b74,0xb3a492][i%5]));
  }
  scene.add(stones);portInstances(stones);let x0=-1e6,z0=-1e6;
  function place(p){
   if(abs(x0-p.x)+abs(z0-p.z)<116)return;
   x0=p.x;z0=p.z;stones.count=0;
-  for(const [a,b,c,r] of anchors){
+  for(const point of anchors){
+   const {a,b,c,r}=point;
    const z=Math.floor((p.z+530-a*1060)/1060)*1060+a*1060,e=edges(z);
    const x=(abs(p.x-e.left)<abs(p.x-e.right)?e.left:e.right)+b*166-32;
    if(z> -31100||z< -36420||beach(x,z)||abs(distance(x,z))>135||abs(p.x-x)>640)continue;
    const size=.88+5.9*c**4;
-   obj.position.set(x,ground(x,z),z);obj.scale.set(size,size*.6,size*(.62+r*.52));obj.rotation.set(r*.5,b*6,a*.3);obj.updateMatrix();
+   // A strip scroll reuses most of the same beach stones.
+   if(point.x!==x||point.z!==z){point.x=x;point.z=z;point.y=ground(x,z)}
+   obj.position.set(x,point.y,z);obj.scale.set(size,size*.6,size*(.62+r*.52));obj.rotation.set(r*.5,b*6,a*.3);obj.updateMatrix();
    stones.setMatrixAt(stones.count++,obj.matrix);
   }
   stones.visible=!!stones.count;stones.instanceMatrix.needsUpdate=true;stones.boundingSphere=null;
@@ -298,6 +301,9 @@ export function waterfront(scene,ground,collide,mobile,town){
   if(job.visible){job.userData.wet.opacity=.72+.09*sin(time*7);job.userData.spray(time)}
   if(p.z< -30400||pebbles)(pebbles??=shingle(scene,ground,mobile))(p);
  }
+ // Representatives include hidden materials on the opposite shore. Never
+ // change visibility or add a second instance of a vessel for compilation.
+ frame.raceModels=()=>[job,...cities,...banks.map(b=>b.root),...fleet,summitMesh,pebbles?.mesh];
  frame.fleet=fleet;
  frame.pack=pack=>{
   if(pebbles)pack(pebbles.mesh);
