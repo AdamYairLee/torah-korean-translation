@@ -1,8 +1,8 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.41.0";
-import * as R from "./travel.js?v=3.41.0";
-import {peak,drawTrail} from "./wells.js?v=3.41.0";
+import * as hills from "./northMap.js?v=3.42.0";
+import * as R from "./travel.js?v=3.42.0";
+import {peak,drawTrail} from "./wells.js?v=3.42.0";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){

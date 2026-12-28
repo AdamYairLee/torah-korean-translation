@@ -1,27 +1,29 @@
-import * as Lake from "./kinneret.js?v=3.41.0";
-import {basalt,waterfront} from "./harbor.js?v=3.41.0";
+import {diveView,lakeLight} from './lakeDepth.js?v=3.42.0';
+import {lakeTown} from './lakeTowns.js?v=3.42.0';
+import * as Lake from "./kinneret.js?v=3.42.0";
+import {basalt,waterfront} from "./harbor.js?v=3.42.0";
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.41.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.41.0';
-import {carve,stoneFinish} from './masonry.js?v=3.31.0';
+import {ground} from './geography.js?v=3.42.0';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.42.0';
+import {carve,stoneFinish,grainMap} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.41.0";
-import {banks,waterLevel,margin} from "./jordan.js?v=3.41.0";
+import {earth,fromWorker} from "./basin.js?v=3.42.0";
+import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
  const p=[],n=[],uv=[],colors=[],idx=[],ids=new Map();
  const brown=new T.Color(0xd0aa76),green=new T.Color(0x67924a),stone=new T.Color(0xd1c4a1);
  const color=new T.Color(),normal=new T.Vector3();
- const earthTint=new T.Color(),shoreTint=new T.Color(0x738642);
+ const portTint=new T.Color(),earthTint=new T.Color(),shoreTint=new T.Color(0x738642);
  const at=(i,j)=>vertex(i,j,ground);
  function push(u,v){
   const id=u+v*61;if(ids.has(id))return ids.get(id);
@@ -41,6 +43,10 @@ export function tile(ix,iz,step){
   color.copy(brown).lerp(green,min(1,field*patch)).lerp(stone,min(1,path*.81+(1-normal.y)*2));
   const city=towns.find(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.04);
   if(city)color.lerp(stone,.96);
+  if(z< -31200)for(const town of Lake.ports){
+   const fade=1-ease(hypot((x-town.x)/town.rx,(z-town.z)/town.rz),.77,1.21);
+   if(fade)color.lerp(portTint.setHex(town.id===5?0xad9069:0x998779),.94*fade);
+  }
   if(!city){color.g*=1+.43*field; color.b*=1+.24*field;} color.multiplyScalar(.95+.08*stoneNoise(x*.013,z*.011,154)+.06*stoneNoise(x*.0062,z*.0058,127)+.05*terraces);
   if(abs(z-altarSite.z)<260){
     const dist=hypot(x-altarSite.x,z-altarSite.z);
@@ -148,6 +154,7 @@ function townModel(site,collide,mobile,label,stone){
   }
   if(solid)collide(site.x+x,site.z+z,w,d,yaw,'northernStone',base+y-(y>0?0:6),base+y+h);
  }
+ if(site.id<4){
  const points=Array.from({length:16},(_,i)=>{
   const a=(i-.5)*tau/16,r=.954+.051*rng();
   return [r*site.rx*cos(a),r*site.rz*sin(a)];
@@ -165,6 +172,7 @@ function townModel(site,collide,mobile,label,stone){
    for(let m=17;m<len-8;m+=39)at(m-len/2,23,h+7,17,28);
    if(j%3===site.id%3)block(x,z,78,75,-18,h+53,yaw,'wall');
   }
+ }
  }
  // Open inward-facing doorways and furnished roof lines. Central lanes
  // and both gates are intentionally kept clear of house collision boxes.
@@ -209,21 +217,10 @@ function townModel(site,collide,mobile,label,stone){
   for(let j=-1;j<=1;j++)part(j*32,d/2+9,5,21,h-8,7,'beam',false);
   if(h>112)part(0,-10,w*.74,d*.64,h+9,48);
  }
- if(site.id>=4){
-  // Gate court over the level foundation. Include the worn flags in the existing batch.
-  for(let j=0;j<8;j++)for(let i=0;i<6;i++){
-   const x=(i-2.5)*31+(j%2)*9,z=(j-3.5)*26;
-   const flag=carve(30.6,3,25.7,0x898584,j*71+i+123,'house',true);
-   walls.push(flag.translate(site.id===5?x:z+331,-1+(i*7+j)%3*.08,site.id===5?z+247:x));
-  }
- }
- if(site.id===5){
-  house(-288,-43,110,86,127,1.2);house(285,6,110,80,114,-1.51);house(-104,-240,90,79,94,0);
-  house(-129,96,110,78,85,-1.8);house(132,86,105,76,98,1.56);
-  house(-128,-106,116,75,107,-.15);house(125,-94,116,83,71,.1);
- }else{
- if(site.id===4){house(-265,-64,106,84,127,1.4);house(228,-152,123,99,146,-.64);house(51,-246,92,81,103,0)}
- house(-166,124,116,96,90+rng()*26,2.24);
+ const terracotta=[];
+ if(site.id>=4)lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,terracotta});
+ else{
+  house(-166,124,116,96,90+rng()*26,2.24);
  if(site.id===1)house(-221,-66,117,80,103,1.17);else if(site.id!==2)house(-159,-121,123,85,92+rng()*19,.62);else house(-87,-211,118,87,96,.32);
  house(163,134,119,88,site.id===3?142:105,-2.3);
  if(site.id===3)house(332,24,108,89,134,-1.55);
@@ -237,6 +234,20 @@ function townModel(site,collide,mobile,label,stone){
   const mesh=new T.Mesh(g,parts===beams?materials:stone);
   mesh.receiveShadow=true;mesh.castShadow=parts===walls;
   if(parts===far)lod.addLevel(mesh,mobile?1440:2300);else near.add(mesh);
+ }
+ if(terracotta.length){
+  const clay=new T.MeshStandardMaterial({vertexColors:true,bumpMap:grainMap(),bumpScale:.39,roughness:.92});
+  clay.customProgramCacheKey=()=>'earthen342';
+  clay.onBeforeCompile=q=>{
+   q.fragmentShader=q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 earth=vBumpMapUv;
+    float wash=texture2D(bumpMap,earth*3.).b;
+    float pits=texture2D(bumpMap,earth*6.).r;
+    float brick=abs(fract(earth.y*14.+wash*.045)-.5);
+    diffuseColor.rgb*=(.65+.41*wash+.25*pits)*(1.-.17*smoothstep(.435,.497,brick));`);
+  };
+  const tile=new T.Mesh(mergeGeometries(terracotta),clay);
+  tile.castShadow=tile.receiveShadow=true;near.add(tile);
  }
  const textiles=new T.Mesh(mergeGeometries(shades),new T.MeshStandardMaterial({vertexColors:true,roughness:.91,side:T.DoubleSide}));
  textiles.receiveShadow=true;near.add(textiles);
@@ -348,7 +359,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.41.0',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.42.0',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -363,6 +374,11 @@ export function highlands(scene,mt,collide,mobile,label){
  const material=new T.MeshStandardMaterial({vertexColors:true,map:mt.terrain.material.map,normalMap:mt.terrain.material.normalMap,roughness:.87});
  material.normalScale.set(.68,.68);
  finishTerrain(material,mobile,"north");
+ const caustic=lakeLight(material);
+ let submerge;
+ function dive(camera,paint){
+  (submerge??=diveView(scene,mobile,ground,caustic))(camera,mt,paint);
+ }
  // The inaccessible eastern horizon never needs the close normal pass.
  const backdrop=new T.MeshLambertMaterial({vertexColors:true,map:material.map});
  const volcanic=basalt(mobile);
@@ -379,6 +395,7 @@ export function highlands(scene,mt,collide,mobile,label){
  }
  function frame(p,dt,eye,slow=false){
   water(p,dt);harbor(p,dt);
+  if(!submerge&&p.z< -30080)submerge=diveView(scene,mobile,ground,caustic);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
   let coverageDirty=false;
   if(abs(anchorX-p.x)+abs(anchorZ-p.z)>144||(!last&&mt.northOlives)){
@@ -406,7 +423,10 @@ export function highlands(scene,mt,collide,mobile,label){
     const stream=(j===12||j===13)&&i>=1&&i<=4;
     const channel=(z< -30000&&x>5800&&x<12700)||stream||abs(x-river)<(z< -30000?3450:2230);
     const close=edge<(mobile?405:616)+(b?.step===1?96:0);
-    const step=close?1:stream?2:channel&&z< -30400&&gap<(mobile?3900:6200)?2:
+    // Keep the shoreline at full density. The deep, flat interior and
+    // remote hills don't require the same density as the waterline.
+    const lakeFar=z< -30400&&gap>(mobile?3030:4480);
+    const step=close?1:stream?2:channel&&z< -30400&&!lakeFar?2:
       (channel||gap<(mobile?3060:3370))?4:10;
     if(!b||b.step!==step||(i<6&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
@@ -442,5 +462,5 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
- return {frame,cities,cells,rock,material,volcanic};
+ return {frame,cities,cells,rock,material,volcanic,dive};
 }

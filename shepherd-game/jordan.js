@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.41.0";
+import * as Lake from "./kinneret.js?v=3.42.0";
 // North is -Z. This is a compressed game route between the authored lake
 // and the original southern reach, not a survey of the river.
 import * as south from "./rift.js?v=3.39.0-r1";

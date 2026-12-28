@@ -1,8 +1,8 @@
-import * as Lake from "./kinneret.js?v=3.41.0";
+import * as Lake from "./kinneret.js?v=3.42.0";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {mapSize} from "./mapMarker.js?v=3.38.5";
-import {banks} from "./jordan.js?v=3.41.0";
-import {sites as oldSites,pens,spring,path,harodZ} from './north.js?v=3.41.0';
+import {banks} from "./jordan.js?v=3.42.0";
+import {sites as oldSites,pens,spring,path,harodZ} from './north.js?v=3.42.0';
 import {wadi} from './rift.js?v=3.40.0';
 export const chart={left:-3800,top:-38000,width:19000,height:63333.33333333333};
 const sites=[...oldSites,...Lake.places];
@@ -12,7 +12,7 @@ export {sites,pens,banks};
 let tile,tracks,northern;
 export function relief(){
  if(!tile){
-  northern=new Image();northern.decoding='async';northern.src=new URL('./assets/ui/galilee341.webp',import.meta.url).href;
+  northern=new Image();northern.decoding='async';northern.src=new URL('./assets/ui/galilee342.webp',import.meta.url).href;
   tile=new Image();tile.decoding='async';
   tile.src=new URL('./assets/ui/watershed.webp?v=3.40.0',import.meta.url).href;
  }
