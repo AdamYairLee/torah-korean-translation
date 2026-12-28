@@ -1,3 +1,4 @@
+import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.0';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -2308,6 +2309,7 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
+  mt.outposts=outposts(i,te,(x,z)=>!rift.outside(x,z,245)&&rift.shore(x,z)>260&&!Wadi.inside(x,z),IS_MOBILE_DEVICE);
   mt.lakeHunter=lakeEncounter(i,IS_MOBILE_DEVICE,rift.depth);
   mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
@@ -10322,6 +10324,33 @@ function waterCamera(eye,focus,p,w){
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
 }
+let battle=null;
+function atOutpost(){
+ return !!mt.outposts?.near&&!mt.race&&!mt.journey&&!mt.swim&&!mt.voyage&&!mt.float&&!mt.seat&&!mt.tunnel&&!mt.insideLoom&&!G&&!P&&!mount?.userData.warned;
+}
+async function challengeDesert(){
+ if(IS_MOBILE_DEVICE)return eo(warText('해당 게임은 PC에서만 할 수 있습니다','This game is available on PC only.','אפשר לשחק במשחק הזה במחשב בלבד.'));
+ if(battle)return;
+ const before=buildSaveRecord();
+ const clear=()=>{stopIdle();N=ct=false;for(const key in K)K[key]=false;};
+ clear();
+ const entry=mt.outposts.near;
+ const reset=()=>{
+   battle=null;clear();performanceState.lastDisplayAt=null;performanceState.nextHudAt=0;
+   e('#notice').innerText='';$e();
+ };
+ battle={frame(){}};
+ e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
+ try{
+  const {encounter}=await import('./warrior.js?v=3.43.0');
+  battle=encounter({renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
+   audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
+   reward(coins,respect){
+    ut.money=Math.min(1e7,ut.money+coins);ut.respect=Math.min(100,ut.respect+respect);
+    before.state.money=ut.money;before.state.respect=ut.respect;oo(true,before);
+   }});
+ }catch(error){console.error(error);reset();eo(warText('전투를 불러오지 못했습니다. 다시 시도하세요.','Could not load battle. Try again.','טעינת הקרב נכשלה. נסו שוב.'))}
+}
 function interact(){
   if(mt.race)return;
   if(mt.crossing||mt.buck)return;
@@ -10330,6 +10359,7 @@ function interact(){
   if(mt.tunnel){useTunnel();return;}
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   const localPen=regionalPen();if(localPen){northDeal(localPen);return;}
+  if(atOutpost())return challengeDesert();
   if(mount){dismount();return;}
   if(mt.voyage){leaveShip();return}
   if(canRaceLake())return challengeRoof(true);
@@ -10387,7 +10417,7 @@ function updateInteractionPrompt(){
   const localPen=active&&!market&&regionalPen();
   const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
   const vessel=active&&nearbyShip();
-  const label=active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const label=active&&atOutpost()?warName()+warText(" 참여"," · Join"," · הצטרפות"):active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -14446,6 +14476,7 @@ function Qe(stamp) {
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
     return;
   }
+  if(battle){battle.frame(stamp);return;}
   const now=performance.now();
   if(mt.race?.overlay){
     // No world motion behind a static course card. Rebase on resume so time
@@ -14463,6 +14494,7 @@ function Qe(stamp) {
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   const delta=n?touchStep(performanceState,rawDelta,previous):Math.min(.05,rawDelta);
+  mt.outposts?.update(mt.player.position,now/1e3,!mt.journey&&!mt.race&&!mt.tunnel&&!mt.insideLoom);
   _e(delta,now/1e3);
   mt.journey?.frame(delta);
   if(!mt.insideLoom&&!mt.race)cullResidents();

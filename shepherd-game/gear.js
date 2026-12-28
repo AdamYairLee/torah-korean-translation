@@ -197,6 +197,48 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     club.position.copy(left).lerp(right,.5).addScaledVector(direction,13*club.scale.y);
     staff.visible=false;club.visible=true;equipTime=.32;
   }
+  // Only the wilderness encounter calls this two-hand grip and footwork layer.
+  root.userData.warPose=function({yaw,lift,turn,wind,bend,knee,plant,nod,lean,swing,extend,moving}){
+    g.visible=club.visible=action.visible=false;
+    staff.visible=true;
+    if(lightStaff)lightStaff.visible=false;
+    if(staff.userData.optimizedModel)staff.userData.optimizedModel.visible=true;
+    function rotate(bone,x,y){
+      if(!bone)return;
+      posed.push([bone,bone.quaternion.clone()]);
+      const space=bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(root.getWorldQuaternion(new T.Quaternion()));
+      bone.quaternion.premultiply(space.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,0))).multiply(space.invert()));
+    }
+    rotate(rig.Hip,lean*.26,turn*.45);
+    rotate(rig.Spine01,lean*.43,turn*.36);
+    rotate(rig.Spine02,lean*.31,turn*.19);
+    rotate(rig.Head,nod-lean*.45,-turn*.68);
+    if(!moving||swing){
+      const hip=rig.Hip;
+      if(hip){
+        const base=local(hip).add(V(wind*5,-bend,plant*9-wind*6));
+        posed.push([hip,null,hip.position.clone()]);
+        hip.position.copy(hip.parent.worldToLocal(root.localToWorld(base)));
+      }
+      for(const s of [-1,1]){
+        const side=s===1?'L':'R',a=rig[side+'_Thigh'],b=rig[side+'_Calf'],c=rig[side+'_Foot'];
+        if(!a||!b||!c)continue;
+        const base=local(a),u=local(b).distanceTo(base),v=local(c).distanceTo(local(b));
+        const axis=V(s*(15+4*plant),-53+knee*(s<0?39:6),s<0?11+15*knee+12*plant:-10-8*wind).sub(base);
+        const d=T.MathUtils.clamp(axis.length(),1,u+v-.01);axis.normalize();
+        const pole=V(s*.52,0,1);pole.addScaledVector(axis,-axis.dot(pole)).normalize();
+        const along=(u*u-v*v+d*d)/(2*d);
+        const thigh=pole.multiplyScalar(Math.sqrt(Math.max(0,u*u-along*along))).addScaledVector(axis,along);
+        leg(side,thigh,axis.multiplyScalar(d).sub(thigh));
+      }
+    }
+    const dir=V(Math.sin(yaw)*Math.cos(lift),Math.sin(lift),Math.cos(yaw)*Math.cos(lift));
+    const grip=V(22*Math.sin(turn),25-bend+18*Math.sin(lift)-lean*9,26+12*extend+9*plant-9*wind);
+    const right=reach('R',grip.clone().addScaledVector(dir,-10),V(.32,-.14,1));
+    const left=reach('L',grip.clone().addScaledVector(dir,10),V(-.32,-.14,1));
+    staff.quaternion.setFromUnitVectors(up,dir);
+    staff.position.copy(right).lerp(left,.5).sub(V(-1.5,37,3).applyQuaternion(staff.quaternion));
+  };
   const musicPlayer=recital(random),motion={};
   const target=V(),pluckDirection=V(),brace=V(),holdDirection=V();
   let equipTime=0,lit=-1;
