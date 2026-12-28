@@ -1,4 +1,4 @@
-import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.1';
+import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.2';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -2309,7 +2309,7 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
-  mt.outposts=outposts(i,te,(x,z)=>!rift.outside(x,z,245)&&rift.shore(x,z)>260&&!Wadi.inside(x,z),IS_MOBILE_DEVICE);
+  mt.outposts=outposts(i,te,(x,z)=>!rift.outside(x,z,245)&&rift.shore(x,z)>260&&!Wadi.inside(x,z),IS_MOBILE_DEVICE,()=>mt.openTent);
   mt.lakeHunter=lakeEncounter(i,IS_MOBILE_DEVICE,rift.depth);
   mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
@@ -10328,6 +10328,18 @@ let battle=null;
 function atOutpost(){
  return !!mt.outposts?.near&&!mt.race&&!mt.journey&&!mt.swim&&!mt.voyage&&!mt.float&&!mt.seat&&!mt.tunnel&&!mt.insideLoom&&!G&&!P&&!mount?.userData.warned;
 }
+let reducedBandit;
+async function desertBandits(){
+  const full=await loadBanditModel();
+  if(!reducedBandit){
+    try{
+      const glb=await new GLTFLoader().loadAsync('./assets/models/mobile/bandit_rigged_game.glb');
+      const lod=finishHuman(prepareImportedAnimalModel(glb.scene),true);
+      fitSword(lod);reducedBandit=lod;
+    }catch(e){console.warn('Bandit LOD unavailable',e);return [full,full]}
+  }
+  return [full,reducedBandit];
+}
 async function challengeDesert(){
  if(IS_MOBILE_DEVICE)return eo(warText('해당 게임은 PC에서만 할 수 있습니다','This game is available on PC only.','אפשר לשחק במשחק הזה במחשב בלבד.'));
  if(battle)return;
@@ -10342,8 +10354,8 @@ async function challengeDesert(){
  battle={frame(){}};
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const {encounter}=await import('./warrior.js?v=3.43.1');
-  battle=encounter({renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
+  const {encounter}=await import('./warrior.js?v=3.43.2');
+  battle=encounter({bandits:desertBandits,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
     ut.money=Math.min(1e7,ut.money+coins);ut.respect=Math.min(100,ut.respect+respect);

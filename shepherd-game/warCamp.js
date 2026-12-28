@@ -15,26 +15,103 @@ export function smokeMap(){
  }
  return new T.CanvasTexture(c);
 }
-export function tent(canvas,wood){
- const group=new T.Group();
- // Woven strips sag between the posts. The open front faces local +Z.
- const geom=new T.PlaneGeometry(1,1,16,6),v=geom.attributes.position;
- for(let i=0;i<v.count;i++){
-  const x=v.getX(i)*2,z=v.getY(i)*2;
-  v.setXYZ(i,x*100,97-63*Math.pow(Math.abs(x),.65)+9*z*z+2*Math.sin(16*x+z),70*z);
- }
- geom.computeVertexNormals();group.add(new T.Mesh(geom,canvas));
- for(const x of [-98,0,98])for(const z of [-65,65]){
-  const pole=new T.Mesh(new T.CylinderGeometry(2,3,1,6),wood);
-  pole.scale.y=x?74:137;pole.position.set(x,pole.scale.y/2-25,z);group.add(pole);
- }
- return group;
+// Use the existing camp's reduced mesh with the main tent's woven PBR maps.
+import {mergeGeometries} from './BufferGeometryUtils.js';
+import {GLTFLoader} from './GLTFLoader.js';
+let shelter;
+export function campAsset(){
+ if(!shelter)shelter=new GLTFLoader().loadAsync('./assets/models/mobile/camp_tent_game.glb')
+  .catch(()=>new GLTFLoader().loadAsync('./assets/models/camp_tent_game.glb'))
+  .then(({scene})=>{
+   scene.updateMatrixWorld(true);
+   const mesh=scene.getObjectByProperty('isMesh',true),m=mesh.material;
+   const g=mesh.geometry,{position,uv,normal}=g.attributes,geom=new T.BufferGeometry();
+   const points=[],coords=[],normals=[],v=new T.Vector3(),st=new T.Vector2();
+   m.map.updateMatrix();
+   for(let j=0;j<position.count;j++){
+    v.fromBufferAttribute(position,j).applyMatrix4(mesh.matrixWorld);
+    points.push(v.x,v.y,v.z);v.fromBufferAttribute(normal,j).transformDirection(mesh.matrixWorld);
+    normals.push(v.x,v.y,v.z);
+    st.fromBufferAttribute(uv,j).applyMatrix3(m.map.matrix);
+    coords.push(st.x,st.y);
+   }
+   geom.setAttribute('position',new T.Float32BufferAttribute(points,3));
+   geom.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+   geom.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+   geom.setIndex(g.index.clone());geom.computeBoundingBox();
+   const box=geom.boundingBox,center=box.getCenter(new T.Vector3()),size=box.max.x-box.min.x;
+   geom.translate(-center.x,-box.min.y,-center.z).scale(1/size,1/size,1/size);
+   for(const tex of new Set([m.map,m.normalMap,m.roughnessMap,m.metalnessMap])){
+    if(tex){tex.repeat.set(1,1);tex.offset.set(0,0);tex.updateMatrix()}
+   }
+   // Bridge the subpixel gaps left by simplification in the four guy lines.
+   const parts=[geom];
+   for(const sx of [-1,1])for(const sz of [-1,1]){
+    const curve=new T.CatmullRomCurve3([[125,0,109],[122,12,106],[112,35,86],[101,67,60],[92,89,35],[76,109,8]].map(
+     ([x,y,z])=>new T.Vector3(x*sx,y,z*sz).multiplyScalar(1/260)));
+    const line=new T.TubeGeometry(curve,14,1.05/260,6,false);
+    let nearest=Infinity,idx=0;
+    for(let k=0;k<position.count;k++){
+     const d=v.fromBufferAttribute(geom.attributes.position,k).distanceToSquared(curve.points[2]);
+     if(d<nearest){idx=k;nearest=d}
+    }
+    const tex=geom.attributes.uv;
+    for(let k=0;k<line.attributes.uv.count;k++)line.attributes.uv.setXY(k,tex.getX(idx),tex.getY(idx));
+    parts.push(line);
+   }
+   return {geom:mergeGeometries(parts),m};
+  }).catch(error=>{shelter=null;throw error});
+ return shelter;
 }
-export function outposts(scene,ground,valid,mobile){
- const map=smokeMap(),wood=new T.MeshStandardMaterial({color:0x533628});
- const cloth=new T.MeshStandardMaterial({color:0x8c4c32,side:T.DoubleSide});
- const hut=tent(cloth,wood),sites=[];
- const d=new T.Object3D();
+export function awnings(asset,full,where){
+ const src=full?.getObjectByProperty('isMesh',true)?.material;
+ const m=(src?.map?src:asset.m).clone();
+ m.side=T.DoubleSide;m.metalness=0;m.roughness=.94;m.normalScale?.setScalar(.78);
+ const huts=new T.InstancedMesh(asset.geom.clone(),m,where.length),o=new T.Object3D();
+ huts.userData.keepMaps=true;
+ for(let j=0;j<where.length;j++){
+  const [x,y,z,angle,size,col]=where[j];
+  o.position.set(x,y,z);o.rotation.y=angle;o.scale.setScalar(size);o.updateMatrix();
+  huts.setMatrixAt(j,o.matrix);huts.setColorAt(j,new T.Color(col));
+ }
+ return huts;
+}
+function groundShade(parent,ground,q,x,z,width,depth){
+ const shape=new T.PlaneGeometry(width,depth,12,12).rotateX(-Math.PI/2);
+ const pos=shape.attributes.position,colors=[];
+ for(let i=0;i<pos.count;i++){
+  const dx=pos.getX(i),dz=pos.getZ(i);
+  const f=1-T.MathUtils.smoothstep(Math.hypot(dx/width,dz/depth),.18,.5);
+  colors.push(.052,.021,.009,f*.64);
+  pos.setXYZ(i,x+dx,ground(q.x+x+dx,q.z+z+dz)-q.y+1.15,z+dz);
+ }
+ shape.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+ const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+ parent.add(new T.Mesh(shape,material));
+}
+function placeShelters(camp,ground,asset,full){
+ const q=camp.group.position;
+ for(const s of [-1,1]){
+  const x=s*163,z=-116,size=s>0?226:260,y=ground(q.x+x,q.z+z)-q.y;
+  const hut=awnings(asset,full,[[0,0,0,0,1,s>0?0xc2aaa0:0xffecd0]]);
+  const geom=hut.geometry,attr=geom.attributes.position,angle=-s*.68;
+  geom.scale(size,size,size).rotateY(angle).translate(x,y,z);
+  // Sample a small support grid, then seat hems, pegs and guy ropes along the slope.
+  const N=12,cell=size*1.6/N,heights=[];
+  for(let j=0;j<=N;j++)for(let k=0;k<=N;k++)heights.push(ground(q.x+x+(k-6)*cell,q.z+z+(j-6)*cell)-q.y-y);
+  for(let j=0;j<attr.count;j++){
+   const u=(attr.getX(j)-x)/cell+6,v=(attr.getZ(j)-z)/cell+6;
+   const a=Math.floor(u),b=Math.floor(v),i=a+b*(N+1),tx=u-a,tz=v-b;
+   const h=(heights[i]*(1-tx)+heights[i+1]*tx)*(1-tz)+(heights[i+N+1]*(1-tx)+heights[i+N+2]*tx)*tz;
+   attr.setY(j,attr.getY(j)-4.1-5.6*(1-T.MathUtils.smoothstep(attr.getY(j)-y,0,27))+h*(1-T.MathUtils.smoothstep(attr.getY(j)-y,3,size*.53)));
+  }
+  geom.computeBoundingSphere();camp.site.add(hut);
+  groundShade(camp.site,ground,q,x,z,size*1.33,size*1.1);
+ }
+}
+
+export function outposts(scene,ground,valid,mobile,full){
+ const map=smokeMap(),sites=[];
  for(const [sx,sz] of [[4630,2600],[5600,9930],[5434,14698]]){
   const group=new T.Group();scene.add(group);
   let score=Infinity;
@@ -45,24 +122,24 @@ export function outposts(scene,ground,valid,mobile){
    const y=ground(x,z);
    let slope=0,crest=0;
    for(let k=0;k<8;k++){
-    slope=Math.max(slope,Math.abs(y-ground(x+121*Math.cos(k*.7854),z+121*Math.sin(k*.7854))));
+    slope=Math.max(slope,Math.abs(y-ground(x+201*Math.cos(k*.7854),z+201*Math.sin(k*.7854))));
     const f=k/8;
     crest=Math.max(crest,ground(x+(sx-x)*f,z+(sz-z)*f)-T.MathUtils.lerp(y+460,ground(sx,sz)+120,f));
    }
-   const cost=slope+crest+Math.random()*19;
+   const cost=slope*1.7+crest+Math.random()*14;
    if(cost<score){group.position.set(x,y,z);score=cost}
   }
   if(!isFinite(score)){scene.remove(group);continue}
   const site=new T.Group();group.add(site);
-  const poles=new T.InstancedMesh(new T.CylinderGeometry(2,3,1,6),wood,12);
-  const top=new T.InstancedMesh(hut.children[0].geometry,cloth,2);
-  site.add(poles,top);
-  for(let j=0;j<2;j++){
-   const x=j?118:-118,z=-94;
-   hut.position.set(x,ground(group.position.x+x,group.position.z+z)-group.position.y,z);
-   hut.rotation.y=j?-.62:.62;hut.updateMatrixWorld(true);top.setMatrixAt(j,hut.matrix);
-   for(let k=0;k<6;k++){d.matrix.multiplyMatrices(hut.matrix,hut.children[k+1].matrix);poles.setMatrixAt(j*6+k,d.matrix)}
+  const hearth=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.98}),13);
+  const block=new T.Object3D();
+  for(let k=0;k<13;k++){
+   const a=k*2*Math.PI/13,x=25*Math.sin(a),z=25*Math.cos(a);
+   block.position.set(x,ground(group.position.x+x,group.position.z+z)-group.position.y+1.2,z);
+   block.rotation.set(.26*Math.sin(k),a,.23*k);block.scale.set(7,4+Math.sin(k),5);block.updateMatrix();
+   hearth.setMatrixAt(k,block.matrix);hearth.setColorAt(k,new T.Color(k%2?0x704932:0x584436));
   }
+  site.add(hearth);groundShade(site,ground,group.position,0,0,89,89);
   const smoke=[];
   for(let j=0;j<(mobile?9:16);j++){
    const sp=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false,color:0x312628}));
@@ -79,6 +156,12 @@ export function outposts(scene,ground,valid,mobile){
    const q=group.position,gap=Math.hypot(q.x-p.x,q.z-p.z);
    group.visible=open&&gap<4400;
    if(!group.visible)continue;
+   if(gap<3300&&!camp.pending){
+    camp.pending=true;
+    campAsset().then(asset=>placeShelters(camp,ground,asset,full())).catch(error=>{
+     console.warn('Camp tent unavailable',error);
+    });
+   }
    site.visible=flame.visible=gap<2740;
    if(gap<210&&Math.abs(q.y-p.y)<140)this.near=camp;
    flame.scale.y=61+Math.sin(time*23)*8;

@@ -1,7 +1,6 @@
-// Compact indexed performers. Bake shared object-space positions and normals once per LOD.
-// Axes in the bind pose: +Z forward, origin at the soles.
+import {sculpt} from './shaftArt.js?v=3.34.0';
 import * as T from './three.module.js';
-const {sin,cos,PI}=Math, V=T.Vector3, M=T.Matrix4;
+const {sin,cos,PI}=Math, M=T.Matrix4;
 export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise'];
 const intervals=9,frames=intervals+1;
 function joints(clip,u){
@@ -24,8 +23,8 @@ function joints(clip,u){
   er+=.72*draw-.66*push;al+=(heavy?1.63:.5)*draw+(heavy?.44:-.75)*push;
   lr+=.36*push;ll-=.32*push;kr+=.4*push;break}
  case 'guard':al+=.69;el+=.43;ar+=.63;lean=.25;hip-=2;break;
- case 'rally':ar+=2.11*load;er-=.51*load;lean-=.23*load;head-=.2*load;break;
- case 'recoil':lean-=.59*load;head-=.44*load;wide+=1.08*load;twist-=.42*load;break;
+ case 'rally':ar+=1.88*load;wide+=.58*load;er-=.51*load;lean-=.23*load;head-=.2*load;break;
+ case 'recoil':lean-=.59*load;head-=.44*load;wide+=1.02*load;twist-=.42*load;break;
  case 'dazed':
   hip=8+wave*.54;lr=1.57;ll=1.35;kr=.16;kl=.34;ar=1.22+.18*wave;al=1.5;el=1.42;
   shake=.53*wave;head=.55+.21*cos(u*PI*2);lean=.2*wave;roll=.12*wave;break;
@@ -41,175 +40,198 @@ function joints(clip,u){
    lean+=rise?1.24*load:-.61*load+.12*f;head=.5*f;ar+=.8*load;al+=.72*load;
   }break}
  }
- function join(parent,x,y,z,a=0,b=0,c=0){
-  const m=new M().makeRotationFromEuler(new T.Euler(a,b,c,'YXZ'));m.setPosition(x,y,z);return parent?m.premultiply(parent):m;
- }
- const base=join(null,0,hip,z,drop,0,roll),body=join(base,0,0,0,lean,twist),bones=[body,join(body,0,24,0,head,shake-twist*.44)];
- for(const sign of [-1,1]){
-  const right=sign<0;
-  const a=join(body,sign*10,19,0,-(right?ar:al),right?.14:-.12,sign*wide);
-  const b=join(a,0,-11,0,-(right?er:el));
-  const thigh=join(base,sign*4.6,0,0,-(right?lr:ll),0,sign*.115);
-  const knee=join(thigh,0,-14,0,right?kr:kl);
-  bones.push(a,b,thigh,knee);
+ // Bind-space offsets measured on the game's own BanditRiggedGameModel.
+ // Pose pivots are in the same 70 unit coordinate frame as shaftArt.fitSword.
+ const pivot=(parent,x,y,z,rx=0,ry=0,rz=0)=>{
+   const m=new M().makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ'));
+   m.setPosition(x,y,z);m.multiply(new M().makeTranslation(-x,-y,-z));
+   return parent?m.premultiply(parent):m;
+ };
+ const base=pivot(null,0,27.4,0,drop,0,roll);
+ base.elements[13]+=hip-31;base.elements[14]+=z;
+ const body=pivot(base,0,29,0,lean,twist);
+ const bones=[body,pivot(body,0,48,0,head,shake-twist*.44),base];
+ const strike=clip==='cut'||clip==='crush'||clip==='thrust';
+ const impact=strike?step(.42,.69,u)*(1-step(.72,1,u)):0;
+ const prep=strike?step(.02,.4,u)*(1-step(.42,.67,u)):0;
+ for(const right of [true,false]){
+  const sign=right?-1:1;
+  const arm=pivot(body,sign*7.6,43.8,0,-(right?ar:al)+.14,right?.09:-.11,sign*(wide-.23));
+  const fore=pivot(arm,sign*11.6,34.6,-1.6,right?1.21-er:.27-el,0,-sign*.13);
+  // The right hand already grips the curved blade in the bind pose.
+  const wrist=right?pivot(fore,-12.7,30,7,impact*1.42-prep*.25+(clip==='rally'?1.02*load:0),0,.09):fore;
+  const thigh=pivot(base,sign*4.7,27,0,-(right?lr:ll),0,sign*.01);
+  const knee=pivot(thigh,sign*6.6,14,-.8,right?kr:kl);
+  bones.push(arm,fore,wrist,thigh,knee);
  }
  return bones;
 }
-function bake(low){
- const pos=[],norm=[],idx=[],rgb=[],tags=[],bones=[];
- function add(id,shape,col,x,y,z,w,h,d,tag=0,angle=0){
-  shape.scale(w,h,d);shape.rotateX(angle);shape.translate(x,y,z);
-  const color=new T.Color(col),base=pos.length/3;
-  const {position:p,normal:n}=shape.attributes;
-  for(let i=0;i<p.count;i++){
-   pos.push(p.getX(i),p.getY(i),p.getZ(i));norm.push(n.getX(i),n.getY(i),n.getZ(i));
-   const v=.9+.09*sin(p.getX(i)*3+p.getY(i)*.52)+.04*cos(i);
-   rgb.push(color.r*v,color.g*v,color.b*v);bones.push(id);tags.push(tag);
-  }
-  for(const i of shape.index.array)idx.push(base+i);
-  shape.dispose();
- }
- function oval(id,col,...args){add(id,new T.SphereGeometry(1,low?6:10,low?4:7),col,...args)}
- function tube(id,col,t,b,...args){add(id,new T.CylinderGeometry(t,b,1,low?6:10),col,...args)}
- const leather=0x603521,brass=0xd8a65e,skin=0xc18760,iron=0xb3bbc1,black=0x302024;
- // Tag 1 dyed cloth, 2 skin, 3 hood, 4 beard, 5 buckler, 6 spear, 7 sabre, 8 maul, 9 sash
- oval(0,0xfff3db,0,12,0,11,14,6.5,1);
- tube(0,0xf3e0bd,8.7,12,0,1,0,1,16,.69,1);
- tube(0,leather,10,10,0,6,0,1,5,.72);
- tube(0,brass,12.1,12.3,0,-6,0,1,1,.71);
- oval(0,brass,0,6,7,2.5,2.4,.8);
- tube(0,skin,4,4,0,24,0,1,6,1,2);
- oval(1,skin,0,6,0,6.8,8,6.3,2);
- oval(1,black,0,7,-2,7.4,8.5,6);
- oval(1,0xf3deba,0,12,-.9,8,5,7.9,3);
- tube(1,0xdcb079,8.1,7.6,0,10,0,1,3,1,3,-.13);
- oval(1,0x43291e,0,2,3.3,5.6,4.7,3.1,4);
- oval(1,skin,0,5.6,6,1.36,1.9,1.45,2);
- if(!low){
-  oval(1,black,0,3,6.3,2.78,.67,.47);
-  for(let k=0;k<7;k++)oval(1,0x483027,4.2*cos(k*1.04),1.5,3.4+2*sin(k*1.04),1.42,3.3,1.23,4);
-  for(let k=0;k<14;k++){
-   const x=(k-6.5)*1.43;
-   oval(0,k===7?brass:leather,x,8+k*1.13,6.51-x*x*.038,2.13,2.04,.74,9,.2);
-  }
-  for(const sign of [-1,1]){
-   oval(1,0xffd597,sign*2.9,7.15,6.14,.36,.31,.23);
-   oval(1,0x4b2c1a,sign*1.41,3.8,6.31,1.9,.71,.5);
-   tube(0,brass,10,10,0,4.24,0,1,.51,.73);
-  }
-  for(let j=0;j<3;j++)tube(1,j===2?brass:0x867161,8.24,8.01,0,10+j,0,1,.51,1,3,-.13);
- }
- for(const s of [-1,1]){
-  const a=s<0?2:6;
-  oval(1,black,s*2.6,7,5.76,1.28,.61,.48);
-  if(!low){oval(1,black,s*2.8,8.1,5.26,1.96,.49,.57);oval(1,skin,s*6.6,5,0,1.14,1.81,1,2)}
-  oval(a,0xfbe6ce,0,-4,0,4.66,7.8,4.88,1);
-  tube(a,brass,4.3,4,0,-8,0,1,1.45,1);
-  oval(a+1,skin,0,-4,0,3.22,6.8,3.15,2);
-  tube(a+1,leather,3.63,2.93,0,-6,0,1,5.5,1);
-  oval(a+1,skin,0,-11,0,2.79,3.61,2.9,2);
-  oval(a+2,0x594130,0,-7,0,4.99,9.8,4.92);
-  tube(a+3,leather,4.1,2.72,0,-6.5,0,1,15,1);
-  tube(a+3,0xb78a5c,3.96,3.84,0,-4.41,0,1,1.54,1);
-  oval(a+3,0x432b21,0,-14.5,1.9,3.62,2.8,6.6);
- }
- // Local -Y follows the striking arm. Curved tip and cross guard.
- tube(3,leather,1,1,0,-15,0,1,17,1);
- tube(3,brass,1,1,0,-15,0,1,2,5,7);
- tube(3,iron,.98,.62,0,-26,0,1,23,2.48,7);
- tube(3,iron,.64,0,0,-41,-1.1,1,9,2.6,7,.29);
- tube(3,leather,.88,.82,0,-21,0,1,63,1,6);
- tube(3,iron,2.44,0,0,-57,0,1,12,1,6);
- tube(3,leather,1.12,1.44,0,-23,0,1,31,1,8);
- oval(3,0x686269,0,-38,0,6,6.6,6,8);
- tube(3,brass,6.16,6.16,0,-38,0,1,1.61,1,8);
- oval(7,leather,0,-8,5.5,12.9,13.9,2.32,5);
- oval(7,brass,0,-8,7.6,5.1,5.1,2,5);
- const geo=new T.BufferGeometry();
- for(const [key,data,n] of [['position',pos,3],['normal',norm,3],['color',rgb,3],['part',tags,1]])geo.setAttribute(key,new T.Float32BufferAttribute(data,n));
- geo.setIndex(idx);
- const row=1024,pages=Math.ceil(bones.length/row),h=pages*clips.length*frames;
- const arr=new Uint16Array(row*h*4),half=T.DataUtils.toHalfFloat;
- const v=new V(),n=new V();
+const step=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
+const count=13,stride=count*16;
+function table(){
+ const arr=new Float32Array(clips.length*frames*stride);
  for(let c=0;c<clips.length;c++)for(let j=0;j<frames;j++){
-  const matrices=joints(clips[c],j/intervals);
-  for(let i=0;i<bones.length;i++){
-   const m=matrices[bones[i]],off=4*((c*frames+j)*row*pages+i);
-   v.fromArray(pos,3*i).applyMatrix4(m);n.fromArray(norm,3*i).transformDirection(m);
-   arr[off]=half(v.x);arr[off+1]=half(v.y);arr[off+2]=half(v.z);
-   // Octahedral normal, packed as an exactly representable integer.
-   n.multiplyScalar(1/(Math.abs(n.x)+Math.abs(n.y)+Math.abs(n.z)));
-   const x=n.z>=0?n.x:(1-Math.abs(n.y))*Math.sign(n.x||1);
-   const y=n.z>=0?n.y:(1-Math.abs(n.x))*Math.sign(n.y||1);
-   arr[off+3]=half(Math.round(15.5*(x+1))+32*Math.round(15.5*(y+1)));
-  }
+  joints(clips[c],j/intervals).forEach((m,k)=>m.toArray(arr,(c*frames+j)*stride+k*16));
  }
- const vat=new T.DataTexture(arr,row,h,T.RGBAFormat,T.HalfFloatType);vat.needsUpdate=true;
+ return arr;
+}
+function joint(name){
+ const i=name.startsWith('R_')?3:8;
+ if(name.includes('Upperarm'))return i;
+ if(name.includes('Forearm'))return i+1;
+ if(name.includes('Hand'))return i+2;
+ if(name.includes('Thigh'))return i+3;
+ if(/Calf|Toe|Foot/.test(name))return i+4;
+ if(/Head|Neck/.test(name))return 1;
+ if(/Hip|Pelvis|Root/.test(name))return 2;
+ return 0;
+}
+function body(source){
+ const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
+ const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
+ if(!rest)throw Error('Missing bandit portrait coordinates');
+ const geo=new T.BufferGeometry();
+ for(const key of ['normal','uv','facePoint'])geo.setAttribute(key,g.attributes[key].clone());
+ geo.setIndex(g.index.clone());
+ const pos=rest.clone(),binding=new T.BufferAttribute(new Float32Array(rest.count*3),3);
+ const ids=mesh.skeleton.bones.map(b=>joint(b.name)),w=new Float32Array(count);
+ // Collapse twist helpers into their parent, preserve the two principal influences.
+ for(let i=0;i<rest.count;i++){
+  const x=rest.getX(i)*70/152.4,y=rest.getY(i)*70/152.4,z=rest.getZ(i)*70/152.4;
+  pos.setXYZ(i,x+1.1,y,z+5.7);
+  w.fill(0);
+  for(let j=0;j<4;j++)w[ids[skinIndex.getComponent(i,j)]]+=skinWeight.getComponent(i,j);
+  let a=0,b=1;
+  if(w[1]>w[0]){a=1;b=0}
+  for(let j=2;j<count;j++)if(w[j]>w[a]){b=a;a=j}else if(w[j]>w[b])b=j;
+  if(x< -8&&z>2.7&&y>=25.5)binding.setXYZ(i,5,5,0);
+  else binding.setXYZ(i,a,b,w[b]/(w[a]+w[b]||1));
+ }
+ geo.setAttribute('position',pos);geo.setAttribute('binding',binding);
  const data=new T.InstancedBufferAttribute(new Float32Array(15*4),4).setUsage(T.DynamicDrawUsage);
  geo.setAttribute('stance',data);
- const blend=new T.InstancedBufferAttribute(new Float32Array(30),2).setUsage(T.DynamicDrawUsage);
- geo.setAttribute('transition',blend);
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.81});
- mat.customProgramCacheKey=()=> 'desertVAT'+pages;
- mat.onBeforeCompile=s=>{
-  s.uniforms.cycle={value:vat};
-  s.vertexShader='uniform highp sampler2D cycle; attribute vec4 stance; attribute vec2 transition; attribute float part;\n'+s.vertexShader
-  .replace('#include <beginnormal_vertex>',`
-   int page=gl_VertexID/1024+int(floor(stance.x))*${pages};
-   ivec2 uv0=ivec2(gl_VertexID%1024,page);
-   vec4 p0=texelFetch(cycle,uv0,0),p1=texelFetch(cycle,uv0+ivec2(0,${pages}),0);
-   float packedN=p0.w;
-   vec2 enc=vec2(mod(packedN,32.),floor(packedN/32.))/15.5-1.;
-   vec3 objectNormal=vec3(enc,1.-abs(enc.x)-abs(enc.y));
-   objectNormal.xy-=sign(objectNormal.xy)*max(0.,-objectNormal.z);
-   objectNormal=normalize(objectNormal);
-   int tag=int(part);int type=int(stance.y);
-   bool show=tag<3 || (tag==3&&stance.z>.22)||(tag==4&&stance.z<.82)||(tag==5&&type==1)||(tag==6&&type==2)||(tag==7&&type!=2&&type!=3)||(tag==8&&type==3)||(tag==9&&stance.z>.45);
-   vColor.xyz=color;
-   if(tag==1)vColor.xyz*=instanceColor;
-   if(tag==2)vColor.xyz*=.68+.44*stance.z;
-   if(tag==3)vColor.xyz*=mix(instanceColor,vec3(.24,.18,.12),.5);
-   vColor.xyz*=.89+.074*sin(position.y*7.+position.z*1.4)+.04*cos(position.x*5.);
-   vColor.xyz+=vec3(.38,.12,.03)*stance.w;
-  `).replace('#include <begin_vertex>',`
-   vec3 transformed=show?mix(p0.xyz,p1.xyz,fract(stance.x)):vec3(0.);
-   if(show && transition.y<1.){
-    int lastPage=gl_VertexID/1024+int(transition.x)*${pages};
-    vec3 lastPose=texelFetch(cycle,ivec2(gl_VertexID%1024,lastPage),0).xyz;
-    transformed=mix(lastPose,transformed,transition.y);
+ const palette=new Float32Array(15*stride),vat=new T.DataTexture(palette,count*4,15,T.RGBAFormat,T.FloatType);
+ const mat=mesh.material.clone(),portrait=mesh.material.onBeforeCompile;
+ mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-2';
+ mat.onBeforeCompile=(s,renderer)=>{
+  portrait.call(mat,s,renderer);
+  s.uniforms.atlasPose={value:vat};
+  s.vertexShader=`uniform highp sampler2D atlasPose;attribute vec3 binding;attribute vec4 stance;
+   varying vec3 dye; varying vec4 role;
+   mat4 pose(float bone){
+    ivec2 a=ivec2(int(bone)*4,gl_InstanceID);
+    return mat4(texelFetch(atlasPose,a,0),texelFetch(atlasPose,a+ivec2(1,0),0),
+      texelFetch(atlasPose,a+ivec2(2,0),0),texelFetch(atlasPose,a+ivec2(3,0),0));
    }
-   if(tag==4)transformed.y-=stance.z*2.;
+  `+s.vertexShader.replace('#include <beginnormal_vertex>',`
+    mat4 transformBone=pose(binding.x);
+    if(binding.z>.001)transformBone=transformBone*(1.-binding.z)+pose(binding.y)*binding.z;
+    vec3 objectNormal=mat3(transformBone)*normal;dye=instanceColor;role=stance;
+  `).replace('#include <begin_vertex>',`
+    vec3 p=position;
+    float skull=smoothstep(49.,53.,p.y)*(1.-smoothstep(8.,11.,abs(p.x)));
+    p.x*=1.+skull*(role.y-.5)*.16;
+    p.z+=skull*(role.y-.5)*.43;
+    vec3 transformed=(transformBone*vec4(p,1.)).xyz;
+  `).replace('#include <color_vertex>','');
+  s.fragmentShader='varying vec3 dye; varying vec4 role;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    vec3 p=restFace*(70./152.4);
+    if(role.x>1.5&&role.x<3.5&&p.x< -8.&&p.z>2.7&&p.y>36.45)discard;
+    float lum=dot(diffuseColor.rgb,vec3(.33,.53,.14));
+    float cloth=1.-smoothstep(.045,.091,lum);
+    float tunic=smoothstep(14.,16.,p.y)*(1.-smoothstep(44.,46.,p.y));
+    float belt=1.-smoothstep(.85,1.32,abs(p.y-29.4));
+    float hood=smoothstep(59.,61.,p.y);
+    float hem=1.-smoothstep(.08,.27,abs(p.y-18.4));
+    float mask=cloth*max(tunic*(1.-belt),hood*.84);
+    vec3 tinted=(.005+lum)*(.51+9.8*dye);
+    diffuseColor.rgb=mix(diffuseColor.rgb,tinted,mask);
+    diffuseColor.rgb+=cloth*vec3(.45,.26,.075)*(hem*.63+(.18+role.w*.75)*(1.-smoothstep(.15,.37,abs(p.y-62.4))));
+    float cheek=(1.-smoothstep(3.4,6.4,abs(p.x+1.1)))*smoothstep(47.,50.,p.y)*(1.-smoothstep(51.,54.,p.y))*smoothstep(-3.,1.,p.z);
+    diffuseColor.rgb*=1.-cheek*smoothstep(.45,.96,role.y)*(.56+.27*grain);
+    diffuseColor.rgb+=role.z*vec3(.34,.095,.02);
   `);
  };
- const batch=new T.InstancedMesh(geo,mat,15);batch.frustumCulled=false;batch.count=0;
- batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
- return {batch,data,vat,blend};
+ const batch=new T.InstancedMesh(geo,mat,15);batch.count=0;batch.frustumCulled=false;
+ batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.setColorAt(0,new T.Color());
+ batch.userData.keepMaps=true;
+ return {batch,data,vat,palette};
 }
-export function band(scene){
- const pools=[bake(false),bake(true)],root=new T.Object3D();
+
+function toolsFor(scene){
+ const sets={};
+ for(const kind of [1,2,3]){
+  const {add,finish,band,lathe,oval}=sculpt();
+  if(kind===1){
+   oval(0,0,0,12,12.8,2.25,0x583922);
+   add(new T.TorusGeometry(11.9,.76,6,32).scale(1,1.06,1),0x977342);
+   oval(0,0,2,4.2,4.2,1.88,0x877147);
+   for(let j=0;j<10;j++)oval(10*sin(j*.6283),10.5*cos(j*.6283),1.28,.51,.51,.51,0xc3995b);
+  }else{
+   const tip=kind===2?40:22;
+   lathe([[0,-17],[1,-16],[.94,tip],[1.32,tip+2],[0,tip+2]],0x68422b,.45);
+   for(let j=0;j<3;j++)band(1,tip-j*1.45,.34,0xb6955d);
+   if(kind===2)lathe([[1.45,41],[2.26,44],[0,55]],0xabb0b3);
+   else{
+    lathe([[1,21],[4,22],[5,26],[4.4,30],[1.6,32],[0,32]],0x544c42,.28);
+    for(let j=0;j<8;j++)add(new T.BoxGeometry(1,8,2.9).translate(0,26,4.6).rotateY(j*PI/4),0x918574);
+    band(5,26,.73,0xb48f50);
+   }
+  }
+  const m=finish(),batch=new T.InstancedMesh(m.geometry,m.material,15);
+  batch.frustumCulled=false;batch.count=0;sets[kind]=batch;scene.add(batch);
+ }
+ return sets;
+}
+export function band(scene,models){
+ const pools=models.map(body),root=new T.Object3D(),poses=table(),weapons=toolsFor(scene);
+ const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
  for(const p of pools)scene.add(p.batch);
- return {pools,draw(actors,eye,time){
+ const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
+ return {pools,draw(actors,camera,time){
+  const eye=camera.position;
+  camera.updateMatrixWorld();
+  view.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const p of pools)p.batch.count=0;
+  for(const b of Object.values(weapons))b.count=0;
+  // Limit the highest LOD to one close-up, hysteresis avoids switching at equal range.
+  let close=null,nearest=Infinity;
   for(const a of actors){
    if(a.gone)continue;
-   const d=(a.x-eye.x)**2+(a.z-eye.z)**2;
-   a.far=d>(a.far?380:435)**2;
-   const {batch,data,blend}=pools[+a.far],i=batch.count++;
+   bound.center.set(a.x,(a.y||0)+32*a.height,a.z);
+   bound.radius=(a.kind===2?101:80)*Math.max(a.height,a.width,a.depth);
+   a.inView=view.intersectsSphere(bound);
+   if(!a.inView){a.high=false;continue}
+   const d=(a.x-eye.x)**2+(a.z-eye.z)**2+(eye.y-38)**2;
+   if(d<(a.high?188:162)**2&&d*(a.high?.76:1)<nearest){close=a;nearest=d*(a.high?.76:1)}
+  }
+  for(const a of actors){
+   if(a.gone||!a.inView)continue;
+   a.high=a===close;
+   const {batch,data,vat,palette}=pools[a.high?0:1],i=batch.count++;
    root.position.set(a.x,a.y||0,a.z);root.rotation.y=a.yaw;
    root.scale.set(a.width,a.height,a.depth);root.updateMatrix();
    batch.setMatrixAt(i,root.matrix);batch.setColorAt(i,a.color);
    const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;
-   if(a.lastClip!==a.clip){
-    a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor;
-   }
+   if(a.lastClip!==a.clip){a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor}
    a.cursor=cursor;
-   blend.setXY(i,Math.round(a.from),T.MathUtils.smoothstep(time-a.transitionAt,0,.12));
-   data.setXYZW(i,cursor,a.kind,a.face,a.flash);
+   const blend=step(0,.115,time-a.transitionAt),from=Math.round(a.from)*stride;
+   const low=Math.floor(cursor),start=low*stride,f=cursor-low,off=i*stride;
+   for(let j=0;j<stride;j++){
+    const v=poses[start+j]*(1-f)+poses[start+stride+j]*f;
+    palette[off+j]=poses[from+j]*(1-blend)+v*blend;
+   }
+   data.setXYZW(i,a.kind,a.face,a.flash,a.id?0:1);
+   const b=weapons[a.kind];
+   if(b){
+    hand.fromArray(palette,off+16*(a.kind===1?10:5)).multiply(a.kind===1?shield:grip).premultiply(root.matrix);
+    b.setMatrixAt(b.count++,hand);b.instanceMatrix.needsUpdate=true;
+   }
   }
-  for(const {batch,data,blend} of pools){
-   blend.needsUpdate=true;
-   if(!batch.instanceColor)batch.setColorAt(0,new T.Color());
-   data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
+  for(const {batch,data,vat} of pools){
+   if(!batch.count)continue;
+   vat.needsUpdate=data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
   }
  }};
 }
+

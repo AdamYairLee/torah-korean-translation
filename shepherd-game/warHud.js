@@ -1,4 +1,4 @@
-import {tr,title} from './warCamp.js?v=3.43.1';
+import {tr,title} from './warCamp.js?v=3.43.2';
 import {Vector3} from './three.module.js';
 const css=`
 body.desertDuel #gameScreen>:not(#rendererHost):not(#warHUD){display:none!important}
