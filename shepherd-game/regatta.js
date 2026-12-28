@@ -110,23 +110,23 @@ const itemName=i=>[
 function display(env,act){
  const div=document.createElement('div');div.id='derby';div.dataset.noI18n="";
  const rtl=window.ShepherdI18n.getLanguage()==='he';div.dir=rtl?'rtl':'ltr';
- div.innerHTML='<div class="lap"><b></b><i class="courseDir">↑</i><progress max="1"></progress><span></span></div><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
+ div.innerHTML='<b class="place" dir="ltr"></b><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
  env.host.append(div);
  const q=sel=>div.querySelector(sel),card=q('.card'),button=q('.use');
  button.onpointerdown=e=>{e.stopPropagation();e.preventDefault();act('use')};
- let previous=-1,last='',percent=-1;
- const progress=q('progress'),readout=q('span'),place=q('b');
- return {div,card,direction:q('.courseDir'),fade:q('.fade'),go:q('.go'),tip:q('.tip'),
+ let previous=-1,last=0;
+ const place=q('.place'),rankLabel=words('현재 순위','Current place','מקום נוכחי');
+ return {div,card,fade:q('.fade'),go:q('.go'),tip:q('.tip'),
   show(sub,primary,back){
    card.hidden=false;
    card.innerHTML='<article><h2>'+title()+'</h2><p>'+sub+'</p><button>'+primary+'</button><button>'+back+'</button></article>';
    card.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>act(i?'exit':'play'));
   },
-  status(rank,f,item){
-   const v=rank+' / 4';
-   if(last!==v){place.textContent=v;last=v}
-   const value=Math.floor(f*100);
-   if(percent!==value){percent=value;progress.value=f;readout.textContent=value+'%'}
+  status(rank,item){
+   if(last!==rank){
+    place.textContent=rank;last=rank;
+    place.setAttribute('aria-label',rankLabel+' '+rank);
+   }
    if(previous!==item){
     previous=item;button.disabled=!item;button.textContent=(env.mobile?'':'F · ')+itemName(item);
    }
@@ -170,20 +170,21 @@ export function openDerby(env){
   if(mode==='result')return exit();
   if(mode!=='offer'&&mode!=='pause')return;
   ui.card.hidden=true;document.body.classList.remove('race-card');env.clear();env.lock(true);
-  if(mode==='pause'){mode=previous;return}
+  if(mode==='pause'){mode=previous;env.score('resume');return}
+  env.score('start');
   mode='fade';phase=0;
  }
  function cancel(){
   if(mode==='offer'||mode==='result')return exit();
   if(mode==='finish')return;
   if(mode==='pause')return act('play');
-  previous=mode;mode='pause';env.clear();env.lock(false);
+  previous=mode;mode='pause';env.score('pause');env.clear();env.lock(false);
   document.body.classList.add('race-card');
   ui.show(hint,words('계속하기','Resume','להמשיך'),words('경기 포기','Leave race','פרישה'));
  }
  function exit(){
   if(mode==='closed')return;
-  mode='closed';show?.dispose();board?.dispose();rig.restoreFallPose?.();
+  mode='closed';env.score('exit');show?.dispose();board?.dispose();rig.restoreFallPose?.();
   for(const p of guests)p.restore();
   for(const [obj,show] of hidden)obj.visible=show;
   for(const runner of riders)runner.mount.removeFromParent();
@@ -434,7 +435,7 @@ export function openDerby(env){
    ui.fade.style.opacity=max(0,1-phase*2.8);
    const n=max(0,Math.ceil(3.42-phase));
    if(n<=3&&n!==count){count=n;ui.go.textContent=n>0?n:words('출발!','Go!','צאו!');noise(n?'tick':'go')}
-   if(phase>=3.42){mode='go';phase=0}
+   if(phase>=3.42){mode='go';phase=0;env.score('go')}
   }else if(mode==='go'||mode==='finish'){
    elapsed+=dt;lasso.timer=max(0,lasso.timer-dt);
    if(phase>.75&&ui.go.textContent)ui.go.textContent='';
@@ -453,14 +454,8 @@ export function openDerby(env){
   }
   if(clock>=tipEnd&&ui.tip.textContent)ui.tip.textContent='';
   updateProps(me);
-  if(me.done||clock-lastHud>.095){lastHud=clock;ui.status(order.indexOf(0)+1,me.d/route.length,me.item)}
-  // Follow the same look direction as free riding. Preview the next bend.
+  if(me.done||clock-lastHud>.095){lastHud=clock;ui.status(order.indexOf(0)+1,me.item)}
   steer=env.heading();
-  const angle=route.point(me.d+92,0,dest);
-  const bearing=Math.round((steer-angle)*180/PI);
-  if(ui.bearing!==bearing){
-   ui.bearing=bearing;ui.direction.style.transform='rotate('+bearing+'deg)';
-  }
   const high=mode==='count'?1:max(0,1-phase*1.8);
   const range=184+high*26+(me.boost?32:0);
   aim.copy(hero.position);aim.y+=17+clamp(env.pitch()+.17,-.62,.65)*155;aim.x+=sin(steer)*43;aim.z+=cos(steer)*43;
@@ -469,7 +464,7 @@ export function openDerby(env){
   if(mode==='count')camera.position.copy(eye);else camera.position.lerp(eye,1-Math.exp(-13*dt));
   camera.lookAt(aim);
   if(mode==='go'&&me.done){
-   mode='finish';phase=0;env.clear();noise('end');
+   mode='finish';phase=0;env.clear();env.score('end');noise('end');
   }
   if(mode==='finish'&&(phase>=3.5||phase>.8&&finish.length===4))results();
  }

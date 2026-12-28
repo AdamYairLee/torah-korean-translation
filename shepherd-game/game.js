@@ -3,8 +3,8 @@ import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
-import {raceHost,openRace} from './parkour.js?v=3.42.6';
-import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.8';
+import {raceHost,openRace} from './parkour.js?v=3.42.9';
+import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.9';
 import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
@@ -905,6 +905,7 @@ function playOpeningHarp(){
   }catch(error){console.warn("Opening harp unavailable",error);}
 }
 function Bt() {
+  raceMusic("sync");
   m && "suspended" === m.state && m.resume().catch(() => {}), y && It();
 }
 function It() {
@@ -950,6 +951,7 @@ function Rt() {
     f.start();
 }
 function Vt(t) {
+  raceMusic("sync");
   m &&
     M &&
     (M.gain.cancelScheduledValues(m.currentTime),
@@ -959,6 +961,7 @@ function Vt(t) {
     ));
 }
 function pauseAllGameAudio() {
+  raceMusic("suspend");
   stopIdle();
   const audioTracks = [
     Lt.wind,
@@ -9874,12 +9877,63 @@ function prepareLakePrograms(kit,animals,runners){
    return false;
  };
 }
+// One streaming player for both courses. Create it inside a start gesture,
+// never during ordinary exploration. Master gain follows the sound settings.
+let racePlayer=null;
+function raceMusic(event,lake){
+  if(event==="start"){
+    if(!y||!v)return;
+    try{
+      Rt();
+      if(!m||!M)return;
+      if(!racePlayer){
+        const media=new Audio(),bus=m.createGain();
+        media.loop=true;
+        bus.gain.value=0;
+        m.createMediaElementSource(media).connect(bus).connect(M);
+        racePlayer={media,bus};
+      }
+      const p=racePlayer;
+      clearTimeout(p.release);
+      p.media.pause();
+      p.media.src=new URL(lake?"./assets/audio/race-lake-v1.mp3":"./assets/audio/race-roofs-v1.mp3",import.meta.url).href;
+      p.active=true;p.paused=false;p.level=.115;
+      p.bus.gain.cancelScheduledValues(m.currentTime);
+      p.bus.gain.value=0;
+    }catch{ return; }
+  }
+  const p=racePlayer;
+  if(!p?.active)return;
+  const {media,bus}=p;
+  if(event==="end"||event==="exit"){
+    p.active=false;
+    const release=()=>{media.pause();media.removeAttribute("src");media.load()};
+    if(event==="exit"||media.paused){release();return}
+    bus.gain.setTargetAtTime(0,m.currentTime,.13);
+    p.release=setTimeout(release,750);
+    return;
+  }
+  if(event==="pause")p.paused=true;
+  if(event==="resume")p.paused=false;
+  if(event==="go")p.level=.32;
+  if(p.paused||b||document.hidden||!y||!v||event==="suspend"){
+    media.pause();return;
+  }
+  bus.gain.setTargetAtTime(p.level,m.currentTime,.14);
+  if(media.paused){
+    if(m.state==="suspended")m.resume().catch(()=>{});
+    media.play().catch(()=>{});
+  }
+}
+document.addEventListener("visibilitychange",()=>raceMusic("sync"));
+
 function challengeRoof(lake=false){
   if(mt.race||!(lake?canRaceLake():raceHost(mt))||mount||G||P)return;
   const actor=mt.player;
   const stats=mt.raceStats??={done:0,won:0,best:[]};
   const before=buildSaveRecord();
   (lake?openDerby:openRace)({
+    score:event=>raceMusic(event,lake),
     lakeStats:mt.lakeRaceStats??={done:0,won:0},restart:()=>challengeRoof(true),
     prepareLakePrograms,ready:()=>!!sheepModelTemplate,mounts:derbyMounts,animate:updateRiggedAnimalAnimation,
     ride:rideFrame,heading:()=>B,pitch:()=>I,
@@ -12233,6 +12287,9 @@ function updateAdaptiveRendering(now) {
       : 1650;
     rock.visible = dx * dx + dz * dz < rockRange * rockRange;
   }
+  // Race setup already hides the roaming flock and enemies. Do not let
+  // the ordinary distance pass bring them back onto either course.
+  if(mt.race?.active)return;
   // Flock AI remains active at every distance, but sheep too deep in the haze
   // no longer submit their skinned mesh until David approaches again.
   for (const sheep of mt.sheep) {
@@ -14234,7 +14291,7 @@ function cullResidents(){
   if(mt.tunnel||!mt.player)return;
   r.updateMatrixWorld();
   pedestrianFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(r.projectionMatrix,r.matrixWorldInverse));
-  {
+  if(!mt.race?.active){
     for(const sheep of mt.sheep){
       const data=sheep.userData,model=data.importedSheepModel;
       if(!model)continue;

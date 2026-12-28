@@ -87,13 +87,13 @@ export function openRace(env){
  }
  function exit(){
   if(restored)return;
-  restored=true;removeCast();ui.dispose();document.body.classList.remove('racing');
+  restored=true;env.score('exit');removeCast();ui.dispose();document.body.classList.remove('racing');
   w.race=null;env.lock(true);env.save();
  }
  function cancel(){if(mode==='offer'||mode==='ready'||mode==='result')return exit();
   if(mode==='pause')return action('back');
   if(mode!=='running'&&mode!=='intro')return;
-  returnMode=mode;mode='pause';ui.frame(0,'');env.clear();env.lock(false);ui.menu(mode,course,stats)
+  returnMode=mode;mode='pause';env.score('pause');ui.frame(0,'');env.clear();env.lock(false);ui.menu(mode,course,stats)
  }
  function action(k){
   if(restored)return;
@@ -105,14 +105,14 @@ export function openRace(env){
   if(k==='start'||k==='again'){
    if(!['offer','result'].includes(mode))return;
    if(actors.length)removeCast();
-   mode='ready';ui.menu('ready',course,stats);env.lock(true);
+   mode='ready';env.score('start');ui.menu('ready',course,stats);env.lock(true);
    prepare().then(([data,model])=>{
     if(restored)return;
     lines=data;outlaw=model;
     setup();
    }).catch(err=>{console.error(err);exit();env.notice(say('error'))});
   }
-  if(k==='back'&&mode==='pause'){mode=returnMode;ui.menu('play');env.lock(true)}
+  if(k==='back'&&mode==='pause'){mode=returnMode;env.score('resume');ui.menu('play');env.lock(true)}
  }
  function reset(reason){
   if(mode!=='running'||delay>0)return;
@@ -230,7 +230,7 @@ export function openRace(env){
  }
  function finishPlayer(){
   times[0]=elapsed;finish.push(0);mode='finish';stage=0;env.clear();
-  noise('end');
+  env.score('end');noise('end');
  }
  function results(){
   if(paid)return;
@@ -268,7 +268,7 @@ export function openRace(env){
     text=String(count);if(count!==behind)noise('tick');behind=count;
    }
    for(let id=1;id<actors.length;id++)actors[id].puppet.pose('prepare',clock*4+id);
-   if(stage>=3-1e-8){mode='running';stage=0;behind=0;env.track?.('parkour_start');noise('go')}
+   if(stage>=3-1e-8){mode='running';stage=0;behind=0;env.track?.('parkour_start');env.score('go');noise('go')}
   }else if(mode==='running'){
    elapsed+=dt;
    if(delay>0)text=String(Math.ceil(delay));
