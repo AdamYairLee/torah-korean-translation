@@ -1,7 +1,59 @@
 import * as T from './three.module.js';
 
-import {smokeMap,awnings} from './warCamp.js?v=3.43.2';
+import {smokeMap,awnings} from './warCamp.js?v=3.43.3';
 const {cos,sin,PI,random,max,min}=Math, V=T.Vector3;
+// The arena is static in world space. Keep one draw per material while
+// compacting only when a bounding box enters or leaves the camera frustum.
+function visibility(boxes,commit){
+ const shown=new Uint8Array(boxes.length).fill(1);
+ return view=>{
+  let changed=false;
+  for(let i=0;i<boxes.length;i++){
+   const visible=view.intersectsBox(boxes[i])?1:0;
+   if(visible!==shown[i]){changed=true;shown[i]=visible}
+  }
+  if(changed)commit(shown);
+ };
+}
+function staticBatch(mesh){
+ const {instanceMatrix:m,instanceColor:c,geometry:g}=mesh;
+ const matrices=m.array.slice(),colors=c?.array.slice(),matrix=new T.Matrix4();
+ g.computeBoundingBox();
+ const boxes=Array.from({length:mesh.count},(_,i)=>
+  g.boundingBox.clone().applyMatrix4(matrix.fromArray(matrices,i*16)).expandByScalar(.05));
+ mesh.frustumCulled=false;
+ m.setUsage(T.DynamicDrawUsage);if(c)c.setUsage(T.DynamicDrawUsage);
+ return visibility(boxes,shown=>{
+  let n=0;
+  for(let i=0;i<shown.length;i++)if(shown[i]){
+   for(let j=0;j<16;j++)m.array[16*n+j]=matrices[16*i+j];
+   if(c)for(let j=0;j<3;j++)c.array[3*n+j]=colors[3*i+j];
+   n++;
+  }
+  mesh.count=n;m.needsUpdate=true;if(c)c.needsUpdate=true;
+ });
+}
+function terrainTiles(field){
+ const {widthSegments:w,heightSegments:h}=field.parameters;
+ const pos=field.attributes.position,point=new V(),boxes=[],tile=6;
+ const index=field.index.setUsage(T.DynamicDrawUsage),all=index.array.slice();
+ // Every vertex including the shared edges contributes to its tile bounds.
+ for(let y=0;y<h;y+=tile)for(let x=0;x<w;x+=tile){
+  const box=new T.Box3();
+  for(let j=y;j<=y+tile;j++)for(let i=x;i<=x+tile;i++)
+   box.expandByPoint(point.fromBufferAttribute(pos,j*(w+1)+i));
+  boxes.push(box.expandByScalar(.1));
+ }
+ return visibility(boxes,shown=>{
+  let n=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x+=tile){
+   if(!shown[Math.floor(y/tile)*(w/tile)+x/tile])continue;
+   const start=6*(y*w+x);
+   for(let j=0;j<tile*6;j++)index.array[n++]=all[start+j];
+  }
+  field.setDrawRange(0,n);index.needsUpdate=true;
+ });
+}
 export function groundSet(scene,dirt,asset,full){
  const sun=new T.DirectionalLight(0xffd6a6,3.12);sun.position.set(-700,560,220);
  scene.add(new T.HemisphereLight(0xfff6e5,0xc78a62,1.56),sun);
@@ -16,7 +68,7 @@ export function groundSet(scene,dirt,asset,full){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}));
- scene.add(sky);
+ sky.renderOrder=10;scene.add(sky);
  const texture=dirt?.image?dirt.clone():null;
  if(texture){texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(21,21);texture.needsUpdate=true;texture.anisotropy=4}
  const field=new T.PlaneGeometry(6400,6400,114,114).rotateX(-PI/2);
@@ -29,7 +81,7 @@ export function groundSet(scene,dirt,asset,full){
   colors.push(b*1.12,b*.92,b*.72);
  }
  field.setAttribute('color',new T.Float32BufferAttribute(colors,3));field.computeVertexNormals();
- scene.add(new T.Mesh(field,new T.MeshStandardMaterial({map:texture,vertexColors:true,color:texture?0xfff1cb:0xd6ae81,roughness:.96})));
+ const ground=new T.Mesh(field,new T.MeshStandardMaterial({map:texture,vertexColors:true,color:texture?0xfff1cb:0xd6ae81,roughness:.96}));ground.renderOrder=4;scene.add(ground);
  const rockMap=texture?.clone();
  if(rockMap){rockMap.repeat.set(1.4,1.35);rockMap.needsUpdate=true}
  const dummy=new T.Object3D(),mat=new T.MeshStandardMaterial({roughness:.93,map:rockMap});
@@ -57,13 +109,17 @@ export function groundSet(scene,dirt,asset,full){
   dummy.position.set(x+23,.6,z-9);dummy.rotation.set(0,a,0);
   dummy.scale.set(size*1.45,1,size*1.26);dummy.updateMatrix();shadows.setMatrixAt(k,dummy.matrix);
  }
- scene.add(awnings(asset,full,where),shadows);
+ const tents=awnings(asset,full,where);
+ scene.add(tents,shadows);
+ const terrain=terrainTiles(field),stones=staticBatch(rocks),huts=staticBatch(tents),shade=staticBatch(shadows);
  const fog=smokeMap(),fire=[];
  for(const x of [-380,420])for(let j=0;j<6;j++){
   const o=new T.Sprite(new T.SpriteMaterial({map:fog,depthWrite:false,color:j?0x402b23:0xff8d1f,blending:j?T.NormalBlending:T.AdditiveBlending}));
   scene.add(o);fire.push({x,j,o});
  }
- return time=>{for(const {x,j,o} of fire){
+ return (time,view)=>{
+  terrain(view);stones(view);huts(view);shade(view);
+  for(const {x,j,o} of fire){
   const f=j?(j/5+time*.21)%1:0,s=j?52+112*f:64;
   o.position.set(x+73*f*f,21+f*332,-477);o.scale.set(s,s*1.6+sin(32*time)*5,1);
   o.material.opacity=j?.5*(1-f):1;
@@ -87,23 +143,25 @@ function radiance(scene,plane){
    vec3(.016,.57,1.)*exp(-76.*d)+vec3(.008,.108,.75)*exp(-23.*d);
  }
  void main(){
+  float outer=length(xy);vec3 c;
+  float wave=.08+.91*(1.-exp(-age*4.6));
+  if(sweep>.5){
+   float a=atan(xy.y,xy.x)+age*6.;
+   float band=outer-wave+.089+.09*sin(2.*a);
+   c=ray(band,.003)*(.5+.5*cos(a*2.))*(1.-smoothstep(.07,.58,age));
+  }else{
   float f=clamp(age*4.5,0.,1.),g=.24+.76*(1.-pow(1.-f,3.));
-  vec2 p=abs(xy/g);float r=length(p),outer=length(xy);
+  vec2 p=abs(xy/g);float r=length(p);
   float l=min(length(p-vec2(0.,.684)),length(p-vec2(.59236,.342)));
   float d=dot(p,vec2(.8660254,.5))-.342;
   float mask=1.-smoothstep(.59,.61,p.x);
-  vec3 c=ray(d,.004)*(1.-smoothstep(.68,.70,p.y));
+  c=ray(d,.004)*(1.-smoothstep(.68,.70,p.y));
   c+=ray(p.y-.342,.004)*mask;
   c+=ray(dot(p,vec2(.8660254,-.5))-.342,.004)*mask*(1.-smoothstep(.34,.36,p.y));
   c+=ray(r-.704,.0025)*.79+ray(r-.733,.0012)*.51;
   float a=mod(atan(p.x,p.y)+.5235988,1.0471976)-.5235988;vec2 sector=r*vec2(sin(a),cos(a));
   c+=ray(sector.x,.0016)*smoothstep(.58,.68,sector.y)*(1.-smoothstep(.7,.975,r))*.85;
   c+=vec3(.31,.87,1.)*exp(-l*26.);
-  float wave=.08+.91*(1.-exp(-age*4.6));
-  if(sweep>.5){
-   float a=atan(xy.y,xy.x)+age*6.;
-   float band=outer-wave+.089+.09*sin(2.*a);
-   c=ray(band,.003)*(.5+.5*cos(a*2.))*(1.-smoothstep(.07,.58,age));
   }
   c+=(ray(outer-wave,.003)+.55*ray(outer-wave+.039,.0015))*max(0.,1.-age*1.22);
   c+=vec3(.03,.16,.42)*exp(-outer*5.)*max(0.,1.-age*2.)*smoothstep(.01,.19,outer);
@@ -154,7 +212,7 @@ export function effects(scene){
  float line=exp(-abs(edge-.86)*39.)+.6*exp(-abs(edge-.69)*63.);
  gl_FragColor=vec4(mix(vec3(.014,.46,1.),vec3(.86,1.,1.),min(line*(1.45+1.6*power),1.)),min(1.,a*(.83+.48*power)+line*(1.-f)));
  }`}));
- trail.frustumCulled=false;trail.renderOrder=5;scene.add(trail);
+ trail.material.forceSinglePass=true;trail.frustumCulled=false;trail.renderOrder=5;scene.add(trail);
  const pt=new V();let history=0;
  return {burst,sweep(x,z){rune=1.48;star.material.uniforms.sweep.value=1;star.position.set(x,1.2,z);star.scale.set(510,1,510);glow.position.set(x,63,z)},slam(x,z,superHit){
    burst(x,3,z,superHit?2.2:1.3,true);
@@ -189,7 +247,7 @@ export function effects(scene){
      else{dummy.rotation.set(q.age*8,q.age*15,i);dummy.scale.set(s,s*.66,s*.65);b.setColorAt(i,q.color)}
      dummy.updateMatrix();b.setMatrixAt(i++,dummy.matrix);
     }
-    b.count=i;b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;
+    b.count=i;b.visible=!!i;if(i){b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
    }
    trail.material.uniforms.power.value=active?.ult?1:0;
    if(active){

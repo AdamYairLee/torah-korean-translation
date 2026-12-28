@@ -86,7 +86,8 @@ function joint(name){
  if(/Hip|Pelvis|Root/.test(name))return 2;
  return 0;
 }
-function body(source){
+function body(source,index){
+ const capacity=index===0?1:15; // Only the nearest raider can select the close-up mesh.
  const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
  const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
  if(!rest)throw Error('Missing bandit portrait coordinates');
@@ -108,20 +109,21 @@ function body(source){
   else binding.setXYZ(i,a,b,w[b]/(w[a]+w[b]||1));
  }
  geo.setAttribute('position',pos);geo.setAttribute('binding',binding);
- const data=new T.InstancedBufferAttribute(new Float32Array(15*4),4).setUsage(T.DynamicDrawUsage);
+ const data=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
  geo.setAttribute('stance',data);
- const palette=new Float32Array(15*stride),vat=new T.DataTexture(palette,count*4,15,T.RGBAFormat,T.FloatType);
+ // The affine last row is constant. Upload three rows per bone instead of four.
+ const palette=new Float32Array(capacity*stride),rows=new Float32Array(capacity*count*12),vat=new T.DataTexture(rows,count*3,capacity,T.RGBAFormat,T.FloatType);
  const mat=mesh.material.clone(),portrait=mesh.material.onBeforeCompile;
- mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-2';
+ mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-3';
  mat.onBeforeCompile=(s,renderer)=>{
   portrait.call(mat,s,renderer);
   s.uniforms.atlasPose={value:vat};
   s.vertexShader=`uniform highp sampler2D atlasPose;attribute vec3 binding;attribute vec4 stance;
    varying vec3 dye; varying vec4 role;
    mat4 pose(float bone){
-    ivec2 a=ivec2(int(bone)*4,gl_InstanceID);
-    return mat4(texelFetch(atlasPose,a,0),texelFetch(atlasPose,a+ivec2(1,0),0),
-      texelFetch(atlasPose,a+ivec2(2,0),0),texelFetch(atlasPose,a+ivec2(3,0),0));
+    ivec2 a=ivec2(int(bone)*3,gl_InstanceID);
+    return transpose(mat4(texelFetch(atlasPose,a,0),texelFetch(atlasPose,a+ivec2(1,0),0),
+      texelFetch(atlasPose,a+ivec2(2,0),0),vec4(0.,0.,0.,1.)));
    }
   `+s.vertexShader.replace('#include <beginnormal_vertex>',`
     mat4 transformBone=pose(binding.x);
@@ -152,7 +154,7 @@ function body(source){
     diffuseColor.rgb+=role.z*vec3(.34,.095,.02);
   `);
  };
- const batch=new T.InstancedMesh(geo,mat,15);batch.count=0;batch.frustumCulled=false;
+ const batch=new T.InstancedMesh(geo,mat,capacity);batch.count=0;batch.frustumCulled=false;
  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.setColorAt(0,new T.Color());
  batch.userData.keepMaps=true;
  return {batch,data,vat,palette};
@@ -188,12 +190,13 @@ export function band(scene,models){
  const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
- return {pools,draw(actors,camera,time){
+ const gear=Object.values(weapons);
+ return {pools,view,draw(actors,camera,time){
   const eye=camera.position;
   camera.updateMatrixWorld();
   view.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const p of pools)p.batch.count=0;
-  for(const b of Object.values(weapons))b.count=0;
+  for(const b of gear)b.count=0;
   // Limit the highest LOD to one close-up, hysteresis avoids switching at equal range.
   let close=null,nearest=Infinity;
   for(const a of actors){
@@ -221,13 +224,21 @@ export function band(scene,models){
     const v=poses[start+j]*(1-f)+poses[start+stride+j]*f;
     palette[off+j]=poses[from+j]*(1-blend)+v*blend;
    }
+   const rows=vat.image.data;
+   for(let j=off,k=i*count*12;j<off+stride;j+=16){
+    for(let r=0;r<3;r++){
+     rows[k++]=palette[j+r];rows[k++]=palette[j+4+r];
+     rows[k++]=palette[j+8+r];rows[k++]=palette[j+12+r];
+    }
+   }
    data.setXYZW(i,a.kind,a.face,a.flash,a.id?0:1);
    const b=weapons[a.kind];
    if(b){
     hand.fromArray(palette,off+16*(a.kind===1?10:5)).multiply(a.kind===1?shield:grip).premultiply(root.matrix);
-    b.setMatrixAt(b.count++,hand);b.instanceMatrix.needsUpdate=true;
+    b.setMatrixAt(b.count++,hand);
    }
   }
+  for(const b of gear)if(b.count)b.instanceMatrix.needsUpdate=true;
   for(const {batch,data,vat} of pools){
    if(!batch.count)continue;
    vat.needsUpdate=data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
