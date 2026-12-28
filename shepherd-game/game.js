@@ -1,4 +1,4 @@
-import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.4';
+import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.43.6';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -114,6 +114,18 @@ const e = (t) => document.querySelector(t),
   })();
 document.body.classList.toggle("mobile-device", n);
 const IS_MOBILE_DEVICE = n;
+// SkinnedMesh.copy carries these local bounds into each clone. Compute them
+// once in the rest pose instead of skinning every vertex on each new spawn.
+function preparePredator(model,type){
+  animalCoat(prepareImportedAnimalModel(model),type);
+  model.updateMatrixWorld(true);
+  model.traverse(o=>{
+    if(!o.isSkinnedMesh)return;
+    o.computeBoundingBox();
+    o.boundingSphere=o.boundingBox.getBoundingSphere(new t.Sphere());
+  });
+  return model;
+}
 function cloneSkinnedModel(source){
   const model=cloneRig(source);
   return IS_MOBILE_DEVICE ? mobileActors(model) : model;
@@ -1222,6 +1234,7 @@ async function loadStartupAssets(setLoadingStage) {
       _);
 
   setLoadingStage(18, "essential");
+  if(!lessonMode)void campAsset().catch(()=>{});
   if (n) {
     // Everything visible in the opening world is decoded behind the loading
     // overlay. The optimized Temple and vegetation assets are small enough to
@@ -1327,11 +1340,31 @@ async function presentFrame(){
 async function finishStartupWarmup(loadingScreen, loadingBar, loadingPercent, loadingStatus) {
   // Compile the dressed mesh, including its mobile surface, before play.
   if(mt.player?.userData.avatarReady)await settleWithin(mt.player.userData.avatarReady,4200,"David rig");
+  if(!lessonMode&&mt.outposts)await settleWithin(mt.outposts.prepare(),1200,"Desert tents");
   // Put the camera at David's actual starting point before compiling.
   _e(1/60,performance.now()/1000);
   if(mt.player&&!mt.player.userData.powerAura){
     createSpecialSlingEnergy();hideSpecialSlingVisuals();
   }
+  // Distance culling hides these materials from traverseVisible at spawn.
+  // Register one representative per variant without changing visibility or LOD.
+  const warm=i.userData.prewarm??=[];
+  const sample=o=>{if(o.geometry&&o.material)warm.push(o)};
+  mt.wellGroup?.children[0]?.traverse(sample);
+  const camp=mt.outposts?.sites[0];
+  if(camp){
+    camp.site.traverse(sample);sample(camp.smoke[0]);sample(camp.flame);
+    const mat=camp.site.children.find(o=>o.isInstancedMesh&&o.userData.keepMaps)?.material;
+    if(!n&&mat)for(const tex of new Set([mat.map,mat.normalMap,mat.roughnessMap,mat.metalnessMap]))
+      if(tex?.image)c.initTexture(tex);
+  }
+  for(const field of (mt.grainFields||[]).slice(0,1))sample(field);
+  for(const name of ["Striped awnings","Window returns and cedar shutters","Evening windows","Fire","Torch glow"]){
+    const part=i.getObjectByName(name);
+    if(part)sample(part);
+  }
+  if(!n)for(const template of [lionModelTemplate,wolfModelTemplate,foxModelTemplate])
+    template?.traverse(sample);
   // Avoid a shader/link burst at the first shallow water crossing.
   if(mt.player?.userData.bodyRoot)damp(mt.player,0,true);
   lens??=cinema(c,IS_MOBILE_DEVICE);
@@ -2339,6 +2372,10 @@ async function runGameStartup(e) {
   mt.guideDirty=false;
   mt.huntGuide=createGuide(predatorBlocked);
   if(!lessonMode)mt.huntGuide.build(mt.goalSite?.position);
+  // The temple has a culled parent. Removing its light from the render list
+  // invalidates every lit shader at the city/desert boundary, even by day.
+  // Keep the original world transform and the existing night/distance fade.
+  if(mt.templeNightLight)i.attach(mt.templeNightLight);
   mt.torchPool=Array.from({length:lightingPerformance.maxLocalPointLights},()=>{
     const light=new t.PointLight(0xffae61,0,430,1.25);
     i.add(light);
@@ -5284,7 +5321,7 @@ function loadLionModel() {
             }
           }
         });
-        animalCoat(prepareImportedAnimalModel(model),"lion");
+        preparePredator(model,"lion");
         resolve(model);
       },
       undefined,
@@ -5496,7 +5533,7 @@ function loadFoxModel() {
       modelAssetPath("./assets/models/animals/fox_rigged_game.glb"),
       (gltf) => {
         const model = gltf.scene;
-        foxModelTemplate = animalCoat(prepareImportedAnimalModel(model),"fox");
+        foxModelTemplate = preparePredator(model,"fox");
         resolve(foxModelTemplate);
       },
       undefined,
@@ -5516,7 +5553,7 @@ function loadWolfModel() {
     new GLTFLoader().load(
       modelAssetPath("./assets/models/animals/wolf_rigged_game.glb"),
       (gltf) => {
-        const scene = animalCoat(prepareImportedAnimalModel(gltf.scene),"wolf");
+        const scene = preparePredator(gltf.scene,"wolf");
         scene.animations = gltf.animations || [];
         wolfModelTemplate = scene;
         resolve(scene);
@@ -10408,7 +10445,12 @@ async function challengeDesert(){
  if(IS_MOBILE_DEVICE)return eo(warText('해당 게임은 PC에서만 할 수 있습니다','This game is available on PC only.','אפשר לשחק במשחק הזה במחשב בלבד.'));
  if(battle)return;
  const before=buildSaveRecord();
- const clear=()=>{stopIdle();N=ct=false;for(const key in K)K[key]=false;};
+ const clear=()=>{
+   stopIdle();N=ct=false;
+   for(const key in K)K[key]=false;
+   // A pending overworld hit must not fire on the first frame back.
+   k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
+ };
  clear();
  const entry=mt.outposts.near;
  const reset=(ratio,curtain)=>{
@@ -10422,7 +10464,7 @@ async function challengeDesert(){
  desertScore("prepare");
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.5'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.6'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
@@ -11197,7 +11239,7 @@ for(const type of ["pointerup","click"])
     "keydown",
     (t) => {
       S &&
-        !b &&
+        !b && !battle &&
         t.ctrlKey &&
         "KeyW" === t.code &&
         (t.preventDefault(),
@@ -14576,8 +14618,12 @@ function Qe(stamp) {
   performanceState.lastDisplayAt=stamp;
   const rawDelta=previous==null || stamp<=previous ? 1/60 : (stamp-previous)/1000;
   const frameWorkStartedAt=now;
+  // Discard a single long pause instead of spending three movement ticks
+  // on the first visible frame. Still report raw time to the quality controller.
+  const isolated=rawDelta>.18&&performanceState.lastObservedFrameMs<100;
+  const step=isolated?(n?performanceState.mobileFrameInterval*.001:1/60):rawDelta;
   performanceState.lastObservedFrameMs=rawDelta*1000;
-  const delta=n?touchStep(performanceState,rawDelta,previous):Math.min(.05,rawDelta);
+  const delta=n?touchStep(performanceState,step,isolated?null:previous):Math.min(.05,step);
   mt.outposts?.update(mt.player.position,now/1e3,!mt.journey&&!mt.race&&!mt.tunnel&&!mt.insideLoom);
   _e(delta,now/1e3);
   mt.journey?.frame(delta);
