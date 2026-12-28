@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.0";
+import * as Lake from "./kinneret.js?v=3.42.4";
 import {profile} from "./valleyData.js?v=3.39.0-r1";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
 import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.42.0";
@@ -12,7 +12,15 @@ export const towns=[
  {id:2,name:'슉헴',x:1316,z:-17236,rx:552,rz:355,base:531,gates:[0,10]},
  {id:3,name:'베이트 쉐안',x:7476,z:-26945,rx:493,rz:422,base:-117,gates:[4,12]}
 ];
-export const pens=towns.map(t=>({x:t.x+118,z:t.z-114,id:t.id}));
+// Every new playable city gets a livestock shelter. IDs persist in saves:
+// never renumber them. Reserve its lot and a clear south entrance, then
+// verify both maps, boarding, save/reload and free collection in that city.
+export const pens=[...towns,...Lake.ports].map(site=>{
+ const [dx,dz,scale]=site.pen??[118,-114,1];
+ return {x:site.x+dx,z:site.z+dz,id:site.id,scale,site};
+});
+export const penById=new Map(pens.map(p=>[p.id,p]));
+if(penById.size!==pens.length)throw Error('Duplicate livestock shelter ID');
 export const spring={name:'하로드 샘',x:3388,z:-28441};
 export const sites=[{name:'베이트 엘',x:27,z:-7629},towns[0],{name:'그리짐산',x:958,z:-16760},
  towns[1],{name:'에발산',x:1064,z:-17952},{name:'길보아산',x:4732,z:-26310},towns[2],spring];

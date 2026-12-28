@@ -1,9 +1,9 @@
-// A fictional crossing at the Kinneret outlet. The river mesh remains
+// Fictional crossings at both ends of Kinneret. The river mesh remains
 // continuous beneath the three vaults. All heights below are water-relative.
 import * as T from './three.module.js';
 import {basalt} from './harbor.js?v=3.42.1';
-import {bridge as B,deckRise} from './kinneret.js?v=3.42.3';
-import {bridgeY} from './travel.js?v=3.42.3';
+import {bridge as B,crossings,surface,deckRise} from './kinneret.js?v=3.42.4';
+import {bridgeY} from './travel.js?v=3.42.4';
 import {seed} from './limestone.js?v=3.4.0';
 
 function masonry(detail){
@@ -101,17 +101,24 @@ function masonry(detail){
  return g;
 }
 export function outletBridge(scene,collide,mobile){
- const model=new T.LOD(),stone=basalt(mobile);
- model.position.set(B.x,bridgeY,B.z);model.name='Kinneret basalt crossing';
- for(const detail of [mobile?1:2,0]){
-  const mesh=new T.Mesh(masonry(detail),stone);
-  mesh.castShadow=!!detail;mesh.receiveShadow=true;
-  model.addLevel(mesh,detail?0:mobile?850:1510,.1);
- }
- for(const s of [-1,1])for(let u=-216;u<216;u+=24){
-  const cap=bridgeY+Math.max(deckRise(u),deckRise(u+24))+20;
-  collide(B.x+u+12,B.z+s*(B.halfWidth-6),24,14,0,'northernStone',bridgeY-50,cap);
- }
- scene.add(model);model.visible=false;
- return p=>{model.visible=(p.x-B.x)**2+(p.z-B.z)**2<(mobile?3570:5380)**2};
+ // Reuse both geometry buffers and the basalt material across the two banks.
+ const stone=basalt(mobile),near=masonry(mobile?1:2),far=masonry(0);
+ const models=crossings.map(b=>{
+  const model=new T.LOD(),k=b.halfLength/B.halfLength,y=b===B?bridgeY:surface;
+  model.position.set(b.x,y,b.z);model.scale.setScalar(k);
+  model.name=b===B?'Kinneret basalt crossing':'Upper Jordan footbridge';
+  for(const shape of [near,far]){
+   const mesh=new T.Mesh(shape,stone);
+   mesh.castShadow=shape===near;mesh.receiveShadow=true;
+   model.addLevel(mesh,shape===near?0:(mobile?850:1510)*k,.1);
+  }
+  for(const s of [-1,1])for(let u=-216;u<216;u+=24){
+   const cap=y+k*(Math.max(deckRise(u),deckRise(u+24))+20);
+   collide(b.x+(u+12)*k,b.z+s*(B.halfWidth-6)*k,24*k,14*k,0,'northernStone',y-50*k,cap);
+  }
+  scene.add(model);model.visible=false;return model;
+ });
+ return p=>{
+  for(const model of models)model.visible=(p.x-model.position.x)**2+(p.z-model.position.z)**2<((mobile?3570:5380)*model.scale.x)**2;
+ };
 }

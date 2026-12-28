@@ -1,11 +1,11 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
-import {surfaceY} from './north.js?v=3.42.0';
+import {surfaceY} from './north.js?v=3.42.4';
 import {currents} from './hydrology.js?v=3.33.0';
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
-import {wetlands} from "./marsh.js?v=3.42.0";
+import {wetlands} from "./marsh.js?v=3.42.4";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
-import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.42.0";
+import {columns,rowsCount,nx,nz,unit,rim,vertex,floor,wadi,level,depth,banks,shore,waterLevel} from "./travel.js?v=3.42.4";
 const {sin,cos,max,min,abs}=Math,{smoothstep:s,lerp:mix}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);
 const N=40,span=N*unit;
@@ -316,7 +316,7 @@ function requestTile(id,col,row,fine){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.42.1',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.42.4',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }

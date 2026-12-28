@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.3";
+import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
@@ -18,16 +18,16 @@ import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
-import {miniControls} from "./northMap.js?v=3.42.3";
-import * as north from "./north.js?v=3.42.0";
-import {highlands} from "./northView.js?v=3.42.1";
-import {outletBridge} from "./outletBridge.js?v=3.42.3";
+import {miniControls} from "./northMap.js?v=3.42.4";
+import * as north from "./north.js?v=3.42.4";
+import {highlands} from "./northView.js?v=3.42.4";
+import {outletBridge} from "./outletBridge.js?v=3.42.4";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
-import * as rift from "./travel.js?v=3.42.3";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.42.1";
+import * as rift from "./travel.js?v=3.42.4";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.42.4";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -41,7 +41,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.42.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.41.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.42.4";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -2378,7 +2378,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.42.3",
+  Wt = "3.42.4",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -9702,14 +9702,14 @@ function endFloat(){
 function regionalPen(){
  if(mt.player.position.z>=-3800||mt.tunnel||mt.insideLoom||(mount&&!isCamel()))return null;
  const p=mt.player.position;
- return north.pens.find(q=>Math.hypot(p.x-q.x,p.z-q.z-57)<104&&Math.abs(p.y-pt-te(q.x,q.z))<52);
+ return north.pens.find(q=>Math.hypot(p.x-q.x,p.z-q.z-57*q.scale)<(54+50*q.scale)&&Math.abs(p.y-pt-te(q.x,q.z))<52);
 }
 function keepNorth(record){
  mt.boarded=true;mt.northernPen=record;rest=null;ut.thirst=100;
  citySheepWaitingForPickup=false;
  if(mt.camel)stableCamel(false);
  mt.dog?.reset();
- const site=north.pens[record.id-1];
+ const site=north.penById.get(record.id);
  for(const s of mt.sheep){
   Object.assign(s.userData,{safeHold:true,cityGateHold:false,feeding:null,hop:null,fear:0,recallUntil:0});
   s.position.set(site.x,te(site.x,site.z)+1,site.z);s.visible=false;
@@ -9720,7 +9720,7 @@ function northDeal(pen){
  if(mt.northernPen){
   if(mt.northernPen.id!==pen.id){eo("맡긴 보호소에서 동물을 찾아주세요.");return;}
   const camel=mt.northernPen.camel&&mt.camelOwned;
-  const site=north.towns[pen.id-1];
+  const site=pen.site;
   const loc=camel&&camelRally(mt.player.position,mt.player.rotation.y);
   if(camel&&!loc){eo("상점 앞의 넓은 곳으로 이동해 주세요.");return;}
   mt.northernPen=null;mt.boarded=false;
@@ -9729,7 +9729,7 @@ function northDeal(pen){
    const d=s.userData;
    for(let j=0;j<430;j++){
     const a=j*2.39996,r=14*Math.sqrt(j),x=site.x+Math.cos(a)*r,z=site.z+Math.sin(a)*r;
-    if(used.some(q=>Math.hypot(q.x-x,q.z-z)<36)||mt.guide.closed(x,z,20)||Math.hypot(x-mt.player.position.x,z-mt.player.position.z)<32)continue;
+    if((loc&&Math.hypot(x-loc.x,z-loc.z)<57)||used.some(q=>Math.hypot(q.x-x,q.z-z)<36)||mt.guide.closed(x,z,20)||Math.hypot(x-mt.player.position.x,z-mt.player.position.z)<32)continue;
     s.position.set(x,te(x,z)+1,z);used.push({x,z});break;
    }
    d.safeHold=d.cityGateHold=false;d.terrain=null;d.lastPos.copy(s.position);d.target.set(0,0,0);d.replan=0;s.visible=true;
@@ -9908,7 +9908,9 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const localPen=active&&!market&&regionalPen();
+  const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
+  const label=active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9916,7 +9918,7 @@ function updateInteractionPrompt(){
   const warningOn=!!(mount?.userData.warned&&mount.userData.rideTime>=88.5&&!mt.buck);
   if(tired.hidden===warningOn)tired.hidden=!warningOn;
   prompt.classList.toggle("hidden",!label);
-  prompt.classList.toggle("seated",!!mt.seat||!!mt.swim||canSwim());
+  prompt.classList.toggle("seated",!!localPen||!!mt.seat||!!mt.swim||canSwim());
   if(label){
     const span=prompt.querySelector("span"),value=marketText(label);
     if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
@@ -13003,20 +13005,20 @@ function _e(o, n) {
           if(sip)i=sip;
           // Use three lanes to gather at the approach before crossing the
           // river. Don't let the flock's normal grazing ring spill over a rail.
-          const bridge=Lake.bridge;
+          const bridge=Lake.nearestBridge(n.position.z),k=bridge.halfLength/Lake.bridge.halfLength;
           if(!sip&&Math.abs(n.position.z-bridge.z)<520&&Math.abs(s.position.z-bridge.z)<680&&
              Math.abs(n.position.x-bridge.x)<590&&Math.abs(s.position.x-bridge.x)<920&&
              (data.fear<=.18||K.KeyZ||mobileFlockRush)){
             const from=s.position.x-bridge.x,to=n.position.x-bridge.x;
             const entry=from<0?-1:1;
-            if(Math.abs(from)<248||Math.abs(to)<245||from*to<0){
+            if(Math.abs(from)<248*k||Math.abs(to)<245*k||from*to<0){
               let tx=n.position.x;
-              const entering=Math.abs(from)>238&&from*(to-from)<0&&Math.abs(s.position.z-bridge.z)>47;
+              const entering=Math.abs(from)>238*k&&from*(to-from)<0&&Math.abs(s.position.z-bridge.z)>47*k;
               if(entering)
-                tx=bridge.x+entry*292;
-              else if(Math.abs(to)>245)
-                tx=bridge.x+Math.sign(to)*298;
-              i=wt.set(tx,0,bridge.z+(entering?0:((a%3)-1)*38));
+                tx=bridge.x+entry*292*k;
+              else if(Math.abs(to)>245*k)
+                tx=bridge.x+Math.sign(to)*298*k;
+              i=wt.set(tx,0,bridge.z+(entering?0:((a%3)-1)*38*k));
             }
           }
           if(!sip&&i.z>=-31100&&!north.inHarod(i.x,i.z)&&rift.depth(i.x,i.z)>2){
@@ -14341,7 +14343,7 @@ function no() {
         startRest();
       } else if (saved.flock.boarded===true) {
         const info=saved.flock.northernPen;
-        if(info&&north.pens.some(p=>p.id===info.id))keepNorth({id:info.id,camel:info.camel===true});else shelter();
+        if(info&&north.penById.has(info.id))keepNorth({id:info.id,camel:info.camel===true});else shelter();
       } else if (citySheepWaitingForPickup) {
         mt.sheep.forEach((sheep, index) =>
           parkSheepAtJerusalemHold(sheep, index),
@@ -14397,6 +14399,7 @@ window.addEventListener("gamedistribution:resume", () => {
 // Save through the explicit pause control or the quit confirmation. A hidden
 // page must not silently overwrite the save after "exit without saving".
 addEventListener("shepherd:language-changed", () => {
+  mt.north?.setShelterLabel?.(marketText("가축 보호소"));
   if (!mt.player) return;
   for(const node of document.querySelectorAll("[data-raw-value]"))delete node.dataset.rawValue;
   performanceState.nextMinimapAt=0;

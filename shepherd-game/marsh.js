@@ -1,10 +1,10 @@
-import * as Lake from "./kinneret.js?v=3.42.3";
+import * as Lake from "./kinneret.js?v=3.42.4";
 // Typha spikes, strap leaves, jointed reed culms and branched panicles.
 // A few indexed clump templates are reused along both shorelines.
 import * as T from "./three.module.js";
 import {seed,stoneNoise} from "./limestone.js?v=3.4.0";
 import {ground} from "./geography.js?v=3.42.0";
-import {spring,harodY,harodZ} from "./north.js?v=3.42.0";
+import {spring,harodY,harodZ} from "./north.js?v=3.42.4";
 import {banks} from "./jordan.js?v=3.42.0";
 const {cos,sin,min,max,abs,hypot}=Math;
 function clump(kind,lod,mobile){

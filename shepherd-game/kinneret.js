@@ -6,7 +6,15 @@ export const surface=(-208-715)*1.28;
 // The crossing shares one footprint with collision, water, AI and both maps.
 export const bridge={x:9396,z:-30840,halfWidth:96,halfLength:288};
 export const deckRise=u=>54-47*(u/bridge.halfLength)**2;
-export const onBridge=(x,z,pad=0)=>abs(z-bridge.z)<=bridge.halfWidth+pad&&abs(x-bridge.x)<=bridge.halfLength+pad;
+// Keep the previous ford to the north open. The inlet shares the outlet's
+// stonework and collision profile at three quarters of the original scale.
+export const inlet={x:Math.round(upper(-36810)),z:-36810,halfWidth:72,halfLength:216};
+export const crossings=[bridge,inlet];
+export const nearestBridge=z=>z<(inlet.z+bridge.z)*.5?inlet:bridge;
+export function onBridge(x,z,pad=0){
+ const b=nearestBridge(z);
+ return abs(z-b.z)<=b.halfWidth+pad&&abs(x-b.x)<=b.halfLength+pad;
+}
 export const lakeName='키네레트(갈릴리) 호수';
 // W/E samples from the water-level contour, smoothed over the river mouths.
 // Game projection centred on 35.58 E. The inlet and outlet remain continuous.
@@ -42,8 +50,8 @@ export function distance(x,z){
 export const beach=(x,z)=>z< -31100&&z> -33100&&x>9700;
 export const zone=(x,z)=>z< -31135&&z>=-37160&&distance(x,z)<360;
 export const ports=[
- {name:'티베리야',x:7850,z:-33270,rx:493,rz:422,id:4,gates:[0,4,8,12]},
- {name:'그슈르 성',x:10670,z:-36660,rx:320,rz:257,id:5,gates:[4,12]}
+ {name:'티베리야',x:7850,z:-33270,rx:493,rz:422,id:4,pen:[205,-145,.9],gates:[0,4,8,12]},
+ {name:'그슈르',x:10670,z:-36660,rx:320,rz:257,id:5,pen:[104,-137,.69],gates:[4,12]}
 ];
 export const cliff={name:'아르벨 산',x:7210,z:-34650},job={name:'이요브의 샘물',x:8600,z:-35710};
 export const places=[...ports,cliff,job,{name:'야르덴 강 상류',x:9850,z:-36330},{name:'골란고원',x:13210,z:-35150},{name:'카쯔린',x:13740,z:-36790}];
@@ -53,6 +61,9 @@ export function region(x,z){
  if(hypot(x-cliff.x,z-cliff.z)<420)return cliff.name;
  if(hypot(x-job.x,z-job.z)<193)return job.name;
  if(z< -36110&&abs(x-upper(z))<230)return places[4].name;
+ // A narrow dry foreshore keeps the lake name. The walkable rise above
+ // it belongs to the Golan foothills, below the closed plateau.
+ if(z< -31480&&z> -36110&&x>edges(z).right+108)return places[5].name;
  if(z< -31100&&distance(x,z)<430)return lakeName;
  return distance(x,z)<80?'야르덴 강':'갈릴리 산지';
 }

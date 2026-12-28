@@ -203,6 +203,10 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   root.userData.stopHarp=musicPlayer.stop;
   let lightStaff;
   return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0,swim=null}){
+    // Water poses temporarily hide the equipment. Recompute visibility every
+    // frame, including the first land pose with a drawn or holstered rod.
+    club.visible=!(swim||afloat>0);
+    if(!club.visible)equipTime=0;
     club.scale.y=1;
     const original=staff.userData.optimizedModel;
     if(original){
@@ -219,7 +223,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
     }
     action.visible=finishTime!==null;
     if(swim){
-      staff.visible=club.visible=action.visible=false;
+      staff.visible=action.visible=false;
       const cycle=swim.phase,stroke=Math.cos(cycle),sweep=Math.sin(cycle);
       for(const side of ["L","R"]){
         const sign=side==="L"?1:-1;
@@ -235,7 +239,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       return;
     }
     if(afloat>0){
-      staff.visible=club.visible=action.visible=false;
+      staff.visible=action.visible=false;
       const u=smooth(afloat);
       for(const side of ["L","R"]){
         const sign=side==="L"?1:-1;
