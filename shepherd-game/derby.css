@@ -18,13 +18,23 @@
 #derby button:disabled{opacity:.56}
 #derby .fade,#derby .card{position:absolute;inset:0;background:#110b06;opacity:0}
 #derby .card:not([hidden]){display:grid;place-items:center;background:#1c100787;opacity:1;pointer-events:auto}
-#derby article{background:radial-gradient(#f9e7bb,#d9ae71);padding:2vh 4vw;text-align:center;border:5px double #864f24;border-radius:12px;max-width:76vw;color:#472109;text-shadow:none;white-space:pre-line;line-height:1.55}
+#derby article{background:radial-gradient(#f9e7bb,#d9ae71);padding:2vh 4vw;text-align:center;border:5px double #864f24;border-radius:12px;max-width:76vw;color:#472109;text-shadow:none;white-space:pre-line;word-break:keep-all;text-wrap:balance;line-height:1.55}
 #derby article button{margin:.45em;color:#ffe3b5}
 #derby article button:first-of-type{background:linear-gradient(#21635e,#163833)}
 body.lakeRace :is(#mobileJump,#mobileCollectBtn,#notice,#dangerNotice,#regionName){display:none!important}
 
-body.lakeRace.mobile-device .mobile-action-cluster{grid-template-areas:"run";grid-template-columns:var(--key);grid-template-rows:var(--key);bottom:5%;right:4%;width:var(--key);height:var(--key)}
-body.lakeRace.mobile-device #derby .use{bottom:calc(7% + clamp(52px,16vh,96px));min-height:42px}
+#derby .place small{font:italic 800 .44em/1 Arial,sans-serif;color:#e4ebf5;-webkit-text-stroke:.45px #fff;margin-left:.12em;vertical-align:.06em}
+body.lakeRace.mobile-device :is(.mobile-action-cluster,#mobileJoystick){display:none!important}
+body.lakeRace.mobile-device #derby .use{bottom:calc(6% + env(safe-area-inset-bottom,0px));right:calc(4% + env(safe-area-inset-right,0px));min-height:clamp(52px,15vh,78px);min-width:88px}
+#derby .rails{position:absolute;left:calc(3% + env(safe-area-inset-left,0px));bottom:calc(6% + env(safe-area-inset-bottom,0px));display:flex;gap:clamp(10px,2vw,22px)}
+#derby .rails button{display:grid;place-items:center;padding:0;border-radius:50%;width:clamp(56px,min(17vh,11vw),88px);aspect-ratio:1;box-shadow:inset 0 1px 4px #ffe8b477,0 3px 7px #1e12087d;-webkit-touch-callout:none}
+#derby .rails button::after{content:"";width:26%;aspect-ratio:1;transform:translateX(12%) rotate(45deg);border:solid #fff1cb;border-width:0 0 5px 5px}
+#derby .rails button+button::after{transform:translateX(-12%) rotate(225deg)}
+#derby .rails button.held{background:#996427;box-shadow:inset 0 3px 8px #301506bd}
+body.lakeRace.race-card #derby :is(.rails,.use){display:none}
+body.lakeRace.mobile-device #derby .tip{bottom:8%;left:30%;right:24%}
+body.lakeRace.mobile-device #derby article{box-sizing:border-box;max-height:95%;overflow:auto;touch-action:pan-y;line-height:1.38}
+body.lakeRace.mobile-device #derby article :is(h2,p){margin:.5em 0}
 body.lakeRace #derby .tip{left:23%;right:23%}
 /* Leave the common red danger type and shadow intact. Match the seated
    prompt's bottom offset plus its height and a small gap. */
