@@ -1,7 +1,7 @@
 // Fictional crossings at both ends of Kinneret. The river mesh remains
 // continuous beneath the three vaults. All heights below are water-relative.
 import * as T from './three.module.js';
-import {basalt} from './harbor.js?v=3.42.1';
+import {basalt} from './harbor.js?v=3.42.5';
 import {bridge as B,crossings,surface,deckRise} from './kinneret.js?v=3.42.4';
 import {bridgeY} from './travel.js?v=3.42.4';
 import {seed} from './limestone.js?v=3.4.0';

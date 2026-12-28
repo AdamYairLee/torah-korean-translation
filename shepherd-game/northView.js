@@ -1,8 +1,8 @@
 import {portViews,portInstances,clipBatch} from './portView.js?v=3.42.1';
 import {diveView,lakeLight} from './lakeDepth.js?v=3.42.1';
-import {lakeTown} from './lakeTowns.js?v=3.42.4';
+import {lakeTown} from './lakeTowns.js?v=3.42.5';
 import * as Lake from "./kinneret.js?v=3.42.4";
-import {basalt,waterfront} from "./harbor.js?v=3.42.1";
+import {basalt,waterfront} from "./harbor.js?v=3.42.5";
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
@@ -17,7 +17,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.42.4";
+import {earth,fromWorker} from "./basin.js?v=3.42.5";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -158,7 +158,7 @@ function townModel(site,collide,mobile,label,stone,sign){
    walls.push(place(carve(w,h,d,tone,id,kind,mobile)));
    if(h>47||w>75)far.push(place(carve(w,h,d,tone,id,'remote',true)));
   }
-  if(solid)collide(site.x+x,site.z+z,w,d,yaw,'northernStone',base+y-(y>0?0:6),base+y+h);
+  if(solid)collide(site.x+x,site.z+z,w,d,yaw,site.id>=4?'galileeWall':'northernStone',base+y-(y>0?0:6),base+y+h);
  }
  if(site.id<4){
  const points=Array.from({length:16},(_,i)=>{
@@ -370,7 +370,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.42.4',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.42.5',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -475,5 +475,5 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
- return {setShelterLabel:sign.paint,frame,cities,cells,rock,material,volcanic,dive,portObjects:harbor.pack};
+ return {fleet:harbor.fleet,setShelterLabel:sign.paint,frame,cities,cells,rock,material,volcanic,dive,portObjects:harbor.pack};
 }
