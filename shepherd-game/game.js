@@ -17,7 +17,7 @@ import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0-r1";
 import {buildJericho} from "./jericho.js?v=3.36.0-r1";
 import {cinema,followPivot} from "./lens.js?v=3.36.1";
 import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
-import {landmarks} from './landmarks.js?v=3.36.0-r2';
+import {landmarks} from './landmarks.js?v=3.43.9';
 import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.36.1";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
@@ -1358,7 +1358,7 @@ function primeReverseView(){
   try{
     i.traverseVisible(o=>{if(o.isLight)batch.children.push(o)});
     for(const name of ["Distant rampart","Altar smoke","Stitched hide awning","Silwan cave 2",
-                       "Club afterglow","Impact fragments","Spiralling light"])pick(i.getObjectByName(name));
+                       "Club afterglow","Impact fragments","Spiralling light","Bethel ascent","Bethel stone"])pick(i.getObjectByName(name));
     const grove=i.getObjectByName("OliveGroveSpatialBatch");
     if(grove)pick(grove.children.at(-1));
     i.traverse(o=>{if(o.name.startsWith("Waystone · "))pick(o)});
@@ -13461,7 +13461,6 @@ function _e(o, n) {
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       // Rooftop races stay in Jerusalem. Lake races stream separately.
       if(!mt.race?.running){
-        mt.landmarks?.frame(o.position);
         mt.crossingView?.(o.position);
         mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
           performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
@@ -14642,6 +14641,7 @@ function _e(o, n) {
       }
     })(),
     mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0),
+    mt.landmarks?.frame(mt.player.position,mt.staffNightLight,n),
     y&&v>0&&terrainFootfalls(m,M,mt,o,B),
     mt.lighting?.flock(mt.sheep,mt.player.position,n,performanceState.mobileThermalTier||0),
     updateRockRespawns(frameNow),
