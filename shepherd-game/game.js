@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.2";
+import * as Lake from "./kinneret.js?v=3.42.3";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
@@ -18,14 +18,15 @@ import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
-import {miniControls} from "./northMap.js?v=3.42.0";
+import {miniControls} from "./northMap.js?v=3.42.3";
 import * as north from "./north.js?v=3.42.0";
 import {highlands} from "./northView.js?v=3.42.1";
+import {outletBridge} from "./outletBridge.js?v=3.42.3";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
-import * as rift from "./travel.js?v=3.42.2";
+import * as rift from "./travel.js?v=3.42.3";
 import {landscape as eastWorld,damp} from "./basin.js?v=3.42.1";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
@@ -2287,6 +2288,7 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
+  mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
   mt.landmarks=landmarks(i,Ot,IS_MOBILE_DEVICE);
   terrainField(mt.terrain.geometry,geo.ground,(x,y,z)=>
@@ -2373,7 +2375,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.42.2",
+  Wt = "3.42.3",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -3553,6 +3555,7 @@ function initializeCourt(n, s) {
   };
 }
 function te(e, o) {
+  if(Lake.onBridge(e,o))return rift.floor(e,o);
   if(Wadi.inside(e,o))return Wadi.bed(o-Wadi.lip.z);
   const s = dt;
   if (s && e >= s.courtXMin && e <= s.courtXMax &&
@@ -5847,6 +5850,7 @@ function caveDepth(p){
   return t.MathUtils.smoothstep(p.x-c.mouth,0,72);
 }
 function footSurface(p){
+  if(Lake.onBridge(p.x,p.z))return "stone";
   if(caveDepth(p)>0)return "cave";
   if(isInsideTempleCourt(p.x,p.z) && !aboveCityWall(p))return "bare";
   if(playerInCity() || p.y-pt>te(p.x,p.z)+12)return "stone";
@@ -12498,6 +12502,7 @@ function _e(o, n) {
       // scenery, but defer distant streaming and tile uploads until safe.
       if(!mt.race?.running){
         mt.landmarks?.frame(o.position);
+        mt.crossingView?.(o.position);
         mt.north?.frame(o.position,e,o.visible&&!G&&!F[A].firstPerson?r.position:null,
           performanceState.slowFrameFor>1.4||performanceState.mobileThermalTier>0);
         mt.scree?.update(o.position.x,o.position.z);
@@ -12775,7 +12780,7 @@ function _e(o, n) {
         }
         mt.guide.advance();mt.huntGuide?.advance();
       }
-      const waterStop=mt.wellGroup&&watering.source(mt,n.position,IS_MOBILE_DEVICE);
+      const waterStop=mt.wellGroup&&!Lake.onBridge(n.position.x,n.position.z,94)&&watering.source(mt,n.position,IS_MOBILE_DEVICE);
       if(mt.boarded)return;
       if(waterStop&&!waterStop.river)watering.settle(waterStop,mt.sheep);
       else if(mt.lastWell)for(const sheep of mt.sheep)sheep.userData.atWell=null;
@@ -12869,7 +12874,7 @@ function _e(o, n) {
             let separationX = other.position.x - s.position.x;
             let separationZ = other.position.z - s.position.z;
             let separationDistance = Math.hypot(separationX, separationZ);
-            const minimumSpacing = waterStop?38:64;
+            const minimumSpacing = waterStop||Lake.onBridge(s.position.x,s.position.z,76)?38:64;
             if (separationDistance >= minimumSpacing) continue;
             if (separationDistance < 0.001) {
               const angle = (a * 2.399963 + otherIndex * 0.71) % (Math.PI * 2);
@@ -12981,6 +12986,24 @@ function _e(o, n) {
           const sip=stop&&watering.forage(stop,s,a,mt.sheep.length,frameNow*.001);
           if(!stop&&data.feeding)data.feeding=null;
           if(sip)i=sip;
+          // Use three lanes to gather at the approach before crossing the
+          // river. Don't let the flock's normal grazing ring spill over a rail.
+          const bridge=Lake.bridge;
+          if(!sip&&Math.abs(n.position.z-bridge.z)<520&&Math.abs(s.position.z-bridge.z)<680&&
+             Math.abs(n.position.x-bridge.x)<590&&Math.abs(s.position.x-bridge.x)<920&&
+             (data.fear<=.18||K.KeyZ||mobileFlockRush)){
+            const from=s.position.x-bridge.x,to=n.position.x-bridge.x;
+            const entry=from<0?-1:1;
+            if(Math.abs(from)<248||Math.abs(to)<245||from*to<0){
+              let tx=n.position.x;
+              const entering=Math.abs(from)>238&&from*(to-from)<0&&Math.abs(s.position.z-bridge.z)>47;
+              if(entering)
+                tx=bridge.x+entry*292;
+              else if(Math.abs(to)>245)
+                tx=bridge.x+Math.sign(to)*298;
+              i=wt.set(tx,0,bridge.z+(entering?0:((a%3)-1)*38));
+            }
+          }
           if(!sip&&i.z>=-31100&&!north.inHarod(i.x,i.z)&&rift.depth(i.x,i.z)>2){
             const bank=rift.banks(i.z);
             i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
@@ -14251,7 +14274,7 @@ function no() {
     }
     const player = saved.player || qt;
     const oldX=Number(player.x),oldZ=Number(player.z);
-    const safeX=oldZ>=-31100&&oldX>8400?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
+    const safeX=oldZ>=-31100&&oldX>8400&&rift.outside(oldX,oldZ)?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
     const placedPlayer = Jt(safeX,oldZ,safeX===oldX?player.floor:undefined);
     if (Number.isFinite(Number(player.rotationY))) mt.player.rotation.y = Number(player.rotationY);
     if (saved.view) {

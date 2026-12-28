@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.0";
+import * as Lake from "./kinneret.js?v=3.42.3";
 // Typha spikes, strap leaves, jointed reed culms and branched panicles.
 // A few indexed clump templates are reused along both shorelines.
 import * as T from "./three.module.js";
@@ -238,7 +238,7 @@ export function wetlands(scene,mobile){
    for(const m of templates)m.count=0;
    function plant(u,v,kind,rand,size,water){
      const d=hypot(u-x,v-z);
-     if(d>radius)return;
+     if(d>radius||Lake.onBridge(u,v,18))return;
      const m=templates[kind+(d<ranges[0]?0:d<ranges[1]?3:6)];
      const y=ground(u,v);
      if(y<water-12||y>water+14||m.count>=m.instanceMatrix.count)return;

@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.2";
+import * as Lake from "./kinneret.js?v=3.42.3";
 import * as north from "./north.js?v=3.42.0";
 import * as basin from "./rift.js?v=3.40.0";
 import {banks,waterLevel,seam} from "./jordan.js?v=3.42.0";
@@ -14,12 +14,17 @@ export function shore(x,z){
  if(z>=seam)return basin.shore(x,z);
  const b=banks(z);return Math.max(b.left-x,x-b.right);
 }
-export function floor(x,z){return z<seam?ground(x,z):basin.floor(x,z)}
+export const bridgeY=waterLevel(Lake.bridge.z);
+export function floor(x,z){
+ if(z>=seam)return basin.floor(x,z);
+ const y=ground(x,z);
+ return Lake.onBridge(x,z)?Math.max(y,bridgeY+Lake.deckRise(x-Lake.bridge.x)):y;
+}
 export function depth(x,z){
  if(z>=seam)return basin.depth(x,z);
  if(north.inHarod(x,z))return Math.max(0,north.surfaceY(x,z)-ground(x,z));
  if(z< -31100)return Lake.distance(x,z)>45?0:Math.max(0,Lake.surface-ground(x,z));
- if(x<8490||shore(x,z)>40)return 0;
+ if(x<8490||Lake.onBridge(x,z)||shore(x,z)>40)return 0;
  return Math.max(0,waterLevel(z)-ground(x,z));
 }
 export function outside(x,z,pad=0){
