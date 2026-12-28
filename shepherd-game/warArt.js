@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {smokeMap,tent} from './warCamp.js?v=3.43.0';
+import {smokeMap,tent} from './warCamp.js?v=3.43.1';
 const {cos,sin,PI,random,max,min}=Math, V=T.Vector3;
 export function groundSet(scene,dirt){
  const sun=new T.DirectionalLight(0xffd6a6,3.12);sun.position.set(-700,560,220);

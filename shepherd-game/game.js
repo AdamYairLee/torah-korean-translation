@@ -1,4 +1,4 @@
-import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.0';
+import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.1';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -45,7 +45,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.42.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.42.5";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.43.1";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -10342,7 +10342,7 @@ async function challengeDesert(){
  battle={frame(){}};
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const {encounter}=await import('./warrior.js?v=3.43.0');
+  const {encounter}=await import('./warrior.js?v=3.43.1');
   battle=encounter({renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
