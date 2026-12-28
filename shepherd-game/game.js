@@ -174,7 +174,8 @@ const mobileInput = {
   running: false,
   joystickPointerId: null,
   lookPointerId: null,
-  response: 1.55,
+  response: 1.1,
+  precision: .55,
   height: 245,
   eyePitch: -.06,
   lookX: 0,
@@ -332,15 +333,15 @@ function targetPixelRatio(slow = false, onOliveMount = false, insideCity = false
   // over a million shaded pixels every frame.
   let pixelBudget =
     performanceState.mobileThermalTier >= 2
-      ? 360000
+      ? 205000
       : performanceState.mobileThermalTier === 1
-        ? 470000
-        : 620000;
+        ? 290000
+        : 420000;
   if (onOliveMount || insideCity) pixelBudget *= 0.93;
   if (slow) pixelBudget *= 0.9;
   const budgetRatio = Math.sqrt(pixelBudget / cssPixels);
   // Fit the existing pixel budget on high-DPR phones as well as tablets.
-  const cap = performanceState.mobileThermalTier >= 2 ? 1.06 : performanceState.mobileThermalTier ? 1.12 : 1.2;
+  const cap = performanceState.mobileThermalTier >= 2 ? .78 : performanceState.mobileThermalTier ? .92 : 1.06;
   return Math.min(dpr,cap,Math.max(.42,budgetRatio));
 }
 let D = "",
@@ -1373,6 +1374,7 @@ function updateJerusalemBuildingLOD() {
     if(mt.courtDecor)mt.courtDecor.visible=nearCity;
   }
   if(mt.purchasedFirstTemple)mt.purchasedFirstTemple.visible=nearCity;
+  if(IS_MOBILE_DEVICE&&nearCity)mt.purchasedFirstTemple?.userData.mobileRange?.(r.position);
   // The camp moves between regions independently of Jerusalem.
   if(!IS_MOBILE_DEVICE&&!mt.race&&mt.goalSite&&eye){
     const camp=mt.goalSite,p=camp.position,range=4700+(camp.visible?200:0);
@@ -6260,6 +6262,53 @@ function loadDatePalmModel() {
   });
   return datePalmModelPromise;
 }
+// Only for the quantized mobile sanctuary. At skyline distance, collapse
+// subpixel details once, retaining material groups and split vertex normals.
+// The original fitted geometry remains intact for the approach and court.
+function makeTouchCourtRange(model){
+  const pairs=[],origin=new t.Vector3();
+  model.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    const full=mesh.geometry,pos=full.attributes.position,idx=full.index;
+    if(!idx||pos.count<1500)return;
+    const points=pos.clone(),clusters=new Map(),rep=new Uint32Array(pos.count);
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
+      const key=Math.floor(x/32)+2048*(Math.floor(y/25)+2048*Math.floor(z/32));
+      let k=clusters.get(key);
+      if(k===undefined){k=j;clusters.set(key,k)}
+      else points.setXYZ(j,pos.getX(k),pos.getY(k),pos.getZ(k));
+      rep[j]=k;
+    }
+    const far=new t.BufferGeometry(),ids=new idx.array.constructor(idx.count);
+    for(const [name,attr] of Object.entries(full.attributes))
+      far.setAttribute(name,name==="position"?points:attr);
+    let size=0;
+    for(const part of full.groups.length?full.groups:[{start:0,count:idx.count}]){
+      const offset=size;
+      for(let j=part.start;j<part.start+part.count;j+=3){
+        const a=idx.array[j],b=idx.array[j+1],d=idx.array[j+2];
+        if(rep[a]===rep[b]||rep[b]===rep[d]||rep[d]===rep[a])continue;
+        ids[size++]=a;ids[size++]=b;ids[size++]=d;
+      }
+      if(full.groups.length)far.addGroup(offset,size-offset,part.materialIndex);
+    }
+    if(size&&size<idx.count){
+      far.setIndex(new t.BufferAttribute(ids.slice(0,size),1));
+      far.boundingBox=full.boundingBox;far.boundingSphere=full.boundingSphere;
+      pairs.push({mesh,full,far});
+    }
+  });
+  let low=false;
+  return eye=>{
+    origin.setFromMatrixPosition(model.matrixWorld);
+    const next=origin.distanceToSquared(eye)>(low?1850:2130)**2;
+    if(next===low)return;
+    low=next;
+    for(const entry of pairs)entry.mesh.geometry=next?entry.far:entry.full;
+  };
+}
+
 function loadFirstTempleModel() {
   if (firstTempleModelTemplate) return Promise.resolve(firstTempleModelTemplate);
   if (firstTempleModelPromise) return firstTempleModelPromise;
@@ -6383,6 +6432,7 @@ function addPurchasedFirstTemple(
   // registerCourt shares the footprint of both quality levels.
   mt.purchasedFirstTemple = model;
   if(!IS_MOBILE_DEVICE)attachCourtRange(i,model);
+  else model.userData.mobileRange=makeTouchCourtRange(model);
   mt.importedTemple = model;
   return true;
 }
@@ -9041,9 +9091,8 @@ function loomFrame(dt,now){
   if(mt.fitting?.active){
     mt.fitting.frame(dt,innerWidth,innerHeight,now);return;
   }
-  const joy=mobileInput.active?mobileInput.targetMagnitude:0;
-  const f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)+mobileInput.targetForward*joy;
-  const side=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+mobileInput.targetStrafe*joy;
+  const f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)+mobileInput.forward;
+  const side=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+mobileInput.strafe;
   const speed=dt*75/Math.max(1,Math.hypot(f,side));
   const oldX=p.x,oldZ=p.z;
   walkRoom(p,(Math.sin(B)*f-Math.cos(B)*side)*speed,(Math.cos(B)*f+Math.sin(B)*side)*speed);
@@ -9239,8 +9288,8 @@ function shaftDuel(p,delta){
 }
 function tunnelFrame(delta,now){
   const state=mt.tunnel;
-  const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.targetForward*mobileInput.targetMagnitude;
-  const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.targetStrafe*mobileInput.targetMagnitude;
+  const forward=(K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.forward;
+  const right=(K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.strafe;
   const fast=K.Space||mobileInput.running;
   const x=state.x,z=state.z;
   const end=passage.advance(state,delta,forward,right,B,fast);
@@ -10343,8 +10392,9 @@ function followTouchHeading(e,insideCitySteering){
               2 * Math.PI,
             ) -
             Math.PI;
-          const maximumCameraTurn=(insideCitySteering ? .85 : 1.12)*e*mobileInput.magnitude;
-          const weightedCameraTurn=cameraTurn*(1-Math.exp(-3*e));
+          if(Math.abs(cameraTurn)<.006)return;
+          const maximumCameraTurn=(insideCitySteering ? .78 : .98)*e*mobileInput.magnitude;
+          const weightedCameraTurn=cameraTurn*(1-Math.exp(-2.6*e));
           B += t.MathUtils.clamp(
             weightedCameraTurn,
             -maximumCameraTurn,
@@ -11614,6 +11664,23 @@ function resetMobileMovement() {
   const knob = e("#mobileJoystickKnob");
   if (knob) knob.style.transform = "translate(-50%,-50%)";
 }
+// Speed and heading have independent time constants. Never integrate
+// pointer-event counts: phones deliver touch events at very different rates.
+function advanceTouch(dt){
+  const pad=mobileInput;
+  if(!pad.active||!pad.steeringInitialized){
+    pad.forward=pad.strafe=pad.magnitude=0;
+    return;
+  }
+  pad.magnitude+=(pad.targetMagnitude-pad.magnitude)*(1-Math.exp(-25*dt));
+  const turn=pad.targetSteeringAngle-pad.steeringAngle;
+  const error=Math.atan2(Math.sin(turn),Math.cos(turn));
+  const limit=(7.1-3.4*pad.precision)*dt;
+  const step=error*(1-Math.exp(-(14-7*pad.precision)*dt));
+  pad.steeringAngle+=t.MathUtils.clamp(step,-limit,limit);
+  pad.forward=Math.cos(pad.steeringAngle)*pad.magnitude;
+  pad.strafe=Math.sin(pad.steeringAngle)*pad.magnitude;
+}
 function setupMobileControls() {
   if (!n) return;
   const guideLabel=marketText("모바일 게임 조작");
@@ -11648,7 +11715,9 @@ function setupMobileControls() {
     const value=t.MathUtils.clamp(Number(raw)||45,10,100);
     slider.value=String(value);
     e("#stickValue").textContent=String(value);
-    mobileInput.response=2-value*.01;
+    // Preserve the saved setting, but let it govern steering precision too.
+    mobileInput.precision=(100-value)/90;
+    mobileInput.response=.9+.33*mobileInput.precision;
   }
   setResponse(45);
   try{setResponse(localStorage.getItem("shepherd-stick"));}catch{}
@@ -11676,22 +11745,23 @@ function setupMobileControls() {
     const normalizedX = dx / radius;
     const normalizedY = dy / radius;
     const magnitude = Math.min(1, Math.hypot(normalizedX, normalizedY));
-    const deadZone = .22;
-    mobileInput.active = magnitude > deadZone;
+    // A smaller release radius prevents start/stop chatter at the rim.
+    const precision=mobileInput.precision;
+    mobileInput.active = magnitude > (mobileInput.active ? .12 : .165);
     mobileInput.targetMagnitude = mobileInput.active
-      ? Math.pow((magnitude - deadZone) / (1 - deadZone), mobileInput.response)
-      : 0;
-    mobileInput.targetForward = mobileInput.active
-      ? -normalizedY / Math.max(magnitude, 0.001)
-      : 0;
-    mobileInput.targetStrafe = mobileInput.active
-      ? normalizedX / Math.max(magnitude, 0.001)
-      : 0;
+      ? Math.pow(Math.min(1,(magnitude-.12)/.82),mobileInput.response) : 0;
+    mobileInput.targetForward=mobileInput.targetStrafe=0;
     if (mobileInput.active) {
-      const nextSteeringAngle = Math.atan2(
-        mobileInput.targetStrafe,
-        mobileInput.targetForward,
-      );
+      // Keep straight travel inside a soft cone. A deliberate horizontal
+      // push still gives full sideways motion, including while backing up.
+      const angle=Math.atan2(Math.abs(normalizedX),Math.abs(normalizedY));
+      const cone=(4+10*precision)*Math.PI/180;
+      const span=Math.PI/2-cone;
+      const u=Math.max(0,angle-cone)/span;
+      const direction=(Math.PI/2)*u*(1-(.25+.35*precision)*(1-u)*(1-u));
+      mobileInput.targetForward=Math.sign(-normalizedY)*Math.cos(direction);
+      mobileInput.targetStrafe=Math.sign(normalizedX)*Math.sin(direction);
+      const nextSteeringAngle=Math.atan2(mobileInput.targetStrafe,mobileInput.targetForward);
       if (!mobileInput.steeringInitialized) {
         mobileInput.movementYaw = B;
         mobileInput.steeringInitialized = true;
@@ -12454,6 +12524,7 @@ function _e(o, n) {
   if(mt.race)mt.race.cleanPose();
   if(mt.camel&&!isCamel()&&(mt.insideLoom||mt.tunnel))stableCamel();
   if(mt.crossing&&passageFade(o))return;
+  if(IS_MOBILE_DEVICE)advanceTouch(o);
   if(mt.insideLoom){loomFrame(o,n);return;}
   windTime.value=n;
   const frameNow = n * 1000;
@@ -12805,18 +12876,6 @@ function _e(o, n) {
         if(L==="staff"&&!specialSlingAttack.active)o.userData.strike();
         o.userData.strike=null;
       }
-      if (IS_MOBILE_DEVICE) {
-        mobileInput.magnitude=t.MathUtils.lerp(mobileInput.magnitude,
-          mobileInput.targetMagnitude,1-Math.exp(-10*e));
-        if(mobileInput.active&&mobileInput.steeringInitialized){
-          const turn=mobileInput.targetSteeringAngle-mobileInput.steeringAngle;
-          mobileInput.steeringAngle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-14*e));
-        }
-        mobileInput.forward =
-          Math.cos(mobileInput.steeringAngle) * mobileInput.magnitude;
-        mobileInput.strafe =
-          Math.sin(mobileInput.steeringAngle) * mobileInput.magnitude;
-      }
       const derby=mt.race?.lake?mt.race:null;
       if(derby&&!derby.running)return;
       const riding=!!mount||!!derby;
@@ -12860,6 +12919,16 @@ function _e(o, n) {
           .lengthSq() > 0;
       o.userData.restoreFallPose?.();
       o.userData.drape?.(e,hasMovementInput?(running?1:.55):0,o.userData.walkPhase,riding);
+      if(IS_MOBILE_DEVICE && !riding && !mt.swim && hasMovementInput){
+        // Four contacts per imported clip. At full travel match the same
+        // 51 / 65 unit strides as davidStride. Keep small steps legible.
+        const action=running?o.userData.runAction:o.userData.walkAction;
+        if(action){
+          const hz=running?240/65:98/51;
+          const pace=Math.max(.52, movementMagnitude*(G ? .55 : 1));
+          action.timeScale=action.getClip().duration*hz*.25*pace;
+        }
+      }
       o.userData.updateLocomotionAnimation?.(
         e,
         hasMovementInput && !riding,
@@ -13253,14 +13322,14 @@ function _e(o, n) {
         updateSouthGateGuard(e),
         y && !K.KeyZ && Math.random() < 0.012 * e && kt("sheep");
       if (IS_MOBILE_DEVICE) {
-        // Flock navigation performs collision sweeps and pair separation. Run
-        // it on two of every three 30 FPS frames and compensate the elapsed
-        // time, reducing its CPU/heat cost by roughly one third without
-        // changing travel speed or the visible animation rate.
-        performanceState.sheepUpdatePhase =
-          (performanceState.sheepUpdatePhase + 1) % 3;
-        if (performanceState.sheepUpdatePhase === 0) return;
-        e *= 1.5;
+        // Even submultiples, using elapsed time including the skipped
+        // frame. Do not double the cost of flock AI on fast displays.
+        const step=performanceState.mobileTargetFps>30||performanceState.mobileThermalTier===2?2:1;
+        performanceState.flockTime=(performanceState.flockTime||0)+e;
+        if(++performanceState.sheepUpdatePhase<step)return;
+        performanceState.sheepUpdatePhase=0;
+        e=performanceState.flockTime;
+        performanceState.flockTime=0;
       }
       const n = mt.player;
       const night = Ze(ut.worldTime).name==="밤";
@@ -14229,54 +14298,73 @@ function updateMobileThermalBudget(renderCostMs, frameDeltaMs, now) {
   performanceState.mobileTriangles = triangles;
   performanceState.mobileRenderCostMs = t.MathUtils.lerp(
     performanceState.mobileRenderCostMs,
-    Math.max(0, renderCostMs),
+    Math.min(55,Math.max(0, renderCostMs)),
     0.08,
   );
 
-  // Complexity alone is not a missed deadline. Average several frames so
-  // 90/144 Hz refresh cadence and single GC pauses cannot force 20 Hz.
-  const interval=performanceState.mobileFrameInterval;
-  const timing=Math.min(2,frameDeltaMs/interval);
-  const average=performanceState.deadlineRatio=t.MathUtils.lerp(
-    performanceState.deadlineRatio??1,timing,.07);
-  const late=average>1.19;
-  const costly=performanceState.mobileRenderCostMs>interval*.77;
-  const elapsed=Math.min(.08,frameDeltaMs/1000);
-  if(late)performanceState.mobileThermalPressure+=elapsed*Math.min(1.6,average);
-  else if(costly&&performanceState.mobileThermalPressure<6)
-    performanceState.mobileThermalPressure+=elapsed*.75;
-  else if(!costly)performanceState.mobileThermalPressure-=elapsed*.65;
-  performanceState.mobileThermalPressure = t.MathUtils.clamp(
-    performanceState.mobileThermalPressure,
-    0,
-    32,
-  );
-  if (now < performanceState.nextThermalEvaluationAt) return;
-  performanceState.nextThermalEvaluationAt = now + 1000;
-
-  const pressure = performanceState.mobileThermalPressure;
-  const previousTier = performanceState.mobileThermalTier;
-  if (pressure >= 12 || (previousTier===2 && pressure>=7))
-    performanceState.mobileThermalTier=2;
-  else if(pressure>=4 || (previousTier>0 && pressure>=1.5))
-    performanceState.mobileThermalTier=1;
-  else performanceState.mobileThermalTier=0;
-
-  // 30 and 20 FPS divide evenly into common 60/120 Hz displays. This avoids
-  // the uneven 24/27 FPS cadence that feels slower while still consuming GPU.
-  performanceState.mobileTargetFps =
-    performanceState.mobileThermalTier >= 2 ? 20 : 30;
-  performanceState.mobileFrameInterval =
-    1000 / performanceState.mobileTargetFps;
-  if (previousTier !== performanceState.mobileThermalTier){
-    performanceState.deadlineRatio=1;
-    if(performanceState.lastDisplayAt!=null)
-      performanceState.nextDisplayAt=performanceState.lastDisplayAt+performanceState.mobileFrameInterval;
-    performanceState.nextAdaptiveQualityAt=0;
+  const p=performanceState;
+  // Detect repeated misses, not one GC pause. On overload give pixels
+  // and distant detail back to movement before reducing frame frequency.
+  const interval=p.mobileFrameInterval;
+  const ratio=Math.min(2,frameDeltaMs/interval);
+  p.deadlineRatio=(p.deadlineRatio??1)*.90+ratio*.10;
+  const elapsed=Math.min(70,frameDeltaMs);
+  const stressed=p.deadlineRatio>1.14||p.mobileRenderCostMs>interval*.81;
+  const light=p.deadlineRatio<1.065&&p.mobileRenderCostMs<interval*.59;
+  p.mobileThermalPressure=t.MathUtils.clamp(p.mobileThermalPressure+
+    elapsed*(stressed ? .0015 : light ? -.00032 : 0),0,8);
+  if(now<p.nextThermalEvaluationAt)return;
+  p.nextThermalEvaluationAt=now+400;
+  const old=p.mobileThermalTier,pressure=p.mobileThermalPressure;
+  p.mobileThermalTier=pressure>3.3||old===2&&pressure>1.9?2:
+    pressure>1.1||old>0&&pressure>.35?1:0;
+  if(old!==p.mobileThermalTier)p.nextAdaptiveQualityAt=0;
+  if(p.mobileTargetFps>30&&stressed){
+    p.mobileBackoffUntil=now+7500;
+    setTouchRate(p,30);
   }
 }
+function setTouchRate(p,fps){
+  if(p.mobileTargetFps===fps)return;
+  p.mobileTargetFps=fps;
+  p.mobileFrameInterval=1000/fps;
+  p.deadlineRatio=1;
+  if(p.lastDisplayAt!=null)p.nextDisplayAt=p.lastDisplayAt+p.mobileFrameInterval;
+}
+// Spread one late refresh over neighbouring steps. Keep the timing
+// measurement raw for load control and drop any backlog on resume.
+function touchStep(p,raw,previous){
+  const dt=Math.min(.05,raw);
+  if(previous==null||raw>.085){
+    p.stepCarry=0;
+    return dt;
+  }
+  const budget=p.mobileFrameInterval*.001;
+  const total=dt+(p.stepCarry||0);
+  const smooth=t.MathUtils.clamp(budget+(total-budget)*.55,.004,.05);
+  p.stepCarry=t.MathUtils.clamp(total-smooth,-.008,.012);
+  return smooth;
+}
+function touchFrameDue(p,stamp,now,moving){
+  // Observe *all* display callbacks, including the ones skipped at idle.
+  // Use even refresh divisors on 60, 90 and 120 Hz screens.
+  const gap=stamp-p.lastTouchTick;
+  p.lastTouchTick=stamp;
+  if(gap>5&&gap<19){
+    p.refreshMs=p.refreshMs==null?gap:p.refreshMs+.13*(gap-p.refreshMs);
+  }
+  if(moving)p.motionUntil=now+650;
+  if(now>=(p.motionUntil||0))setTouchRate(p,30);
+  else if(moving&&p.mobileTargetFps===30&&p.mobileThermalTier===0&&
+     now>=(p.mobileBackoffUntil||0)&&p.mobileRenderCostMs<13&&p.refreshMs){
+    const hz=1000/p.refreshMs;
+    const fps=hz>134?48:hz>105?60:hz>82?45:hz>68?hz/2:60;
+    setTouchRate(p,fps);
+  }
+  return frameDue(p,stamp,p.mobileFrameInterval);
+}
 // WebGLRenderer supplies the display timestamp. A late callback must
-// not shift every subsequent 30/20 Hz deadline by another screen refresh.
+// not shift every subsequent mobile deadline by another screen refresh.
 function frameDue(clock,stamp,interval){
   const due=clock.nextDisplayAt??stamp;
   if(stamp<due-1)return false;
@@ -14344,16 +14432,18 @@ function Qe(stamp) {
     return;
   }
   if(!Number.isFinite(stamp))stamp=now;
-  if(n && !frameDue(performanceState,stamp,performanceState.mobileFrameInterval))return;
+  if(n && !touchFrameDue(performanceState,stamp,now,mobileInput.active ||
+      mobileInput.lookPointerId!==null || G || !!mt.race?.running))return;
   const previous=performanceState.lastDisplayAt;
   performanceState.lastDisplayAt=stamp;
   const rawDelta=previous==null || stamp<=previous ? 1/60 : (stamp-previous)/1000;
   const frameWorkStartedAt=now;
   performanceState.lastObservedFrameMs=rawDelta*1000;
-  _e(Math.min(.05,rawDelta),now/1e3);
-  mt.journey?.frame(Math.min(.05,rawDelta));
+  const delta=n?touchStep(performanceState,rawDelta,previous):Math.min(.05,rawDelta);
+  _e(delta,now/1e3);
+  mt.journey?.frame(delta);
   if(!mt.insideLoom&&!mt.race)cullResidents();
-  if(!mt.race?.behindCurtain)renderPlay(Math.min(.05,rawDelta));
+  if(!mt.race?.behindCurtain)renderPlay(delta);
   if(!mt.insideLoom&&!mt.race)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
