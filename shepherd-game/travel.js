@@ -1,8 +1,8 @@
-import * as Lake from "./kinneret.js?v=3.41.0";
-import * as north from "./north.js?v=3.41.0";
+import * as Lake from "./kinneret.js?v=3.42.0";
+import * as north from "./north.js?v=3.42.0";
 import * as basin from "./rift.js?v=3.40.0";
-import {banks,waterLevel,seam} from "./jordan.js?v=3.41.0";
-import {ground} from "./geography.js?v=3.41.0";
+import {banks,waterLevel,seam} from "./jordan.js?v=3.42.0";
+import {ground} from "./geography.js?v=3.42.0";
 export * from "./rift.js?v=3.40.0";
 export {banks,waterLevel};
 export function midstream(z){

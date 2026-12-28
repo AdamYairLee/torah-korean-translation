@@ -39,7 +39,7 @@ export const beach=(x,z)=>z< -31100&&z> -33100&&x>9700;
 export const zone=(x,z)=>z< -31135&&z>=-37160&&distance(x,z)<360;
 export const ports=[
  {name:'티베리야 성',x:7850,z:-33270,rx:493,rz:422,id:4,gates:[0,4,8,12]},
- {name:'그슈르 성',x:10670,z:-36660,rx:472,rz:382,id:5,gates:[4,12]}
+ {name:'그슈르 성',x:10670,z:-36660,rx:320,rz:257,id:5,gates:[4,12]}
 ];
 export const cliff={name:'아르벨 산',x:7210,z:-34650},job={name:'이요브의 샘물',x:8600,z:-35710};
 export const places=[...ports,cliff,job,{name:'야르덴 강 상류',x:9850,z:-36330},{name:'골란고원',x:13210,z:-35150},{name:'카쯔린',x:13740,z:-36790}];
@@ -71,7 +71,16 @@ export function height(x,z,prior){
  h=blend(shelf,h,ease(d,190,625));
  for(const a of ports){
   const r=hypot((x-a.x)/a.rx,(z-a.z)/a.rz);
-  if(r<1.6)h=blend(16,h,ease(r,1.09,1.6));
+  if(r<1.68)h=blend(16,h,ease(r,1.16,1.68));
+  if(a.id===4&&z>a.z){
+   // Preserve clearance for the approach camera behind the southern entrance.
+   h=blend(h,16,(1-ease(abs(x-a.x),81,254))*(1-ease(z-a.z,548,1010)));
+  }
+  // Preserve a continuous, gently graded approach between the old quay and smaller gate.
+  if(a.id===5&&z>a.z){
+   const trail=(1-ease(abs(x-a.x),76,188))*ease(z-a.z,170,250)*(1-ease(z-a.z,380,525));
+   h=blend(h,16,trail);
+  }
  }
  // Smooth wading shelf, then a deeper, off-centre northern basin.
  const abyss=1-ease(hypot((x-9540)/1290,(z+34650)/2360),0,1);

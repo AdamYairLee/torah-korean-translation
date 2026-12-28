@@ -1,11 +1,11 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
-import {peak,drawTrail} from "./wells.js?v=3.41.0";
+import {peak,drawTrail} from "./wells.js?v=3.42.0";
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.41.0";
-import {pin,well} from "./atlas.js?v=3.41.0";
+import * as hills from "./northMap.js?v=3.42.0";
+import {pin,well} from "./atlas.js?v=3.42.0";
 
 import * as T from "./three.module.js";
-import * as geo from "./geography.js?v=3.41.0";
+import * as geo from "./geography.js?v=3.42.0";
 import {roads,cityMouth} from "./town.js?v=3.9.0";
 import {seed} from "./limestone.js?v=3.4.0";
 

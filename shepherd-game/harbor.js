@@ -1,3 +1,4 @@
+import {catchTray} from './lakeFish.js?v=3.42.0';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {stoneFinish} from './masonry.js?v=3.31.0';
@@ -5,7 +6,7 @@ import {seed,outcrops,limestone} from './limestone.js?v=3.4.0';
 import {finish} from './craft.js?v=3.9.0';
 import {currents} from './hydrology.js?v=3.33.0';
 import {summit} from './galileeDem.js?v=3.41.0';
-import {surface as level,ports,piers,edges,beach,ease,distance} from './kinneret.js?v=3.41.0';
+import {surface as level,ports,piers,edges,beach,ease,distance} from './kinneret.js?v=3.42.0';
 const {sin,cos,PI,abs,hypot,max,min}=Math;
 const V=(...args)=>new T.Vector3(...args);
 let volcanic;
@@ -53,7 +54,7 @@ function batch(){
  function box(x,y,z,w,h,d,color,turn=0){put(new T.BoxGeometry(w,h,d).rotateY(turn),color,x,y,z)}
  function spar(a,b,r,color){
   const dir=b.clone().sub(a),mid=a.clone().lerp(b,.5);
-  put(new T.CylinderGeometry(.87*r,r,dir.length(),7).applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),dir.normalize())),color,...mid);
+  put(new T.CylinderGeometry(.87*r,r,dir.length(),6,1,true).applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),dir.normalize())),color,...mid);
  }
  function bake(parent,material){
   const mesh=new T.Mesh(mergeGeometries(parts),material);
@@ -65,7 +66,7 @@ function boat(size,sail,wood){
  const group=new T.Group(),hull=batch(),L=size/2,W=size*.163;
  // Planking strakes bow up at both ends. Benches lie between the gunwales.
  for(let s of [-1,1]){
-  const g=new T.PlaneGeometry(1,1,16,5),p=g.attributes.position;
+  const g=new T.PlaneGeometry(1,1,12,4),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
    const a=2*p.getX(i),b=.5+p.getY(i);
    p.setXYZ(i,L*a,W*(b-.45+.68*a**4),s*W*(.05+.95*(1-a*a)**.79)*Math.sqrt(.004+.996*b));
@@ -81,7 +82,7 @@ function boat(size,sail,wood){
  if(sail){
   hull.spar(V(2,-3,0),V(2,1.38*L,0),1.75,0x814328);
   hull.spar(V(1,L*1.21,-W*1.53),V(1,L*1.29,W*1.53),1.18,0x9b6533);
-  const panel=new T.PlaneGeometry(W*2.95,L*.84,9,9),a=panel.attributes.position;
+  const panel=new T.PlaneGeometry(W*2.95,L*.84,7,7),a=panel.attributes.position;
   for(let j=0;j<a.count;j++){
    const t=a.getX(j)/W,v=a.getY(j)/L;
    a.setXYZ(j,1+W*.51*cos(v*3.74)*cos(t)+.75*sin(14*t),L*(v+.825+.026*t),W*t*(.93+.16*v));
@@ -92,13 +93,13 @@ function boat(size,sail,wood){
 }
 function quay(id,ground,collide,mobile){
  const root=new T.Group(),pier=piers[id],wood=finish('oak');wood.side=T.DoubleSide;
- const deck=batch(),cloth=batch(),fish=batch(),rng=seed(817+id);
+ const deck=batch(),cloth=batch(),tables=[],rng=seed(817+id);
  root.position.set(pier.x,level,pier.z);root.rotation.y=pier.angle;
  const world=(u,v)=>id?[pier.x-v,pier.z+u]:[pier.x+u,pier.z+v];
  for(let i=0;i<23;i++)deck.box(i*10+5,12,(rng()-.5)*1.3,9.8,4,54+rng(),i%3?0xb17d4e:0x926039);
  for(let s of [-1,1])for(let u=10;u<=230;u+=44){
   deck.spar(V(u,-70,s*24),V(u,22+rng()*3,s*24),3.3,0x7a4727);
-  for(let y=16;y<20;y+=1.55)deck.put(new T.TorusGeometry(3.18,.64,4,10).rotateX(PI/2),0xd7b67a,u,y,s*24);
+  for(let y=16;y<20;y+=2.14)deck.put(new T.TorusGeometry(3.18,.64,3,mobile?6:8).rotateX(PI/2),0xd7b67a,u,y,s*24);
  }
  for(const v of [-111,116,...(id?[]:[223])]){
   const u=-115,[x,z]=world(u,v),y=ground(x,z)-level;
@@ -108,22 +109,15 @@ function quay(id,ground,collide,mobile){
    deck.spar(V(u+18*s,y-13,v+38*a),V(u+18*s,y+60-5*s,v+38*a),1.5,0x77472a);
   }
   for(let j=-3;j<=3;j++){
-   const g=new T.PlaneGeometry(59,14,9,2).rotateX(-PI/2),p=g.attributes.position;
-   for(let k=0;k<p.count;k++)p.setY(k,59-p.getX(k)*.29-4*cos(p.getX(k)*.08)+.65*sin(p.getZ(k)*.43));
-   g.computeVertexNormals();cloth.put(g,j%2?0xf0d29c:v<0?0x487979:0xa2482d,u,y,v+j*14);
+   const g=new T.PlaneGeometry(59,14,mobile?5:7,3).rotateX(-PI/2),p=g.attributes.position;
+   for(let k=0;k<p.count;k++)p.setY(k,59-p.getX(k)*.29-4*cos(p.getX(k)*.08)+.78*sin(p.getZ(k)*.45)+.77*cos(p.getZ(k)*.9)+.24*cos(p.getX(k)*.63));
+   g.computeVertexNormals();cloth.put(g,abs(j)===2?0xe4c68f:v<0?0x416465:0xa34b2f,u,y,v+j*14);
   }
-  for(let side of [-1,1]){
-   deck.box(u+side*20,y+26,v,2,6,82,0x93613b);
-   for(let j=-3;j<=3;j++){
-    const a=u+side*9,b=v+10*j;
-    fish.put(new T.SphereGeometry(1,8,5).scale(7.7,1.64,2.66).rotateY(rng()*.32-.16),j%2?0xcbd6d1:0x849ea5,a,y+26,b);
-    fish.put(new T.ConeGeometry(3,5,4).rotateZ(-PI/2).scale(1,.43,1),0x637884,a-7,y+26,b);
-    fish.put(new T.IcosahedronGeometry(.69),0x171e24,a+5,y+27.3,b);
-   }
-  }
+  for(const side of [-1,1])deck.box(u+side*20,y+26,v,2,6,82,0x93613b);
+  tables.push([u,y,v]);
  }
+ const fish=catchTray(root,deck,tables,mobile);
  deck.bake(root,wood);cloth.bake(root,finish('loom'));
- fish.bake(root,new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.31}));
  const vessels=[];
  for(const [x,z,size,yaw,sail] of [[174,57,96,.06,false],[179,-66,134,.14,true],[292,158,84,-.78,false],[387,-210,151,1.1,true]].slice(0,id?3:4)){
   const boatMesh=boat(size,sail,wood);
@@ -132,7 +126,7 @@ function quay(id,ground,collide,mobile){
   collide(a,b,size*.86,size*.24,pier.angle+yaw,'hull',level-13,level+16);
   vessels.push(boatMesh);
  }
- return {root,vessels};
+ return {root,vessels,fish};
 }
 function spring(scene,mobile,collide){
  const group=new T.Group(),rng=seed(832),bank=outcrops(rng);
@@ -176,22 +170,25 @@ function spring(scene,mobile,collide){
  };
  scene.add(group);return group
 }
+// The high-frequency slope / snow mask is baked from the same N33E035
+// Skadi grid (SRTM, NASA / USGS) as the summit. No second terrain pass.
 function hermon(scene,ground,mobile){
- const g=new T.PlaneGeometry(1,1,67,55),a=g.attributes.position,c=new T.Color(),rgb=[];
+ const g=new T.PlaneGeometry(1,1,67,55),a=g.attributes.position,uv=g.attributes.uv;
+ const foot=Array.from({length:68},(_,i)=>ground(6090+i*142,-38000));
  for(let j=0;j<56;j++)for(let i=0;i<68;i++){
   const k=i+68*j,x=6090+142*i,z=-38000-j*159;
   const alt=5*(summit.charCodeAt(k)-256);
   const f=ease(j,0,24)*ease(i,0,7)*(1-ease(i,62,67));
-  const foot=ground(x,-38000);
-  const y=foot+(alt*.93-1020-foot)*f-(j===0?140:0);
-  a.setXYZ(k,x,y,z);
-  const slope=(summit.charCodeAt(k+1)-summit.charCodeAt(k-1))||0;
-  c.setHex(0x928677).lerp(new T.Color(0xf7fcff),ease(alt+sin(i*7+j*15)*113,1780,2200)).multiplyScalar(.88+min(.23,max(-.28,slope*.007)));
-  rgb.push(c.r,c.g,c.b);
+  const y=foot[i]+(alt*.93-1020-foot[i])*f-(j===0?140:0);
+  a.setXYZ(k,x,y,z);uv.setXY(k,i/67,1-j/55);
  }
- g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
- const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
- mesh.name='Hermon';scene.add(mesh);return mesh
+ g.computeVertexNormals();
+ const mat=new T.MeshStandardMaterial({color:0x978974,side:T.DoubleSide,roughness:.93});
+ new T.TextureLoader().load(new URL('./assets/ui/hermon342.webp',import.meta.url).href,tex=>{
+   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=mobile?1:4;
+   mat.color.setHex(0xffffff);mat.map=tex;mat.needsUpdate=true;
+ });
+ const mesh=new T.Mesh(g,mat);mesh.name='Hermon';scene.add(mesh);return mesh;
 }
 function shingle(scene,ground,mobile){
  const n=mobile?320:770,rng=seed(782),obj=new T.Object3D(),colour=new T.Color();
@@ -230,7 +227,9 @@ export function waterfront(scene,ground,collide,mobile,town){
   for(let i=0;i<2;i++){
    const city=ports[i],d=hypot(city.x-p.x,city.z-p.z);
    cities[i].visible=d<(mobile?4370:6390);
-   const {root,vessels}=banks[i];root.visible=d<(mobile?1370:2150);
+   const {root,vessels,fish}=banks[i];
+   fish.visible=hypot(p.x-root.position.x,p.z-root.position.z)<(mobile?365:570);
+   root.visible=d<(mobile?1370:2150);
    if(root.visible)for(let j=0;j<vessels.length;j++){
     const boat=vessels[j];boat.position.y=.78*sin(time*1.8+j);
     boat.rotation.x=.033*sin(time*1.5+j);boat.rotation.z=.018*cos(time*1.74+j);
