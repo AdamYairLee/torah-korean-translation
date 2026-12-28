@@ -908,7 +908,7 @@ function playOpeningHarp(){
   }catch(error){console.warn("Opening harp unavailable",error);}
 }
 function Bt() {
-  raceMusic("sync");
+  raceMusic("sync");desertScore("sync");
   m && "suspended" === m.state && m.resume().catch(() => {}), y && It();
 }
 function It() {
@@ -954,7 +954,7 @@ function Rt() {
     f.start();
 }
 function Vt(t) {
-  raceMusic("sync");
+  raceMusic("sync");desertScore("sync");
   m &&
     M &&
     (M.gain.cancelScheduledValues(m.currentTime),
@@ -964,7 +964,7 @@ function Vt(t) {
     ));
 }
 function pauseAllGameAudio() {
-  raceMusic("suspend");
+  raceMusic("suspend");desertScore("suspend");
   stopIdle();
   const audioTracks = [
     Lt.wind,
@@ -10324,6 +10324,68 @@ function waterCamera(eye,focus,p,w){
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
 }
+// PC battle only. Stream a single stereo cue and automate gain on the audio
+// clock. No per-frame audio work, and no decoded soundtrack in the game heap.
+let desertPlayer=null;
+function desertScore(event){
+  const release=p=>{
+    clearTimeout(p.timer);
+    p.media.pause();p.media.removeAttribute("src");p.media.load();
+    p.source.disconnect();p.bus.disconnect();
+    if(desertPlayer===p)desertPlayer=null;
+  };
+  if(event==="prepare"){
+    if(desertPlayer)release(desertPlayer);
+    if(!y||!v)return;
+    try{
+      Rt();
+      if(!m||!M)return;
+      const media=new Audio(),bus=m.createGain(),source=m.createMediaElementSource(media);
+      source.connect(bus).connect(M);bus.gain.value=0;
+      desertPlayer={media,bus,source,paused:false,ending:false,level:0,timer:0};
+      media.loop=true;media.preload="auto";
+      media.src=new URL("./assets/audio/desert-battle-v1.mp3",import.meta.url).href;
+      media.load();
+    }catch{if(desertPlayer)release(desertPlayer)}
+    return;
+  }
+  const p=desertPlayer;
+  if(!p)return;
+  const {media,bus}=p;
+  if(p.ending){
+    if(document.hidden||event==="suspend"||!y||!v)release(p);
+    return;
+  }
+  if(event==="end"||event==="exit"){
+    if(media.paused||!p.level||document.hidden||m.state!=="running"){release(p);return}
+    p.ending=true;
+    const now=m.currentTime,duration=event==="end"?1.55:.35;
+    const gain=bus.gain,start=gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(start,now);
+    gain.linearRampToValueAtTime(start*.32,now+duration*.56);
+    gain.linearRampToValueAtTime(0,now+duration);
+    p.timer=setTimeout(()=>release(p),duration*1000+80);
+    return;
+  }
+  if(event==="intro")p.level=.15;
+  if(event==="fight")p.level=.34;
+  if(event==="pause")p.paused=true;
+  if(event==="resume")p.paused=false;
+  if(!p.level)return;
+  if(p.paused||b||document.hidden||!y||!v||event==="suspend"){
+    media.pause();bus.gain.cancelScheduledValues(m.currentTime);
+    bus.gain.setValueAtTime(0,m.currentTime);return;
+  }
+  if(media.paused||event==="fight"){
+    bus.gain.setTargetAtTime(p.level,m.currentTime,event==="fight"?.24:.15);
+    if(m.state==="suspended")m.resume().catch(()=>{});
+    if(media.paused)media.play().catch(()=>{});
+  }
+}
+document.addEventListener("visibilitychange",()=>desertScore("sync"));
+
+
 let battle=null,restoreBattleRatio=null,battleCurtain=null;
 function atOutpost(){
  return !!mt.outposts?.near&&!mt.race&&!mt.journey&&!mt.swim&&!mt.voyage&&!mt.float&&!mt.seat&&!mt.tunnel&&!mt.insideLoom&&!G&&!P&&!mount?.userData.warned;
@@ -10350,16 +10412,18 @@ async function challengeDesert(){
  clear();
  const entry=mt.outposts.near;
  const reset=(ratio,curtain)=>{
+   desertScore("exit");
    battleCurtain=curtain??null;
    restoreBattleRatio=ratio??null;
    battle=null;clear();performanceState.lastDisplayAt=null;performanceState.nextHudAt=0;
    e('#notice').innerText='';$e();
  };
  battle={frame(){}};
+ desertScore("prepare");
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.4'),desertBandits()]);
-  battle=encounter({bandits:()=>models,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.5'),desertBandits()]);
+  battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
     ut.money=Math.min(1e7,ut.money+coins);ut.respect=Math.min(100,ut.respect+respect);
