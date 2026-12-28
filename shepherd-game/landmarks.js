@@ -7,6 +7,8 @@ import {ground} from './geography.js?v=3.33.0';
 
 export function landmarks(scene,collide,mobile){
  const stone=limestone(mobile),sites=[];
+ const glow={value:0};
+
  function site(loc,label,yaw,radius){
    const group=new T.Group(),height=ground(loc.x,loc.z);
    group.position.set(loc.x,height,loc.z);group.rotation.y=yaw;group.name=label;
@@ -15,7 +17,7 @@ export function landmarks(scene,collide,mobile){
      dark.push([x,z,w,d]);
      collide(loc.x+c*x+s*z,loc.z-s*x+c*z,w,d,yaw,'rough-altar',height-12,height+top);
    }
-   function finish(){
+   function finish(surface=stone){
      const lod=new T.LOD();
      for(const [batch,dist] of [[detail,0],[base,radius*4]]){
        const g=batch.geometry(),col=g.attributes.color;
@@ -23,7 +25,7 @@ export function landmarks(scene,collide,mobile){
          const v=col.getX(i)*.35+col.getY(i)*.65;
          col.setXYZ(i,v*1.015,v,v*.947);
        }
-       const m=new T.Mesh(g,stone);m.receiveShadow=true;m.castShadow=!dist;
+       const m=new T.Mesh(g,surface);m.receiveShadow=true;m.castShadow=!dist;
        lod.addLevel(m,dist,.14);
      }
      // Fade contact at the foot of each course, even under diffuse skies.
@@ -48,7 +50,7 @@ export function landmarks(scene,collide,mobile){
      const shadow=new T.Mesh(g,new T.MeshBasicMaterial({transparent:true,depthWrite:false,vertexColors:true,side:T.DoubleSide}));
      shadow.material.forceSinglePass=true;lod.levels[0].object.add(shadow);
      group.add(lod);scene.add(group);group.visible=false;
-     sites.push({group,radius,label});
+     const entry={group,radius,label};sites.push(entry);return entry;
    }
    return {block,finish,base,detail};
  }
@@ -123,10 +125,124 @@ export function landmarks(scene,collide,mobile){
      const a=(j-5)*.405,r=19+rand()*3.7;
      pillow(1.12*r*Math.sin(a),-r*Math.cos(a),4.6+rand()*1.6,4.6+4.6*rand(),4+rand()*1.8);
    }
-   finish();
+   // Only the central pillow receives emission. Preserve the original
+   // limestone normals, grain, colour and contact shadow at both LODs.
+   const lit=limestone(mobile),prepare=lit.onBeforeCompile;
+   lit.customProgramCacheKey=()=>"bethel-limestone-"+mobile;
+   lit.onBeforeCompile=shader=>{
+     prepare(shader);
+     shader.uniforms.dreamLight=glow;
+     shader.fragmentShader="uniform float dreamLight;\n"+shader.fragmentShader.replace(
+       "#include <emissivemap_fragment>",`
+       #include <emissivemap_fragment>
+       float center=1.-smoothstep(9.,14.,length(rockP.xz-vec2(0.,1.)));
+       float top=smoothstep(-1.,6.8,rockP.y);
+       totalEmissiveRadiance+=vec3(1.,.64,.25)*dreamLight*center*mineral.x*(.15+.55*top);`);
+   };
+   const entry=finish(lit);
+   entry.ascent=dream(scene,entry.group,mobile,glow);
  }
  return {
    near(p){for(const {group,radius,label} of sites)if(group.position.distanceToSquared(p)<radius*radius)return label},
-   frame(p){for(const {group,radius} of sites)group.visible=group.position.distanceToSquared(p)<(radius*12)**2}
+   frame(p,hand,sec){
+     for(const site of sites){
+       const d=site.group.position.distanceToSquared(p);
+       site.group.visible=d<(site.radius*12)**2;
+       site.ascent?.(d,hand,sec);
+     }
+   }
  };
+}
+// A single depth-tested ribbon follows the ascent. Rail centres and rungs
+// are evaluated continuously, so no individual steps or lights are spawned.
+function dream(scene,group,mobile,glow){
+  const clock={value:0};
+  const mesh=new T.BufferGeometry(),xyz=[],uv=[],idx=[];
+  const heights=mobile?[0,5,12,26,50,100,210,450,900,1800,4000,8400]:
+    [0,3,6,10,15,22,31,44,62,88,124,175,250,360,510,740,1050,1550,2250,3300,5200,8400];
+  for(const h of heights){
+    const k=xyz.length/3;
+    const width=8.0+8.5*(1-Math.exp(-h/110))+.003*h;
+    for(const sign of [-1,1]){
+      xyz.push(-.10*h,3.6+h,1-.39*h);
+      uv.push(sign*2.15,width);
+    }
+    if(k)idx.push(k-2,k-1,k,k,k-1,k+1);
+  }
+  mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  mesh.setIndex(idx);mesh.computeBoundingSphere();mesh.boundingSphere.radius+=122;
+  const mat=new T.ShaderMaterial({
+    uniforms:{lightLevel:glow,phase:clock},
+    transparent:true,blending:T.AdditiveBlending,depthTest:true,depthWrite:false,
+    side:T.DoubleSide,forceSinglePass:true,toneMapped:false,
+    vertexShader:`
+      varying vec4 coord;
+      void main(){
+        vec3 axis=mat3(modelViewMatrix)*vec3(-.10,1.,-.39);
+        vec3 foot=(modelViewMatrix*vec4(0.,3.6,1.,1.)).xyz;
+        vec3 side=cross(axis,foot);
+        if(dot(side,side)<.001)side=vec3(1.,0.,0.);
+        vec3 eye=(modelViewMatrix*vec4(position,1.)).xyz;
+        eye+=normalize(side)*(uv.x*uv.y);
+        coord=vec4(uv.x*uv.y,position.y-3.6,-eye.z,uv.y);
+        gl_Position=projectionMatrix*vec4(eye,1.);
+      }`,
+    fragmentShader:`
+      varying vec4 coord;
+      uniform float lightLevel,phase;
+      void main(){
+        float across=coord.x/coord.w;
+        float x=abs(across),h=max(0.,coord.y);
+        float rail=abs(x-1.);
+        // Increase pitch with elevation. Retire subpixel steps before they alias.
+        float level=log(1.+h*.0011)*76.;
+        float pitch=max(fwidth(level),.001);
+        float dx=max(fwidth(across),.001);
+        float rung=abs(fract(level+.12)-.5);
+        float clarity=1.-smoothstep(.24,.69,pitch);
+        float railWidth=max(.051,dx*.68);
+        float rungWidth=max(.055,pitch*.61);
+        float bars=(1.-smoothstep(.0,railWidth*1.55,rail))*(.051/railWidth);
+        float steps=(1.-smoothstep(.0,rungWidth*1.46,rung))*(.055/rungWidth)*clarity;
+        steps*=1.-smoothstep(.96,1.075,x);
+        float halo=exp2(-6.*rail)*.29+exp2(-11.*rung)*clarity*.20*(1.-smoothstep(.96,1.15,x));
+        float veil=(1.-smoothstep(.48,2.12,x));
+        float flow=.92+.08*cos(phase*.62-level*.62);
+        float pool=exp2(-h*.122)*veil;
+        float star=exp2(-18.*min(rail,rung)-4.*max(rail,rung))*clarity;
+        float pulse=max(0.,cos(floor(level+.12)*2.4-phase*1.4));
+        vec3 light=vec3(1.,.76,.39)*(bars*.88+steps*.71+halo);
+        light+=vec3(1.,.89,.62)*(.54*pool+.46*star*pulse*pulse);
+        light+=vec3(.38,.64,1.)*veil*(.10+.12*smoothstep(90.,680.,h));
+        ${mobile?'':`
+        float fleck=abs(fract(level*.48-phase*.26)-.5);
+        float drift=abs(across-1.25*sin(floor(level*.48-phase*.26)*8.3+phase*.44));
+        light+=vec3(1.,.84,.46)*.57*exp2(-34.*drift-55.*fleck)*clarity;`}
+        float fade=(1.-smoothstep(650.,8200.,h))*smoothstep(2.,20.,coord.z);
+        fade*=1.-smoothstep(1.76,2.14,x);
+        fade*=smoothstep(0.,2.2,h);
+        float peak=max(light.r,max(light.g,light.b));
+        gl_FragColor=vec4(light/max(.0001,peak),min(1.,peak*.68)*lightLevel*fade*flow);
+        #include <colorspace_fragment>
+      }`
+  });
+  const ladder=new T.Mesh(mesh,mat);
+  ladder.name="Bethel ascent";ladder.renderOrder=3;ladder.visible=false;
+  group.add(ladder);
+  // Prime both LOD levels' shared stone material and the transparent pass.
+  const bed=group.children[0].levels[0].object;
+  bed.name="Bethel stone";
+  (scene.userData.prewarm??=[]).push(bed,ladder);
+  const limit=mobile?1090:1450;
+  return (distSq,hand,seconds)=>{
+    const on=hand?.visible&&hand.userData.glow.intensity>0;
+    if(!on||distSq>=limit*limit){
+      ladder.visible=false;glow.value=0;return;
+    }
+    clock.value=seconds% (100*Math.PI);
+    const strength=T.MathUtils.smoothstep(hand.userData.glow.intensity,0,87);
+    glow.value=strength*(1-T.MathUtils.smoothstep(distSq,limit*limit*.38,limit*limit));
+    ladder.visible=glow.value>.0001;
+  };
 }
