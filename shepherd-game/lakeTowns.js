@@ -112,6 +112,7 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
    }
    block(78*s,186*t,23,243,92,9,0,'trim',0xffefcf,false);
    block(78*s,186*t,29,247,101,4,0,'brick',0xc68c61,false);
+   if(s===1&&t===-1)continue; // Shelter lot by the harbour street.
    house(205*s,148*t,131,101,97,-s*pi/2);
    roof(205*s,148*t,132,155,118);
   }
@@ -145,7 +146,7 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
    block(s*82,109,89,126,112,13,0,'brick',0xc5a277,false);
    for(const z of [79,137])block(s*87,z,20,33,0,13,0,'trim');
    house(s*176,-27,92,71,86,-s*1.55);
-   house(s*92,-136,81,68,92,-s*.17);
+   if(s<0)house(s*92,-136,81,68,92,-s*.17);
   }
   for(const z of [55,163,209]){
    block(0,z,116,23,85,12,0,'wood',0x7a452a);
