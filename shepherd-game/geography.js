@@ -288,7 +288,9 @@ function ridgeFallback(group,material){
        ring.push(e);if(!i)for(let k=11;k>0;k--)ring.push(put(i,j+k));
        ring.forEach((v,k)=>indices.push(mid,v,ring[(k+1)%ring.length]));
      }
-     list.push({id:row*100+col,indices});
+     const bounds=new T.Box3(),point=new T.Vector3();
+     for(const idx of indices)bounds.expandByPoint(point.fromArray(p,idx*3));
+     list.push({id:row*100+col,indices,bounds:bounds.expandByScalar(5)});
    }
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -297,13 +299,19 @@ function ridgeFallback(group,material){
    g.setIndex(list.flatMap(v=>v.indices));g.computeVertexNormals();g.computeBoundingSphere();
    g.index.setUsage(T.DynamicDrawUsage);
    const mesh=new T.Mesh(g,material);mesh.name='Northern ridge continuation';group.add(mesh);
-   zones.push({g,list,mesh,mask:0});
+   zones.push({g,list,mesh,mask:0,resident:0});
  }
- group.userData.northCoverage=cells=>{
+ group.userData.northCoverage=(cells,frustum)=>{
    for(const sector of zones){
      let mask=0;
      const {g,list}=sector;
-     for(let j=0;j<list.length;j++)if(cells.get(list[j].id)?.obj.visible)mask|=1<<j;
+     if(cells){
+       for(let j=0;j<list.length;j++)if(cells.get(list[j].id)?.obj.visible)mask|=1<<j;
+       sector.resident=mask;
+     }else mask=sector.resident;
+     if(frustum)for(let j=0;j<list.length;j++){
+       if(!(mask&(1<<j))&&!frustum.intersectsBox(list[j].bounds))mask|=1<<j;
+     }
      if(sector.mask===mask)continue;
      sector.mesh.visible=mask!==((1<<list.length)-1);
      sector.mask=mask;

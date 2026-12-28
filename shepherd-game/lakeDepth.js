@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 import {seed} from './limestone.js?v=3.4.0';
 import {surface} from './kinneret.js?v=3.42.0';
-import {school} from './lakeFish.js?v=3.42.0';
+import {school} from './lakeFish.js?v=3.42.1';
 import {currents} from './hydrology.js?v=3.33.0';
 const {min,max,sin,cos,floor,PI}=Math;
 

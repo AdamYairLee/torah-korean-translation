@@ -74,9 +74,9 @@ export function catchTray(root,deck,tables,mobile){
  const rng=seed(5811),o=new T.Object3D(),shade=new T.Color();
  const row=mobile?5:6,display=new T.Group();
  const colours=[0xd2dcce,0xffeedc,0xcddcef,0xefbe9c];
+ const fish=school(mobile,tables.length*row*2);display.add(fish);
+ let k=0;
  for(const [u,y,v] of tables){
-  let k=0;
-  const fish=school(mobile,row*2);display.add(fish);
   for(const side of [-1,1]){
    const b=v+side*19.3;
    for(let j=-3;j<=3;j++)deck.box(u,y+24.4,b+j*4.9,38,.85,4.76,j%2?0x825232:0x936b45);
@@ -87,7 +87,7 @@ export function catchTray(root,deck,tables,mobile){
     o.position.set(u+(j-(row-1)/2)*31/row,y+24.88+scale*1.55+(j%2)*.31,b+(rng()-.5)*11);
      o.rotation.set(-PI/2+(rng()-.5)*.18,angle,(rng()-.5)*.12,'YXZ');
     o.scale.set(scale*1.13,scale*(.82+.21*rng()),scale);o.updateMatrix();
-    fish.setMatrixAt(k,o.matrix);fish.setColorAt(k++,shade.setHex(colours[k%4]));
+    fish.setMatrixAt(k,o.matrix);fish.setColorAt(k++,shade.setHex(colours[((k-1)%(row*2)+1)%4]));
    }
   }
   // Hemmed sunshade ties and a shallow willow creel.

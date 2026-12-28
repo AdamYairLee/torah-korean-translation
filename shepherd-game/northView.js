@@ -1,13 +1,14 @@
-import {diveView,lakeLight} from './lakeDepth.js?v=3.42.0';
+import {portViews,portInstances,clipBatch} from './portView.js?v=3.42.1';
+import {diveView,lakeLight} from './lakeDepth.js?v=3.42.1';
 import {lakeTown} from './lakeTowns.js?v=3.42.0';
 import * as Lake from "./kinneret.js?v=3.42.0";
-import {basalt,waterfront} from "./harbor.js?v=3.42.0";
+import {basalt,waterfront} from "./harbor.js?v=3.42.1";
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.42.0';
+import {ground} from './geography.js?v=3.42.1';
 import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.42.0';
 import {carve,stoneFinish,grainMap} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
@@ -16,7 +17,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.42.0";
+import {earth,fromWorker} from "./basin.js?v=3.42.1";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -253,6 +254,10 @@ function townModel(site,collide,mobile,label,stone){
  textiles.receiveShadow=true;near.add(textiles);
  const piece=oilJar(),pots=new T.InstancedMesh(piece.geometry,piece.material,jars.length);
  jars.forEach((m,j)=>pots.setMatrixAt(j,m));near.add(pots);
+ if(site.id>=4){
+   portInstances(pots);group.userData.jars=pots;
+   for(const item of near.children)if(!item.isInstancedMesh)clipBatch(item);
+ }
  if(site.id<4){
  const shop=new T.Group();shop.position.set(118,-4,-114);shop.rotation.y=PI;
  dressPen(shop,label,mobile);sign(shop,label);near.add(shop);
@@ -325,6 +330,7 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
   m.rotation.set(.3*rng(),rng()*tau,rng()*.4);m.updateMatrix();rocks.setMatrixAt(k++,m.matrix);
  }
  rocks.count=k;root.add(rocks);
+ if(iz>=14)root.userData.stones=portInstances(rocks);
  const grove=trees.length?oliveBatch(trees,levels,groundAt):null;
  if(grove)root.add(grove);
  // The bounding sphere of a complete cell encloses large empty areas.
@@ -359,7 +365,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.42.0',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.42.1',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -384,6 +390,7 @@ export function highlands(scene,mt,collide,mobile,label){
  const volcanic=basalt(mobile);
  const harbor=waterfront(scene,ground,collide,mobile,site=>townModel(site,collide,mobile,label,volcanic));
  const cells=new Map(),water=waters(scene,collide,mobile);
+ portViews(scene,mt,cells,ground);
  let anchorX=Infinity,anchorZ=Infinity,queue=[],last=false;
  function removeWater(b){
    if(b.surface){b.surface.geometry.dispose();b.surface.removeFromParent();b.surface=null}
@@ -391,7 +398,7 @@ export function highlands(scene,mt,collide,mobile,label){
  function fill(b){
    if(!b.channel||!mt.east?.water)return;
    b.surface=riverMesh(b.obj.geometry,mt.east?.water);
-   if(b.surface){b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
+   if(b.surface){if(b.j>=14)clipBatch(b.surface);b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
  function frame(p,dt,eye,slow=false){
   water(p,dt);harbor(p,dt);
@@ -446,7 +453,7 @@ export function highlands(scene,mt,collide,mobile,label){
    queue.shift();
    if(!b){
     b=q;b.obj=new T.Mesh(ready,q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=6&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
-    b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
+    if(b.j>=14)clipBatch(b.obj);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;fill(b);
@@ -462,5 +469,5 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
- return {frame,cities,cells,rock,material,volcanic,dive};
+ return {frame,cities,cells,rock,material,volcanic,dive,portObjects:harbor.pack};
 }
