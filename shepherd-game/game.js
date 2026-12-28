@@ -1,3 +1,4 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
@@ -17,15 +18,15 @@ import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.
 import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
-import {miniControls} from "./northMap.js?v=3.40.0";
-import * as north from "./north.js?v=3.33.0";
-import {highlands} from "./northView.js?v=3.40.0";
+import {miniControls} from "./northMap.js?v=3.41.0";
+import * as north from "./north.js?v=3.41.0";
+import {highlands} from "./northView.js?v=3.41.0";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
-import * as watering from "./wells.js?v=3.33.0";
-import {bindAtlas} from "./atlas.js?v=3.40.0";
-import * as rift from "./travel.js?v=3.40.0";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.40.0";
+import * as watering from "./wells.js?v=3.41.0";
+import {bindAtlas} from "./atlas.js?v=3.41.0";
+import * as rift from "./travel.js?v=3.41.0";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.41.0";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -35,16 +36,16 @@ import {lamp,strawButt,oilJar} from "./artisan.js?v=3.13.0";
 import {frameDavid} from "./follow.js?v=3.13.1";
 import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
-import {fieldMap,splash,previewCity} from "./field.js?v=3.40.0";
+import {fieldMap,splash,previewCity} from "./field.js?v=3.41.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.36.0-r1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.41.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.35.0";
-import * as geo from "./geography.js?v=3.40.0";
+import * as geo from "./geography.js?v=3.41.0";
 import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.36.1";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
@@ -2278,7 +2279,7 @@ async function runGameStartup(e) {
   mt.landTiles=geo.tileGround(mt.terrain);
   mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
     if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
-    if(z< -3800)return x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
+    if(z< -3800)return z> -30000&&x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
       !north.camps.some(p=>Math.abs(p[0]-x)<289&&Math.abs(p[1]-z)<289)&&north.basin(x,z)>230;
     return x>3800||Math.abs(x)>2470&&!geo.nearCave(x,z,105);
   },weatheredStone,mt.dirtNormal);
@@ -2314,7 +2315,7 @@ async function runGameStartup(e) {
   mt.lighting=daylight(c,i,h,d,p,mt,IS_MOBILE_DEVICE);
   // Compile the outlying river and ridge materials once with the same
   // lights as the play view, even if starting inside Jerusalem.
-  (i.userData.prewarm??=[]).push(...[mt.east.water,mt.east.rock,mt.north.material].map(m=>{
+  (i.userData.prewarm??=[]).push(...[mt.east.water,mt.east.rock,mt.north.material,mt.north.volcanic].map(m=>{
     const mesh=new t.Mesh(mt.terrain.geometry,m);mesh.receiveShadow=true;return mesh;
   }));
   for(const citizen of mt.cityCitizens)citizen.traverse(o=>{
@@ -2356,7 +2357,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.39.0",
+  Wt = "3.41.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2607,6 +2608,10 @@ function collisionPenetrationScore(point, clearance = 18) {
   return score;
 }
 function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
+  if(!mt.swim&&candidate.z< -31135&&!Lake.onPier(candidate.x,candidate.z)){
+    const water=rift.depth(candidate.x,candidate.z);
+    if(water>32&&(Lake.onPier(current.x,current.z)||water>=rift.depth(current.x,current.z)))return false;
+  }
   if(candidate.x>4740&&candidate.x<6500&&candidate.z>9200&&candidate.z<15480){
     if(Wadi.blocked(candidate.x,current.y,candidate.z,clearance))return false;
     const a=samplePlayerSurface(current.x,current.z,current.y);
@@ -2670,6 +2675,7 @@ function playerInCity(margin=0) {
 }
 function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   let surface = te(worldX, worldZ);
+  if(worldZ< -31135 && Lake.onPier(worldX,worldZ))surface=Math.max(surface,Lake.surface+14);
   if(currentPlayerY>=-1300&&Wadi.inside(worldX,worldZ))surface=geo.ground(worldX,worldZ);
   // Level tread over the narrow gaps between the livestock stall boards.
   const deck=mt.penSite;
@@ -5831,6 +5837,7 @@ function footSurface(p){
   const dx=Math.abs(x-geo.pool.x),dz=Math.abs(z-geo.pool.z);
   if(rift.depth(x,z)>0||geo.waterAt(x,z)||spring<=58 || (dx<152 && dz<112))return "water";
   if(spring<145 || (dx<175 && dz<135))return "stone";
+  if(Lake.zone(x,z)&&Lake.distance(x,z)<152)return Lake.beach(x,z)?"sand":"rock";
   if(geo.cropAt(x,z) || pasture(x,z,null,true).grass)return "grass";
   return he(x,z,34)>.46?"rock":"sand";
 }
@@ -8224,7 +8231,7 @@ function Te() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
-  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
+  endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -9791,6 +9798,41 @@ function challengeRoof(){
   });
 }
 
+function canSwim(){
+  const hero=mt.player,p=hero?.position;
+  return p&&!mt.swim&&!mount&&!mt.buck&&!G&&!P&&!mt.seat&&!mt.float&&!mt.tunnel&&
+    hero.userData.grounded&&!hero.userData.climb&&!specialSlingAttack.active&&
+    Lake.zone(p.x,p.z)&&!Lake.onPier(p.x,p.z)&&rift.depth(p.x,p.z)>=23;
+}
+function endSwim(){
+  if(!mt.swim)return;
+  const h=mt.player?.userData;
+  if(h){
+    h.bodyRoot.rotation.set(0,0,0);h.bodyRoot.position.y=h.bodyBaseY;
+    h.cameraFloor=undefined;h.wasFollowing=false;
+  }
+  mt.swim=null;
+}
+function strokeFrame(hero,dt,moving){
+  const p=hero.position,d=hero.userData,w=mt.swim,depth=rift.depth(p.x,p.z);
+  if(depth<17||Lake.onPier(p.x,p.z)||!Lake.zone(p.x,p.z)){
+    endSwim();p.y=samplePlayerSurface(p.x,p.z,p.y)+pt;return;
+  }
+  w.phase+=dt*(moving?4.3:2.1);w.blend=Math.min(1,w.blend+dt*3.1);
+  const sub=w.deep?Math.min(151,depth-15):.5;
+  // Stay above the bed even when coming up a submerged slope.
+  w.drop=Math.min(depth-14,w.drop+t.MathUtils.clamp(sub-w.drop,-dt*57,dt*48));
+  p.y=Lake.surface-w.drop+.94*Math.sin(w.phase-.7);
+  d.grounded=true;d.verticalVelocity=0;d.landTime=d.airTime=0;
+}
+function waterCamera(eye,focus,p,w){
+  const under=Lake.ease(w.drop,6,28);
+  const range=126-24*under;
+  focus.set(p.x,p.y+4,p.z);
+  eye.set(p.x-range*Math.sin(B),p.y+68-39*under,p.z-range*Math.cos(B));
+  eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
+  shortenCameraBoom(focus,eye);
+}
 function interact(){
   if(mt.race)return;
   if(mt.crossing||mt.buck)return;
@@ -9800,6 +9842,13 @@ function interact(){
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   const localPen=regionalPen();if(localPen){northDeal(localPen);return;}
   if(mount){dismount();return;}
+  if(mt.swim){mt.swim.deep=!mt.swim.deep;return;}
+  if(canSwim()){
+    stopIdle();
+    const entry=mt.player.position.clone();
+    mt.swim={entry,phase:0,drop:Lake.surface-entry.y,blend:0,deep:false};
+    mt.east.splash(entry.x,entry.z,true);return;
+  }
   if(mt.float){mt.float.leave=true;return;}
   if(mt.camel&&nearbyCamel()){boardCamel();return;}
   if(canFloat()){
@@ -9834,7 +9883,7 @@ function updateInteractionPrompt(){
   const pen=active&&!mount&&nearSheepPen();
   const market=active&&!mount&&!pen&&nearMarket();
   const door=active?tunnelDoor():-1;
-  const label=active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const label=active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (regionalPen()?(mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9842,7 +9891,7 @@ function updateInteractionPrompt(){
   const warningOn=!!(mount?.userData.warned&&mount.userData.rideTime>=88.5&&!mt.buck);
   if(tired.hidden===warningOn)tired.hidden=!warningOn;
   prompt.classList.toggle("hidden",!label);
-  prompt.classList.toggle("seated",!!mt.seat);
+  prompt.classList.toggle("seated",!!mt.seat||!!mt.swim||canSwim());
   if(label){
     const span=prompt.querySelector("span"),value=marketText(label);
     if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
@@ -10270,7 +10319,7 @@ function finishSpecialSlingAttack() {
 }
 function clubEligible(){
   const d=mt.player?.userData;
-  return !!d?.grounded&&(!mount||isCamel())&&!mt.seat&&!mt.float&&!d.climb&&!at.active&&!mt.tunnel&&
+  return !!d?.grounded&&(!mount||isCamel())&&!mt.seat&&!mt.float&&!mt.swim&&!d.climb&&!at.active&&!mt.tunnel&&
     (!playerInCity(0)||mt.enemies.some(b=>b.userData.type==="bandit"&&b.userData.hp>0));
 }
 function clubImpact(player,forward){
@@ -10558,7 +10607,7 @@ for(const type of ["pointerup","click"])
       return;
     }
     if(t.code==="KeyM"&&S&&!b&&!mt.tunnel){K.KeyM=true;t.preventDefault();return;}
-    if(mt.float&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
+    if((mt.float||mt.swim)&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
     if(mt.insideLoom&&S&&!b){
       t.preventDefault();
       if(mt.fitting?.active){
@@ -10739,7 +10788,7 @@ for(const type of ["pointerup","click"])
       return;
     }
     if(mt.journey&&!mt.journey.weapons)return;
-    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||o.target?.closest?.("button, #marketPanel"))return;
+    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||mt.swim||o.target?.closest?.("button, #marketPanel"))return;
     if(mt.tunnel){
       if(o.button===0&&!IS_MOBILE_DEVICE)tunnelStrike();
       return;
@@ -11104,7 +11153,7 @@ function setupMobileControls() {
   // once on contact and preserve keyboard/assistive activation.
   function press(button,action=button?.onclick){
     if(!button||!action)return;
-    button.onclick=ev=>{if(ev.detail===0)action(ev);};
+    button.onclick=ev=>{if(ev.detail===0&&!ev.pointerType&&!ev.sourceCapabilities?.firesTouchEvents)action(ev);};
     button.addEventListener("pointerdown",ev=>{
       if(ev.button!==0||button.disabled||!S||b)return;
       ev.preventDefault();ev.stopPropagation();
@@ -11209,7 +11258,7 @@ function setupMobileControls() {
   weaponButton?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || mt.float || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || mt.float || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.tunnel){tunnelStrike();return;}
     if(mt.journey&&mt.journey.step!=='club')return;
     // One melee slot. Equipment resolves the staff or the belt rod.
@@ -11299,7 +11348,7 @@ function setupMobileControls() {
   attackButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || mt.float || specialSlingAttack.active || attackPointerId !== null) return;
+    if (!S || b || mt.buck || mt.float || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.journey&&!mt.journey.weapons)return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
@@ -11885,7 +11934,7 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
-  const disabled=!!(mt.race||G||mount||mt.float||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const disabled=!!(mt.race||G||mount||mt.float||mt.swim||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
   const safe=!!d.gearPose&&!rift.depth(hero.position.x,hero.position.z)&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=mt.journey?(mt.journey.playing?Math.max(12,idleFor)+dt:0):safe?idleFor+dt:0;
@@ -11896,7 +11945,7 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,pet:stroke?{time:stroke,head:mt.journey.contact,bend}:null,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),aiming:G,slingFinish:!forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club,afloat:mt.float?.progress||0,
+    idle:idleFor,pet:stroke?{time:stroke,head:mt.journey.contact,bend}:null,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),aiming:G,slingFinish:!forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club,afloat:mt.float?.progress||0,swim:mt.swim,
     batTime:specialSlingAttack.active&&specialSlingAttack.club?(specialSlingAttack.elapsed-specialSlingAttack.releaseAt)/1000:null,
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(specialSlingAttack.elapsed-specialSlingAttack.releaseAt)/1000:null});
 }
@@ -12319,8 +12368,8 @@ function _e(o, n) {
         const r = Math.atan2(c.x, c.z);
         if (IS_MOBILE_DEVICE) mobileInput.desiredWorldHeading = r;
         const moveSpeed =
-            (isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
-            (G ? 0.55 : 1) * (1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
+            (mt.swim ? (running?130:91) : isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
+            (G ? 0.55 : 1) * (mt.swim?1:1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
           moveStep = playerStride.copy(c).multiplyScalar(moveSpeed * e);
         mt.journey?.bound(moveStep);
@@ -12424,7 +12473,8 @@ function _e(o, n) {
       }
       rift.confine(o.position);
       const inAir=!o.userData.grounded;
-      if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
+      if(mt.swim)strokeFrame(o,e,hasMovementInput);
+      else if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       // All timed courses stay within Jerusalem. Keep the surrounding
       // scenery, but defer distant streaming and tile uploads until safe.
@@ -12441,7 +12491,7 @@ function _e(o, n) {
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
-      davidStride(o,startX,startZ,hasMovementInput,running,e);
+      if(!mt.swim)davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
       if(mt.camel&&!mt.race)camelFrame(o,startX,startZ,e);
       if(!isCamel()){
@@ -12463,6 +12513,11 @@ function _e(o, n) {
         h.rotation.set(-1.35*u,.016*Math.sin(w.time*1.3)*u,.048*Math.sin(w.time*1.82)*u);
         const rise=rift.level-o.position.y-1.95+.93*Math.sin(2.35*w.time);
         h.position.y=t.MathUtils.lerp(o.userData.bodyBaseY,rise/o.scale.y,u);
+      }
+      if(mt.swim){
+        const w=mt.swim;
+        h.rotation.set((1.02+.39*Lake.ease(w.drop,5,32)+.077*Math.cos(w.phase))*w.blend,0,.06*Math.sin(w.phase));
+        h.position.y=o.userData.bodyBaseY*(1-w.blend);
       }
       if(!mt.race?.running)poseEquipment(o,e,hasMovementInput,running);
       o.userData.lastSafePosition?.copy(o.position);
@@ -12642,6 +12697,7 @@ function _e(o, n) {
         o.position.z>Wadi.lip.z-170&&o.position.z<Wadi.lip.z+Wadi.lip.length+1){
         mt.wadi?.camera(o.position,r.position,b,y,mobileFollowView);
       }
+      if(mt.swim)waterCamera(r.position,b,o.position,mt.swim);
       if(mt.journey&&!G)mt.journey.frameWolf(r.position,b);
       if (
         (r.lookAt(b),
@@ -12656,7 +12712,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.swim || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -12907,7 +12963,7 @@ function _e(o, n) {
           const sip=stop&&watering.forage(stop,s,a,mt.sheep.length,frameNow*.001);
           if(!stop&&data.feeding)data.feeding=null;
           if(sip)i=sip;
-          if(!sip&&rift.depth(i.x,i.z)>2){
+          if(!sip&&i.z>=-31100&&!north.inHarod(i.x,i.z)&&rift.depth(i.x,i.z)>2){
             const bank=rift.banks(i.z);
             i=wt.set((s.position.x<(bank.left+bank.right)/2?bank.left-62:bank.right+62),0,i.z);
           }
@@ -13023,7 +13079,7 @@ function _e(o, n) {
           }
           if((!aligned&&data.feeding!=="grass")||p)data.feeding=null;
           data.atWater=!!(!p&&aligned&&data.feeding==="water"&&stop&&
-            (stop.river ? rift.shore(s.position.x,s.position.z)<41&&s.position.z<510 :
+            (stop.fresh ? stop.valid(s.position) : stop.river ? rift.shore(s.position.x,s.position.z)<41&&s.position.z<510 :
              Math.hypot(s.position.x-stop.x,s.position.z-stop.z)<77));
           updateRiggedAnimalAnimation(
             s,
@@ -13764,7 +13820,11 @@ function Qe(stamp) {
   _e(Math.min(.05,rawDelta),now/1e3);
   mt.journey?.frame(Math.min(.05,rawDelta));
   if(!mt.insideLoom&&!mt.race)cullResidents();
-  renderPlay(Math.min(.05,rawDelta));
+  if(mt.swim&&r.position.y<Lake.surface){
+    const fog=i.fog,colour=fog.color.getHex(),density=fog.density;
+    fog.color.setHex(0x164f5c);fog.density=.0071;
+    try{renderPlay(Math.min(.05,rawDelta))}finally{fog.color.setHex(colour);fog.density=density}
+  }else renderPlay(Math.min(.05,rawDelta));
   if(!mt.insideLoom&&!mt.race)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
@@ -13937,7 +13997,7 @@ function clearStoredGameSave() {
   refreshContinueAvailability();
 }
 function buildSaveRecord() {
-  const standing=mt.seat?.stand??mt.player.position;
+  const standing=mt.swim?.entry??mt.seat?.stand??mt.player.position;
   const state = {
     hp: ut.hp,
     stones: ut.stones,
@@ -14120,7 +14180,7 @@ function no() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
-  endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
+  endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
@@ -14177,7 +14237,7 @@ function no() {
     }
     const player = saved.player || qt;
     const oldX=Number(player.x),oldZ=Number(player.z);
-    const safeX=oldX>8400?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
+    const safeX=oldZ>=-31100&&oldX>8400?Math.min(oldX,rift.midstream(oldZ)-3):oldX;
     const placedPlayer = Jt(safeX,oldZ,safeX===oldX?player.floor:undefined);
     if (Number.isFinite(Number(player.rotationY))) mt.player.rotation.y = Number(player.rotationY);
     if (saved.view) {

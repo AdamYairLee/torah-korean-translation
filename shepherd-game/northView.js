@@ -1,10 +1,12 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
+import {basalt,waterfront} from "./harbor.js?v=3.41.0";
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
-import {ground} from './geography.js?v=3.40.0';
-import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.39.0-r1';
+import {ground} from './geography.js?v=3.41.0';
+import {towns,pens,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.41.0';
 import {carve,stoneFinish} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
@@ -12,8 +14,8 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.40.0";
-import {banks,waterLevel,margin} from "./jordan.js?v=3.39.0-r1";
+import {earth,fromWorker} from "./basin.js?v=3.41.0";
+import {banks,waterLevel,margin} from "./jordan.js?v=3.41.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
  const p=[],n=[],uv=[],colors=[],idx=[],ids=new Map();
@@ -55,6 +57,13 @@ export function tile(ix,iz,step){
       const fan=(.5+.5*sin(.002*x+.003*z+terraces*2))*ease(d,205,570)*(1-ease(d,1850,3600));
       color.lerp(stone,dry*.30*fan).lerp(shoreTint,dry*.16*fan*patch);
     }
+  }
+  if(z< -30200&&x>5650){
+   const d=Lake.distance(x,z);
+   const sand=Lake.beach(x,z);
+   earthTint.setHex(sand?0xcfae76:0x736d64).multiplyScalar(.87+.36*patch+.13*terraces);
+   color.lerp(earthTint,(1-ease(d,68,170))*ease(-z,30200,31100));
+   if(x>11200)color.lerp(earthTint.setHex(0x8b914e).multiplyScalar(patch),.65*ease(d,210,490));
   }
   if(ix>=2&&iz===0){
     color.lerp(earth(earthTint,x,y,z),1-ease(-z,3800,5220));
@@ -129,7 +138,7 @@ function townModel(site,collide,mobile,label,stone){
  const group=new T.Group(),far=[],walls=[],beams=[],jars=[],shades=[],rng=seed(392+site.id);
  group.name=site.name;const base=ground(site.x,site.z);group.position.set(site.x,base,site.z);
  function block(x,z,w,d,y,h,yaw=0,kind='house',solid=true){
-  const tone=[0xd0b895,0xbea080,0xbca78a][site.id-1];
+  const tone=[0xd0b895,0xbea080,0xbca78a,0x666369,0x545359][site.id-1];
   const place=g=>g.rotateY(yaw).translate(x,y+h/2,z);
   const id=rng()*1e7|0;
   if(kind==='beam')beams.push(place(carve(w,h,d,0x916449,id,'remote',true)));
@@ -200,6 +209,20 @@ function townModel(site,collide,mobile,label,stone){
   for(let j=-1;j<=1;j++)part(j*32,d/2+9,5,21,h-8,7,'beam',false);
   if(h>112)part(0,-10,w*.74,d*.64,h+9,48);
  }
+ if(site.id>=4){
+  // Gate court over the level foundation. Include the worn flags in the existing batch.
+  for(let j=0;j<8;j++)for(let i=0;i<6;i++){
+   const x=(i-2.5)*31+(j%2)*9,z=(j-3.5)*26;
+   const flag=carve(30.6,3,25.7,0x898584,j*71+i+123,'house',true);
+   walls.push(flag.translate(site.id===5?x:z+331,-1+(i*7+j)%3*.08,site.id===5?z+247:x));
+  }
+ }
+ if(site.id===5){
+  house(-288,-43,110,86,127,1.2);house(285,6,110,80,114,-1.51);house(-104,-240,90,79,94,0);
+  house(-129,96,110,78,85,-1.8);house(132,86,105,76,98,1.56);
+  house(-128,-106,116,75,107,-.15);house(125,-94,116,83,71,.1);
+ }else{
+ if(site.id===4){house(-265,-64,106,84,127,1.4);house(228,-152,123,99,146,-.64);house(51,-246,92,81,103,0)}
  house(-166,124,116,96,90+rng()*26,2.24);
  if(site.id===1)house(-221,-66,117,80,103,1.17);else if(site.id!==2)house(-159,-121,123,85,92+rng()*19,.62);else house(-87,-211,118,87,96,.32);
  house(163,134,119,88,site.id===3?142:105,-2.3);
@@ -207,6 +230,7 @@ function townModel(site,collide,mobile,label,stone){
  if(site.id===1){house(-121,-253,86,75,89,0);house(312,6,104,79,99,-1.51);}
  if(site.id===2)house(-328,-28,114,102,136,1.7);
  if(site.id===3)house(-320,0,128,113,127,1.56);
+ }
  const near=new T.Group(),lod=new T.LOD(),materials=finish('oak');
  for(const parts of [walls,beams,far]){
   const g=mergeGeometries(parts);for(const part of parts)part.dispose();
@@ -218,10 +242,12 @@ function townModel(site,collide,mobile,label,stone){
  textiles.receiveShadow=true;near.add(textiles);
  const piece=oilJar(),pots=new T.InstancedMesh(piece.geometry,piece.material,jars.length);
  jars.forEach((m,j)=>pots.setMatrixAt(j,m));near.add(pots);
+ if(site.id<4){
  const shop=new T.Group();shop.position.set(118,-4,-114);shop.rotation.y=PI;
  dressPen(shop,label,mobile);sign(shop,label);near.add(shop);
  for(const s of [-1,1])collide(site.x+118+s*78,site.z-146,10,76,0,'shelter');
  collide(site.x+118,site.z-181,156,10,0,'shelter');
+ }
  lod.addLevel(near,0);group.add(lod);return group;
 }
 
@@ -234,7 +260,7 @@ function waters(scene,collide,mobile){
   if(abs(a-PI)<.28)continue;
   const h=21+28*rng();
   cliffs.rock(x,waterY-10,z,24+rng()*24,h,22,.29+rng()*.12,13,8,.66,waterY);
-  if(!(j%2))collide(x,z,34,27,0,'spring-rock',waterY-27,waterY+h-11);
+  if(x<sx-105&&!(j%2))collide(x,z,34,27,0,'spring-rock',waterY-27,waterY+h-11);
  }
  cliffs.rock(sx-183,waterY+46,sz,41,17,72,.34,18,9,.64,waterY);
  cliffs.rock(sx-209,waterY+6,sz,24,50,72,.115,14,9,.6,waterY);
@@ -279,7 +305,7 @@ function orchard(ix,iz,levels,mobile,groundMat,groundAt){
  let k=0;
  for(let j=0;j<150;j++){
   const x=(ix+rng())*span,z=start-(iz+rng())*span;
-  if(towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||hypot(x-altarSite.x,z-altarSite.z)<157||hypot(x-pillowSite.x,z-pillowSite.z)<65||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
+  if(z< -31000&&Lake.ports.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.32)||towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||hypot(x-altarSite.x,z-altarSite.z)<157||hypot(x-pillowSite.x,z-pillowSite.z)<65||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
   if(x<14200&&(z< -24700||banks(z).left-x>1290)&&j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
    trees.push({x,z,scale:69+rng()*62,rotation:rng()*tau});continue;
   }
@@ -322,7 +348,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.40.0',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.41.0',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -339,6 +365,8 @@ export function highlands(scene,mt,collide,mobile,label){
  finishTerrain(material,mobile,"north");
  // The inaccessible eastern horizon never needs the close normal pass.
  const backdrop=new T.MeshLambertMaterial({vertexColors:true,map:material.map});
+ const volcanic=basalt(mobile);
+ const harbor=waterfront(scene,ground,collide,mobile,site=>townModel(site,collide,mobile,label,volcanic));
  const cells=new Map(),water=waters(scene,collide,mobile);
  let anchorX=Infinity,anchorZ=Infinity,queue=[],last=false;
  function removeWater(b){
@@ -350,12 +378,12 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.surface){b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
  function frame(p,dt,eye,slow=false){
-  water(p,dt);
+  water(p,dt);harbor(p,dt);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
   let coverageDirty=false;
   if(abs(anchorX-p.x)+abs(anchorZ-p.z)>144||(!last&&mt.northOlives)){
    coverageDirty=true;anchorX=p.x;anchorZ=p.z;last=!!mt.northOlives;queue=[];
-   const reach=p.z< -21700?12600:mobile?5900:7200;
+   const reach=p.z< -30500?(mobile?8400:10900):p.z< -21700?12600:mobile?5900:7200;
    for(const [key,b] of cells){
     b.gap=hypot(p.x-b.x,p.z-b.z);
     if(b.gap>reach+2200){
@@ -376,9 +404,9 @@ export function highlands(scene,mt,collide,mobile,label){
     const edge=max(abs(p.x-x),abs(p.z-z))-span*.5;
     const row=banks(z),river=(row.left+row.right)*.5;
     const stream=(j===12||j===13)&&i>=1&&i<=4;
-    const channel=stream||abs(x-river)<(z< -30000?3450:2230);
+    const channel=(z< -30000&&x>5800&&x<12700)||stream||abs(x-river)<(z< -30000?3450:2230);
     const close=edge<(mobile?405:616)+(b?.step===1?96:0);
-    const step=close?1:stream?2:channel&&z< -30400&&gap<7900?2:
+    const step=close?1:stream?2:channel&&z< -30400&&gap<(mobile?3900:6200)?2:
       (channel||gap<(mobile?3060:3370))?4:10;
     if(!b||b.step!==step||(i<6&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
@@ -414,5 +442,5 @@ export function highlands(scene,mt,collide,mobile,label){
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
- return {frame,cities,cells,rock,material};
+ return {frame,cities,cells,rock,material,volcanic};
 }

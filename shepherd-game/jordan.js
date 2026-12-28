@@ -1,3 +1,4 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 // North is -Z. This is a compressed game route between the authored lake
 // and the original southern reach, not a survey of the river.
 import * as south from "./rift.js?v=3.39.0-r1";
@@ -20,11 +21,9 @@ export function banks(z){
 }
 // Merge the outflow into an irregular lake margin. Negative inside.
 export function margin(x,z,b=banks(z)){
+ if(z< -31100)return Lake.distance(x,z);
  const main=max(b.left-x,x-b.right,lakeZ-z);
- if(z> -31000)return main;
- const v=(z-lakeZ)/2110;
- const lake=Math.hypot((x-lakeX-280*sin(z*.003))/1630,v);
- return min(main,(lake-1)*1630+26*sin(x*.013+v)+33*cos(z*.011-x*.004));
+ return main;
 }
 export function channel(x,z,y){
  if(x<6800)return y;
@@ -46,7 +45,4 @@ export function channel(x,z,y){
  }
  return bank;
 }
-export function lakeEdge(z){
- const v=(z-lakeZ)/2110;
- return sqrt(max(0,1-v*v))*1630;
-}
+export function lakeEdge(z){const b=Lake.edges(z);return (b.right-b.left)*.5}

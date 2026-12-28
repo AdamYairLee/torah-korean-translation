@@ -1,15 +1,18 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {mapSize} from "./mapMarker.js?v=3.38.5";
-import {banks} from "./jordan.js?v=3.39.0-r1";
-import {sites,pens,spring,path,harodZ} from './north.js?v=3.39.0-r1';
+import {banks} from "./jordan.js?v=3.41.0";
+import {sites as oldSites,pens,spring,path,harodZ} from './north.js?v=3.41.0';
 import {wadi} from './rift.js?v=3.40.0';
-export const chart={left:-3800,top:-37050,width:19000,height:62383.33333333333};
+export const chart={left:-3800,top:-38000,width:19000,height:63333.33333333333};
+const sites=[...oldSites,...Lake.places];
 export {sites,pens,banks};
 // This WebP is hillshaded from the very same ground(x,z) grid used by
 // the collision and streaming tiles, sampled at 95/3 game units.
-let tile,tracks;
+let tile,tracks,northern;
 export function relief(){
  if(!tile){
+  northern=new Image();northern.decoding='async';northern.src=new URL('./assets/ui/galilee341.webp',import.meta.url).href;
   tile=new Image();tile.decoding='async';
   tile.src=new URL('./assets/ui/watershed.webp?v=3.40.0',import.meta.url).href;
  }
@@ -35,7 +38,12 @@ export function paint(c,cx,cz,rx,rz){
  if(w<=0||h<=0)return;
  if(image.naturalWidth){
   const k=image.naturalWidth/width;
-  c.drawImage(image,(x-left)*k,(z-top)*k,w*k,h*k,x,z,w,h);
+  const crop=Math.max(z,-37050),height=h-(crop-z);
+  if(height>0)c.drawImage(image,(x-left)*k,(crop+37050)*k,w*k,height*k,x,crop,w,height);
+ }
+ if(z< -29000&&northern.naturalWidth){
+   const k=northern.naturalWidth/width,piece=Math.min(h,northern.naturalHeight/k-(z-top));
+   if(piece>0)c.drawImage(northern,(x-left)*k,(z-top)*k,w*k,piece*k,x,z,w,piece);
  }
  const {road,water,wash,towns,brook}=tracks??=paths();
  const stroke=(p,color,t)=>{c.lineWidth=t;c.strokeStyle=color;c.stroke(p)};

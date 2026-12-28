@@ -1,8 +1,8 @@
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {drawPlayer} from "./mapMarker.js?v=3.38.5";
-import * as hills from "./northMap.js?v=3.40.0";
-import * as R from "./travel.js?v=3.40.0";
-import {peak,drawTrail} from "./wells.js?v=3.39.2";
+import * as hills from "./northMap.js?v=3.41.0";
+import * as R from "./travel.js?v=3.41.0";
+import {peak,drawTrail} from "./wells.js?v=3.41.0";
 const tr=s=>window.ShepherdI18n?.tr(s)??s;
 const TAU=Math.PI*2;
 export function pin(c,x,y,k=1){
@@ -121,7 +121,7 @@ export function bindAtlas(mt,changed,previewCity){
     c.save();c.translate(a,b);c.fillStyle='#efd6a7ee';c.strokeStyle='#603d1c';c.lineWidth=1.4;
     c.fillRect(-3,-3,nw+6,nh+6);c.strokeRect(-3,-3,nw+6,nh+6);
     c.beginPath();c.rect(0,0,nw,nh);c.clip();
-    const img=hills.relief();if(img.naturalWidth)c.drawImage(img,0,0,nw,nh);
+    c.save();c.scale(k,k);c.translate(-left,-top);hills.paint(c,middle.x,middle.z,width/2,height/2);c.restore();
     const x=(cx-left-w/2/scale)*k,y=(cz-top-h/2/scale)*k;
     const l=w*k/scale,t=h*k/scale;
     c.fillStyle='#fff7ce59';c.fillRect(x,y,l,t);c.strokeStyle='#8c291b';c.strokeRect(x,y,l,t);
@@ -153,7 +153,7 @@ export function bindAtlas(mt,changed,previewCity){
   label('예루샬라임',0,-1250,18,-1);
   label('유대 광야',5350,1070,20,0,true);
   label('쇼므론 산지',5100,-14220,19,0,true);
-  label('키네레트',9380,-33700,16,1);
+  label('키네레트(갈릴리) 호수',9530,-33900,16,1);
   const seaZ=clamp(cz,5700,22000),sea=hills.banks(seaZ);
   label('엔 게디',Wadi.gedi.x,Wadi.gedi.z,15,-1);
   label('마짜다',Wadi.masada.x,Wadi.masada.z,15,-1);

@@ -1,10 +1,11 @@
+import * as Lake from "./kinneret.js?v=3.41.0";
 // Typha spikes, strap leaves, jointed reed culms and branched panicles.
 // A few indexed clump templates are reused along both shorelines.
 import * as T from "./three.module.js";
 import {seed,stoneNoise} from "./limestone.js?v=3.4.0";
-import {ground} from "./geography.js?v=3.33.0";
-import {spring,harodY,harodZ} from "./north.js?v=3.33.0";
-import {banks} from "./jordan.js?v=3.26.0";
+import {ground} from "./geography.js?v=3.41.0";
+import {spring,harodY,harodZ} from "./north.js?v=3.41.0";
+import {banks} from "./jordan.js?v=3.41.0";
 const {cos,sin,min,max,abs,hypot}=Math;
 function clump(kind,lod,mobile){
  const far=lod>0;
@@ -231,8 +232,8 @@ export function wetlands(scene,mobile){
    time.value+=dt;
    if((x-px)**2+(z-pz)**2<35**2)return;
    px=x;pz=z;
-   const radius=ranges[2],nearSpring=z< -26500&&x>1850&&x<10500;
-   const nearRiver=x>7500&&z<600+radius&&abs(banks(z).left-x)<radius*2+480;
+   const radius=ranges[2],nearSpring=z> -30300&&z< -26500&&x>1850&&x<10500;
+   const nearRiver=z< -31000||x>7500&&z<600+radius&&abs(banks(z).left-x)<radius*2+480;
    if(!nearSpring&&!nearRiver){capture(false);for(const m of templates){m.count=0;m.visible=false}return}
    for(const m of templates)m.count=0;
    function plant(u,v,kind,rand,size,water){
@@ -264,6 +265,16 @@ export function wetlands(scene,mobile){
          }
        }
      }
+   }
+   if(z< -30500)for(let k=Math.floor((z-radius)/15);k*15<Math.min(z+radius,-31120);k++){
+    const v=k*15,rows=Lake.edges(v);
+    for(const side of [-1,1]){
+     const rng=seed(5813*k+side);
+     if(Math.sin(k*.178+side)<-.18)continue;
+     const u=(v< -36250?Lake.upper(v)+side*124:side<0?rows.left:rows.right);
+     if(Math.hypot(u-8560,v+35710)<95||Lake.beach(u,v)||Math.abs(u-x)>radius||Math.abs(v+33270)<212&&side<0||Math.abs(u-10670)<248&&v< -35850)continue;
+     for(let j=0;j<2;j++)plant(u+side*(rng()*34-14),v+rng()*11,j,rng(),.48+.42*rng(),Lake.surface);
+    }
    }
    if(nearSpring){
      const {x:sx,z:sz}=spring;
