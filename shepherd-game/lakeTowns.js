@@ -7,7 +7,7 @@ import {carve} from './masonry.js?v=3.31.0';
 export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,terracotta}){
  const roman=site.id===4,pi=Math.PI,{sin,cos,hypot}=Math;
  const color=roman?0x838080:0x595558;
- const collision=(x,z,w,d,a,y,h)=>collide(site.x+x,site.z+z,w,d,a,'northernStone',base+y,base+y+h);
+ const collision=(x,z,w,d,a,y,h)=>collide(site.x+x,site.z+z,w,d,a,'galileeWall',base+y,base+y+h);
  const tone=new T.Color();
  function paint(g,hex,scale=1){
   const p=g.attributes.position,t=new T.BufferAttribute(new Float32Array(3*p.count),3);
@@ -28,7 +28,8 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
  function span(a,b){
   const [x,z]=a,[u,v]=b,A=Math.atan2(z-v,u-x),w=hypot(x-u,z-v)+10,X=(x+u)*.5,Z=(z+v)*.5;
   const H=roman?109:78+10*rng(),D=roman?30:46;
-  block(X,Z,w,D,-23,H+23,A);
+  block(X,Z,w,D,-23,H+23,A,'wall',color,false);
+  collision(X,Z,w,D,A,-23,H+23+(roman?7:20));
   block(X,Z,w+3,D+10,-12,32,A,'trim',0x453e37,false);
   if(roman){
    block(X,Z,w+1,D+7,H,7,A,'trim',0xe4cdad,false);
@@ -49,7 +50,7 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
   if(high){
    const reduced=new T.CylinderGeometry(top,r,h,10);
    far.push(paint(reduced,hex).translate(x,y+h*.5,z));
-   for(let i=0;i<4;i++)collision(x,z,1.86*r,.764*r,i*pi/4,y,h);
+   for(let i=0;i<4;i++)collision(x,z,1.86*r,.764*r,i*pi/4,y,h+7);
   }
  }
  function tower(x,z,R,H){
@@ -82,6 +83,8 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
   }
  }
  function roof(x,z,w,d,h){
+  // Shallow steps follow the pitch of the visible clay roof.
+  for(let k=-3;k<=3;k++)collide(site.x+x,site.z+z+d*k/7,w,d/7,0,'galileeTile',base+h,base+h+24-6*Math.abs(k));
   const a=Math.atan2(21,d*.5),slope=hypot(d*.5,21);
   for(const s of [-1,1]){
    const put=(g,hex,dx,dy)=>terracotta.push(paint(g,hex).rotateX(a*s).translate(x+dx,h+dy,z+s*d*.25));
@@ -108,7 +111,7 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
     round(x,z,12,12,0,7,0xeddfc7,false,true);
     round(x,z,8,6.5,7,76,0xf1e4d2,false,true);
     round(x,z,7,12,83,9,0xffebd2,false,true);
-    collision(x,z,16,16,0,0,92);
+    collide(site.x+x,site.z+z,16,16,0,'northernStone',base,base+105);
    }
    block(78*s,186*t,23,243,92,9,0,'trim',0xffefcf,false);
    block(78*s,186*t,29,247,101,4,0,'brick',0xc68c61,false);
@@ -128,7 +131,8 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
   chain([[48,-236],[123,-226],[243,-135],[296,20],[233,154],[91,209]]);
   for(const s of [-1,1]){
    const keep=(x,z,w,d,h)=>{
-    block(x,z,w,d,-15,h+15);
+    block(x,z,w,d,-15,h+15,0,'wall',color,false);
+    collision(x,z,w,d,0,-15,h+47);
     block(x,z,w+7,d+7,-9,28,0,'trim',0x413b36,false);
     block(x,z,w-6,d-6,h,27,0,'brick',0xcda779,false);
     for(const j of [-1,0,1]){
@@ -149,7 +153,8 @@ export function lakeTown(site,{walls,far,beams,house,collide,base,rng,mobile,ter
    if(s<0)house(s*92,-136,81,68,92,-s*.17);
   }
   for(const z of [55,163,209]){
-   block(0,z,116,23,85,12,0,'wood',0x7a452a);
+   block(0,z,116,23,85,12,0,'wood',0x7a452a,false);
+   collision(0,z,116,23,0,85,30);
    block(0,z,118,20,97,18,0,'brick',0xc2986c,false);
   }
   block(0,-232,105,18,84,10,0,'wood',0x754530);

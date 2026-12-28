@@ -1,3 +1,4 @@
+import {lakeEncounter} from "./catfish.js?v=3.42.5";
 import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
@@ -20,14 +21,14 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.42.4";
-import {highlands} from "./northView.js?v=3.42.4";
-import {outletBridge} from "./outletBridge.js?v=3.42.4";
+import {highlands} from "./northView.js?v=3.42.5";
+import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.42.4";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.42.5";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -41,7 +42,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.42.0";
 import * as raider from "./bandit.js?v=3.27.0";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.42.4";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.42.5";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -492,7 +493,7 @@ const southernJerusalemUpgrade = {
   detailedGroup: null,
   proceduralGroup: null,
   detailedVisible: false,
-  projectileColliders: new Set(["northernStone","shelter","spring-rock","acacia","rough-altar","building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
+  projectileColliders: new Set(["galileeWall","northernStone","shelter","spring-rock","acacia","rough-altar","building", "wall", "bridge", "parapet", "temple", "temple-wall", "jerusalem-map"]),
 };
 const playerRadius = 13;
 const pt = town.human.david / 2,
@@ -2288,6 +2289,7 @@ async function runGameStartup(e) {
     mt.updateAtmosphere = installAtmosphere(i,mt,southernJerusalemUpgrade,
       IS_MOBILE_DEVICE,te,samplePlayerSurface,pt,z);
   mt.east=eastWorld(i,mt.terrain,IS_MOBILE_DEVICE);
+  mt.lakeHunter=lakeEncounter(i,IS_MOBILE_DEVICE,rift.depth);
   mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
   mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
   mt.landmarks=landmarks(i,Ot,IS_MOBILE_DEVICE);
@@ -2378,7 +2380,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.42.4",
+  Wt = "3.42.5",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -2394,6 +2396,7 @@ function Nt(t, e, o, n = "solid") {
 }
 function Ot(t, e, o, n, s = 0, a = "building", yMin = -Infinity, yMax = Infinity) {
   z.push({ shape: "rect", x: t, z: e, w: o, d: n, rotation: s, type: a, yMin, yMax });
+  if(a==="galileeTile"){z[z.length-1].type="galileeWall";z[z.length-1].roofTile=true;}
   collisionRevision++;
 }
 const COLLISION_CELL_SIZE = 320;
@@ -2447,7 +2450,7 @@ function rebuildCollisionIndex() {
   }
   indexedCollisionRevision = collisionRevision;
 }
-const playerPlatforms = new Set(["ruin","spring-rock","civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
+const playerPlatforms = new Set(["galileeWall","ruin","spring-rock","civic-step","camp", "building", "bridge", "parapet", "wall", "government", "palace", "lintel", "stairs", "rampart"]);
 function outsideColliderHeight(collider, y, padding) {
   // Missing Y is a ground-navigation query. Preserve temple stair tolerance.
   const tolerance = playerPlatforms.has(collider.type) ? 0.001 : 5;
@@ -2629,6 +2632,9 @@ function collisionPenetrationScore(point, clearance = 18) {
   return score;
 }
 function canPlayerMoveTo(current, candidate, clearance = playerRadius) {
+  if(candidate.z< -31135&&!mt.voyage&&candidate.y>Lake.surface-21&&candidate.y<Lake.surface+pt+12)
+    for(const ship of mt.north.fleet)if(gunwale(ship,candidate.x,candidate.z)<clearance&&
+     gunwale(ship,current.x,current.z)>gunwale(ship,candidate.x,candidate.z))return false;
   if(!mt.swim&&candidate.z< -31135&&!Lake.onPier(candidate.x,candidate.z)){
     const water=rift.depth(candidate.x,candidate.z);
     if(water>32&&(Lake.onPier(current.x,current.z)||water>=rift.depth(current.x,current.z)))return false;
@@ -2722,7 +2728,7 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
   const terrain = surface;
   let edges = 0, ledge = surface;
   for (const collider of bucket || []) {
-    if ((collider.type === "wall" || collider.type === "building") &&
+    if ((collider.type === "galileeWall" || collider.type === "wall" || collider.type === "building") &&
         collider.yMax > terrain && colliderBlocksHorizontal(collider,worldX,worldZ,playerRadius)) {
       edges++;
       if (feet+0.001 >= collider.yMax) ledge = Math.max(ledge,collider.yMax);
@@ -2730,7 +2736,7 @@ function samplePlayerSurface(worldX, worldZ, currentPlayerY) {
     if (playerPlatforms.has(collider.type) && collider.yMax > surface &&
         feet + 0.001 >= collider.yMax &&
         // Match the swept body at a rock edge, including seams between courses.
-        colliderBlocksHorizontal(collider, worldX, worldZ, collider.type==="spring-rock"?playerRadius:0))
+        colliderBlocksHorizontal(collider, worldX, worldZ, collider.type==="spring-rock"?playerRadius:collider.type==="galileeWall"&&collider.roofTile?playerRadius:0))
       surface = collider.trough && colliderBlocksHorizontal(collider,worldX,worldZ,-5)
         ? Math.max(surface,collider.yMax-collider.trough.userData.footprint.y+2)
         : collider.yMax;
@@ -2763,23 +2769,23 @@ function catchLedge(player,dx,dz){
   const bucket=collisionGrid.get(collisionCellKey(Math.floor(lookX/COLLISION_CELL_SIZE),
     Math.floor(lookZ/COLLISION_CELL_SIZE)));
   for(const c of bucket||[]){
-    const rock=c.type==="spring-rock",rise=c.yMax-feet;
-    if(!Number.isFinite(c.yMax)||c.yMin>feet+35||!colliderBlocksHorizontal(c,lookX,lookZ,0))continue;
+    const local=c.type==="galileeWall",rock=c.type==="spring-rock",rise=c.yMax-feet;
+    if(!Number.isFinite(c.yMax)||c.yMin>feet+35||!colliderBlocksHorizontal(c,lookX,lookZ,local?8:0))continue;
     if(rock){
       if(d.verticalVelocity< -42||c.yMax-d.takeoff<=66||c.yMax-d.takeoff>126||rise>64||rise<14)continue;
     }else{
-      if(!["building","wall","palace","government","rampart","lintel","ruin"].includes(c.type)||
+      if(!["galileeWall","building","wall","palace","government","rampart","lintel","ruin"].includes(c.type)||
         rise<5 || (d.verticalVelocity>=0 && (feet-d.takeoff<12||c.yMax-d.takeoff<=66)))continue;
     }
     const co=Math.cos(c.rotation),si=Math.sin(c.rotation);
     const u=(p.x-c.x)*co-(p.z-c.z)*si,v=(p.x-c.x)*si+(p.z-c.z)*co;
     const a=Math.abs(u)-c.w/2,b=Math.abs(v)-c.d/2;
     const gap=Math.max(a,b);
-    if(gap<.001 || gap>24 || Math.min(a,b)>-12 || (a>b?c.w:c.d)<36)continue;
+    if(gap<.001 || gap>24 || Math.min(a,b)>(local?-2:-12) || (a>b?c.w:c.d)<(local?8:36))continue;
     const nx=a>b?-Math.sign(u)*co:-Math.sign(v)*si;
     const nz=a>b?Math.sign(u)*si:-Math.sign(v)*co;
     if((dx*nx+dz*nz)/forward<.56)continue;
-    const inset=rock?16:Math.min(33,(a>b?c.w:c.d)*.5);
+    const inset=rock?16:local?Math.min(32,Math.max(24,(a>b?c.w:c.d)*.5)):Math.min(33,(a>b?c.w:c.d)*.5);
     const start=p.clone(),end=new t.Vector3(p.x+nx*(gap+inset),c.yMax+pt,p.z+nz*(gap+inset));
     if(isInsideTempleCourt(end.x,end.z,20))continue;
     // Include the lip in the mantle arc without treating an unrelated
@@ -2788,19 +2794,44 @@ function catchLedge(player,dx,dz){
     if(!rock)for(let j=0;j<=6;j++){
       const x=p.x+nx*(gap+inset*j/6),z=p.z+nz*(gap+inset*j/6);
       const cell=collisionGrid.get(collisionCellKey(Math.floor(x/COLLISION_CELL_SIZE),Math.floor(z/COLLISION_CELL_SIZE)));
-      for(const edge of cell||[])if(edge.yMax>lip && edge.yMax<=c.yMax+75 &&
-        ["parapet","rampart","wall","lintel"].includes(edge.type)&&
+      for(const edge of cell||[])if(edge.yMax>lip && edge.yMax<=c.yMax+(local?90:75) &&
+        ["galileeWall","parapet","rampart","wall","lintel"].includes(edge.type)&&
         colliderBlocksHorizontal(edge,x,z,edge.type==="rampart"?0:playerRadius))lip=edge.yMax;
     }
+    if(local){
+      const at=collisionGrid.get(collisionCellKey(Math.floor(end.x/COLLISION_CELL_SIZE),Math.floor(end.z/COLLISION_CELL_SIZE)));
+      // Tiles and contiguous gate caps can be higher than the wall hit
+      // below. Resolve the crown before sweeping across it.
+      for(const q of at||[])if(q.type==="galileeWall"&&q.yMax>lip&&q.yMax<=c.yMax+90&&colliderBlocksHorizontal(q,end.x,end.z,playerRadius))lip=q.yMax;
+    }
     const peak=lip+pt;
+    // A narrow curtain wall has no roof behind it. Keep the landing
+    // inside its width, away from the unsupported edge.
+    if(local&&(a>b?c.w:c.d)>=22&&(a>b?c.w:c.d)<48){
+      const depth=gap+(a>b?c.w:c.d)*.5;
+      end.x=p.x+nx*depth;end.z=p.z+nz*depth;
+    }
     end.y=samplePlayerSurface(end.x,end.z,peak)+pt;
+    if(local&&jt(end,playerRadius)){
+      for(let extra=3;extra<=24;extra+=3){
+        end.x=p.x+nx*(gap+inset+extra);end.z=p.z+nz*(gap+inset+extra);
+        const floor=samplePlayerSurface(end.x,end.z,peak)+pt;
+        if(floor<c.yMax+pt-.01)break;
+        end.y=floor;
+        if(!jt(end,playerRadius))break;
+      }
+      if(end.y!==samplePlayerSurface(end.x,end.z,peak)+pt)continue;
+    }
     if(end.y<c.yMax+pt-.01||end.y>peak+.01)continue;
     // Sweep up outside the wall, then across the top. A roof overhang,
     // a second wall or a low ceiling invalidates the entire move.
     let clear=true;
     const probe=start.clone();
     function blocked(){
-      return jt(probe,playerRadius)||jt({x:probe.x,z:probe.z,y:probe.y+2},playerRadius);
+      // Allow the gripping arms under a shallow eave. The centre line
+      // must remain open and the final standing volume must be clear.
+      const radius=local&&probe.y<peak?3:playerRadius;
+      return jt(probe,radius)||jt({x:probe.x,z:probe.z,y:probe.y+2},radius);
     }
     for(let y=start.y;y<peak;y+=4){
       probe.y=y;
@@ -2812,7 +2843,7 @@ function catchLedge(player,dx,dz){
     }
     probe.copy(end);
     for(let y=end.y;clear&&y<peak;y+=4){probe.y=y;if(blocked())clear=false;}
-    if(!clear)continue;
+    if(!clear||local&&jt(end,playerRadius))continue;
     const travel=Math.max(0,peak-start.y-46);
     d.climb={start,end,gap,peak,travel,duration:travel/78,yaw:Math.atan2(nx,nz),time:0};
     d.verticalVelocity=0;d.wallDeparture=false;d.takeoff=null;
@@ -8256,7 +8287,7 @@ function Te() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
-  endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
+  resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -8645,13 +8676,14 @@ function setupMarket() {
 setupMarket();
 function Re() {
   const mounted=!!mt.camel&&mt.camel===mount;
-  const signature=[L,forkOwned,mounted,bag.water,bag.care,bag.food].join("/");
+  const fists=!!mt.swim?.deep;
+  const signature=[fists,fists&&window.ShepherdI18n?.getLanguage?.(),L,forkOwned,mounted,bag.water,bag.care,bag.food].join("/");
   if (signature===Re.last) return;
   Re.last=signature;
   showWeaponCharge();
   const item=wares.find(w=>w.id===L);
-  const label=marketText(item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):mounted?"지팡이":"몽둥이"));
-  e("#beltName").textContent=label+(item?" ×"+bag[L]:"");
+  const label=marketText(fists?"주먹":item?.name || (L==="sling"?(forkOwned?"Y자형 나무 돌팔매":"회전식 돌팔매"):mounted?"지팡이":"몽둥이"));
+  e("#beltName").textContent=label+(!fists&&item?" ×"+bag[L]:"");
   for(const {id,name} of wares) {
     const pack=e("#pack-"+id);
     pack.querySelector("small").textContent=bag[id];
@@ -8661,7 +8693,9 @@ function Re() {
   e("#slingPreview").src=forkOwned?"assets/ui/weapon-fork.svg":"assets/ui/weapon-sling.svg";
   e("#meleePreview").src=mounted?"assets/ui/weapon-staff.svg":"assets/ui/weapon-rod.svg";
   const t = e("#weaponIcon");
-  if (t) t.style.backgroundImage=item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
+  document.body.classList.toggle("underwaterMelee",fists);
+  e("#weaponHud small").textContent=fists?"Ctrl":"Q · E";
+  if (t) t.style.backgroundImage=!fists&&item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
   t &&
     (t.classList.toggle("fork",forkOwned && L==="sling"),t.classList.toggle("sling", "sling" === L),
     t.classList.toggle("staff", "staff" === L),t.classList.toggle("mounted",mounted),
@@ -8679,7 +8713,7 @@ function Re() {
     mobileWeaponIcon.classList.remove("sling");
     mobileWeaponIcon.classList.add("staff");
     mobileWeaponIcon.classList.toggle("mounted",mounted);
-    mobileWeaponButton?.setAttribute("aria-label",marketText(mt.tunnel?"횃불 휘두르기":mounted?"지팡이 사용":"몽둥이 사용"));
+    mobileWeaponButton?.setAttribute("aria-label",marketText(fists?"주먹":mt.tunnel?"횃불 휘두르기":mounted?"지팡이 사용":"몽둥이 사용"));
   }
 }
 function triggerCombatFeedback(kind) {
@@ -9823,11 +9857,217 @@ function challengeRoof(){
   });
 }
 
+// World-space hulls are independent of the port's distance LOD. Measure
+// reach from the nearest gunwale, not the mast or a stale mooring point.
+function gunwale(ship,x,z){
+ const a=ship.rotation.y,dx=x-ship.position.x,dz=z-ship.position.z,L=ship.userData.size;
+ return Math.hypot(Math.max(0,Math.abs(dx*Math.cos(a)-dz*Math.sin(a))-L*.36),
+                   dx*Math.sin(a)+dz*Math.cos(a))-L*.15;
+}
+function nearbyShip(){
+ const p=mt.player?.position;
+ if(!p||p.z> -31000||mt.voyage||mount||G||P||mt.swim?.deep||mt.swim?.drop>12||
+    mt.buck||mt.seat||mt.player.userData.climb||!mt.player.userData.grounded||specialSlingAttack.active)return;
+ let best,range=mt.swim?47:Lake.onPier(p.x,p.z)?65:88;
+ for(const ship of mt.north.fleet){
+  const reach=gunwale(ship,p.x,p.z);
+  if(reach<range){range=reach;best=ship}
+ }
+ return best;
+}
+function resetVoyage(resetFleet=false){
+ const v=mt.voyage;
+ if(v&&mt.player){
+  const d=mt.player.userData;
+  d.bodyRoot.position.y=d.bodyBaseY;d.bodyRoot.rotation.set(0,0,0);
+  d.cameraFloor=undefined;d.wasFollowing=false;
+ }
+ if(v||resetFleet)for(const ship of mt.north?.fleet||[]){
+  const data=ship.userData;
+  if(resetFleet){ship.position.copy(data.berth);ship.rotation.y=data.yaw;}
+  for(const [i,oar] of data.oars.entries())oar.rotation.set((i?1:-1)*.34,0,0);
+ }
+ mt.voyage=null;document.body.classList.remove("rowing","underSail");
+}
+function boardShip(ship){
+ const entry=(mt.swim?.entry??mt.player.position).clone();
+ stopIdle();endSwim();N=false;
+ const {sail,size}=ship.userData;
+ mt.voyage={ship,sail,size,entry,heading:ship.rotation.y+Math.PI/2,speed:0,pull:0,cycle:0};
+ B=mt.voyage.heading;
+ mobileInput.movementYaw=B;
+ document.body.classList.add(sail?"underSail":"rowing");
+ eo(sail?(IS_MOBILE_DEVICE?"화면과 조이스틱으로 방향 조절":"마우스와 WASD로 방향 조절"):
+    (IS_MOBILE_DEVICE?"달리기 버튼으로 노 젓기":"스페이스로 노 젓기 · 마우스와 WASD로 방향 조절"));
+}
+function leaveShip(){
+ const v=mt.voyage,{ship,entry,size,heading}=v,p=mt.player.position;
+ let land,wet;
+ for(const dir of [Math.PI/2,-Math.PI/2,Math.PI*.32,-Math.PI*.32,Math.PI*.68,-Math.PI*.68,0,Math.PI]){
+  const reach=Math.hypot(Math.cos(dir)*size*.51,Math.sin(dir)*size*.18);
+  for(let dist=reach+21;dist<=reach+79;dist+=8){
+   const x=ship.position.x+Math.sin(heading+dir)*dist,z=ship.position.z+Math.cos(heading+dir)*dist;
+   if(mt.north.fleet.some(q=>gunwale(q,x,z)<15))continue;
+   const pier=Lake.onPier(x,z),afloat=!pier&&rift.depth(x,z)>29;
+   const spot=new t.Vector3(x,afloat?Lake.surface:samplePlayerSurface(x,z,Lake.surface+pt+21)+pt,z);
+   if(jt(spot,playerRadius)||spot.y>Lake.surface+pt+23)continue;
+   if(afloat){wet??=spot;break}
+   if(!land||pier)land=spot;
+   break;
+  }
+  if(land)break;
+ }
+ const exit=land||wet;
+ if(!exit)return;
+ resetVoyage();p.copy(exit);N=false;
+ if(!land){
+  mt.swim={entry,phase:0,drop:.5,blend:1,deep:false};
+  mt.east.splash(exit.x,exit.z,true);
+ }
+ mt.player.userData.lastSafePosition?.copy(p);Re();
+}
+function sailClear(ship,x,z,yaw){
+ const size=ship.userData.size,C=Math.cos(yaw),S=Math.sin(yaw);
+ for(let k=-2;k<=2;k++){
+  const a=size*.216*k;
+  for(let j=-1;j<=1;j+=2){
+   const b=size*(.146-.027*k*k)*j,u=x+C*a+S*b,w=z-S*a+C*b;
+   if(w> -31160||w< -36440||Lake.onPier(u,w)||rift.outside(u,w)||rift.depth(u,w)<6)return false;
+   for(const q of mt.north.fleet)if(q!==ship&&gunwale(q,u,w)<3)return false;
+  }
+ }
+ return true;
+}
+function helm(hero,dt,row,forward,strafe,angle){
+ const v=mt.voyage,{ship,sail,size}=v,p=ship.position;
+ const aim=Math.hypot(forward,strafe)>.09?angle-Math.atan2(strafe,forward):B;
+ const diff=Math.atan2(Math.sin(aim-v.heading),Math.cos(aim-v.heading));
+ const next=v.heading+t.MathUtils.clamp(diff,-2.14*dt,2.14*dt);
+ if(!sail){
+  if((row||v.queued)&&!v.cycle){v.cycle=.92;v.queued=false;}
+  if(v.cycle>0){
+   v.cycle=Math.max(0,v.cycle-dt);
+   const phase=Math.PI*2*(1-v.cycle/.92);
+   v.pull=Math.sin(phase);
+   v.speed+=dt*560*Math.max(0,v.pull);
+   for(const [j,oar] of ship.userData.oars.entries()){
+    const s=j?1:-1;
+    oar.rotation.set(s*(.34+.16*v.pull),-s*.64*v.pull,0,'YXZ');
+   }
+  }
+  v.speed*=Math.exp(-dt*1.48);
+ }else v.speed+=(168-v.speed)*(1-Math.exp(-dt*.91));
+ const turn=next-Math.PI/2;
+ if(sailClear(ship,p.x,p.z,turn)){
+  v.heading=next;ship.rotation.y=turn;
+ }
+ const dx=Math.sin(v.heading),dz=Math.cos(v.heading);
+ const step=v.speed*dt;
+ if(step>.005){
+  const x=p.x+step*dx,z=p.z+step*dz;
+  if(sailClear(ship,x,z,ship.rotation.y)){
+   p.x=x;p.z=z;
+   v.wake=(v.wake||0)+step;
+   if(v.wake>34){v.wake=0;mt.east.splash(x-dx*size*.44,z-dz*size*.44,false)}
+  }else{
+   // Free the bow when a head-on landing would lock the turn.
+   if(Math.abs(diff)>.07){
+    const back=dt*42;
+    if(sailClear(ship,p.x-back*dx,p.z-back*dz,ship.rotation.y)){
+      p.x-=back*dx;p.z-=back*dz;
+    }
+   }
+   v.speed=0;
+  }
+ }
+ const seat=sail?-size*.16:0;
+ hero.position.set(p.x+seat*dx,p.y+pt+size*(sail?.046:.082),p.z+seat*dz);
+ hero.rotation.y=v.heading;
+ const d=hero.userData;d.grounded=true;d.verticalVelocity=d.airTime=d.landTime=0;
+}
+
 function canSwim(){
   const hero=mt.player,p=hero?.position;
-  return p&&!mt.swim&&!mount&&!mt.buck&&!G&&!P&&!mt.seat&&!mt.float&&!mt.tunnel&&
+  return p&&!mt.voyage&&!mt.swim&&!mount&&!mt.buck&&!G&&!P&&!mt.seat&&!mt.float&&!mt.tunnel&&
     hero.userData.grounded&&!hero.userData.climb&&!specialSlingAttack.active&&
     Lake.zone(p.x,p.z)&&!Lake.onPier(p.x,p.z)&&rift.depth(p.x,p.z)>=23;
+}
+// Use the existing encounter clock and cooldown, never a dice roll per frame.
+// Swimming on the surface is an escape. A short dive cannot reroll the clock.
+function stopDiveFight(w){
+ if(!w)return;
+ const fish=mt.lakeHunter;
+ if(fish?.fish.visible){fish.stop();O=Oe(false);j=300;}
+ if(w.warned||e("#dangerNotice").textContent===marketText("공격의 기척이 느껴집니다")){je("");w.warned=false;}
+ if(w.punch?.aura)w.punch.aura.visible=false;
+ w.punch=null;w.twist=0;
+}
+function beginPunch(){
+ const w=mt.swim;
+ if(!w?.deep||w.punch||b||!S||mt.crossing||ut.hp<=0)return;
+ const power=ut.clubCharge===fullCharge;
+ w.side=w.side===1?-1:1;
+ const aura=power?mt.player.userData.powerAura:null;
+ if(aura){
+  aura.visible=true;aura.position.y=0;
+  aura.scale.setScalar(1/mt.player.scale.y);
+  aura.material.uniforms.power.value=0;
+ }
+ w.punch={power,side:w.side,age:0,time:power?1.12:.17,end:power?1.65:.43,aura};
+}
+function diveFight(hero,dt,w){
+ const hunter=mt.lakeHunter,p=hero.position;
+ if(!w.deep)return;
+ const a=w.punch;
+ if(a){
+  const prev=a.age;
+  a.age+=dt;
+  const u=a.age-a.time;
+  a.extend=Lake.ease(u,-.125,0)*(1-Lake.ease(u,.035,.24));
+  a.weight=Lake.ease(a.age,0,.062)*(1-Lake.ease(a.age,a.end-.16,a.end));
+  w.twist=a.side*a.weight*(a.extend*.36-.16)*(a.power?1.7:1);
+  // A short assisted turn puts the striking shoulder toward the fish.
+  let aim=B;
+  if(hunter.fish.visible){
+   const dx=hunter.fish.position.x-p.x,dz=hunter.fish.position.z-p.z;
+   if(Math.hypot(dx,dz)<95)aim=Math.atan2(dx,dz);
+  }
+  const yaw=aim-hero.rotation.y;
+  hero.rotation.y+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*Math.min(1,dt*21);
+  if(a.aura){
+   const uniforms=a.aura.material.uniforms;
+   uniforms.age.value=a.age;uniforms.power.value=Lake.ease(a.age,0,.72)*(1-Lake.ease(u,.02,.5));
+  }
+  if(prev<a.time&&u>=0){
+   const hit=hunter.strike(p,hero.rotation.y,a.power);
+   if(a.power)ut.clubCharge=0;
+   else if(++ut.clubCharge===fullCharge)eo("필살기 준비 완료");
+   showWeaponCharge();
+   Ut(hit?153:92,.115,hit?.11:.028,"triangle",-76);
+   if(hit||a.power){triggerCombatFeedback("hit");Ut(a.power?118:88,.19,.085,"sine",-52)}
+  }
+  if(a.age>=a.end){if(a.aura)a.aura.visible=false;w.punch=null;w.twist=0;}
+ }
+ if(w.drop<40){if(hunter.fish.visible)stopDiveFight(w);return;}
+ if(hunter.fish.visible){
+  if(hunter.frame(dt,p)&&!ut.invincible){
+   ut.hp=Math.max(0,ut.hp-8.5);triggerCombatFeedback("damage");Ut(129,.22,.09,"triangle",-77);
+  }
+  if(!hunter.fish.visible){O=Oe(false);j=300;}
+  return;
+ }
+ if(mt.enemies.length||mt.journey)return;
+ if(!Number.isFinite(O))O=Oe(true);
+ O-=dt;
+ if(j>18||O>18)return;
+ if(!w.warned){
+  w.warned=true;O=Math.max(O,3);
+  kt("danger");je("공격의 기척이 느껴집니다",5200);
+ }
+ if(j<=0&&O<=0){
+  if(hunter.spawn(p,B)){w.warned=false;O=Infinity;}
+  else O=1.25;
+ }
 }
 function endSwim(){
   if(!mt.swim)return;
@@ -9836,7 +10076,7 @@ function endSwim(){
     h.bodyRoot.rotation.set(0,0,0);h.bodyRoot.position.y=h.bodyBaseY;
     h.cameraFloor=undefined;h.wasFollowing=false;
   }
-  mt.swim=null;
+  stopDiveFight(mt.swim);mt.swim=null;Re();
 }
 function strokeFrame(hero,dt,moving){
   const p=hero.position,d=hero.userData,w=mt.swim,depth=rift.depth(p.x,p.z);
@@ -9849,12 +10089,16 @@ function strokeFrame(hero,dt,moving){
   w.drop=Math.min(depth-14,w.drop+t.MathUtils.clamp(sub-w.drop,-dt*57,dt*48));
   p.y=Lake.surface-w.drop+.94*Math.sin(w.phase-.7);
   d.grounded=true;d.verticalVelocity=0;d.landTime=d.airTime=0;
+  diveFight(hero,dt,w);
+  w.shoulder=t.MathUtils.damp(w.shoulder||0,mt.lakeHunter.fish.visible?44:0,4,dt);
 }
 function waterCamera(eye,focus,p,w){
   const under=Lake.ease(w.drop,6,28);
   const range=126-24*under;
   focus.set(p.x,p.y+4,p.z);
   eye.set(p.x-range*Math.sin(B),p.y+68-39*under,p.z-range*Math.cos(B));
+  const shoulder=(w.shoulder??0);
+  eye.x+=shoulder*Math.cos(B);eye.z-=shoulder*Math.sin(B);
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
 }
@@ -9867,7 +10111,18 @@ function interact(){
   if(mt.loomHouse&&loomNearby()){enterLoom();return;}
   const localPen=regionalPen();if(localPen){northDeal(localPen);return;}
   if(mount){dismount();return;}
-  if(mt.swim){mt.swim.deep=!mt.swim.deep;return;}
+  if(mt.voyage){leaveShip();return}
+  const vessel=nearbyShip();
+  if(vessel){boardShip(vessel);return}
+  if(mt.swim){
+    const w=mt.swim;w.deep=!w.deep;
+    if(!w.deep)stopDiveFight(w);
+    else if(!w.briefed){
+      w.briefed=true;
+      eo(IS_MOBILE_DEVICE?"주먹 버튼으로 반격 · 5칸 충전 후 필살기":"좌클릭 또는 Ctrl로 반격 · 5칸 충전 후 필살기");
+    }
+    Re();return;
+  }
   if(canSwim()){
     stopIdle();
     const entry=mt.player.position.clone();
@@ -9910,7 +10165,8 @@ function updateInteractionPrompt(){
   const door=active?tunnelDoor():-1;
   const localPen=active&&!market&&regionalPen();
   const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
-  const label=active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const vessel=active&&nearbyShip();
+  const label=active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -9918,7 +10174,7 @@ function updateInteractionPrompt(){
   const warningOn=!!(mount?.userData.warned&&mount.userData.rideTime>=88.5&&!mt.buck);
   if(tired.hidden===warningOn)tired.hidden=!warningOn;
   prompt.classList.toggle("hidden",!label);
-  prompt.classList.toggle("seated",!!localPen||!!mt.seat||!!mt.swim||canSwim());
+  prompt.classList.toggle("seated",!!vessel||!!mt.voyage||!!localPen||!!mt.seat||!!mt.swim||canSwim());
   if(label){
     const span=prompt.querySelector("span"),value=marketText(label);
     if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
@@ -10346,7 +10602,7 @@ function finishSpecialSlingAttack() {
 }
 function clubEligible(){
   const d=mt.player?.userData;
-  return !!d?.grounded&&(!mount||isCamel())&&!mt.seat&&!mt.float&&!mt.swim&&!d.climb&&!at.active&&!mt.tunnel&&
+  return !!d?.grounded&&(!mount||isCamel())&&!mt.seat&&!mt.float&&!mt.voyage&&!mt.swim&&!d.climb&&!at.active&&!mt.tunnel&&
     (!playerInCity(0)||mt.enemies.some(b=>b.userData.type==="bandit"&&b.userData.hp>0));
 }
 function clubImpact(player,forward){
@@ -10634,7 +10890,11 @@ for(const type of ["pointerup","click"])
       return;
     }
     if(t.code==="KeyM"&&S&&!b&&!mt.tunnel){K.KeyM=true;t.preventDefault();return;}
-    if((mt.float||mt.swim)&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
+    if(mt.voyage&&!mt.voyage.sail&&S&&!b&&t.code==="Space"&&!t.repeat)mt.voyage.queued=true;
+    if(mt.swim?.deep&&S&&!b&&t.code.startsWith("Control")){
+      t.preventDefault();if(!t.repeat&&!t.metaKey&&!t.altKey)beginPunch();return;
+    }
+    if((mt.float||mt.voyage||mt.swim)&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
     if(mt.insideLoom&&S&&!b){
       t.preventDefault();
       if(mt.fitting?.active){
@@ -10827,7 +11087,10 @@ for(const type of ["pointerup","click"])
       return;
     }
     if(mt.journey&&!mt.journey.weapons)return;
-    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||mt.swim||o.target?.closest?.("button, #marketPanel"))return;
+    if(mt.swim?.deep&&o.button===0&&!o.target?.closest?.("button, #marketPanel")){
+      beginPunch();return;
+    }
+    if(mt.insideLoom||mt.crossing||mt.buck||mt.seat||mt.float||mt.voyage||mt.swim||o.target?.closest?.("button, #marketPanel"))return;
     if(mt.tunnel){
       if(o.button===0&&!IS_MOBILE_DEVICE)tunnelStrike();
       return;
@@ -11297,7 +11560,8 @@ function setupMobileControls() {
   weaponButton?.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || mt.float || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
+    if(mt.swim?.deep){beginPunch();return;}
+    if (!S || b || mt.buck || mt.float || mt.voyage || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.tunnel){tunnelStrike();return;}
     if(mt.journey&&mt.journey.step!=='club')return;
     // One melee slot. Equipment resolves the staff or the belt rod.
@@ -11353,6 +11617,7 @@ function setupMobileControls() {
     runId=event.pointerId;
     runButton.setPointerCapture?.(event.pointerId);
     mobileInput.running = true;
+    if(mt.voyage&&!mt.voyage.sail)mt.voyage.queued=true;
     runButton.classList.add("pressed");
   });
   runButton?.addEventListener("pointerup", finishRun);
@@ -11387,7 +11652,8 @@ function setupMobileControls() {
   attackButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!S || b || mt.buck || mt.float || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
+    if(mt.swim?.deep){beginPunch();return;}
+    if (!S || b || mt.buck || mt.float || mt.voyage || mt.swim || specialSlingAttack.active || attackPointerId !== null) return;
     if(mt.journey&&!mt.journey.weapons)return;
     attackPointerId = event.pointerId;
     attackMode = "sling";
@@ -11973,7 +12239,7 @@ for(const key of ["keydown","pointerdown","wheel","blur","mousemove"])
   },{passive:true,capture:true});
 function poseEquipment(hero,dt,moving,running){
   const d=hero.userData;
-  const disabled=!!(mt.race||G||mount||mt.float||mt.swim||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
+  const disabled=!!(mt.race||G||mount||mt.float||mt.voyage||mt.swim||mt.buck||specialSlingAttack.active||!d.grounded||d.climb||d.landTime>0||d.specialSlingPlaying);
   const safe=!!d.gearPose&&!rift.depth(hero.position.x,hero.position.z)&&!disabled&&!moving&&!at.active&&!P&&!d.staffSwing&&
     !mt.enemies.some(a=>a.userData.hp>0&&a.position.distanceToSquared(hero.position)<280**2);
   idleFor=mt.journey?(mt.journey.playing?Math.max(12,idleFor)+dt:0):safe?idleFor+dt:0;
@@ -11984,7 +12250,7 @@ function poseEquipment(hero,dt,moving,running){
   if(d.musicTime)musicView??={yaw:hero.rotation.y+.45,pitch:.215};
   else musicView=null;
   d.gearPose?.({dt,rod:L==="staff",swing:d.staffSwing,phase:d.walkPhase,moving,running,
-    idle:idleFor,pet:stroke?{time:stroke,head:mt.journey.contact,bend}:null,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),aiming:G,slingFinish:!forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club,afloat:mt.float?.progress||0,swim:mt.swim,
+    idle:idleFor,pet:stroke?{time:stroke,head:mt.journey.contact,bend}:null,ctx:m,out:M,disabled,seated:!!mt.seat,ridingCamel:isCamel(),aiming:G,slingFinish:!forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club,afloat:mt.float?.progress||0,swim:mt.swim,boat:mt.voyage,
     batTime:specialSlingAttack.active&&specialSlingAttack.club?(specialSlingAttack.elapsed-specialSlingAttack.releaseAt)/1000:null,
     finishTime:forkOwned&&specialSlingAttack.active&&!specialSlingAttack.club?(specialSlingAttack.elapsed-specialSlingAttack.releaseAt)/1000:null});
 }
@@ -12390,7 +12656,7 @@ function _e(o, n) {
       }
       o.userData.aimingWall=G||P||!!o.userData.staffSwing;
       const hasMovementInput =
-        !mt.float && !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
+        !mt.voyage && !mt.float && !mt.seat && !mt.buck && !o.userData.climb && !specialSlingAttack.active &&
         c
           .addScaledVector(a, forwardInput)
           .addScaledVector(i, strafeInput)
@@ -12512,7 +12778,8 @@ function _e(o, n) {
       }
       rift.confine(o.position,startX,startZ);
       const inAir=!o.userData.grounded;
-      if(mt.swim)strokeFrame(o,e,hasMovementInput);
+      if(mt.voyage)helm(o,e,running,forwardInput,strafeInput,movementYaw);
+      else if(mt.swim)strokeFrame(o,e,hasMovementInput);
       else if(!mt.buck&&!mt.seat)updatePlayerHeight(o, e, !mount && !specialSlingAttack.active && N);
       mt.riverSteps?.(o,o.position.x-startX,o.position.z-startZ,inAir&&o.userData.grounded,e);
       // All timed courses stay within Jerusalem. Keep the surrounding
@@ -12531,7 +12798,7 @@ function _e(o, n) {
       damp(o,e);
       landingSpray(o,inAir&&o.userData.grounded,e);
       updateDavidEvents(o,e);
-      if(!mt.swim)davidStride(o,startX,startZ,hasMovementInput,running,e);
+      if(!mt.voyage&&!mt.swim)davidStride(o,startX,startZ,hasMovementInput,running,e);
       N = false;
       if(mt.camel&&!mt.race)camelFrame(o,startX,startZ,e);
       if(!isCamel()){
@@ -12554,9 +12821,13 @@ function _e(o, n) {
         const rise=rift.level-o.position.y-1.95+.93*Math.sin(2.35*w.time);
         h.position.y=t.MathUtils.lerp(o.userData.bodyBaseY,rise/o.scale.y,u);
       }
+      if(mt.voyage){
+        h.rotation.set(.12*mt.voyage.pull,0,0);
+        h.position.y=o.userData.bodyBaseY-(mt.voyage.sail?0:21.5)/o.scale.y;
+      }
       if(mt.swim){
         const w=mt.swim;
-        h.rotation.set((1.02+.39*Lake.ease(w.drop,5,32)+.077*Math.cos(w.phase))*w.blend,0,.06*Math.sin(w.phase));
+        h.rotation.set((1.02+.39*Lake.ease(w.drop,5,32)+.077*Math.cos(w.phase))*w.blend,w.twist||0,.06*Math.sin(w.phase));
         h.position.y=o.userData.bodyBaseY*(1-w.blend);
       }
       if(!mt.race?.running)poseEquipment(o,e,hasMovementInput,running);
@@ -12737,6 +13008,12 @@ function _e(o, n) {
         o.position.z>Wadi.lip.z-170&&o.position.z<Wadi.lip.z+Wadi.lip.length+1){
         mt.wadi?.camera(o.position,r.position,b,y,mobileFollowView);
       }
+      if(mt.voyage){
+        const range=mt.voyage.sail?228:162;
+        b.copy(o.position);b.y+=13;
+        r.position.set(b.x-range*Math.sin(B),b.y+Math.max(43,range*(.39-I)),b.z-range*Math.cos(B));
+        shortenCameraBoom(b,r.position);
+      }
       if(mt.swim)waterCamera(r.position,b,o.position,mt.swim);
       if(mt.journey&&!G)mt.journey.frameWolf(r.position,b);
       if (
@@ -12752,7 +13029,7 @@ function _e(o, n) {
           r.lookAt(b);
         })(),
         r.updateMatrixWorld(),
-        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.swim || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
+        (o.visible = !G && !o.userData.inTent && (isCamel() || !!mt.voyage || !!mt.swim || !!mt.float || !!mt.seat || !!mt.buck || mobileFollowView || !!o.userData.climb || !!o.userData.musicTime || !F[A].firstPerson)),
         mt.aimRig)
       ) {
         const eyeRod= !o.visible&&!G&&L==="staff"&&!specialSlingAttack.active;
@@ -13200,6 +13477,7 @@ function _e(o, n) {
     (function (t) {
       if(mt.journey){mt.journey.hunt(t);return}
       j > 0 && (j -= t);
+      if(mt.swim||mt.voyage){if(H){H=false;je("")}return;}
       const inside=playerInCity(-80);
       const coast=rift.saline(mt.player.position.x,mt.player.position.z)||
         (mt.player.position.z< -3800&&north.towns.some(q=>Math.hypot((mt.player.position.x-q.x)/q.rx,(mt.player.position.z-q.z)/q.rz)<1.02));
@@ -13904,7 +14182,7 @@ function hudValue(selector,value){
   node.textContent=marketText(value);
 }
 function showWeaponCharge(){
-  const meter=e("#slingMeter"),level=(L==="staff"?ut.clubCharge:ut.slingCharge)||0;
+  const meter=e("#slingMeter"),level=(mt.swim?.deep||L==="staff"?ut.clubCharge:ut.slingCharge)||0;
   if(meter.dataset.level!==String(level)){
     meter.dataset.level=String(level);
     meter.classList.toggle("ready",level===fullCharge);
@@ -14051,7 +14329,7 @@ function clearStoredGameSave() {
   refreshContinueAvailability();
 }
 function buildSaveRecord() {
-  const standing=mt.swim?.entry??mt.seat?.stand??mt.player.position;
+  const standing=mt.voyage?.entry??mt.swim?.entry??mt.seat?.stand??mt.player.position;
   const state = {
     hp: ut.hp,
     stones: ut.stones,
@@ -14234,7 +14512,7 @@ function no() {
   if(mt.buck)finishBuck(mt.player);
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
-  endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
+  resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {

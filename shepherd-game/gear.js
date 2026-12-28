@@ -202,10 +202,10 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
   let equipTime=0,lit=-1;
   root.userData.stopHarp=musicPlayer.stop;
   let lightStaff;
-  return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0,swim=null}){
+  return function pose({dt,rod,swing,phase,moving,running,idle,pet,ctx,out,disabled,finishTime=null,batTime=null,seated=false,ridingCamel=false,aiming=false,slingFinish=false,afloat=0,swim=null,boat=null}){
     // Water poses temporarily hide the equipment. Recompute visibility every
     // frame, including the first land pose with a drawn or holstered rod.
-    club.visible=!(swim||afloat>0);
+    club.visible=!(boat||swim||afloat>0);
     if(!club.visible)equipTime=0;
     club.scale.y=1;
     const original=staff.userData.optimizedModel;
@@ -222,6 +222,23 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
       if(idle>8&&!disabled&&out)musicPlayer.warm(ctx);
     }
     action.visible=finishTime!==null;
+    if(boat){
+      staff.visible=action.visible=false;
+      if(boat.sail){
+        for(const side of ["L","R"]){
+          const sign=side==="L"?1:-1;
+          reach(side,V(sign*17,13,14),V(-sign*.15,-.86,.35));
+        }
+      }else for(const side of ["L","R"]){
+        const sign=side==="L"?1:-1;
+        leg(side,V(sign*.17,-.12,1),V(sign*.07,-1,-.12));
+        // Follow the actual moving handles, including roll and body lean.
+        const oar=boat.ship.userData.oars[sign===1?0:1];
+        const grip=root.worldToLocal(oar.localToWorld(V(0,0,sign*(boat.size*.163-7))));
+        reach(side,grip,V(-sign*.22,-.48,1));
+      }
+      return;
+    }
     if(swim){
       staff.visible=action.visible=false;
       const cycle=swim.phase,stroke=Math.cos(cycle),sweep=Math.sin(cycle);
@@ -231,7 +248,15 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
         const extension=Math.max(0,stroke);
         // Simultaneous breaststroke pull, outward recovery and frog kick.
         const goal=base.add(V(sign*(5+30*Math.max(0,sweep)),34*stroke+9,10-7*extension));
-        reach(side,goal,V(sign*.14,.8*stroke,.48),palms[side],true);
+        const forward=V(sign*.14,.8*stroke,.48),punch=swim.punch;
+        if(punch){
+          // David is pitched forward, so local +Y reaches ahead underwater.
+          const drive=punch.side===sign?punch.extend:0;
+          const guard=local(rig[side+"_Upperarm"]).add(V(sign*(3-15*drive),8+58*drive,22-16*drive));
+          goal.lerp(guard,punch.weight);
+          forward.lerp(V(-sign*.18,1,.14),punch.weight);
+        }
+        reach(side,goal,forward,palms[side],true);
         const bend=.5-.5*Math.cos(cycle-.6);
         leg(side,V(sign*(.09+.45*bend),-1,.54*bend),V(-sign*.23*bend,-1+.67*bend,-.94*bend));
       }

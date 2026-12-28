@@ -65,33 +65,80 @@ function batch(){
  return {put,box,spar,bake};
 }
 function boat(size,sail,wood){
- const group=new T.Group(),hull=batch(),L=size/2,W=size*.163;
- // Planking strakes bow up at both ends. Benches lie between the gunwales.
+ const group=new T.Group(),hull=batch(),L=size/2,W=size*.163,oars=[];
+ group.userData={size,sail,oars};
+ const oak=wood.clone();oak.roughness=.65;oak.bumpScale=.75;
+ const breadth=a=>W*Math.pow(max(0,1-a*a),.74);
+ const strake=(a,b,s)=>V(L*a,W*(b-.45+.68*a**4),s*breadth(a)*Math.sqrt(b));
+ // Keel, stems and every strake share vertices at the same stations.
+ const boards=[0x65351f,0x7c4126,0x91502a,0xa76637,0x90532d,0xb57945];
  for(let s of [-1,1]){
-  const g=new T.PlaneGeometry(1,1,12,4),p=g.attributes.position;
-  for(let i=0;i<p.count;i++){
-   const a=2*p.getX(i),b=.5+p.getY(i);
-   p.setXYZ(i,L*a,W*(b-.45+.68*a**4),s*W*(.05+.95*(1-a*a)**.79)*Math.sqrt(.004+.996*b));
+  for(let j=0;j<6;j++){
+   const g=new T.PlaneGeometry(1,1,24,2),{position:p,uv}=g.attributes;
+   for(let i=0;i<p.count;i++){
+    const a=p.getX(i)*2,b=(j+p.getY(i)+.5)/6,v=strake(a,b,s);
+    v.z+=s*.28*(1-a*a)*(1-2*abs(p.getY(i)));
+    p.setXYZ(i,...v);uv.setXY(i,b*1.23,a*1.1+s*.13);
+   }
+   g.computeVertexNormals();hull.put(g,boards[j],0,0,0);
   }
-  g.computeVertexNormals();hull.put(g,0x99542d,0,0,0);
-  for(let j=0;j<12;j++){
-   const rim=t=>V(L*t,W*(.56+.68*t**4),s*W*(.05+.95*(1-t*t)**.79));
-   hull.spar(rim(j/6-1),rim((j+1)/6-1),1.55,0xc38f57);
+  for(let j=0;j<24;j++){
+   const a=j/12-1,b=(j+1)/12-1;
+   hull.spar(strake(a,1,s),strake(b,1,s),1.48,0xce9961);
+   hull.spar(strake(a,.81,s),strake(b,.81,s),.48,0x522f24);
   }
  }
- for(let i=-2;i<=2;i++)hull.box(i*L*.31,.36*W,0,5,1.8,W*(1.73-i*i*.155),0xb68251);
- hull.spar(V(-.85*L,.45*W,0),V(.74*L,.82*W,W*.57),1.15,0x774429);
+ // Continuous cambered sole above the highest ripple, with inset caulking.
+ const sole=new T.PlaneGeometry(1,1,24,16),{position:p,uv}=sole.attributes;
+ for(let i=0;i<p.count;i++){
+  const a=p.getX(i)*2,k=2*p.getY(i);
+  p.setXYZ(i,L*a,W*(.24+.68*a**4+.025*(1-k*k)),breadth(a)*.88*k);
+  uv.setXY(i,k*.85,a*1.31);
+ }
+ sole.computeVertexNormals();hull.put(sole,0xba804e,0,0,0);
+ for(let k=-.75;k<=.76;k+=.25){
+  const seam=a=>V(L*a,W*(.24+.68*a**4+.025*(1-k*k))+.025,breadth(a)*.88*k);
+  for(let j=0;j<24;j++)hull.spar(seam(j/12-1),seam((j+1)/12-1),.145,0x4f2c1a);
+ }
+ for(const k of [-.66,-.32,0,.32,.66]){
+  if(!sail&&abs(k)===.32)continue;
+  hull.box(L*k,W*(.46+.68*k**4),0,8,1.85,breadth(k)*1.94,0xcf9253);
+ }
  if(sail){
-  hull.spar(V(2,-3,0),V(2,1.38*L,0),1.75,0x814328);
+  hull.spar(V(2,0,0),V(2,1.38*L,0),1.8,0x854b27);
   hull.spar(V(1,L*1.21,-W*1.53),V(1,L*1.29,W*1.53),1.18,0x9b6533);
-  const panel=new T.PlaneGeometry(W*2.95,L*.84,7,7),a=panel.attributes.position;
-  for(let j=0;j<a.count;j++){
-   const t=a.getX(j)/W,v=a.getY(j)/L;
-   a.setXYZ(j,1+W*.51*cos(v*3.74)*cos(t)+.75*sin(14*t),L*(v+.825+.026*t),W*t*(.93+.16*v));
+  for(const s of [-1,1]){
+   hull.spar(V(2,L*1.32,0),strake(-.7,1,s),.36,0xa48c60);
+   hull.spar(V(3,L*(.404+.039*s),W*1.28*s),strake(.72,1,s),.38,0xc2a476);
   }
-  panel.computeVertexNormals();const canvas=batch();canvas.put(panel,0xefd4a4,0,0,0);canvas.bake(group,finish('loom'));
+  const panel=new T.PlaneGeometry(1,1,24,18),{position:a,uv}=panel.attributes;
+  const canvas=batch();
+  for(let j=0;j<a.count;j++){
+   const t=2*a.getX(j),v=.5+a.getY(j);
+   a.setXYZ(j,1+(1-v)*2+W*sin(PI*v)*(.61-.42*t*t+.039*sin(19*t)),
+    L*(.41+v*.84+.039*t)-1.7*(1-v)*(1-t*t),W*1.46*t*(.88+.12*v));
+   uv.setXY(j,3*t,v*3);
+  }
+  panel.computeVertexNormals();canvas.put(panel,0xffedc9,0,0,0);
+  const flax=finish('loom');flax.bumpScale=.32;flax.roughness=.82;
+  flax.emissive.setHex(0x0d0905);
+  const mesh=canvas.bake(group,flax),colors=mesh.geometry.attributes.color;
+  for(let j=0;j<a.count;j++){
+   const band=j<25||j>=425||j%25===0||j%25===24;
+   if(band)colors.setXYZ(j,.48,.21,.09);
+  }
+ }else{
+  for(const s of [-1,1]){
+   const pivot=new T.Group(),blade=batch();
+   pivot.position.set(10,.88*W,s*W);group.add(pivot);oars.push(pivot);
+   hull.box(10,.69*W,s*W,3,.46*W,2.1,0x64391c);
+   blade.spar(V(0,0,s*(6-W)),V(0,0,s*34),1.02,0xca8e51);
+   blade.put(new T.SphereGeometry(1,8,6).scale(3.25,.71,11),0x8a4c26,0,0,s*35);
+   blade.bake(pivot,oak);
+   pivot.rotation.x=s*.34;
+  }
  }
- hull.bake(group,wood);return group;
+ hull.bake(group,oak);group.rotation.order='YXZ';return group;
 }
 function quay(id,ground,collide,mobile){
  const root=new T.Group(),pier=piers[id],wood=finish('oak');wood.side=T.DoubleSide;
@@ -122,11 +169,9 @@ function quay(id,ground,collide,mobile){
  clipBatch(deck.bake(root,wood));clipBatch(cloth.bake(root,finish('loom')));
  portInstances(fish.children[0]);
  const vessels=[];
- for(const [x,z,size,yaw,sail] of [[174,57,96,.06,false],[179,-66,134,.14,true],[292,158,84,-.78,false],[387,-210,151,1.1,true]].slice(0,id?3:4)){
+ for(const [x,z,size,yaw,sail] of [[147,57,96,.06,false],[id?318:179,id?-7:-66,134,id?-.12:.14,true],[292,158,84,-.78,false],[387,-210,151,1.1,true]].slice(0,id?3:4)){
   const boatMesh=boat(size,sail,wood);
   boatMesh.rotation.y=yaw;boatMesh.position.set(x,0,z);root.add(boatMesh);
-  const [a,b]=world(x,z);
-  collide(a,b,size*.86,size*.24,pier.angle+yaw,'hull',level-13,level+16);
   vessels.push(boatMesh);
  }
  return {root,vessels,fish};
@@ -221,6 +266,11 @@ export function waterfront(scene,ground,collide,mobile,town){
  // Bake static collision once, before the loader releases input or restores a save.
  const cities=ports.map(site=>town(site)),banks=ports.map((_,i)=>quay(i,ground,collide,mobile));
  for(const m of [...cities,...banks.map(b=>b.root)]){m.visible=false;scene.add(m)}
+ const fleet=banks.flatMap(bank=>bank.vessels);
+ for(const boat of fleet){
+  scene.attach(boat);boat.visible=false;
+  boat.userData.berth=boat.position.clone();boat.userData.yaw=boat.rotation.y;
+ }
  const blooms=mustard(scene,ground,mobile);
  const job=spring(scene,mobile,collide);job.visible=false;
  let summitMesh,pebbles,time=0;
@@ -236,15 +286,19 @@ export function waterfront(scene,ground,collide,mobile,town){
    const {root,vessels,fish}=banks[i];
    fish.visible=hypot(p.x-root.position.x,p.z-root.position.z)<(mobile?365:570);
    root.visible=d<(mobile?1370:2150);
-   if(root.visible)for(let j=0;j<vessels.length;j++){
-    const boat=vessels[j];boat.position.y=.78*sin(time*1.8+j);
-    boat.rotation.x=.033*sin(time*1.5+j);boat.rotation.z=.018*cos(time*1.74+j);
-   }
+  }
+  for(let j=0;j<fleet.length;j++){
+   const boat=fleet[j];
+   boat.visible=hypot(p.x-boat.position.x,p.z-boat.position.z)<(mobile?1260:2040);
+   if(!boat.visible)continue;
+   boat.position.y=level+.7*sin(time*1.8+j);
+   boat.rotation.x=.026*sin(time*1.5+j);boat.rotation.z=.014*cos(time*1.74+j);
   }
   job.visible=hypot(p.x-8500,p.z+35710)<(mobile?1220:2020);
   if(job.visible){job.userData.wet.opacity=.72+.09*sin(time*7);job.userData.spray(time)}
   if(p.z< -30400||pebbles)(pebbles??=shingle(scene,ground,mobile))(p);
  }
+ frame.fleet=fleet;
  frame.pack=pack=>{
   if(pebbles)pack(pebbles.mesh);
   for(let j=0;j<2;j++){
