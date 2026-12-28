@@ -48,6 +48,7 @@ export function posture(h,t){
  }
  return v;
 }
+const comboCharge=[0,0,7,10,13,17];
 export function combat(count,fx,sound){
  const h={x:0,z:125,y:0,hp:520,max:520,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
  const colors=[0x7c2d22,0x275061,0x95642b,0x544062,0x38675a,0x853c29,0x385378,0x694633,0x8d5743];
@@ -55,7 +56,7 @@ export function combat(count,fx,sound){
    const kind=id===0?3:(id-1)%5;
    const a=2*PI*id/count,r=245+random()*123;
    const [width,height,depth]=[[.81,.99,.83],[1.17,1.04,1.19],[.9,1.16,.87],[1.49,1.3,1.49],[.84,.84,.82],[1.42,.98,1.66]][id?((id-1)%5===3?5:(id-1)%5===4?4:(id-1)%5):3];
-   const max=[262,346,284,392,221][kind]+(id===0?105:0);
+   const max=[262,346,284,392,221][kind]+(id===0?133:0);
    return {id,kind,x:sin(a)*r,z:cos(a)*r-26,y:0,yaw:PI+a,width,height,depth,
     face:random(),color:new Color(id?colors[id%colors.length]:0x821921),hp:max,max,clip:'idle',phase:random(),flash:0,
     vx:0,vz:0,cool:.85+random(),timer:0,plan:0,mode:'hunt',angle:a,dx:0,dz:0,down:false,hang:0,
@@ -127,7 +128,7 @@ export function combat(count,fx,sound){
   }
   if(landed){
    hits+=landed;
-   if(!a.ult&&streak>=2)h.meter=min(100,h.meter+[0,0,6,9,12,16][streak]);
+   if(!a.ult&&streak>=2)h.meter=min(100,h.meter+comboCharge[streak]);
    if(streak>0)fx.combo(streak,line);
   }else if(!a.ult)streak=0;
  }
@@ -144,7 +145,7 @@ export function combat(count,fx,sound){
    a.y=a.hang?4*u*(1-u)*a.heightArc:0;
    if(!a.down){
     clip(a,'recoil',a.timer/.36);
-    if(a.timer>.36){a.mode='hunt';a.cool=.43}
+    if(a.timer>.36){a.mode='hunt';a.cool=.40}
    }else{
     if(f<.16)clip(a,a.style,a.timer/(a.hang+.16));
     else if(!a.hp){
@@ -156,26 +157,27 @@ export function combat(count,fx,sound){
     }else{
      if(a.style!=='seated')clip(a,a.style,1-(f-a.rest)/.59);
      else clip(a,'rise',(f-a.rest)/.6);
-     if(f>a.rest+.62){a.mode='hunt';a.down=false;a.cool=.69;a.plan=0}
+     if(f>a.rest+.62){a.mode='hunt';a.down=false;a.cool=.65;a.plan=0}
     }
    }
    return;
   }
   if(a.mode==='strike'){
-   const u=a.timer/(strong?1.48:pike?1.2:1.03);
+   const u=a.timer/(strong?1.42:pike?1.15:.99);
    clip(a,strong?'crush':pike?'thrust':'cut',u);
-   if(u<.34)a.yaw+=delta(a.yaw,target)*min(1,dt*5);
+   // Track a sidestep a little longer, then commit before the forward lunge.
+   if(u<.38)a.yaw+=delta(a.yaw,target)*min(1,dt*5);
    if(u>.52&&u<.65){a.x+=sin(a.yaw)*dt*59;a.z+=cos(a.yaw)*dt*59}
    if(u>=.675&&!a.fired){
     a.fired=true;
     if(d<range+11&&cos(a.yaw-target)>.5&&h.protect<=0&&h.y<32){
      const direct=d<range*.87&&cos(a.yaw-target)>.86;
-     const dmg=Math.round((strong?49:pike?31:25)*(direct?1:.53));
+     const dmg=Math.round((a.id===0?52:strong?49:pike?31:25)*(direct?1:.53));
      h.hp=max(0,h.hp-dmg);h.protect=.55;h.pain=1;shake=.84;
      h.x+=x/d*10;h.z+=z/d*10;sound('hurt',.83);
     }
    }
-   if(u>=1){a.mode='hunt';a.cool=1.24+random()*.93;a.plan=0}
+   if(u>=1){a.mode='hunt';a.cool=1.16+random()*.89;a.plan=0}
    return;
   }
   a.plan-=dt;
