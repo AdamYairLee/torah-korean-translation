@@ -89,7 +89,7 @@ export function encounter(env){
  }
  function halt(){
   if(mode==='result'||mode==='leaving'||mode==='prepare')return;
-  clear();paused=true;
+  clear();paused=true;env.score('pause');
   ui.call(tr('전투 일시 정지','Paused','הקרב מושהה'),tr('Enter  계속하기     Esc  전투 포기','Enter  Resume     Esc  Leave','Enter  המשך     Esc  יציאה'));
  }
  function handle(e){
@@ -109,7 +109,7 @@ export function encounter(env){
   }
   if(press&&key==='Escape'){if(paused||mode==='prepare')close();else halt();return}
   if(paused){
-   if(press&&(key==='Enter'||e.button===0)){paused=false;prev=0;lock();ui.call()}
+   if(press&&(key==='Enter'||e.button===0)){paused=false;prev=0;lock();ui.call();env.score('resume')}
    return;
   }
   if(press&&e.button===0&&!document.pointerLockElement)lock();
@@ -204,7 +204,7 @@ export function encounter(env){
   ui.el.style.background="";
   ui.fade.style.opacity=1;
   // Drain the warm-up burst without showing it on the opening shot.
-  fx.frame(2,game.actors,d.staff,false,camera);ready=true;prev=0;mode='intro';ui.call();
+  fx.frame(2,game.actors,d.staff,false,camera);ready=true;prev=0;mode='intro';ui.call();env.score('intro');
  }
  const fail=error=>{console.error(error);close()};
  prepare().catch(fail);
@@ -249,7 +249,7 @@ export function encounter(env){
     camera.position.set(0,136,342);camera.lookAt(0,28,26);
     ui.call(title(),tr('강도단을 물리치세요!   좌클릭 연타 · 길게 누르기','Defeat the raiders!   Click repeatedly or hold','הביסו את השודדים! לחצו ברצף או לחיצה ארוכה'));
    }
-   if(s>4.85){mode='fight';ui.call();clear()}
+   if(s>4.85){mode='fight';ui.call();clear();env.score('fight')}
   }
   for(const a of game.foes){
    a.gone=s<0;
@@ -270,7 +270,7 @@ export function encounter(env){
    const steps=Math.ceil(dt*60);
    for(let j=0;j<steps;j++){
     game.tick(dt/steps,keys,cam,held!==null);
-    if(!h.hp||game.kill===count){finishing=1.31;clear();break}
+    if(!h.hp||game.kill===count){finishing=1.31;clear();env.score('end');break}
    }
   }else{
    game.h.protect=1;game.tick(dt,keys,cam,false);finishing-=dt;
