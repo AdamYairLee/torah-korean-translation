@@ -1,9 +1,9 @@
-const CACHE_VERSION = "protect-the-flock-v3.42.7";
+const CACHE_VERSION = "protect-the-flock-v3.42.8";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
-  "./regatta.js?v=3.42.7", "./derby.css?v=3.42.6",
-  "./catfish.js?v=3.42.5",
+  "./regatta.js?v=3.42.8", "./derby.css?v=3.42.8",
+  "./catfish.js?v=3.42.8",
   "./outletBridge.js?v=3.42.5",
   "./mustard.js?v=3.42.1",
   "./portView.js?v=3.42.7",
@@ -20,9 +20,9 @@ const SHELL_FILES = [
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.42.7",
+  "./install-pwa.js?v=3.42.8",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.42.7", "./living.js", "./portrait.js", "./game.js?v=3.42.7", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js", "./hydrology.js", "./landmarks.js", "./riftWorker.js?v=3.42.7", "./living.js", "./portrait.js", "./game.js?v=3.42.8", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -31,7 +31,7 @@ const SHELL_FILES = [
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
   "./north.js?v=3.42.4", "./northView.js?v=3.42.7", "./ridgeData.js", "./northMap.js?v=3.42.4",
-  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.42.6","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.42.6","./race.css","./raceLines.json",
+  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.42.6","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.42.8","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
   "./shaftArt.js?v=3.39.1",

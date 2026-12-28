@@ -32,7 +32,7 @@ const copy={
  };
 export const say=k=>copy[k][({ko:0,en:1,he:2})[window.ShepherdI18n?.getLanguage()]??1];
 export const stamp=t=>[Math.floor(t/60),Math.floor(t%60),Math.floor(t*100)%100].map(n=>String(n).padStart(2,'0')).join(':').replace(/:(\d\d)$/,'.$1');
-export function display(host,action){
+export function display(host,action,lapTitle){
  const main=document.createElement('div');main.id='roofRace';main.dataset.noI18n='';
  main.dir=document.documentElement.lang==='he'?'rtl':'ltr';
  host.append(main);
@@ -56,12 +56,12 @@ export function display(host,action){
   if(mode==='play'){board.replaceChildren();return}
   const best=stats?.best?.[course],win=mode==='result';
   const entry=mode==='offer';
-  board.innerHTML=`<article><small>${say('title')}</small><h2>${entry?courses[course]:say(mode)}</h2>
+  board.innerHTML=`<article><small>${lapTitle||say('title')}</small><h2>${entry?courses[course]:say(mode)}</h2>
   ${entry?`<p>${say('invite')}</p><div class="raceRoute"></div><p>${say('rules')}</p>`:''}
   ${lines.map(l=>'<div class="raceRow">'+l+'</div>').join('')}
   ${mode!=='ready'?`<footer>${mode!=='pause'?say('best')+' &nbsp; '+(best?stamp(best):'—'):courses[course]}</footer>
   ${!win?'<p>'+say(document.body.classList.contains('mobile-device')?'touch':'keys')+'</p>':''}
-  <nav>${entry?button('start',true)+button('roll')+button('later'):win?button('again',true)+button('roll')+button('exit'):button('back',true)+button('quit')}</nav>`:''}</article>`;
+  <nav>${entry?button('start',true)+button('roll')+button('later'):win?button('again',true)+(lapTitle?'':button('roll'))+button('exit'):button('back',true)+button('quit')}</nav>`:''}</article>`;
   board.querySelector('button')?.focus({preventScroll:true});
  }
  board.onclick=e=>{const k=e.target.closest('button')?.dataset.act;if(k)action(k)};

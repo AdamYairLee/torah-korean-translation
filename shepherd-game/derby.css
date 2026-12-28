@@ -12,4 +12,18 @@
 #derby article{background:radial-gradient(#f9e7bb,#d9ae71);padding:2vh 4vw;text-align:center;border:5px double #864f24;border-radius:12px;max-width:76vw;color:#472109;text-shadow:none;white-space:pre-line;line-height:1.55}
 #derby article button{margin:.45em;color:#ffe3b5}
 #derby article button:first-of-type{background:linear-gradient(#21635e,#163833)}
-body.lakeRace :is(.mobile-action-cluster,#mobileJump,#mobileRunBtn,#mobileCollectBtn,#notice,#dangerNotice,#regionName){display:none!important}
+body.lakeRace :is(#mobileJump,#mobileCollectBtn,#notice,#dangerNotice,#regionName){display:none!important}
+
+body.lakeRace.mobile-device .mobile-action-cluster{grid-template-areas:"run";grid-template-columns:var(--key);grid-template-rows:var(--key);bottom:5%;right:4%;width:var(--key);height:var(--key)}
+body.lakeRace.mobile-device #derby .use{bottom:calc(7% + clamp(52px,16vh,96px));min-height:42px}
+#derby .courseDir{display:block;color:#ffdc89;line-height:1;font:900 1.6em/1 system-ui}
+body.lakeRace #derby .tip{left:23%;right:23%}
+body #gameScreen #dangerNotice.diveAlert:not(:empty){
+ z-index:45;position:absolute;top:max(env(safe-area-inset-top),9%);bottom:auto;left:50%;right:auto;
+ transform:translateX(-50%);pointer-events:none;text-align:center;white-space:normal;
+ width:max-content;max-width:45vw;font:800 clamp(16px,2.65vh,25px)/1.32 system-ui;
+ color:#fff1c5;background:linear-gradient(90deg,#310d07cc,#631609f5,#310d07cc);
+ border:1px solid #ffbf73;border-radius:9px;padding:.45em .95em;box-shadow:0 3px 14px #001a2580;
+ text-shadow:0 1px 3px #240703
+}
+body.mobile-device #gameScreen #dangerNotice.diveAlert:not(:empty){top:26%;font-size:clamp(13px,3.6vh,18px);max-width:56vw}

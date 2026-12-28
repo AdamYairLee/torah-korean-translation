@@ -1,7 +1,8 @@
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import * as T from './three.module.js';
 import * as Lake from './kinneret.js?v=3.42.4';
-import {borrow,trumpet} from './raceArt.js?v=3.42.6';
+import {display as scoreboard,say,stamp} from './raceUI.js?v=3.42.8';
+import {borrow,trumpet,podium} from './raceArt.js?v=3.42.6';
 import {award} from './racePaths.js?v=3.38.1';
 const {sin,cos,PI,min,max,abs,hypot}=Math;
 const {clamp,damp}=T.MathUtils;
@@ -68,7 +69,13 @@ function kit(env){
  mesh(new T.SphereGeometry(3.8,10,6),mat(0xb81928,.23),pastry).position.y=7;
  const ring=mesh(new T.TorusGeometry(21,.8,5,26),new T.MeshBasicMaterial({color:0xffdb79}),pastry);
  ring.rotation.x=PI*.45;
- for(let i=0;i<3;i++){const m=pastry.clone();root.add(m);pool.push(m)}
+ // Four portions per row, with one shared instance buffer for each surface.
+ for(const part of pastry.children){
+  part.updateMatrix();
+  const batch=new T.InstancedMesh(part.geometry.clone().applyMatrix4(part.matrix),part.material,4);
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;
+  root.add(batch);pool.push(batch);
+ }
  const banana=new T.Group(),peels=[];root.add(banana);
  for(let i=0;i<3;i++){
   const peel=new T.TubeGeometry(new T.CatmullRomCurve3([V(0,9,0),V(4,2,0),V(9,1,0),V(14,3,0)]),8,2.8,5);
@@ -103,13 +110,13 @@ const itemName=i=>[
 function display(env,act){
  const div=document.createElement('div');div.id='derby';div.dataset.noI18n="";
  const rtl=window.ShepherdI18n.getLanguage()==='he';div.dir=rtl?'rtl':'ltr';
- div.innerHTML='<div class="lap"><b></b><progress max="1"></progress><span></span></div><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
+ div.innerHTML='<div class="lap"><b></b><i class="courseDir">↑</i><progress max="1"></progress><span></span></div><div class="go"></div><div class="tip"></div><button class="use"></button><div class="fade"></div><div class="card" hidden></div>';
  env.host.append(div);
  const q=sel=>div.querySelector(sel),card=q('.card'),button=q('.use');
  button.onpointerdown=e=>{e.stopPropagation();e.preventDefault();act('use')};
  let previous=-1,last='',percent=-1;
  const progress=q('progress'),readout=q('span'),place=q('b');
- return {div,card,fade:q('.fade'),go:q('.go'),tip:q('.tip'),
+ return {div,card,direction:q('.courseDir'),fade:q('.fade'),go:q('.go'),tip:q('.tip'),
   show(sub,primary,back){
    card.hidden=false;
    card.innerHTML='<article><h2>'+title()+'</h2><p>'+sub+'</p><button>'+primary+'</button><button>'+back+'</button></article>';
@@ -118,10 +125,10 @@ function display(env,act){
   status(rank,f,item){
    const v=rank+' / 4';
    if(last!==v){place.textContent=v;last=v}
-   progress.value=f;const value=Math.floor(f*100);
-   if(percent!==value){percent=value;readout.textContent=value+'%'}
+   const value=Math.floor(f*100);
+   if(percent!==value){percent=value;progress.value=f;readout.textContent=value+'%'}
    if(previous!==item){
-    previous=item;button.disabled=!item;button.textContent=(env.mobile?'':'Space · ')+itemName(item);
+    previous=item;button.disabled=!item;button.textContent=(env.mobile?'':'F · ')+itemName(item);
    }
   }
  };
@@ -135,12 +142,17 @@ export function openDerby(env){
  const rig=hero.userData,body=rig.bodyRoot,rot=body.rotation.clone(),oldY=body.position.y;
  const route=track(),names=words('다비드|남자 1|여자 1|여자 2','David|Man 1|Woman 1|Woman 2','דוד|איש 1|אישה 1|אישה 2').split('|');
  const keyPlay=words('참가하기','Race','להתחרות'),back=words('돌아가기','Back','חזרה');
- const ui=display(env,act),hidden=[],guests=[],crowd=[],riders=[],axes={};
+ const ui=display(env,act),hidden=[],guests=[],crowd=[],riders=[],stride=V();
+ let running=false,board,show;
+ function drive(step,run){
+  running=run;
+  if(step)stride.copy(step);else stride.set(0,0,0);
+ }
  const prizes=[];
  let warmStep,warmed=false;
  const noise=k=>trumpet(...env.audio(),k);
- const hint=env.mobile?words('조이스틱 위로 가속 · 좌우 이동 · 아이템 버튼','Stick up to accelerate · Steer sideways · Tap item','דחפו קדימה להאצה ולצדדים להיגוי · לחצו על הפריט'):
-  words('W 가속 · S 감속 · A D 좌우 이동 · Space 아이템','W accelerate · S brake · A D steer · Space use item','W האצה · S האטה · A D היגוי · רווח לשימוש בפריט');
+ const hint=env.mobile?words('조이스틱 이동 · 달리기 버튼 길게 · 아이템 터치','Stick to move · Hold Run · Tap item','הזיזו את המוט לתנועה · החזיקו לריצה · געו בפריט'):
+  words('WASD 이동 · 마우스 시점 · Space 달리기 · F 아이템','WASD move · Mouse look · Hold Space to run · F item','WASD לתנועה · עכבר למבט · רווח לריצה · F לפריט');
  const dest=V(),aim=V(),eye=V(),origin=V(),target=V();
  // Six opportunities per rider, each at a fixed arc length on the lap.
  const placements=[.11,.27,.43,.59,.75,.91].map(f=>route.length*f);
@@ -148,7 +160,7 @@ export function openDerby(env){
  const laps=[],order=[0,1,2,3],finish=[],lane=[-51,-17,17,51];
  const trap={d:-1,side:0,owner:-1},lasso={timer:0};
  const guide=words('티베리야에서 북쪽으로 출발해 두 돌다리를 건너 호수를 한 바퀴 돌아오세요.','Head north from Tiberias, cross both bridges and finish one lap.','צאו מטבריה צפונה, חצו את שני הגשרים והקיפו את הכינרת פעם אחת.');
- const instructions=words('6곳에서 쑤프가니야를 먹으면 바나나, 갈고리 밧줄, 질주 양 중 하나를 얻습니다.','Collect sufganiyot at six spots for a banana, grapple or speed boost.','אספו סופגניות בשש נקודות כדי לקבל בננה, וו וחבל או האצה.');
+ const instructions=words('6곳에 4개씩 놓인 쑤프가니야에 직접 닿으면 바나나, 갈고리 밧줄, 질주 양 중 하나를 얻습니다.','Touch one of four sufganiyot at each of six stops for a banana, grapple or speed boost.','געו באחת מארבע הסופגניות בכל אחת משש הנקודות כדי לקבל בננה, וו וחבל או האצה.');
  function panel(){
   ui.show(guide+'\n'+instructions+'\n'+hint,keyPlay,back);env.lock(false)
  }
@@ -163,6 +175,7 @@ export function openDerby(env){
  }
  function cancel(){
   if(mode==='offer'||mode==='result')return exit();
+  if(mode==='finish')return;
   if(mode==='pause')return act('play');
   previous=mode;mode='pause';env.clear();env.lock(false);
   document.body.classList.add('race-card');
@@ -170,7 +183,7 @@ export function openDerby(env){
  }
  function exit(){
   if(mode==='closed')return;
-  mode='closed';
+  mode='closed';show?.dispose();board?.dispose();rig.restoreFallPose?.();
   for(const p of guests)p.restore();
   for(const [obj,show] of hidden)obj.visible=show;
   for(const runner of riders)runner.mount.removeFromParent();
@@ -201,11 +214,12 @@ export function openDerby(env){
   const humans=[hero,...people];
   for(let j=0;j<4;j++){
    const actor=humans[j],puppet=borrow(actor),mount=mounts[j];
-   guests.push(puppet);scene.add(mount);mount.visible=true;
+   mount.userData.runPhase=mount.userData.bob=0;guests.push(puppet);scene.add(mount);mount.visible=true;
    riders.push({actor,puppet,mount,id:j,d:0,side:lane[j],speed:0,slip:0,boost:0,aim:lane[j],item:0,slot:0,cd:0,hook:0});
   }
   rig.staff.visible=rig.waistClub.visible=false;rig.restoreFallPose?.();
-  env.view([0,PI,-.17]);
+  const yaw=route.point(0,lane[0],hero.position);
+  hero.rotation.set(0,yaw,0);env.view([0,yaw,-.17]);
   const audience=[...w.cityCitizens.filter(p=>!people.includes(p)),w.southGateGuard,w.eastGateGuard,...(w.kohanim||[])].filter(Boolean);
   for(const actor of audience.slice(0,env.mobile?5:8)){
    const j=crowd.length,p=borrow(actor,!!actor.userData.isKohen);
@@ -215,8 +229,13 @@ export function openDerby(env){
    actor.rotation.y=j%2?-PI/2:PI/2;
   }
   for(let k=0;k<placements.length;k++){
-   const pos=V();route.point(placements[k],prizeLane(k),pos);
-   pos.y=env.ground(pos.x,pos.z)+42;prizes.push(pos);
+   const row=[];
+   for(const side of [-51,-17,17,51]){
+    const pos=V();route.point(placements[k],side,pos);
+    pos.y=env.ground(pos.x,pos.z)+36;
+    row.push({pos,side,taken:false});
+   }
+   prizes.push(row);
   }
   mode='count';phase=0;ui.tip.textContent=hint;tipEnd=5.4;
  }
@@ -240,13 +259,61 @@ export function openDerby(env){
   if(!r.id)noise('gate');
   r.item=0;
  }
- const offsets=[-14,23,-30,12,31,-18];
- const prizeLane=j=>offsets[j]??0;
- function advance(r,dt,input){
+ // Only the opponents follow the racing line. Project the player's actual
+ // world displacement back onto the course for timing and shoulder limits.
+ const centre=V(),edge=V(),stepTarget=V();
+ function manual(r,dt,pace){
+  const p=r.mount.position;
+  stepTarget.copy(p);
+  if(r.slip)route.point(r.d+dt*pace,r.side,stepTarget);
+  else if(pace>0){
+   if(stride.lengthSq())stepTarget.addScaledVector(stride,dt*pace/stride.length());
+   else if(r.boost||r.hook){stepTarget.x+=sin(hero.rotation.y)*pace*dt;stepTarget.z+=cos(hero.rotation.y)*pace*dt}
+  }
+  const length=hypot(stepTarget.x-p.x,stepTarget.z-p.z);
+  r.speed=length/dt;
+  if(length<.001)return;
+  let d=r.d;
+  for(let i=0;i<4;i++){
+   const a=route.point(d,0,centre);
+   const forward=(stepTarget.x-centre.x)*sin(a)+(stepTarget.z-centre.z)*cos(a);
+   if(abs(forward)<.006)break;
+   d=clamp(d+forward,max(0,r.d-length*2),r.d+length*2);
+  }
+  const yaw=route.point(d,0,centre);route.point(d,54,edge);
+  const across=-(stepTarget.x-centre.x)*cos(yaw)+(stepTarget.z-centre.z)*sin(yaw);
+  r.side=54*clamp(across/edge.distanceTo(centre),-1,1);r.d=d;
+ }
+ // Crossings are resolved in time order, including boosted riders who can
+ // cross an entire pickup in one frame. A miss never grants a fallback.
+ const claims=[];
+ function collect(){
+  claims.length=0;
+  for(const r of riders){
+   const k=r.slot,d=placements[k];
+   if(d===undefined||r.d<d||r.old>=d)continue;
+   r.slot++;
+   if(r.item)continue;
+   const u=(d-r.old)/(r.d-r.old),side=r.oldSide+u*(r.side-r.oldSide);
+   for(const prize of prizes[k])if(!prize.taken&&abs(side-prize.side)<=13){
+    r.cross=u;r.prize=prize;claims.push(r);break;
+   }
+  }
+  claims.sort((a,b)=>a.cross-b.cross);
+  for(const r of claims){
+   if(r.prize.taken)continue;
+   r.prize.taken=true;r.item=1+Math.floor(Math.random()*3);
+   if(r.item===2&&riders.every(q=>q.d<=r.d||q.done||q.d>r.d+590))r.item=3;
+   r.cd=.4+Math.random()*.65;
+   if(!r.id){toast(itemName(r.item));noise('gate')}
+  }
+ }
+ function advance(r,dt){
+  r.old=r.d;r.oldSide=r.side;
   if(r.done)return;
   const ai=r.id>0;
   const next=placements[r.slot]??Infinity;
-  const side=prizeLane(r.slot);
+  const side=lane[r.id];
   if(ai){
    r.aim=next-r.d<330&&!r.item&&(r.slot+r.id)%3!==0?side:lane[r.id]+sin(elapsed*1.2+r.id)*5;
    for(const q of riders)if(q!==r&&abs(q.d-r.d)<65&&abs(q.side-r.aim)<24&&q.id<r.id){
@@ -254,17 +321,15 @@ export function openDerby(env){
    }
    r.aim=clamp(r.aim,-54,54);
    if(r.item&&r.cd<=0)use(r);
-  }else{
-   r.aim=clamp(r.aim+input.x*dt*140,-54,54);
+   r.side=damp(r.side,r.aim,8,dt);
   }
   r.cd-=dt;
-  r.side=damp(r.side,r.aim,8,dt);
-  const pace=ai?239+4*r.id+9*sin(r.id+elapsed*.84):203+69*input.y;
+  const pace=ai?239+4*r.id+9*sin(r.id+elapsed*.84):stride.length()/dt;
   r.slip=max(0,r.slip-dt);r.boost=max(0,r.boost-dt);r.hook=max(0,r.hook-dt);
   const pull=r.hook>.09&&r.hook<1.03;
   if(pull&&r.hook>.83)r.mark.snare=.36;
   r.snare=max(0,(r.snare||0)-dt);
-  let speed=r.slip?51:r.snare?128:r.boost?530:pull?464:pace;
+  let speed=r.slip?51:r.snare?min(128,pace):r.boost?530:pull?464:pace;
   // Hold a short stagger instead of riding through a neighbouring sheep.
   if(ai&&!r.boost&&!r.hook)for(const q of riders){
    const ahead=q.d-r.d;
@@ -274,33 +339,36 @@ export function openDerby(env){
     speed=min(speed,max(128,q.speed-(42-ahead)*1.7));
    }
   }
-  r.speed=damp(r.speed,speed,r.slip?14:5.8,dt);
-  const old=r.d;r.d+=r.speed*dt;
-  if(r.d>=next-18&&r.d<=next+25&&abs(side-r.side)<=28&&!r.item){
-   r.item=1+Math.floor(Math.random()*3);
-   if(r.item===2&&riders.every(q=>q.d<=r.d||q.done||q.d>r.d+590))r.item=3;
-   r.cd=.4+Math.random()*.65;
-   if(!ai){toast(itemName(r.item));noise('gate')}
-   r.slot++;
-  }else if(r.d>next+25)r.slot++;
+  const old=r.d;
+  if(ai){
+   r.speed=damp(r.speed,speed,r.slip?14:5.8,dt);r.d+=r.speed*dt;
+  }else manual(r,dt,speed);
   if(trap.d>0&&trap.owner!==r.id&&abs(r.d-trap.d)<22&&abs(r.side-trap.side)<26){
    trap.d=-1;r.slip=1.17;r.boost=r.hook=0;
    if(!ai)toast(words('미끄러졌습니다!','Slipped!','החלקתם!'));
   }
   if(r.d>=route.length){
    r.done=true;laps[r.id]=elapsed-dt*(r.d-route.length)/(r.d-old);
-   r.d=route.length;r.side=lane[r.id];r.speed=0;finish.push(r.id);
+   r.d=route.length;r.speed=0;finish.push(r.id);
   }
  }
+ const dummy=new T.Object3D();
  function updateProps(me){
-  const k=me.slot;
-  for(let j=0;j<3;j++){
-   const d=placements[k+j],m=art.pool[j];
-   m.visible=!!d&&d-me.d<(env.mobile?780:1380);
-   if(m.visible){
-    m.position.copy(prizes[k+j]);m.position.y+=5*sin(clock*3);
-    m.rotation.y=clock*2;m.rotation.x=.27*sin(clock*2);
+  let k=0;
+  while(k<placements.length&&placements[k]<me.d-190)k++;
+  let count=0;
+  if(prizes[k]&&placements[k]-me.d<(env.mobile?780:1380)){
+   dummy.scale.setScalar(.71);
+   for(const prize of prizes[k])if(!prize.taken){
+    dummy.position.copy(prize.pos);dummy.position.y+=4*sin(clock*3);
+    dummy.rotation.set(.22*sin(clock*2),clock*2,0);dummy.updateMatrix();
+    for(const batch of art.pool)batch.setMatrixAt(count,dummy.matrix);
+    count++;
    }
+  }
+  for(const batch of art.pool){
+   batch.count=count;batch.visible=count>0;
+   if(count)batch.instanceMatrix.needsUpdate=true;
   }
   const m=art.banana;m.visible=trap.d>0&&abs(me.d-trap.d)<730;
   if(m.visible){route.point(trap.d,trap.side,m.position);m.position.y=env.ground(m.position.x,m.position.z)+1}
@@ -315,29 +383,43 @@ export function openDerby(env){
    hook.rotation.y=f*19;art.span(origin,hook.position);
   }
  }
- function place(r,me){
+ function place(r,me,dt){
   const {actor,mount,id}=r;
   const visible=!id||abs(r.d-me.d)<(env.mobile?760:1250);
   actor.visible=mount.visible=visible;
   if(!visible)return;
-  const p=mount.position,yaw=route.point(r.d,r.side,p);
-  const step=sin(r.d*.051+id),bob=abs(step)*min(2,r.speed/95);
-  p.y=env.ground(p.x,p.z)+bob;
+  const p=mount.position;
+  if(!id){
+   const x=p.x,z=p.z;
+   r.yaw=route.point(r.d,r.side,actor.position);
+   actor.position.y=env.ground(actor.position.x,actor.position.z)+pt;
+   const still=mode==='count'||r.done;
+   if(still)rig.restoreFallPose?.();
+   env.ride(actor,still?actor.position.x:x,still?actor.position.z:z,dt,running||r.speed>155,mount,clock*1000);
+   if(r.slip){
+    const spin=PI*2*(1-r.slip/1.17);
+    mount.rotation.y+=spin;body.rotation.y=spin;
+   }else body.rotation.y=0;
+   if(r.slip)r.puppet.pose('slip',clock*12);
+   else if(r.hook>1)r.puppet.pose('ride',mount.userData.runPhase,.85);
+   mount.userData.fleece?.(0,false,mount.userData.animalRig,true);
+   return;
+  }
+  const yaw=route.point(r.d,r.side,p);
+  const phase=r.d*.067+id,bob=abs(sin(phase))*min(2,r.speed*.008);
+  p.y=env.ground(p.x,p.z)+1+bob;
   const turn=yaw+(r.slip?PI*2*(1-r.slip/1.17):0);
   mount.rotation.set(0,turn-PI/2,0);r.yaw=yaw;
-  actor.position.copy(p);actor.position.y+=id?4:pt;
+  actor.position.copy(p);actor.position.y+=4;
   actor.rotation.set(0,turn,0);
-  if(!id){
-   body.position.y=rig.bodyBaseY+(31-pt)/hero.scale.y;body.rotation.set(.09+.07*step,0,0);
-   rig.drape?.(.016,.95,r.d*.051,true);
-  }
-  if(!id||abs(r.d-me.d)<(env.mobile?184:340)||!(tick%3)){
-   r.puppet.pose('ride',r.d*.051,r.hook>1?.85:0);
-   env.animate(mount,r.speed>4,min(1.24,r.speed/240),false,clock*1000);
-   mount.userData.fleece?.(id?camera.position.distanceToSquared(mount.position):0,env.mobile&&!!id,mount.userData.animalRig,!id);
+  if(abs(r.d-me.d)<(env.mobile?184:340)||!(tick%3)){
+   r.puppet.pose('ride',phase,r.hook>1?.85:0);
+   env.animate(mount,r.speed>4,min(1,r.speed/240),false,clock*1000);
+   mount.userData.fleece?.(camera.position.distanceToSquared(mount.position),env.mobile,mount.userData.animalRig,false);
   }
  }
  function frame(dt){
+  if(dt<=0)return;
   if(mode==='closed'||mode==='pause'||mode==='offer'||mode==='result')return;
   phase+=dt;clock+=dt;tick++;
   if(mode==='fade'){
@@ -353,14 +435,14 @@ export function openDerby(env){
    const n=max(0,Math.ceil(3.42-phase));
    if(n<=3&&n!==count){count=n;ui.go.textContent=n>0?n:words('출발!','Go!','צאו!');noise(n?'tick':'go')}
    if(phase>=3.42){mode='go';phase=0}
-  }else if(mode==='go'){
+  }else if(mode==='go'||mode==='finish'){
    elapsed+=dt;lasso.timer=max(0,lasso.timer-dt);
    if(phase>.75&&ui.go.textContent)ui.go.textContent='';
-   const input=env.input(axes);
-   for(const r of riders)advance(r,dt,input);
+   for(const r of riders)advance(r,dt);
+   collect();
    order.sort((a,b)=>riders[b].d-riders[a].d||(laps[a]||0)-(laps[b]||0));
   }
-  for(const r of riders)place(r,me);
+  for(const r of riders)place(r,me,dt);
   const nearby=min(me.d,route.length-me.d)<(env.mobile?470:730);
   for(let i=0;i<crowd.length;i++){
    const p=crowd[i];p.actor.visible=nearby;
@@ -372,40 +454,59 @@ export function openDerby(env){
   if(clock>=tipEnd&&ui.tip.textContent)ui.tip.textContent='';
   updateProps(me);
   if(me.done||clock-lastHud>.095){lastHud=clock;ui.status(order.indexOf(0)+1,me.d/route.length,me.item)}
-  // Keep a trailing camera while the sheep spins. Smooth direction at bends.
-  const yaw=me.yaw;
-  steer=tick===1||mode==='count'?yaw:steer+Math.atan2(sin(yaw-steer),cos(yaw-steer))*(1-Math.exp(-6*dt));
+  // Follow the same look direction as free riding. Preview the next bend.
+  steer=env.heading();
+  const angle=route.point(me.d+92,0,dest);
+  const bearing=Math.round((steer-angle)*180/PI);
+  if(ui.bearing!==bearing){
+   ui.bearing=bearing;ui.direction.style.transform='rotate('+bearing+'deg)';
+  }
   const high=mode==='count'?1:max(0,1-phase*1.8);
   const range=184+high*26+(me.boost?32:0);
-  aim.copy(hero.position);aim.y+=17;aim.x+=sin(steer)*43;aim.z+=cos(steer)*43;
+  aim.copy(hero.position);aim.y+=17+clamp(env.pitch()+.17,-.62,.65)*155;aim.x+=sin(steer)*43;aim.z+=cos(steer)*43;
   eye.copy(hero.position);eye.y+=82+high*36;eye.x-=range*sin(steer);eye.z-=range*cos(steer);
   eye.y=max(eye.y,env.ground(eye.x,eye.z)+39);
   if(mode==='count')camera.position.copy(eye);else camera.position.lerp(eye,1-Math.exp(-13*dt));
   camera.lookAt(aim);
   if(mode==='go'&&me.done){
-   mode='result';env.clear();env.lock(false);noise('end');
-   const rank=finish.sort((a,b)=>laps[a]-laps[b]).indexOf(0)+1;
-   const {coins}=award(env.lakeStats,4,rank,100);
-   env.pay(coins,0);
-   document.body.classList.add('race-card');
-   ui.show(order.map((id,i)=>(i+1)+' · '+names[id]+'  '+(laps[id]?laps[id].toFixed(2)+' s':'…')).join('\n')+
-     '\n+'+coins+' '+words('셰켈','shekels','שקלים'),words('다시 달리기','Race again','שוב'),back);
-   ui.card.querySelector('button').onclick=()=>{exit();env.restart()};
+   mode='finish';phase=0;env.clear();noise('end');
   }
+  if(mode==='finish'&&(phase>=3.5||phase>.8&&finish.length===4))results();
  }
- w.race={lake:true,exit,cancel,frame,reset:()=>act('use'),cleanPose(){},clipCast(inView){
+ function results(){
+  mode='result';env.clear();env.lock(false);
+  finish.sort((a,b)=>laps[a]-laps[b]);
+  const sorted=[...finish,...order.filter(id=>!laps[id])];
+  const {coins}=award(env.lakeStats,4,finish.indexOf(0)+1,100);
+  const record=!env.lakeStats.best||laps[0]<env.lakeStats.best;
+  if(record)env.lakeStats.best=laps[0];
+  env.pay(coins,0);env.fullDetail();
+  ui.div.hidden=true;
+  board=scoreboard(env.host,id=>{exit();if(id==='again')env.restart()},title());
+  const rows=sorted.map((id,i)=>'<span>'+(i+1)+' · '+names[id]+'</span><b dir="ltr">'+(laps[id]?stamp(laps[id]):say('pending'))+'</b>');
+  rows.push('<b>+'+coins+' '+say('coins')+'</b>');
+  if(record)rows.push(say('record'));
+  board.menu('result',0,{best:[env.lakeStats.best]},rows);
+  rig.restoreFallPose?.();
+  for(const rider of riders)rider.puppet.pose('idle',0);
+  body.position.y=oldY;body.rotation.copy(rot);
+  show=podium(sorted.map(id=>riders[id].actor),hero,pt,env.mobile,env.audio());
+  board.names.splice(0,4,...names);board.ranks(sorted);
+ }
+ w.race={lake:true,exit,cancel,frame,drive,reset:()=>act('use'),cleanPose(){},clipCast(inView){
    for(const q of riders)if(q.id&&q.actor.visible&&!inView(q.actor))q.mount.visible=q.actor.visible=false;
    for(const p of crowd)if(p.actor.visible&&!inView(p.actor))p.actor.visible=false;
-  },drawResult(){if(mode==='offer')warm()},
-  get state(){return {mode,riders,order,finish,elapsed,trap,lasso,placements,course:route}},
+  },drawResult(renderer,now){if(mode==='offer')warm();else show?.draw(renderer,now)},
+  get state(){return {mode,riders,order,finish,elapsed,trap,lasso,placements,prizes,course:route}},
   get behindCurtain(){return mode==='fade'&&phase>=.5},
   get active(){return riders.length>0},get running(){return mode==='go'},
   get stopped(){return mode!=='go'},get overlay(){return ['offer','pause','result'].includes(mode)},
   key(e){
    if(e.code==='Escape'){if(!e.repeat)cancel();return true}
+   if(mode==='result')return e.code!=='Enter'&&e.code!=='Space'&&e.code!=='Tab';
    if(e.code==='Enter'){if(!e.repeat&&this.overlay)ui.card.querySelector('button').click();return true}
-   if(e.code==='Space'){if(!e.repeat)act('use');return true}
-   return !['KeyW','KeyS','KeyA','KeyD'].includes(e.code)||this.overlay;
+   if(e.code==='KeyF'){if(!e.repeat)act('use');return true}
+   return !['KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)||this.overlay;
   }};
  env.clear();document.body.classList.add('racing','lakeRace','race-card');panel();
 }
