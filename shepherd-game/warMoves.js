@@ -96,6 +96,7 @@ export function combat(count,fx,sound){
  };
  function impact(a){
   const slam=a.mode==='slam'||a.mode==='quake',smash=a.ult||slam||a.mode==='charge'||a.mode==='bat';
+  if(a.mode==="homer")fx.sweep?.(h.x,h.z);
   if(slam)fx.slam(h.x,h.z,a.ult);
   let landed=0;
   near(h.x,h.z,a.range,q=>{

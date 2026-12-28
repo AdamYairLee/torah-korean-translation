@@ -1,10 +1,10 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.43.1';
-import {groundSet,effects} from './warArt.js?v=3.43.1';
-import {combat,posture} from './warMoves.js?v=3.43.1';
-import {hud} from './warHud.js?v=3.43.1';
-import {tr,title} from './warCamp.js?v=3.43.1';
+import {band} from './warBand.js?v=3.43.2';
+import {groundSet,effects} from './warArt.js?v=3.43.2';
+import {combat,posture} from './warMoves.js?v=3.43.2';
+import {hud} from './warHud.js?v=3.43.2';
+import {tr,title,campAsset} from './warCamp.js?v=3.43.2';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
@@ -33,7 +33,7 @@ function release(scene){
  scene.traverse(o=>{
   if(o.isInstancedMesh)disposable.add(o);
   if(o.geometry&&!o.isSprite)disposable.add(o.geometry);
-  if(o.material){disposable.add(o.material);if(o.material.map)disposable.add(o.material.map)}
+  if(o.material){disposable.add(o.material);if(!o.userData.keepMaps&&o.material.map)disposable.add(o.material.map)}
  });
  for(const item of disposable)item.dispose();
 }
@@ -133,8 +133,9 @@ export function encounter(env){
   for(let k=1;k<=5;k++)ui.combo(k);ui.combo(0);
   const cap=Math.min(oldRatio,Math.sqrt(1450000/(innerWidth*innerHeight)));
   if(cap<oldRatio)renderer.setPixelRatio(cap);
-  weather=groundSet(scene,world.dirtMap);fx=effects(scene);fx.combo=ui.combo;
-  crowd=band(scene);game=combat(count,fx,voices(env.audio));
+  const [models,tents]=await Promise.all([env.bandits(),campAsset()]);if(closed)return;
+  weather=groundSet(scene,world.dirtMap,tents,world.openTent);fx=effects(scene);fx.combo=ui.combo;
+  crowd=band(scene,models);game=combat(count,fx,voices(env.audio));
   for(const o of allies){
    saved.push([o,o.parent,o.position.clone(),o.quaternion.clone(),o.visible]);
    scene.add(o);o.visible=true;
@@ -145,7 +146,7 @@ export function encounter(env){
   d.staff.visible=true;
   camera.position.set(0,160,370);camera.lookAt(0,30,0);
   heroPose(0,0);
-  weather(0);crowd.draw(game.foes,camera.position,time);
+  weather(0);crowd.draw(game.foes,camera,time);
   fx.slam(0,0,true);fx.frame(.02,game.actors,d.staff,true,camera);
   fx.frame(.02,game.actors,d.staff,true,camera);
   await compileWorld(renderer,scene,camera);
@@ -191,7 +192,7 @@ export function encounter(env){
     camera.position.set(605*cos(.7+s*.53),485-s*92,605*sin(.7+s*.53));camera.lookAt(0,0,0);
    }else if(s<3){
     const a=game.foes[0];a.clip='rally';a.phase=clamped((s-1.6)/1.4);
-    a.yaw=PI;camera.position.set(49,62,a.z-170+12*(s-1.6));camera.lookAt(a.x,68,a.z);
+    a.yaw=PI;camera.position.set(49,62,a.z-145+12*(s-1.6));camera.lookAt(a.x,53,a.z);
    }else{
     camera.position.set(0,136,342);camera.lookAt(0,28,26);
     ui.call(title(),tr('강도단을 물리치세요!   좌클릭 연타 · 길게 누르기','Defeat the raiders!   Click repeatedly or hold','הביסו את השודדים! לחצו ברצף או לחיצה ארוכה'));
@@ -225,7 +226,7 @@ export function encounter(env){
   }
   heroPose(dt,time);
   const target=h.attack?.mode==='quake';
-  const distance=target?525:276,angle=target?1.04:pitch;
+  const distance=target?592:276,angle=target?1.04:pitch;
   const sh=game.shake*6;
   eye.set(h.x-distance*sin(cam)*cos(angle),55+distance*sin(angle)+h.y*.41,h.z-distance*cos(cam)*cos(angle));
   camera.position.lerp(eye,1-Math.exp(-dt*12));camera.position.y+=sh*sin(time*71);
@@ -238,9 +239,9 @@ export function encounter(env){
    const dt=min(.075,max(.001,prev?(stamp-prev)/1000:1/60));prev=stamp;time+=dt;
    if(camera.aspect!==innerWidth/innerHeight){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);else fight(dt);
-   weather(time);crowd.draw(game.foes,camera.position,time);
+   weather(time);crowd.draw(game.foes,camera,time);
    const a=game.h.attack;
-   fx.frame(dt,game.actors,d.staff,!!a&&Math.abs(a.time/a.len-a.contact)<.29,camera,mode==="intro"?animals:null);
+   fx.frame(dt,game.actors,d.staff,a&&Math.abs(a.time/a.len-a.contact)<.29?a:null,camera,mode==="intro"?animals:null);
    renderer.render(scene,camera);
    if(mode==='fight'){
     ui.draw(game,camera,dt);
