@@ -1,11 +1,11 @@
-import {lakeEncounter} from "./catfish.js?v=3.42.5";
+import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.42.6';
-import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.7';
-import {say as raceText} from './raceUI.js?v=3.42.6';
+import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.8';
+import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -9882,11 +9882,7 @@ function challengeRoof(lake=false){
   (lake?openDerby:openRace)({
     lakeStats:mt.lakeRaceStats??={done:0,won:0},restart:()=>challengeRoof(true),
     prepareLakePrograms,ready:()=>!!sheepModelTemplate,mounts:derbyMounts,animate:updateRiggedAnimalAnimation,
-    input:(axes={})=>{
-      axes.x=t.MathUtils.clamp((K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.strafe,-1,1);
-      axes.y=t.MathUtils.clamp((K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.forward,-1,1);
-      return axes;
-    },
+    ride:rideFrame,heading:()=>B,pitch:()=>I,
     track,fullDetail:()=>mt.runnerDetail?.reset(mt),
     raceBudget(){
       // Allocate once behind the start curtain. No upward reallocations
@@ -10135,7 +10131,15 @@ function diveFight(hero,dt,w){
   }
   if(a.age>=a.end){if(a.aura)a.aura.visible=false;w.punch=null;w.twist=0;}
  }
- if(w.drop<40){if(hunter.fish.visible)stopDiveFight(w);return;}
+ if(w.alertTime>0){
+  w.alertTime=Math.max(0,w.alertTime-dt);
+  if(!w.alertTime&&e("#dangerNotice").classList.contains("diveAlert"))je("");
+ }
+ if(w.drop<40){
+  w.shallow=(w.shallow||0)+dt;
+  if(w.shallow>2.5&&(hunter.fish.visible||w.warned))stopDiveFight(w);
+  if(!hunter.fish.visible)return;
+ }else w.shallow=0;
  if(hunter.fish.visible){
   if(hunter.frame(dt,p)&&!ut.invincible){
    ut.hp=Math.max(0,ut.hp-8.5);triggerCombatFeedback("damage");Ut(129,.22,.09,"triangle",-77);
@@ -10146,10 +10150,11 @@ function diveFight(hero,dt,w){
  if(mt.enemies.length||mt.journey)return;
  if(!Number.isFinite(O))O=Oe(true);
  O-=dt;
- if(j>18||O>18)return;
+ if(j>4.5||O>4.5)return;
  if(!w.warned){
   w.warned=true;O=Math.max(O,3);
-  kt("danger");je("공격의 기척이 느껴집니다",5200);
+  w.alertTime=5.2;
+  dangerCue();je("공격의 기척이 느껴집니다",0);
  }
  if(j<=0&&O<=0){
   if(hunter.spawn(p,B)){w.warned=false;O=Infinity;}
@@ -10177,14 +10182,23 @@ function strokeFrame(hero,dt,moving){
   p.y=Lake.surface-w.drop+.94*Math.sin(w.phase-.7);
   d.grounded=true;d.verticalVelocity=0;d.landTime=d.airTime=0;
   diveFight(hero,dt,w);
-  w.shoulder=t.MathUtils.damp(w.shoulder||0,mt.lakeHunter.fish.visible?44:0,4,dt);
+  const fish=mt.lakeHunter.fish;
+  if(fish.visible&&!w.shoulderSide){
+    const dx=fish.position.x-p.x,dz=fish.position.z-p.z;
+    w.shoulderSide=dx*Math.cos(B)-dz*Math.sin(B)>0?-1:1;
+  }
+  if(!fish.visible)w.shoulderSide=0;
+  w.shoulder=t.MathUtils.damp(w.shoulder||0,fish.visible?68*w.shoulderSide:0,4,dt);
 }
 function waterCamera(eye,focus,p,w){
   const under=Lake.ease(w.drop,6,28);
   const range=126-24*under;
   focus.set(p.x,p.y+4,p.z);
   eye.set(p.x-range*Math.sin(B),p.y+68-39*under,p.z-range*Math.cos(B));
-  const shoulder=(w.shoulder??0);
+  const shoulder=w.shoulder??0;
+  // Frame the strike beside David, keeping the camera under player control.
+  focus.x+=Math.abs(shoulder)*.32*Math.sin(B);
+  focus.z+=Math.abs(shoulder)*.32*Math.cos(B);
   eye.x+=shoulder*Math.cos(B);eye.z-=shoulder*Math.sin(B);
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
@@ -10268,20 +10282,43 @@ function updateInteractionPrompt(){
     if(span.textContent!==value){span.dataset.rawValue="";span.textContent=value;}
   }
 }
-function rideFrame(hero,x,z,dt,running){
-  const p=hero.position,travel=Math.hypot(p.x-x,p.z-z),data=mount.userData;
+function followTouchHeading(e,insideCitySteering){
+          const cameraTurn =
+            t.MathUtils.euclideanModulo(
+              mobileInput.desiredWorldHeading - B + Math.PI,
+              2 * Math.PI,
+            ) -
+            Math.PI;
+          const maximumCameraTurn=(insideCitySteering ? .85 : 1.12)*e*mobileInput.magnitude;
+          const weightedCameraTurn=cameraTurn*(1-Math.exp(-3*e));
+          B += t.MathUtils.clamp(
+            weightedCameraTurn,
+            -maximumCameraTurn,
+            maximumCameraTurn,
+          );
+          B = t.MathUtils.euclideanModulo(B + Math.PI, Math.PI * 2) - Math.PI;
+}
+function rideFrame(hero,x,z,dt,running,animal=mount,raceClock){
+  const p=hero.position,travel=Math.hypot(p.x-x,p.z-z),data=animal.userData;
   data.runPhase+=travel*.067;
   data.bob=Math.abs(Math.sin(data.runPhase))*Math.min(2,travel/Math.max(dt,1e-4)*.008);
-  mount.position.set(p.x,p.y-pt+1+data.bob,p.z);
-  mount.rotation.set(0,hero.rotation.y-Math.PI/2,0);
-  data.lastPos.copy(mount.position);
-  updateRiggedAnimalAnimation(mount,travel>.04,running?1:.48);
+  animal.position.set(p.x,p.y-pt+1+data.bob,p.z);
+  animal.rotation.set(0,hero.rotation.y-Math.PI/2,0);
+  data.lastPos?.copy(animal.position);
+  updateRiggedAnimalAnimation(animal,travel>.04,running?1:.48,false,raceClock);
+  if(raceClock!==undefined){
+    hero.userData.poseJump?.(0,1,0,true);
+    const h=hero.userData.bodyRoot;
+    const seat=town.sheepHeight(data.modelScale)*.78-pt+data.bob;
+    h.position.y=t.MathUtils.lerp(h.position.y,hero.userData.bodyBaseY+seat/hero.scale.y,Math.min(1,12*dt));
+    return;
+  }
   data.rideTime=(data.rideTime||0)+dt;
   if(data.rideTime>=88.5&&!data.warned){data.warned=true;eo("양이 지쳤습니다");}
   if(data.rideTime>=90-1e-6&&!mt.buck&&!specialSlingAttack.active){
     G=P=N=false;
     e("#crosshair").style.display=e("#charge").style.display="none";
-    mt.buck={animal:mount,time:0,start:p.clone(),base:p.y-pt+1,yaw:hero.rotation.y,seat:town.sheepHeight(data.modelScale)*.78};
+    mt.buck={animal,time:0,start:p.clone(),base:p.y-pt+1,yaw:hero.rotation.y,seat:town.sheepHeight(data.modelScale)*.78};
   }
   if(!mt.buck&&!hero.userData.specialSlingPlaying)hero.userData.poseJump?.(0,1,0,true);
   if(!data.importedSheepModel)data.legs?.forEach((leg,k)=>{
@@ -11847,14 +11884,19 @@ function Oe(t = !1) {
   const routeFactor = o ? 1 : routeChoice.spawnMultiplier || 1;
   return (s + Math.random() * (a - s)) / routeFactor;
 }
+function dangerCue(){
+  kt("danger");
+  Ut(118, .42, .055, "sawtooth", -35);
+}
 function je(t, o = 4200) {
   const n = e("#dangerNotice");
   const localized = window.ShepherdI18n?.tr?.(t) || t;
+  n.classList.toggle("diveAlert",t==="공격의 기척이 느껴집니다");
   (n.textContent = localized),
     clearTimeout(je.timer),
-    t &&
+    t && o>0 &&
       (je.timer = setTimeout(() => {
-        n.textContent === localized && (n.textContent = "");
+        if(n.textContent===localized){n.textContent="";n.classList.remove("diveAlert")}
       }, o));
 }
 let He = !1;
@@ -12718,7 +12760,9 @@ function _e(o, n) {
         mobileInput.strafe =
           Math.sin(mobileInput.steeringAngle) * mobileInput.magnitude;
       }
-      if(mt.race?.lake)return;
+      const derby=mt.race?.lake?mt.race:null;
+      if(derby&&!derby.running)return;
+      const riding=!!mount||!!derby;
       const freeze=mt.race?.stopped||mt.journey?.locked||mt.journey?.drill;
       const forwardInput = freeze?0:t.MathUtils.clamp(
           (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + mobileInput.forward,
@@ -12758,23 +12802,24 @@ function _e(o, n) {
           .addScaledVector(i, strafeInput)
           .lengthSq() > 0;
       o.userData.restoreFallPose?.();
-      o.userData.drape?.(e,hasMovementInput?(running?1:.55):0,o.userData.walkPhase,!!mount);
+      o.userData.drape?.(e,hasMovementInput?(running?1:.55):0,o.userData.walkPhase,riding);
       o.userData.updateLocomotionAnimation?.(
         e,
-        hasMovementInput && !mount,
-        hasMovementInput && running && !mount,
+        hasMovementInput && !riding,
+        hasMovementInput && running && !riding,
       );
       if (hasMovementInput) {
         c.normalize();
         const r = Math.atan2(c.x, c.z);
         if (IS_MOBILE_DEVICE) mobileInput.desiredWorldHeading = r;
         const moveSpeed =
-            (mt.swim ? (running?130:91) : isCamel() ? (running ? 480 : 164) : mount ? (running ? 285 : 142) : (running ? 240 : 98)) *
-            (G ? 0.55 : 1) * (mt.swim?1:1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
+            (mt.swim ? (running?130:91) : isCamel() ? (running ? 480 : 164) : riding ? (running ? 285 : 142) : (running ? 240 : 98)) *
+            (G ? 0.55 : 1) * (mt.swim||derby?1:1-.58*t.MathUtils.smoothstep(rift.depth(startX,startZ),0,32)) *
             Math.max(0.055, movementMagnitude),
           moveStep = playerStride.copy(c).multiplyScalar(moveSpeed * e);
         mt.journey?.bound(moveStep);
-        movePlayerWithSweptCollision(o, moveStep);
+        if(derby)derby.drive(moveStep,running);
+        else movePlayerWithSweptCollision(o, moveStep);
         let l =
           t.MathUtils.euclideanModulo(r - o.rotation.y + Math.PI, 2 * Math.PI) -
           Math.PI;
@@ -12854,6 +12899,12 @@ function _e(o, n) {
         }
       }
       const h = o.userData.bodyRoot || o;
+      if(derby){
+        if(!hasMovementInput)derby.drive(null,false);
+        if(IS_MOBILE_DEVICE&&hasMovementInput&&mobileInput.lookPointerId===null)
+          followTouchHeading(e,false);
+        return;
+      }
       // Entering the actual Temple courtyard restores David's energy once per
       // visit. Leaving the court rearms the blessing for a later damaged visit.
       if (dt) {
@@ -12930,21 +12981,7 @@ function _e(o, n) {
       if (IS_MOBILE_DEVICE) {
         if(!G)I=F[A].firstPerson?mobileInput.eyePitch:-Math.PI/4;
         if (hasMovementInput&&!G&&mobileInput.lookPointerId===null&&!specialSlingAttack.active) {
-          const cameraTurn =
-            t.MathUtils.euclideanModulo(
-              mobileInput.desiredWorldHeading - B + Math.PI,
-              2 * Math.PI,
-            ) -
-            Math.PI;
-          const insideCitySteering = playerInCity(-55);
-          const maximumCameraTurn=(insideCitySteering ? .85 : 1.12)*e*mobileInput.magnitude;
-          const weightedCameraTurn=cameraTurn*(1-Math.exp(-3*e));
-          B += t.MathUtils.clamp(
-            weightedCameraTurn,
-            -maximumCameraTurn,
-            maximumCameraTurn,
-          );
-          B = t.MathUtils.euclideanModulo(B + Math.PI, Math.PI * 2) - Math.PI;
+          followTouchHeading(e,playerInCity(-55));
         }
       }
       const d = F[A],
@@ -13581,7 +13618,7 @@ function _e(o, n) {
     (function (t) {
       if(mt.journey){mt.journey.hunt(t);return}
       j > 0 && (j -= t);
-      if(mt.swim||mt.voyage){if(H){H=false;je("")}return;}
+      if(mt.swim||mt.voyage){if(H){H=false;if(!mt.swim?.alertTime)je("")}return;}
       const inside=playerInCity(-80);
       const coast=rift.saline(mt.player.position.x,mt.player.position.z)||
         (mt.player.position.z< -3800&&north.towns.some(q=>Math.hypot((mt.player.position.x-q.x)/q.rx,(mt.player.position.z-q.z)/q.rz)<1.02));
@@ -13603,8 +13640,7 @@ function _e(o, n) {
           !H &&
           j<=18 &&
           ((H = !0),
-          kt("danger"),
-          Ut(118, 0.42, 0.055, "sawtooth", -35),
+          dangerCue(),
           je(
             inside
               ? "성 안에서 강도의 기척이 느껴집니다."
@@ -14621,7 +14657,7 @@ function no() {
   mount=rest=null;
   try {
     const state = saved.state || {};
-    mt.lakeRaceStats={done:saved.lakeRaceStats?.done&16,won:saved.lakeRaceStats?.won&16};
+    mt.lakeRaceStats={done:saved.lakeRaceStats?.done&16,won:saved.lakeRaceStats?.won&16,best:Number.isFinite(saved.lakeRaceStats?.best)?saved.lakeRaceStats.best:0};
     const log=saved.raceStats;
     mt.raceStats={done:log?.done&31,won:log?.won&31,best:Array.isArray(log?.best)?log.best.slice(0,10).map(x=>Number.isFinite(x)&&x>0?x:null):[]};
     ut.hp = t.MathUtils.clamp(savedNumber(state.hp, 100), 1, 100);
