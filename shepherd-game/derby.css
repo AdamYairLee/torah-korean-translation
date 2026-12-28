@@ -1,0 +1,15 @@
+#derby{position:absolute;inset:0;pointer-events:none;z-index:34;color:#fff0c9;font:700 clamp(14px,2vh,23px) system-ui;text-shadow:0 2px 4px #1e100a;user-select:none}
+#derby .lap,#derby button{background:linear-gradient(#623819ef,#351c0bf5);border:2px solid #ddb472;box-shadow:0 3px 9px #25150960;border-radius:17px;color:inherit;padding:.58em 1em;font:inherit}
+#derby .lap{position:absolute;top:4%;left:50%;transform:translateX(-50%);display:flex;gap:1em;align-items:center;white-space:nowrap}
+#derby progress{accent-color:#e7ad4d;width:20vw;height:.74em}
+#derby .go{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(48px,13vh,145px);text-shadow:0 3px #915425,0 7px 8px #34210c}
+#derby .tip{position:absolute;bottom:6%;left:18%;right:18%;text-align:center;white-space:pre-line}
+#derby button{pointer-events:auto;cursor:pointer;touch-action:none}
+#derby .use{position:absolute;right:4%;bottom:10%;border-radius:40px;min-height:52px}
+#derby button:disabled{opacity:.56}
+#derby .fade,#derby .card{position:absolute;inset:0;background:#110b06;opacity:0}
+#derby .card:not([hidden]){display:grid;place-items:center;background:#1c100787;opacity:1;pointer-events:auto}
+#derby article{background:radial-gradient(#f9e7bb,#d9ae71);padding:2vh 4vw;text-align:center;border:5px double #864f24;border-radius:12px;max-width:76vw;color:#472109;text-shadow:none;white-space:pre-line;line-height:1.55}
+#derby article button{margin:.45em;color:#ffe3b5}
+#derby article button:first-of-type{background:linear-gradient(#21635e,#163833)}
+body.lakeRace :is(.mobile-action-cluster,#mobileJump,#mobileRunBtn,#mobileCollectBtn,#notice,#dangerNotice,#regionName){display:none!important}

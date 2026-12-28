@@ -11,7 +11,7 @@ const copy={
  racers:['다비드|첫째 주자|둘째 주자|강도','David|First runner|Second runner|Bandit','דוד|רץ ראשון|רץ שני|שודד'],
  goal:['지점','Gates','תחנות'],best:['개인 최고 기록','Personal best','שיא אישי'],
  record:['개인 최고 기록 갱신!','New personal best!','שיא אישי חדש!'],
- rules:['붉은 화살표 아래의 천을 순서대로 통과하세요.','Reach the cloth gates under the red arrows in order.','עברו לפי הסדר בין הדגלים שמתחת לחצים האדומים.'],
+ rules:['붉은 화살표를 따라 깃발 사이 또는 바로 옆을 지나세요.','Follow the red arrows. Pass between the flags or beside either one.','עקבו אחרי החצים האדומים ועברו בין הדגלים או סמוך לאחד מהם.'],
  keys:['Space 달리기 · Shift 점프 · R 복귀 (+3초) · Esc 중단','Space run · Shift jump · R return (+3s) · Esc pause','Space ריצה · Shift קפיצה · R חזרה (3 שניות נוספות) · Esc השהיה'],
  touch:['달리기와 점프를 함께 누르세요. ↶ 복귀 (+3초)','Hold Run and tap Jump. ↶ returns you (+3s).','החזיקו את כפתור הריצה ולחצו על קפיצה. ↶ חזרה (3 שניות נוספות)'],
  coins:['셰켈','shekels','שקלים'],respect:['존중','Respect','כבוד'],
