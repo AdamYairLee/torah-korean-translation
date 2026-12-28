@@ -3,6 +3,10 @@ const {min,max,abs,sin,cos,hypot,floor}=Math;
 const blend=(a,b,f)=>a+(b-a)*f;
 export function ease(x,a,b){const k=min(1,max(0,(x-a)/(b-a)));return k*k*(3-2*k)}
 export const surface=(-208-715)*1.28;
+// The crossing shares one footprint with collision, water, AI and both maps.
+export const bridge={x:9396,z:-30840,halfWidth:96,halfLength:288};
+export const deckRise=u=>54-47*(u/bridge.halfLength)**2;
+export const onBridge=(x,z,pad=0)=>abs(z-bridge.z)<=bridge.halfWidth+pad&&abs(x-bridge.x)<=bridge.halfLength+pad;
 export const lakeName='키네레트(갈릴리) 호수';
 // W/E samples from the water-level contour, smoothed over the river mouths.
 // Game projection centred on 35.58 E. The inlet and outlet remain continuous.
@@ -99,7 +103,11 @@ export function range(z,river){
  // Arbel. Beyond its latitude only the ridge and the lakeshore are playable.
  const west=z>=cliff.z ? -3720 : min(e.left-283-910*arbel,blend(8110,8520,ease(-z,35400,36140)));
  const east=max(e.right+315,11210*ease(-z,35550,36100));
- return [west,blend(river,east,north)];
+ // Enough level ground for the entire flock to clear the eastern
+ // abutment and turn north. The lower Jordan crossing limit stays intact.
+ const bank=blend(river,east,north);
+ const landing=1-ease(abs(z-bridge.z),220,560);
+ return [west,blend(bank,max(bank,bridge.x+645),landing)];
 }
 // Both piers use the same local axes, u extending towards deep water.
 export const piers=[{x:8550,z:-33270,angle:0},{x:10670,z:-36111,angle:-Math.PI/2}];

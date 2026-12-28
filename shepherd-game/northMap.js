@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.0";
+import * as Lake from "./kinneret.js?v=3.42.3";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {mapSize} from "./mapMarker.js?v=3.38.5";
 import {banks} from "./jordan.js?v=3.42.0";
@@ -27,7 +27,9 @@ function paths(){
  for(const p of sites)if(p.id){
    towns.moveTo(p.x+p.rx,p.z);towns.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);
  }
- return {road,water,wash,towns,brook};
+ const bridge=new Path2D(),b=Lake.bridge;
+ bridge.moveTo(b.x-b.halfLength,b.z);bridge.lineTo(b.x+b.halfLength,b.z);
+ return {road,water,wash,towns,brook,bridge};
 }
 // Caller supplies world-to-screen transform. Only sample the visible
 // extent so a close minimap never enlarges the whole north-south sheet.
@@ -45,13 +47,16 @@ export function paint(c,cx,cz,rx,rz){
    const k=northern.naturalWidth/width,piece=Math.min(h,northern.naturalHeight/k-(z-top));
    if(piece>0)c.drawImage(northern,(x-left)*k,(z-top)*k,w*k,piece*k,x,z,w,piece);
  }
- const {road,water,wash,towns,brook}=tracks??=paths();
+ const {road,water,wash,towns,brook,bridge}=tracks??=paths();
  const stroke=(p,color,t)=>{c.lineWidth=t;c.strokeStyle=color;c.stroke(p)};
  c.lineCap=c.lineJoin='round';
  if(z<10100&&z+h>9800&&x<6200&&x+w>5650)stroke(brook,'#267a87',32);
  if(z< -3750){
    stroke(road,'#784d2f',70);stroke(road,'#f3d493',34);
    if(z< -27900)stroke(water,'#267a87',88);
+   if(z<Lake.bridge.z+120&&z+h>Lake.bridge.z-120){
+     c.lineCap='butt';stroke(bridge,'#493b32',192);stroke(bridge,'#d7b581',120);c.lineCap='round';
+   }
    c.fillStyle='#d8b37a';c.fill(towns);stroke(towns,'#5c3119',53);
  }
  if(z+h> -3700 && x+w>3710)stroke(wash,'#855537ab',45);
