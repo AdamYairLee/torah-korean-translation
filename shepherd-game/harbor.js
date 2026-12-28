@@ -1,4 +1,6 @@
-import {catchTray} from './lakeFish.js?v=3.42.0';
+import {mustard} from './mustard.js?v=3.42.1';
+import {portInstances,clipBatch} from './portView.js?v=3.42.1';
+import {catchTray} from './lakeFish.js?v=3.42.1';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {stoneFinish} from './masonry.js?v=3.31.0';
@@ -46,7 +48,7 @@ export function basalt(mobile){
 function batch(){
  const parts=[];
  function put(g,color,x,y,z){
-  if(g.index)g=g.toNonIndexed();
+
   const a=g.attributes.position,c=new T.Color(color),cols=new Float32Array(3*a.count);
   for(let i=0;i<a.count;i++)c.toArray(cols,3*i);
   g.setAttribute('color',new T.BufferAttribute(cols,3));parts.push(g.translate(x,y,z));
@@ -117,7 +119,8 @@ function quay(id,ground,collide,mobile){
   tables.push([u,y,v]);
  }
  const fish=catchTray(root,deck,tables,mobile);
- deck.bake(root,wood);cloth.bake(root,finish('loom'));
+ clipBatch(deck.bake(root,wood));clipBatch(cloth.bake(root,finish('loom')));
+ portInstances(fish.children[0]);
  const vessels=[];
  for(const [x,z,size,yaw,sail] of [[174,57,96,.06,false],[179,-66,134,.14,true],[292,158,84,-.78,false],[387,-210,151,1.1,true]].slice(0,id?3:4)){
   const boatMesh=boat(size,sail,wood);
@@ -198,8 +201,8 @@ function shingle(scene,ground,mobile){
   anchors.push([rng(),rng(),rng(),rng()]);
   stones.setColorAt(i,colour.setHex([0x574f48,0x797268,0x403d39,0x978b74,0xb3a492][i%5]));
  }
- scene.add(stones);let x0=-1e6,z0=-1e6;
- return p=>{
+ scene.add(stones);portInstances(stones);let x0=-1e6,z0=-1e6;
+ function place(p){
   if(abs(x0-p.x)+abs(z0-p.z)<116)return;
   x0=p.x;z0=p.z;stones.count=0;
   for(const [a,b,c,r] of anchors){
@@ -212,14 +215,17 @@ function shingle(scene,ground,mobile){
   }
   stones.visible=!!stones.count;stones.instanceMatrix.needsUpdate=true;stones.boundingSphere=null;
  }
+ place.mesh=stones;return place;
 }
 export function waterfront(scene,ground,collide,mobile,town){
  // Bake static collision once, before the loader releases input or restores a save.
  const cities=ports.map(site=>town(site)),banks=ports.map((_,i)=>quay(i,ground,collide,mobile));
  for(const m of [...cities,...banks.map(b=>b.root)]){m.visible=false;scene.add(m)}
+ const blooms=mustard(scene,ground,mobile);
  const job=spring(scene,mobile,collide);job.visible=false;
  let summitMesh,pebbles,time=0;
- return (p,dt)=>{
+ function frame(p,dt){
+  blooms(p,dt);
   if(p.z> -22000&&!summitMesh)return;
   time+=dt;
   if(!summitMesh)summitMesh=hermon(scene,ground,mobile);
@@ -239,4 +245,13 @@ export function waterfront(scene,ground,collide,mobile,town){
   if(job.visible){job.userData.wet.opacity=.72+.09*sin(time*7);job.userData.spray(time)}
   if(p.z< -30400||pebbles)(pebbles??=shingle(scene,ground,mobile))(p);
  }
+ frame.pack=pack=>{
+  if(pebbles)pack(pebbles.mesh);
+  for(let j=0;j<2;j++){
+   if(cities[j].visible)pack(cities[j].userData.jars);
+   const {root,fish}=banks[j];
+   if(root.visible&&fish.visible)pack(fish.children[0]);
+  }
+ };
+ return frame;
 }
