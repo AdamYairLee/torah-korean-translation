@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 
-import {smokeMap,awnings} from './warCamp.js?v=3.43.3';
+import {smokeMap,awnings} from './warCamp.js?v=3.43.4';
 const {cos,sin,PI,random,max,min}=Math, V=T.Vector3;
 // The arena is static in world space. Keep one draw per material while
 // compacting only when a bounding box enters or leaves the camera frustum.

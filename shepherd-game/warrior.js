@@ -1,10 +1,10 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.43.3';
-import {groundSet,effects} from './warArt.js?v=3.43.3';
-import {combat,posture} from './warMoves.js?v=3.43.3';
-import {hud} from './warHud.js?v=3.43.3';
-import {tr,title,campAsset} from './warCamp.js?v=3.43.3';
+import {band} from './warBand.js?v=3.43.4';
+import {groundSet,effects} from './warArt.js?v=3.43.4';
+import {combat,posture} from './warMoves.js?v=3.43.4';
+import {hud} from './warHud.js?v=3.43.4';
+import {tr,title,campAsset} from './warCamp.js?v=3.43.4';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
@@ -52,6 +52,14 @@ export function encounter(env){
  const animals=[...flock,dog,camel].filter(Boolean),allies=[hero,...animals];
  const lock=()=>renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});
  function clear(){held=null;for(const k in keys)keys[k]=false}
+ let resultPressed=false;
+ function leaveResult(){
+  mode='leaving';
+  if(!document.pointerLockElement)lock();
+  ui.fade.style.opacity=1;
+  const fade=ui.fade.animate([{opacity:0},{opacity:1}],{duration:400,easing:'ease-in-out'});
+  fade.finished.then(close,close);
+ }
  function close(){
   if(closed)return;
   closed=true;clear();controls.abort();
@@ -64,7 +72,13 @@ export function encounter(env){
   if(dog){dog.parts.visible=true;dog.far.visible=false}
   root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);
   for(const o of allies)if(o.parent===scene)scene.remove(o);
-  ui.destroy();env.exit(oldRatio);
+  const curtain=mode==='leaving'?ui.fade:null;
+  if(curtain){
+   // Keep the completed fade over the canvas until the first overworld draw.
+   curtain.className='';curtain.style.cssText='position:absolute;inset:0;background:#090604;z-index:1901;pointer-events:none';
+   ui.el.parentNode.append(curtain);
+  }
+  ui.destroy();env.exit(oldRatio,curtain);
   // Return input immediately. Retire only encounter-owned GPU objects.
   const retire=()=>{
    for(const p of crowd?.pools||[])p.vat.dispose();
@@ -74,7 +88,7 @@ export function encounter(env){
   else setTimeout(retire,80);
  }
  function halt(){
-  if(mode==='result'||mode==='prepare')return;
+  if(mode==='result'||mode==='leaving'||mode==='prepare')return;
   clear();paused=true;
   ui.call(tr('전투 일시 정지','Paused','הקרב מושהה'),tr('Enter  계속하기     Esc  전투 포기','Enter  Resume     Esc  Leave','Enter  המשך     Esc  יציאה'));
  }
@@ -86,8 +100,12 @@ export function encounter(env){
   }
   const press=e.type==='keydown'||e.type==='mousedown';
   if(press&&e.repeat)return;
-  if(press&&mode==='result'){
-   if(['Enter','Escape','Space'].includes(key)||e.button===0)close();return;
+  if(mode==='leaving')return;
+  if(mode==='result'){
+   // The last attack can start before the result appears. Require a fresh click.
+   if(e.type==='mousedown')resultPressed=e.button===0;
+   if(e.type==='click'&&e.button===0&&resultPressed)leaveResult();
+   return;
   }
   if(press&&key==='Escape'){if(paused||mode==='prepare')close();else halt();return}
   if(paused){
@@ -116,6 +134,10 @@ export function encounter(env){
    if(type!=='wheel'&&type!=='contextmenu')handle(e);
   });
  }
+ listen('click',e=>{
+  if(mode!=='result'&&mode!=='leaving')return;
+  e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();handle(e);
+ });
  listen('blur',halt);
  const wait=tr('전투 준비 중…','Preparing battle…','הכנת הקרב…');
  ui.call(title(),wait);ui.fade.style.opacity=0;
@@ -235,12 +257,12 @@ export function encounter(env){
   }
  }
  function finish(win){
-  mode='result';clear();
+  mode='result';clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='pointer';
   const money=win?60+8*(count-10):0,rep=win?min(max(0,100-state.respect),5+Math.floor((count-10)/2)):0;
   if(win)env.reward(money,rep);
   const earned=win?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
   ui.call(win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
-   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+tr('Enter  광야로 돌아가기','Enter  Return to the wilderness','Enter  חזרה למדבר'));
+   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+tr('화면을 클릭하면 광야로 돌아갑니다','Click anywhere to return to the wilderness','לחצו על המסך כדי לחזור למדבר'));
  }
  function fight(dt){
   const {h,foes}=game;
@@ -264,7 +286,7 @@ export function encounter(env){
   camera.lookAt(aim);
  }
  function frame(stamp){
-  if(!ready||paused||closed||mode==='result')return;
+  if(!ready||paused||closed||mode==='result'||mode==='leaving')return;
   try{
    const dt=min(.075,max(.001,prev?(stamp-prev)/1000:1/60));prev=stamp;time+=dt;
    if(camera.aspect!==innerWidth/innerHeight){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}

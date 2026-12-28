@@ -1,4 +1,4 @@
-import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.3';
+import {outposts,tr as warText,title as warName} from './warCamp.js?v=3.43.4';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -10324,7 +10324,7 @@ function waterCamera(eye,focus,p,w){
   eye.y=Math.max(eye.y,te(eye.x,eye.z)+7);
   shortenCameraBoom(focus,eye);
 }
-let battle=null,restoreBattleRatio=null;
+let battle=null,restoreBattleRatio=null,battleCurtain=null;
 function atOutpost(){
  return !!mt.outposts?.near&&!mt.race&&!mt.journey&&!mt.swim&&!mt.voyage&&!mt.float&&!mt.seat&&!mt.tunnel&&!mt.insideLoom&&!G&&!P&&!mount?.userData.warned;
 }
@@ -10349,7 +10349,8 @@ async function challengeDesert(){
  const clear=()=>{stopIdle();N=ct=false;for(const key in K)K[key]=false;};
  clear();
  const entry=mt.outposts.near;
- const reset=ratio=>{
+ const reset=(ratio,curtain)=>{
+   battleCurtain=curtain??null;
    restoreBattleRatio=ratio??null;
    battle=null;clear();performanceState.lastDisplayAt=null;performanceState.nextHudAt=0;
    e('#notice').innerText='';$e();
@@ -10357,7 +10358,7 @@ async function challengeDesert(){
  battle={frame(){}};
  e('#notice').innerText=warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.3'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.43.4'),desertBandits()]);
   battle=encounter({bandits:()=>models,renderer:c,world:mt,worldScene:i,site:entry.group.position,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    reward(coins,respect){
@@ -14517,7 +14518,14 @@ function Qe(stamp) {
   _e(delta,now/1e3);
   mt.journey?.frame(delta);
   if(!mt.insideLoom&&!mt.race)cullResidents();
-  if(!mt.race?.behindCurtain)renderPlay(delta);
+  if(!mt.race?.behindCurtain){
+    renderPlay(delta);
+    if(battleCurtain){
+      const cover=battleCurtain;battleCurtain=null;
+      const remove=()=>cover.remove();
+      cover.animate([{opacity:1},{opacity:0}],{duration:280,easing:'ease-out',fill:'forwards'}).finished.then(remove,remove);
+    }
+  }
   if(!mt.insideLoom&&!mt.race)displayGreeting();
   const frameCompletedAt = performance.now();
   performanceState.lastMobileFrameCompletedAt = frameCompletedAt;
