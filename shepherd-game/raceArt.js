@@ -11,19 +11,42 @@ export function courseArt(scene,points) {
  for(let y of [6,10,115,119]){
    c.fillStyle='#ffe6ae';c.fillRect(0,y,256,2);
  }
+ // Embroidered selvedges, split hem and double woven diamonds.
+ c.lineJoin="round";
+ for(let i=0;i<256;i+=12){
+  c.fillStyle="#7a4926";c.fillRect(i,9,7,2);c.fillRect(i,117,7,2);
+ }
+ for(let i=0;i<2;i++){
+  c.strokeStyle=i?"#fff4c0":"#402e25";c.lineWidth=i?4:7;
+  for(let r of [18,27]){
+   c.beginPath();c.moveTo(128,59-r);c.lineTo(128+2*r,59);
+   c.lineTo(128,59+r);c.lineTo(128-2*r,59);c.closePath();c.stroke();
+  }
+  for(let x of [23,233]){c.beginPath();c.moveTo(x,19);c.lineTo(x,106);c.stroke()}
+ }
  const map=new T.CanvasTexture(tex);map.colorSpace=T.SRGBColorSpace;
  function mat(color,cloth=false){
-  const m=new T.MeshStandardMaterial({color,roughness:.88,side:cloth?T.DoubleSide:T.FrontSide,map:cloth?map:null});mats.add(m);return m
+  const m=new T.MeshStandardMaterial({color,roughness:.88,side:cloth?T.DoubleSide:T.FrontSide,map:cloth?map:null});
+  if(cloth){
+   m.bumpMap=map;m.bumpScale=.24;
+   m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    float thread=texture2D(map,vMapUv).g;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.55,.18),smoothstep(.70,.84,thread));`)};
+  }
+  mats.add(m);return m
  }
  function attach(parent,g,m,x,y,z){
   const mesh=new T.Mesh(g,m);geos.add(g);parent.add(mesh);mesh.position.set(x,y,z);mesh.receiveShadow=true;return mesh;
  }
  const wood=mat(0x76452b),cord=mat(0xd3a165),red=mat(0xaf3823,true),teal=mat(0x13b5ae,true),dim=mat(0x677974,true);
- const pole=new T.CylinderGeometry(1.3,2.15,97,7),lash=new T.CylinderGeometry(2.17,2.18,4,9);
- const tag=new T.PlaneGeometry(26,40,6,10),finish=new T.PlaneGeometry(102,20,22,3);
+ const pole=new T.CylinderGeometry(1.5,2.18,101,9),lash=new T.CylinderGeometry(2.17,2.18,4,9);
+ const tag=new T.PlaneGeometry(30,47,10,12),finish=new T.PlaneGeometry(102,20,22,3);
  for(let j=0;j<tag.attributes.position.count;j++){
   const p=tag.attributes.position;
-  if(p.getY(j)<-19)p.setY(j,-20+Math.abs(p.getX(j))*.52+Math.sin(j*2)*1.6)
+  const u=p.getX(j)/15,t=.5-p.getY(j)/47;
+  p.setY(j,p.getY(j)+t**5*(9*(1-Math.abs(u))+.63*Math.sin(7*u)));
+  p.setZ(j,1.15*Math.sin(u*8)+t*.8*Math.cos(u*5));
  }
  // Cloth geometries are shared across the entire route.
  const bases=[tag,finish].map(g=>g.attributes.position.array.slice());
@@ -35,10 +58,15 @@ export function courseArt(scene,points) {
   return combined;
  }
  const posts=batch(pole,[-51,51],[46]),wraps=batch(lash,[-51,51],[48,91]);
+ const finials=mergeGeometries([wraps,...[-1,1].flatMap(s=>[
+   new T.SphereGeometry(3.1,9,6).translate(s*51,98,0),
+   new T.CylinderGeometry(.85,1.22,33,7).rotateZ(Math.PI/2).translate(s*66,93,0),
+   new T.CylinderGeometry(2.45,2.45,2,8).translate(s*51,86,0)])]);
+ wraps.dispose();
  const gates=Array.from({length:4},()=>{
   const group=new T.Group();root.add(group);
-  attach(group,posts,wood,0,0,0);attach(group,wraps,cord,0,0,0);
-  const flags=[-64,64].map(x=>attach(group,tag,teal,x,70,0));
+  attach(group,posts,wood,0,0,0);attach(group,finials,cord,0,0,0);
+  const flags=[-66,66].map(x=>attach(group,tag,teal,x,70,0));
   const ribbon=attach(group,finish,red,0,87,0);
   return {group,flags,ribbon};
  });
@@ -76,8 +104,8 @@ export function courseArt(scene,points) {
     const p=g.attributes.position,base=bases[k];
     for(let j=0;j<p.count;j++){
      const x=base[j*3],y=base[j*3+1];
-     const s=k?Math.cos(x*.03):(.52-y/40);
-     p.setZ(j,s*(3.5*Math.sin(x*.19+y*.1+t*4)+2*Math.sin(y*.35-t*3)));
+     const s=k?Math.cos(x*.03):(.5-y/47);
+     p.setZ(j,base[j*3+2]+s*(3.5*Math.sin(x*.19+y*.1+t*4)+2*Math.sin(y*.35-t*3)));
     }
     p.needsUpdate=true;g.computeVertexNormals();
    });
@@ -117,6 +145,9 @@ export function borrow(actor,shoes=false){
     tilt(side+'_Calf',jump?-.65:up?-.74:-Math.max(0,k*sway)*1.1);
     tilt(side+'_Upperarm',up?2.36-a*.6:jump?1.1-k*.45:-a*.88, jump?.42*k:0);
     tilt(side+'_Forearm',up?.42:1.05);
+   }else if(mode==='ride'){
+    tilt(side+'_Thigh',.97,k*.32);tilt(side+'_Calf',-1.15);
+    tilt(side+'_Upperarm',.63+stride*.042,k*.1);tilt(side+'_Forearm',.58);
    }else if(mode==='slip'){
     tilt(side+'_Upperarm',1.05+a*.62,k*1.1);tilt(side+'_Thigh',.7-k*.42);tilt(side+'_Calf',-.8);
    }else if(mode==='cheer'){

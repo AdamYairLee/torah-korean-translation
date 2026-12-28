@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.38.1';
-import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.40.1';
-import {display,say,stamp} from './raceUI.js?v=3.40.1';
+import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.42.6';
+import {display,say,stamp} from './raceUI.js?v=3.42.6';
 
 const flat=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 const direction=(p,q)=>Math.atan2(q.x-p.x,q.z-p.z);
@@ -13,6 +13,14 @@ function loadLines(){
   if(!r.ok)throw Error('Missing race routes');
   return r.json();
  }).catch(e=>{lineData=null;throw e});
+}
+// Use the same tangent as courseArt. Each pole is 51 units from centre.
+// Keep the former radius on approach and add a shoulder on either side.
+export function throughGate(p,target,prev,pt){
+ const x=p.x-target.x,z=p.z-target.z;
+ if(Math.abs(p.y-pt-target.y)>=39||Math.abs(x)>135||Math.abs(z)>135)return false;
+ const a=target.x-prev.x,b=target.z-prev.z,d=Math.hypot(a,b)||1;
+ return Math.abs(x*b-z*a)<=114*d&&Math.abs(x*a+z*b)<=64*d;
 }
 export function raceHost(world){
  const h=world.player;
@@ -267,7 +275,7 @@ export function openRace(env){
    else if(stage<.65)text=say('go');
    const target=points[playerGate],p=hero.position;
    if(restricted(p,env)||(!env.inside(p)&&!env.wall(p)))reset();
-   if(delay<=0&&flat(p,target)<59&&Math.abs(p.y-pt-target.y)<39&&!gear.climb){
+   if(delay<=0&&throughGate(p,target,points[playerGate-1],pt)&&!gear.climb){
     playerGate++;noise('gate');
     if(playerGate===points.length)finishPlayer();
     else if(playerGate===points.length-1)ui.toast('last');

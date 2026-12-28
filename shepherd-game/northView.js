@@ -17,7 +17,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.42.5";
+import {earth,fromWorker} from "./basin.js?v=3.42.6";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -370,7 +370,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.42.5',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.42.6',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data.land}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -406,7 +406,7 @@ export function highlands(scene,mt,collide,mobile,label){
    b.surface=riverMesh(b.obj.geometry,mt.east?.water);
    if(b.surface){if(b.j>=14)clipBatch(b.surface);b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
- function frame(p,dt,eye,slow=false){
+ function frame(p,dt,eye,slow=false,racing=false){
   water(p,dt);harbor(p,dt);
   if(!submerge&&p.z< -30080)submerge=diveView(scene,mobile,ground,caustic);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
@@ -435,7 +435,9 @@ export function highlands(scene,mt,collide,mobile,label){
     const row=banks(z),river=(row.left+row.right)*.5;
     const stream=(j===12||j===13)&&i>=1&&i<=4;
     const channel=(z< -30000&&x>5800&&x<12700)||stream||abs(x-river)<(z< -30000?3450:2230);
-    const close=edge<(mobile?405:616)+(b?.step===1?96:0);
+    // Start the next high-detail strip early. Retain it through the
+    // bend instead of evicting and decoding again at each lane change.
+    const close=edge<(mobile?405:616)+(b?.step===1?(racing?405:96):racing?95:0);
     // Keep the shoreline at full density. The deep, flat interior and
     // remote hills don't require the same density as the waterline.
     const lakeFar=z< -30400&&gap>(mobile?3030:4480);
@@ -453,7 +455,9 @@ export function highlands(scene,mt,collide,mobile,label){
    const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
    if(n>0&&!urgent)break;
    if(!b||b.step!==q.step){
-     ready=nextTile(q,urgent);
+     // Keep the existing drawable terrain until its worker upgrade is
+     // ready. Only a genuinely missing floor requires a blocking build.
+     ready=nextTile(q,urgent&&(!racing||!b));
      if(!ready)break;
    }
    queue.shift();
@@ -464,8 +468,14 @@ export function highlands(scene,mt,collide,mobile,label){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;fill(b);
    }
-   if(q.i<6&&!b.detail&&q.gap<(mobile?3020:3540)&&last){
+   if(q.i<6&&!b.detail&&(!racing||!ready)&&q.gap<(mobile?3020:3540)&&last){
     b.detail=orchard(q.i,q.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,q.i,q.j,b.step));b.obj.add(b.detail);
+   }
+  }
+  if(racing&&last&&!coverageDirty){
+   for(const b of cells.values())if(!b.detail&&b.i<6&&b.gap<(mobile?3020:3540)){
+    b.detail=orchard(b.i,b.j,mt.northOlives,mobile,rock,tileSurface(b.obj.geometry,b.i,b.j,b.step));
+    b.obj.add(b.detail);break;
    }
   }
   for(const b of cells.values())b.obj.castShadow=b.step===1||!mobile&&b.gap<3290;

@@ -3,8 +3,9 @@ import * as Lake from "./kinneret.js?v=3.42.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
-import {raceHost,openRace} from './parkour.js?v=3.40.1';
-import {say as raceText} from './raceUI.js?v=3.40.1';
+import {raceHost,openRace} from './parkour.js?v=3.42.6';
+import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.42.6';
+import {say as raceText} from './raceUI.js?v=3.42.6';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -21,14 +22,14 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.42.4";
-import {highlands} from "./northView.js?v=3.42.5";
+import {highlands} from "./northView.js?v=3.42.6";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.42.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.42.5";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.42.6";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -8113,7 +8114,7 @@ function updateCityCitizens(delta) {
     playerInCity(-55);
   const playerNearCity = !!mt.player &&
     playerInCity(320);
-  if ((playerNearCity || IS_MOBILE_DEVICE&&mt.player&&playerInCity(725)) && mt.cityCitizens.length < 4 && !mt.cityCitizensLoading)
+  if ((playerNearCity || (mt.player && Math.abs(mt.player.position.z+33270)<1500&&Math.abs(mt.player.position.x-7850)<1650) || IS_MOBILE_DEVICE&&mt.player&&playerInCity(725)) && mt.cityCitizens.length < 4 && !mt.cityCitizensLoading)
     ensureCityCitizens();
   if (playerInside && !citizensPlayerWasInsideJerusalem) {
     removeDuplicateDavidCharacters();
@@ -8301,7 +8302,7 @@ function Te() {
     (mt.rocks = []),
     (mt.enemies = []),
     (mt.projectiles = []),
-    (mt.raceStats=null),
+    (mt.raceStats=null),(mt.lakeRaceStats=null),
     (mt.southGateGuard = mt.eastGateGuard = null),
     (mt.kohen = null),
     (mt.kohanim = []),
@@ -9794,12 +9795,51 @@ async function raceBandit(){
   model.position.sub(new t.Vector3(center.x,box.min.y,center.z));
   actor.add(model);actor.userData.importedModel=model;raceBanditAsset=actor;return actor;
 }
-function challengeRoof(){
-  if(mt.race||!raceHost(mt)||mount||G||P)return;
+function canRaceLake(){
+ const h=mt.player;
+ return !mt.race&&!mount&&!mt.voyage&&!mt.swim&&!G&&!P&&!mt.buck&&!mt.journey&&!mt.tunnel&&!mt.insideLoom&&
+   h?.userData.grounded&&!h.userData.climb&&invitation(h.position,ut.worldTime);
+}
+// Use separate cached animals, even when every sheep is boarded.
+function derbyMounts(warm=false){
+ const pool=mt.lakeMounts??=[];
+ function create(){
+   const sheep=new t.Group(),d=sheep.userData,model=cloneSkinnedModel(sheepModelTemplate);
+   d.modelScale=.86;
+   coatShade(sheep,model,IS_MOBILE_DEVICE);
+   model.rotation.set(0,IMPORTED_ANIMAL_FACING_Y.sheep,0);
+   model.updateMatrixWorld(true);
+   const bounds=new t.Box3().setFromObject(model);
+   model.scale.setScalar(40/Math.max(.001,bounds.max.y-bounds.min.y));
+   model.updateMatrixWorld(true);bounds.setFromObject(model);
+   const center=bounds.getCenter(new t.Vector3());
+   model.position.set(-center.x,-bounds.min.y,-center.z);
+   sheep.add(model);d.importedSheepModel=model;
+   d.animalRig=createRiggedAnimalAnimation(model,"sheep");
+   d.fleece=fitFleece(sheep,model,sheepLevels,IS_MOBILE_DEVICE);
+   return sheep;
+ }
+ // Reuse mounts. Stage only one skeleton per offer frame.
+ if(warm){if(pool.length<4)pool.push(create());return pool;}
+ while(pool.length<4)pool.push(create());
+ for(const animal of mt.lakeMounts){
+   const rig=animal.userData.animalRig;
+   if(rig)rig.nextUpdateAt=rig.lastUpdateAt=0;
+ }
+ return mt.lakeMounts;
+}
+function challengeRoof(lake=false){
+  if(mt.race||!(lake?canRaceLake():raceHost(mt))||mount||G||P)return;
   const actor=mt.player;
   const stats=mt.raceStats??={done:0,won:0,best:[]};
   const before=buildSaveRecord();
-  openRace({
+  (lake?openDerby:openRace)({
+    lakeStats:mt.lakeRaceStats??={done:0,won:0},restart:()=>challengeRoof(true),
+    ready:()=>!!sheepModelTemplate,mounts:derbyMounts,animate:updateRiggedAnimalAnimation,
+    input:()=>({
+      x:t.MathUtils.clamp((K.KeyD?1:0)-(K.KeyA?1:0)+mobileInput.strafe,-1,1),
+      y:t.MathUtils.clamp((K.KeyW?1:0)-(K.KeyS?1:0)+mobileInput.forward,-1,1)
+    }),
     track,fullDetail:()=>mt.runnerDetail?.reset(mt),
     raceBudget(){
       // Allocate once behind the start curtain. No upward reallocations
@@ -9850,7 +9890,7 @@ function challengeRoof(){
     },
     pay(coins,gain){
       ut.money=Math.min(1e7,ut.money+coins);ut.respect+=gain;
-      before.state.worldTime=ut.worldTime;before.state.money=ut.money;before.state.respect=ut.respect;before.raceStats=stats;
+      before.state.worldTime=ut.worldTime;before.state.money=ut.money;before.state.respect=ut.respect;before.raceStats=stats;before.lakeRaceStats=mt.lakeRaceStats;
       oo(true,before);
     },
     save(){performanceState.nextHudAt=0;$e();oo(true)}
@@ -10112,6 +10152,7 @@ function interact(){
   const localPen=regionalPen();if(localPen){northDeal(localPen);return;}
   if(mount){dismount();return;}
   if(mt.voyage){leaveShip();return}
+  if(canRaceLake())return challengeRoof(true);
   const vessel=nearbyShip();
   if(vessel){boardShip(vessel);return}
   if(mt.swim){
@@ -10166,7 +10207,7 @@ function updateInteractionPrompt(){
   const localPen=active&&!market&&regionalPen();
   const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
   const vessel=active&&nearbyShip();
-  const label=active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
+  const label=active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":"");
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -12366,7 +12407,8 @@ function _e(o, n) {
       if (!Number.isFinite(ut.worldTime)) ut.worldTime = 0.29;
       {
         const before=ut.worldTime;
-        ut.worldTime = advanceSun(before, o);
+        if(!mt.race?.lake)ut.worldTime = advanceSun(before, o);
+        if(ut.worldTime<before&&mt.lakeRaceStats)mt.lakeRaceStats.done=mt.lakeRaceStats.won=0;
         if(ut.worldTime<before&&mt.raceStats)mt.raceStats.done=mt.raceStats.won=0;
       }
       const s = ut.worldTime,
@@ -12623,6 +12665,7 @@ function _e(o, n) {
         mobileInput.strafe =
           Math.sin(mobileInput.steeringAngle) * mobileInput.magnitude;
       }
+      if(mt.race?.lake)return;
       const freeze=mt.race?.stopped||mt.journey?.locked||mt.journey?.drill;
       const forwardInput = freeze?0:t.MathUtils.clamp(
           (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + mobileInput.forward,
@@ -13043,6 +13086,12 @@ function _e(o, n) {
     })(o);
     if(mt.race){
       mt.race.frame(o);
+      if(mt.race?.lake){
+        const h=mt.player;
+        mt.north?.frame(h.position,o,r.position,true,true);
+        mt.east?.frame(h,o,0,false);
+        mt.scree?.update(h.position.x,h.position.z);
+      }
       updateJerusalemBuildingLOD();
       mt.updateAtmosphere?.(n,r,mt.darkness||0,performanceState.mobileThermalTier||0);
       return;
@@ -14347,7 +14396,7 @@ function buildSaveRecord() {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     valleyRevision:1,
-    raceStats: mt.raceStats,
+    raceStats: mt.raceStats,lakeRaceStats:mt.lakeRaceStats,
     version: Wt,
     savedAt: Date.now(),
     language: window.ShepherdI18n?.getLanguage?.() || "en",
@@ -14517,6 +14566,7 @@ function no() {
   mount=rest=null;
   try {
     const state = saved.state || {};
+    mt.lakeRaceStats={done:saved.lakeRaceStats?.done&16,won:saved.lakeRaceStats?.won&16};
     const log=saved.raceStats;
     mt.raceStats={done:log?.done&31,won:log?.won&31,best:Array.isArray(log?.best)?log.best.slice(0,10).map(x=>Number.isFinite(x)&&x>0?x:null):[]};
     ut.hp = t.MathUtils.clamp(savedNumber(state.hp, 100), 1, 100);
