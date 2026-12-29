@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {tr} from './warCamp.js?v=3.43.6';
+import {tr} from './warCamp.js?v=3.44.3';
 import * as lake from './kinneret.js?v=3.42.4';
 import * as land from './travel.js?v=3.42.4';
 import * as north from './north.js?v=3.42.4';
@@ -166,7 +166,7 @@ export function aerie(env){
  function groundTick(dt,time){
    if(mobile&&flag)return;
    const p=player().position,d=distance(p,summit);
-   if(!flag&&!owned()&&d<555&&eligible()&&!env.busy()){flag=true;notice(pc())}
+   if(mobile&&!flag&&!owned()&&d<555&&eligible()&&!env.busy()){flag=true;notice(pc())}
    if(mobile)return;
    if(w.tunnel||w.insideLoom||w.race||w.journey){bird?.hide();panelUI.clear();return}
    if(!owned()&&d<1450&&(eligible()||state.stage))load();
@@ -309,7 +309,7 @@ export function aerie(env){
      const turn=(K.KeyA?1:0)-(K.KeyD?1:0),dive=!K.KeyS&&(K.ShiftLeft||K.ShiftRight)&&p.y-floor(p.x,p.z)>(f.diving?325:468);
      f.diving=dive;
      f.yaw+=turn*dt*1.29;heading=f.yaw;
-     const power=K.Space&&!K.KeyS,cruise=K.KeyS?112:power?960:720;
+     const power=K.Space&&!K.KeyS,cruise=K.KeyS?112:power?1080:720;
      f.speed=damp(f.speed,dive?1440:cruise,3.9,dt);
      const change=heading-bird.root.rotation.y;
      f.bank=damp(f.bank,clamp(-turn*.37-atan2(sin(change),cos(change))*2.2,-.59,.59),4.6,dt);

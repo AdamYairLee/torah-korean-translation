@@ -113,13 +113,15 @@ function placeShelters(camp,ground,asset,full){
 
 export function outposts(scene,ground,valid,mobile,full){
  const map=smokeMap(),sites=[];
- for(const [sx,sz] of [[4630,2600],[5600,9930],[5434,14698]]){
-  const group=new T.Group();scene.add(group);
+ const areas=[[4630,2600],[5600,9930],[5434,14698]];
+ function choose([sx,sz],old,grid=false){
+  const q=new T.Vector3();
   let score=Infinity;
-  for(let i=0;i<80;i++){
-   const x=sx+(sz<4000?690+Math.random()*1150:-1050+Math.random()*1650);
-   const z=sz+(sz<4000?340:720)+Math.random()*1470;
-   if(!valid(x,z))continue;
+  for(let i=0;i<(grid?169:80);i++){
+   const u=grid?i%13/12:Math.random(),v=grid?Math.floor(i/13)/12:Math.random();
+   const x=sx+(sz<4000?690+u*1150:-1050+u*1650);
+   const z=sz+(sz<4000?340:720)+v*1470;
+   if((old&&Math.hypot(x-old.x,z-old.z)<850)||!valid(x,z))continue;
    const y=ground(x,z);
    let slope=0,crest=0;
    for(let k=0;k<8;k++){
@@ -128,9 +130,11 @@ export function outposts(scene,ground,valid,mobile,full){
     crest=Math.max(crest,ground(x+(sx-x)*f,z+(sz-z)*f)-T.MathUtils.lerp(y+460,ground(sx,sz)+120,f));
    }
    const cost=slope*1.7+crest+Math.random()*14;
-   if(cost<score){group.position.set(x,y,z);score=cost}
+   if(cost<score){q.set(x,y,z);score=cost}
   }
-  if(!isFinite(score)){scene.remove(group);continue}
+  return isFinite(score)?q:null;
+ }
+ function build(group){
   const site=new T.Group();group.add(site);
   const hearth=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.98}),13);
   const block=new T.Object3D();
@@ -141,37 +145,110 @@ export function outposts(scene,ground,valid,mobile,full){
    hearth.setMatrixAt(k,block.matrix);hearth.setColorAt(k,new T.Color(k%2?0x704932:0x584436));
   }
   site.add(hearth);groundShade(site,ground,group.position,0,0,89,89);
-  const smoke=[];
+  return site;
+ }
+ for(const area of areas){
+  const q=choose(area);if(!q)continue;
+  const group=new T.Group();group.position.copy(q);scene.add(group);
+  const site=build(group),smoke=[];
   for(let j=0;j<(mobile?9:16);j++){
    const sp=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false,color:0x312628}));
    sp.renderOrder=7;smoke.push(sp);group.add(sp);
   }
   const flame=new T.Sprite(new T.SpriteMaterial({map,color:0xff8b22,blending:T.AdditiveBlending,depthWrite:false}));
   flame.position.y=16;flame.scale.set(41,72,1);group.add(flame);
-  sites.push({group,site,smoke,flame});
+  sites.push({group,site,smoke,flame,area,initial:q,next:null,fade:0});
  }
  // Prepare the small fixed set behind the loading curtain. Keep the lazy
  // path for tutorial worlds or a slow connection, sharing the same promise.
  function prepare(camp){
-   return camp.pending??=campAsset().then(asset=>placeShelters(camp,ground,asset,full())).catch(error=>{
+   const site=camp.site;
+   return camp.pending??=campAsset().then(asset=>{
+     if(site===camp.site)placeShelters(camp,ground,asset,full());
+   }).catch(error=>{
      console.warn('Camp tent unavailable',error);
    });
  }
- return {sites,near:null,prepare:()=>Promise.all(sites.map(prepare)),update(p,time,open){
+ // Retain the shared texture maps, sprites and smoke animation. Refit
+ // only the meshes which depend on the slope at the new position.
+ function disposeSite(site){
+   site.removeFromParent();
+   for(const m of site.children){
+     if(m.isInstancedMesh)m.dispose();
+     m.geometry.dispose();m.material.dispose();
+   }
+ }
+ function stage(q){
+   const group=new T.Group();group.position.copy(q);
+   const replacement={group,site:build(group)};
+   prepare(replacement);
+   return replacement;
+ }
+ function move(camp,q){
+   const ready=camp.next===q?camp.replacement:null;
+   if(!ready&&camp.replacement)disposeSite(camp.replacement.site);
+   const replacement=ready||stage(q);
+   disposeSite(camp.site);
+   camp.group.position.copy(q);camp.group.visible=false;camp.next=camp.replacement=null;camp.fade=0;
+   camp.site=replacement.site;camp.group.add(camp.site);
+   camp.pending=replacement.pending;camp.flame.material.opacity=1;
+ }
+ function opacity(camp,alpha){
+   camp.flame.material.opacity=alpha;
+   for(const m of camp.site.children){
+     const mat=m.material;
+     if(!mat.transparent){mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true;mat.needsUpdate=true}
+     mat.opacity=alpha;
+   }
+ }
+ return {sites,near:null,prepare:()=>Promise.all(sites.map(prepare)),
+  record(){return sites.map(c=>{const q=c.next||c.group.position;return [q.x,q.z]})},
+  restore(data){
+   this.near=null;
+   for(const [i,c] of sites.entries()){
+     const pair=data?.[i],q=c.initial.clone();
+     if(Array.isArray(pair)){
+       const [x,z]=pair;
+       if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x-c.area[0])<2000&&Math.abs(z-c.area[1])<2300&&valid(x,z))q.set(x,ground(x,z),z);
+     }
+     if(c.next||!q.equals(c.group.position))move(c,q);
+   }
+  },
+  retire(camp){
+   if(!camp||camp.next||!sites.includes(camp))return false;
+   const q=camp.group.position;
+   const next=choose(camp.area,q)||choose(camp.area,q,true);
+   if(!next)return false;
+   this.near=null;camp.next=next;camp.fade=0;
+   // Fit the new site offscreen while the battle result is held. Returning
+   // to exploration swaps a group; it no longer rebuilds 17k tent vertices.
+   const buildNext=()=>{if(camp.next===next&&!camp.replacement)camp.replacement=stage(next)};
+   if(window.requestIdleCallback)window.requestIdleCallback(buildNext,{timeout:260});
+   else setTimeout(buildNext,30);
+   return true;
+  },
+  update(p,time,open,dt=1/60){
   this.near=null;
   for(const camp of sites){
    const {group,site,smoke,flame}=camp;
    const q=group.position,gap=Math.hypot(q.x-p.x,q.z-p.z);
+   let alpha=1;
+   if(camp.next){
+    camp.fade+=dt;
+    alpha=1-T.MathUtils.smoothstep(camp.fade,.32,1.97);
+    if(!alpha){move(camp,camp.next);continue}
+    opacity(camp,alpha);
+   }
    group.visible=open&&gap<4400;
    if(!group.visible)continue;
    if(gap<3300&&!camp.pending)prepare(camp);
    site.visible=flame.visible=gap<2740;
-   if(gap<210&&Math.abs(q.y-p.y)<140)this.near=camp;
+   if(!camp.next&&gap<210&&Math.abs(q.y-p.y)<140)this.near=camp;
    flame.scale.y=61+Math.sin(time*23)*8;
    for(let k=0;k<smoke.length;k++){
     const f=(time*.078+k/smoke.length)%1,s=78+f*315,sp=smoke[k];
     sp.position.set(f*f*205+f*48*Math.sin(11*f-time),22+f*995,31*f*Math.cos(time+13*f));
-    sp.scale.set(s,s*1.35,1);sp.material.opacity=(1-f)*(mobile?.76:.62)*(.27+.73*T.MathUtils.smoothstep(gap,50,400))*Math.min(1,(4400-gap)/800);
+    sp.scale.set(s,s*1.35,1);sp.material.opacity=alpha*(1-f)*(mobile?.76:.62)*(.27+.73*T.MathUtils.smoothstep(gap,50,400))*Math.min(1,(4400-gap)/800);
    }
   }
  }};

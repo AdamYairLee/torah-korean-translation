@@ -1,10 +1,10 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
 import {band} from './warBand.js?v=3.43.4';
-import {groundSet,effects} from './warArt.js?v=3.43.4';
+import {groundSet,effects} from './warArt.js?v=3.44.3';
 import {combat,posture} from './warMoves.js?v=3.43.4';
 import {hud} from './warHud.js?v=3.43.4';
-import {tr,title,campAsset} from './warCamp.js?v=3.43.6';
+import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
@@ -32,6 +32,7 @@ function release(scene){
  const disposable=new Set();
  scene.traverse(o=>{
   if(o.isInstancedMesh)disposable.add(o);
+  if(o.userData.borrowedOlives)return;
   if(o.geometry&&!o.isSprite)disposable.add(o.geometry);
   if(o.material){disposable.add(o.material);if(!o.userData.keepMaps&&o.material.map)disposable.add(o.material.map)}
  });
@@ -183,8 +184,8 @@ export function encounter(env){
   for(let k=1;k<=5;k++)ui.combo(k);ui.combo(0);
   const cap=Math.min(oldRatio,Math.sqrt(1450000/(innerWidth*innerHeight)));
   if(cap<oldRatio)renderer.setPixelRatio(cap);
-  const [models,tents]=await Promise.all([env.bandits(),campAsset()]);if(closed)return;
-  weather=groundSet(scene,world.dirtMap,tents,world.openTent);fx=effects(scene);fx.combo=ui.combo;
+  const [models,tents]=await Promise.all([env.bandits(),env.nest?null:campAsset()]);if(closed)return;
+  weather=groundSet(scene,world.dirtMap,tents,world.openTent,env.nest?{site,levels:world.northOlives}:null);fx=effects(scene);fx.combo=ui.combo;
   crowd=band(scene,models);game=combat(count,fx,voices(env.audio));
   for(const o of allies){
    saved.push([o,o.parent,o.position.clone(),o.rotation.clone(),o.visible]);
@@ -262,7 +263,7 @@ export function encounter(env){
  function finish(win){
   mode='result';clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='pointer';
   const money=win&&!env.nest?60+8*(count-10):0,rep=win&&!env.nest?min(max(0,100-state.respect),5+Math.floor((count-10)/2)):0;
-  if(win)env.reward(money,rep);
+  env.complete(win,money,rep);
   const earned=win&&!env.nest?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
   ui.call(win&&env.nest?tr('둥지를 지켰습니다','Nest defended','הקן ניצל'):win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
    tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+(env.nest?tr('화면을 클릭하면 길보아산으로 돌아갑니다','Click to return to Mount Gilboa','לחצו לחזרה להר הגלבוע'):tr('화면을 클릭하면 광야로 돌아갑니다','Click anywhere to return to the wilderness','לחצו על המסך כדי לחזור למדבר')));
