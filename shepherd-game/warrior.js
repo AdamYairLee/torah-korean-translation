@@ -40,11 +40,12 @@ function release(scene){
 export function encounter(env){
  const {renderer,world,site,state}=env,hero=world.player,d=hero.userData,root=d.bodyRoot;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,innerWidth/innerHeight,2,7500);
- const count=10+Math.floor(Math.random()*6),keys={},controls=new AbortController();
+ const name=env.nest?tr('길보아산 · 둥지를 지켜라','Mount Gilboa · Defend the Nest','הר הגלבוע · הגנו על הקן'):title();
+ const count=env.nest?6:10+Math.floor(Math.random()*6),keys={},controls=new AbortController();
  const ui=hud(count),saved=[],oldRatio=renderer.getPixelRatio();
  let mode='prepare',prev=0,prevGap=0,time=0,closed=false,paused=false,held=null,heldAt=0,cam=PI,pitch=.62;
  let game,crowd,fx,weather,resizeTo=0,ready=false,performanceDebt=0,checkAt=2,finishing=0;
- const flock=world.boarded?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
+ const flock=world.boarded||env.nest?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
  const dog=flock.length?world.dog:null,camel=world.camel&&dog?new world.camel.constructor({mobile:true}):null;
  if(camel)camel.scale.copy(world.camel.scale);
  const fleece=flock.map(o=>o.userData.flockRig?.mesh).filter(Boolean).map(m=>[m,m.visible]);
@@ -142,7 +143,7 @@ export function encounter(env){
  });
  listen('blur',halt);
  const wait=tr('전투 준비 중…','Preparing battle…','הכנת הקרב…');
- ui.call(title(),wait);ui.fade.style.opacity=0;
+ ui.call(name,wait);ui.fade.style.opacity=0;
  function hideParty(hidden){
   for(const a of allies)if(a!==hero)a.visible=!hidden;
  }
@@ -249,7 +250,7 @@ export function encounter(env){
     a.yaw=PI;camera.position.set(49,62,a.z-145+12*(s-1.6));camera.lookAt(a.x,53,a.z);
    }else{
     camera.position.set(0,136,342);camera.lookAt(0,28,26);
-    ui.call(title(),tr('강도단을 물리치세요!   좌클릭 연타 · 길게 누르기','Defeat the raiders!   Click repeatedly or hold','הביסו את השודדים! לחצו ברצף או לחיצה ארוכה'));
+    ui.call(name,tr('강도단을 물리치세요!   좌클릭 연타 · 길게 누르기','Defeat the raiders!   Click repeatedly or hold','הביסו את השודדים! לחצו ברצף או לחיצה ארוכה'));
    }
    if(s>4.85){mode='fight';ui.call();clear();env.score('fight')}
   }
@@ -260,11 +261,11 @@ export function encounter(env){
  }
  function finish(win){
   mode='result';clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='pointer';
-  const money=win?60+8*(count-10):0,rep=win?min(max(0,100-state.respect),5+Math.floor((count-10)/2)):0;
+  const money=win&&!env.nest?60+8*(count-10):0,rep=win&&!env.nest?min(max(0,100-state.respect),5+Math.floor((count-10)/2)):0;
   if(win)env.reward(money,rep);
-  const earned=win?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
-  ui.call(win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
-   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+tr('화면을 클릭하면 광야로 돌아갑니다','Click anywhere to return to the wilderness','לחצו על המסך כדי לחזור למדבר'));
+  const earned=win&&!env.nest?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
+  ui.call(win&&env.nest?tr('둥지를 지켰습니다','Nest defended','הקן ניצל'):win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
+   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+(env.nest?tr('화면을 클릭하면 길보아산으로 돌아갑니다','Click to return to Mount Gilboa','לחצו לחזרה להר הגלבוע'):tr('화면을 클릭하면 광야로 돌아갑니다','Click anywhere to return to the wilderness','לחצו על המסך כדי לחזור למדבר')));
  }
  function fight(dt){
   const {h,foes}=game;

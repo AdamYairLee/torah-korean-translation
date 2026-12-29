@@ -427,7 +427,7 @@ export function highlands(scene,mt,collide,mobile,label){
    b.waterData=undefined;
    if(b.surface){if(b.j>=14)clipBatch(b.surface);b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
- function frame(p,dt,eye,slow=false,racing=false){
+ function frame(p,dt,eye,slow=false,racing=false,airYaw=null){
   water(p,dt);harbor(p,dt);
   if(!submerge&&p.z< -30080)submerge=diveView(scene,mobile,ground,caustic);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
@@ -446,6 +446,7 @@ export function highlands(scene,mt,collide,mobile,label){
    const limit=reach+1270;
    const row0=max(0,Math.floor((start-p.z-limit)/span)),row1=min(17,Math.floor((start-p.z+limit)/span));
    const col0=max(-5,Math.floor((p.x-limit)/span)),col1=Math.floor((p.x+limit)/span);
+   const highFlight=airYaw!==null&&p.y-ground(p.x,p.z)>670;
    for(let j=row0;j<=row1;j++)for(let i=col0;i<=min(col1,7);i++){
     const x=(i+.5)*span,z=start-(j+.5)*span,gap=hypot(x-p.x,z-p.z);
     if(gap>limit)continue;
@@ -462,12 +463,16 @@ export function highlands(scene,mt,collide,mobile,label){
     // Keep the shoreline at full density. The deep, flat interior and
     // remote hills don't require the same density as the waterline.
     const lakeFar=z< -30400&&gap>(mobile?3030:4480);
-    const step=close?1:stream?2:channel&&z< -30400&&!lakeFar?2:
+    const step=close?(highFlight&&b?.step!==1&&!channel?2:1):stream?2:channel&&z< -30400&&!lakeFar?2:
       (channel||gap<(mobile?3060:3370))?4:10;
     if(!b||b.step!==step||(i<6&&!b.detail&&gap<(mobile?3020:3540)&&last))queue.push({key,i,j,x,z,gap,step,channel});
    }
    const under=q=>max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
-   queue.sort((a,b)=>Number(under(b))-Number(under(a))||a.gap-b.gap);
+   if(airYaw!==null){
+    const x=p.x+Math.sin(airYaw)*820,z=p.z+Math.cos(airYaw)*820;
+    for(const q of queue)q.priority=hypot(x-q.x,z-q.z);
+   }
+   queue.sort((a,b)=>Number(under(b))-Number(under(a))||(a.priority??a.gap)-(b.priority??b.gap));
   }
   // A reordered queue should not discard a valid completed job on a bend.
   // Preserve absolute priority for a missing floor.
@@ -486,7 +491,10 @@ export function highlands(scene,mt,collide,mobile,label){
      // Keep the existing drawable terrain until its worker upgrade is
      // ready. Only a genuinely missing floor requires a blocking build.
      q.plant=racing&&q.i<6&&q.gap<(mobile?3020:3540)&&last;
-     ready=nextTile(q,urgent&&(!racing||!b));
+     if(airYaw!==null&&urgent&&!b&&q.step<4&&!request?.result){
+       // First paint a welded coarse patch. The worker upgrades it next tick.
+       ready=tile(q.i,q.j,4);q.step=4;anchorX=Infinity;
+     }else ready=nextTile(q,urgent&&(!racing||!b));
      if(!ready)break;
    }
    queue.shift();attached=true;
@@ -510,7 +518,7 @@ export function highlands(scene,mt,collide,mobile,label){
   for(const b of cells.values())b.obj.castShadow=b.step===1||!mobile&&b.gap<3290;
   if(coverageDirty)mt.distantMountains?.userData.northCoverage?.(cells);
   for(const b of cells.values())if(b.detail){
-   b.detail.visible=b.gap<(mobile?3080:3610);if(b.detail.visible)b.detail.userData.frame(p,eye,slow);
+   b.detail.visible=b.gap<(mobile?3080:airYaw!==null?2890:3610);if(b.detail.visible)b.detail.userData.frame(p,eye,slow);
    if(b.gap>4170){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
   }
  }
