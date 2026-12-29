@@ -69,7 +69,7 @@ export function aerie(env){
  reset();
  function load(){
   if(!loading&&!bird&&performance.now()>=retry){
-   loading=import('./eagle.js?v=3.44.0').then(m=>m.loadEagle(scene,renderer,cam)).then(v=>{bird=v})
+   loading=import('./eagle.js?v=3.44.0-r1').then(m=>m.loadEagle(scene,renderer,cam)).then(v=>{bird=v})
      .catch(err=>{console.error(err);retry=performance.now()+5500;loading=null;queuedWhistle=false;
       notice(tr('독수리를 불러오지 못했습니다. 잠시 후 다시 시도하세요.','Could not load eagle. Please retry.','טעינת העיט נכשלה. נסו שוב.'))});
   }
