@@ -2,7 +2,7 @@ import * as Wadi from "./westBank.js?v=3.40.0";
 import {peak,drawTrail} from "./wells.js?v=3.42.0";
 import {mapSize,mapCenter,drawPlayer} from "./mapMarker.js?v=3.38.5";
 import * as hills from "./northMap.js?v=3.42.0";
-import {pin,well} from "./atlas.js?v=3.42.0";
+import {pin,well,flockBadge} from "./atlas.js?v=3.44.0";
 
 import * as T from "./three.module.js";
 import * as geo from "./geography.js?v=3.42.0";
@@ -197,6 +197,10 @@ export function fieldMap(quarter,stairs,route,state){
     }
     const [px,py]=project(player,hero,yaw);
     let compassX=x>49&&y< -52?-76:76;
+    if(mt.airHold){
+      const [a,b]=project(mt.airHold,hero,yaw),edge=Math.max(1,Math.abs(a)/76,Math.abs(b)/76);
+      flockBadge(c,a/edge,b/edge);
+    }
     if(mt.pin){
       const [a,b]=project(mt.pin,hero,yaw),edge=Math.max(1,Math.abs(a)/89,Math.abs(b)/(b<0?78:91));
       if(Math.abs(a/edge-compassX)<24&&b/edge< -48)compassX=-compassX;

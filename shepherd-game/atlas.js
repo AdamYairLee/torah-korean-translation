@@ -98,6 +98,16 @@ export function bindAtlas(mt,changed,previewCity){
   function reserve(x,y,a,b){occupied.push([x,y,a,b])}
   if(me)reserve(px,py,22*mark,22*mark);
   c.textAlign='center';c.lineJoin='round';c.textBaseline='middle';
+  if(valid(mt.airHold)){
+    const x=X(mt.airHold.x),y=Y(mt.airHold.z);
+    flockBadge(c,x,y);reserve(x,y,13,13);
+  }
+  if(valid(mt.spottedCamp)){
+   const x=X(mt.spottedCamp.x),y=Y(mt.spottedCamp.z);
+   c.save();c.translate(x,y);c.fillStyle='#ffe16f';c.strokeStyle='#683409';c.lineWidth=2;
+   c.beginPath();c.moveTo(-9,6);c.lineTo(0,-8);c.lineTo(9,6);c.closePath();c.stroke();c.fill();
+   c.beginPath();c.moveTo(0,-2);c.lineTo(0,6);c.stroke();c.restore();reserve(x,y,12,12);
+  }
   if(valid(mt.pin)){pin(c,X(mt.pin.x),Y(mt.pin.z),1.25*u);reserve(X(mt.pin.x),Y(mt.pin.z)-11*u,9*u,12*u)}
   if(me){
     // The minimap turns with the camera. Rotate the same sprite instead
@@ -255,4 +265,13 @@ export function bindAtlas(mt,changed,previewCity){
  if(window.ResizeObserver)new ResizeObserver(size).observe(map);
  hills.relief().addEventListener('load',schedule,{once:true});
  return {valid,keepTitle:()=>{const v=titlePin;titlePin=false;return v}};
+}
+
+export function flockBadge(c,x,y){
+ c.save();c.translate(x,y);c.fillStyle='#174f58';c.strokeStyle='#fbdda2';c.lineWidth=1.5;
+ c.beginPath();c.arc(0,0,10,0,TAU);c.fill();c.stroke();
+ c.fillStyle='#fff4d1';
+ for(const [x,y] of [[-3,0],[0,-2],[2,0],[0,2]]){c.beginPath();c.arc(x,y,3.5,0,TAU);c.fill()}
+ c.fillStyle='#62452f';c.beginPath();c.ellipse(4,1,2.4,3.5,-.32,0,TAU);c.fill();
+ c.restore()
 }
