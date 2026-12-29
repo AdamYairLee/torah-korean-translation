@@ -1,3 +1,5 @@
+import {ground as hills} from './geography.js?v=3.42.1';
+import {seed} from './limestone.js?v=3.4.0';
 import * as T from './three.module.js';
 
 import {smokeMap,awnings} from './warCamp.js?v=3.43.4';
@@ -54,16 +56,74 @@ function terrainTiles(field){
   field.setDrawRange(0,n);index.needsUpdate=true;
  });
 }
-export function groundSet(scene,dirt,asset,full){
- const sun=new T.DirectionalLight(0xffd6a6,3.12);sun.position.set(-700,560,220);
- scene.add(new T.HemisphereLight(0xfff6e5,0xc78a62,1.56),sun);
- scene.fog=new T.FogExp2(0xe2b68d,.00061);
+// Preserve the flat combat radius (535). Sample the world's Gilboa relief
+// beyond the playable shelf, then seat the foliage on its exact triangles.
+function shelfHeight(field){
+ const v=field.attributes.position,step=6400/114;
+ return function yAt(x,z){
+  const a=(x+3200)/step,b=(z+3200)/step,i=Math.floor(a),j=Math.floor(b);
+  const u=a-i,w=b-j,k=i+115*j;
+  return u+w<1?v.getY(k)*(1-u-w)+v.getY(k+1)*u+v.getY(k+115)*w:
+   v.getY(k+116)*(u+w-1)+v.getY(k+1)*(1-w)+v.getY(k+115)*(1-u);
+ }
+}
+function meadow(scene,levels,rng,yAt){
+ const batches=[],o=new T.Object3D(),colour=new T.Color();
+ const add=m=>{scene.add(m);batches.push(staticBatch(m))};
+ if(levels){
+  const [geo,mat]=levels[2],n=geo.index.count<=500?196:12;
+  const trees=new T.InstancedMesh(geo,mat,n);
+  trees.userData.borrowedOlives=true;
+  for(let j=0;j<n;j++){
+   const a=j*2.39996+sin(j*4.7)*.13,r=950+(rng()**1.5)*1820;
+   const x=r*sin(a),z=r*cos(a);
+   o.position.set(x,yAt(x,z)-3,z);o.rotation.set(0,rng()*6.28,0);
+   o.scale.setScalar(84+75*rng());o.updateMatrix();trees.setMatrixAt(j,o.matrix);
+  }
+  add(trees);
+ }
+ // Tufts are one instanced patch, with darker bases and straw tips.
+ const tufts=new T.BufferGeometry(),verts=[],colors=[];
+ for(let j=0;j<19;j++){
+  const a=j*2.4,l=rng()*1.25,x=sin(a)*l,z=cos(a)*l,h=.42+.67*rng(),w=.057+.05*rng();
+  verts.push(x-w*cos(a),-.11,z+w*sin(a),x+w*cos(a),-.11,z-w*sin(a),x+.31*sin(a)+.19,h,z+.33*cos(a));
+  colors.push(.34,.36,.19,.48,.52,.28,1,.96,.54);
+ }
+ tufts.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ tufts.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ const grass=new T.InstancedMesh(tufts,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),1680);
+ for(let j=0;j<grass.count;j++){
+  const a=2.4*Math.floor(j/8)+rng()*.19,r=112+((j*53%197)/197)**.65*1010;
+  const x=r*sin(a)+rng()*55,z=r*cos(a)+rng()*55,sz=(7+17*rng())*(r<510?.34:1);
+  o.position.set(x,yAt(x,z)-.25,z);o.rotation.set(0,6.28*rng(),0);
+  o.scale.set(sz*1.34,sz,sz);o.updateMatrix();grass.setMatrixAt(j,o.matrix);
+  grass.setColorAt(j,colour.setHex([0x819840,0x94ab48,0xb8ac58,0x668637][j%4]));
+ }
+ add(grass);
+ const twigs=new T.InstancedMesh(new T.CylinderGeometry(.9,1.55,1,5),new T.MeshStandardMaterial({roughness:.99}),245);
+ for(let j=0;j<twigs.count;j++){
+  const a=j*2.4,r=16+38*rng();
+  o.position.set(sin(a)*r,1+11*(r/54)**3+rng()*3,-594+cos(a)*r);
+  o.rotation.set(0,a+.48*sin(j),PI/2+.23*sin(j*19),'YXZ');
+  o.scale.set(1,17+18*rng(),1);o.updateMatrix();twigs.setMatrixAt(j,o.matrix);
+  twigs.setColorAt(j,colour.setHex([0x714624,0xb89155,0x593c27][j%3]));
+ }
+ add(twigs);
+ return view=>{for(const run of batches)run(view)};
+}
+
+export function groundSet(scene,dirt,asset,full,nest){
+ const rng=nest?seed(8484):random;
+ const summit=nest?hills(nest.site.x,nest.site.z):0;
+ const sun=new T.DirectionalLight(nest?0xffefd4:0xffd6a6,3.12);sun.position.set(-700,560,220);
+ scene.add(new T.HemisphereLight(nest?0xdcefff:0xfff6e5,nest?0x85955b:0xc78a62,1.56),sun);
+ scene.fog=nest?new T.FogExp2(0xbed1dc,.00046):new T.FogExp2(0xe2b68d,.00061);
  const sky=new T.Mesh(new T.SphereGeometry(5200,28,22),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 ray;void main(){
  vec3 d=normalize(ray);float s=max(dot(d,normalize(vec3(-.87,.29,.26))),0.);
- vec3 c=mix(vec3(1.38,.79,.43),vec3(.095,.33,.64),smoothstep(-.04,.56,d.y));
+ vec3 c=mix(${nest?'vec3(.92,1.15,1.29),vec3(.064,.28,.62)':'vec3(1.38,.79,.43),vec3(.095,.33,.64)'},smoothstep(-.04,.56,d.y));
  gl_FragColor=vec4(c+vec3(1.,.66,.2)*(pow(s,20.)*1.3+pow(s,420.)*3.),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -75,13 +135,25 @@ export function groundSet(scene,dirt,asset,full){
  const v=field.attributes.position,colors=[];
  for(let i=0;i<v.count;i++){
   const x=v.getX(i),z=v.getZ(i),dist=Math.hypot(x,z),a=Math.atan2(z,x);
+  if(nest){
+   const edge=T.MathUtils.smoothstep(dist,622,1350);
+   const sample=hills(nest.site.x+x,nest.site.z+z)-summit;
+   const ridge=sin(x*.004+.84*cos(z*.005))*cos(z*.003)+.39*sin(z*.007+x*.002);
+   const relief=sample*.69+ridge*119+73+max(0,dist-1640)*(.34+.13*cos(a*5));
+   v.setY(i,edge*relief);
+   const path=Math.exp(-Math.pow((x-80*sin(z*.009))/67,2));
+   const wet=.55+.17*sin(x*.009-z*.003)+.11*cos(z*.018+x*.004)+rng()*.14;
+   const growth=T.MathUtils.clamp(wet+.21*edge-.46*path,0,1);
+   colors.push(.92-.55*growth,.77+.49*growth,.58-.41*growth);
+   continue;
+  }
   const w=.5+.14*sin(7*a)+.08*cos(a*21+z*.001)+.035*sin(a*41)+.11*cos(dist*.007+a*3)+.025*sin(89*a)+random()*.03;
   const y=max(0,dist-1000)*w*.69;
   v.setY(i,y);const b=.85+.12*sin(x*.008-z*.013)+random()*.07;
   colors.push(b*1.12,b*.92,b*.72);
  }
  field.setAttribute('color',new T.Float32BufferAttribute(colors,3));field.computeVertexNormals();
- const ground=new T.Mesh(field,new T.MeshStandardMaterial({map:texture,vertexColors:true,color:texture?0xfff1cb:0xd6ae81,roughness:.96}));ground.renderOrder=4;scene.add(ground);
+ const ground=new T.Mesh(field,new T.MeshStandardMaterial({map:texture,vertexColors:true,color:nest?0xeaffcf:texture?0xfff1cb:0xd6ae81,roughness:.96}));ground.renderOrder=4;scene.add(ground);
  const rockMap=texture?.clone();
  if(rockMap){rockMap.repeat.set(1.4,1.35);rockMap.needsUpdate=true}
  const dummy=new T.Object3D(),mat=new T.MeshStandardMaterial({roughness:.93,map:rockMap});
@@ -92,14 +164,23 @@ export function groundSet(scene,dirt,asset,full){
   p.setXYZ(j,x*f,Math.tanh(y*2)*.88+.05*sin(5*x),z*f);
  }
  strata.computeVertexNormals();
+ const yAt=nest?shelfHeight(field):null;
  const rocks=new T.InstancedMesh(strata,mat,376);
  for(let j=0;j<rocks.count;j++){
-  const a=random()*PI*2,r=j<172?963+random()*532:40+random()*865,s=j<172?18+random()*123:1+random()**3*6;
-  dummy.position.set(cos(a)*r,max(0,r-1020)*.38-s*.09,sin(a)*r);
+  const a=random()*PI*2,r=j<172?963+random()*532:40+random()*865,s=j<172?(nest?6+rng()**2*42:18+random()*123):1+random()**3*6;
+  if(nest){
+   const d=j<172?658+95*sin(5*a)*cos(3*a)+rng()*166:r*.62;
+   const dx=cos(a)*d,dz=sin(a)*d;
+   dummy.position.set(dx,yAt(dx,dz)-s*.2,dz);
+  }else dummy.position.set(cos(a)*r,max(0,r-1020)*.38-s*.09,sin(a)*r);
   dummy.rotation.set(.25*random(),a,.36*random());dummy.scale.set(s*1.45,s*(.42+random()*.49),s);dummy.updateMatrix();
-  rocks.setMatrixAt(j,dummy.matrix);rocks.setColorAt(j,new T.Color(0xf7dbb6).multiplyScalar(.46+random()*.69));
+  rocks.setMatrixAt(j,dummy.matrix);rocks.setColorAt(j,new T.Color(nest?0xbab496:0xf7dbb6).multiplyScalar(.46+random()*.69));
  }
  scene.add(rocks);
+ if(nest){
+  const land=terrainTiles(field),stone=staticBatch(rocks),green=meadow(scene,nest.levels,rng,yAt);
+  return (_,view)=>{land(view);stone(view);green(view)};
+ }
  const where=[],shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),
   new T.MeshBasicMaterial({color:0x231407,map:flareTexture(),transparent:true,opacity:.74,depthWrite:false}),7);
  for(let k=0;k<7;k++){

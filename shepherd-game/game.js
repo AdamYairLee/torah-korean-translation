@@ -1,6 +1,6 @@
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
-import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.43.6';
+import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.42.4";
@@ -8485,7 +8485,7 @@ function Te() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  mt.sky?.reset();mt.airHold=null;
+  mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -10557,7 +10557,14 @@ async function challengeDesert(nestSite=null){
    mt.duel?.cancel();fieldMusic.stop();k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
  };
  clear();
- const entry=mt.outposts.near;
+ const entry=nestSite?null:mt.outposts.near;
+ // Commit the next site with the reward. Reopening a save during the
+ // result screen must never restore the cleared camp under the player.
+ function retireCamp(){
+   if(!entry||!mt.outposts.retire(entry))return false;
+   before.outposts=mt.outposts.record();
+   return true;
+ }
  const reset=(ratio,curtain)=>{
    desertScore("exit");
    battleCurtain=curtain??null;
@@ -10569,11 +10576,13 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.0'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.3'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
-   reward(coins,respect){
-    if(nestSite){success=true;return}
+   complete(win,coins,respect){
+    if(nestSite){success=win;return}
+    if(!retireCamp())return;
+    if(!win){oo(true,before);return}
     ut.money=Math.min(1e7,ut.money+coins);ut.respect=Math.min(100,ut.respect+respect);
     before.state.money=ut.money;before.state.respect=ut.respect;oo(true,before);
    }});
@@ -14875,7 +14884,7 @@ function Qe(stamp) {
   const step=isolated?(n?performanceState.mobileFrameInterval*.001:1/60):rawDelta;
   performanceState.lastObservedFrameMs=rawDelta*1000;
   const delta=n?touchStep(performanceState,step,isolated?null:previous):Math.min(.05,step);
-  mt.outposts?.update(mt.player.position,now/1e3,!mt.journey&&!mt.race&&!mt.tunnel&&!mt.insideLoom);
+  mt.outposts?.update(mt.player.position,now/1e3,!mt.journey&&!mt.race&&!mt.tunnel&&!mt.insideLoom,delta);
   _e(delta,now/1e3);
   updateScore(delta);
   mt.journey?.frame(delta);
@@ -15076,7 +15085,7 @@ function buildSaveRecord() {
     worldTime: ut.worldTime,
   };
   return {
-    eagle:mt.sky?.record,airHold:mt.airHold??null,campFromAir:mt.spottedCamp??null,
+    outposts:mt.outposts?.record(),eagle:mt.sky?.record,airHold:mt.airHold??null,campFromAir:mt.spottedCamp??null,
     schemaVersion: SAVE_SCHEMA_VERSION,
     valleyRevision:1,
     raceStats: mt.raceStats,lakeRaceStats:mt.lakeRaceStats,
@@ -15245,7 +15254,7 @@ function no() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  mt.sky?.reset(saved.eagle);mt.airHold=null;
+  mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
