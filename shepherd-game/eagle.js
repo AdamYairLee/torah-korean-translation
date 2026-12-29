@@ -1,5 +1,6 @@
 // All flight states drive the same articulated mesh. The span folds in
 // local feather coordinates before the shoulder, wrist and foot transforms.
+import {floor as groundAt} from './travel.js?v=3.42.4';
 import * as T from './three.module.js';
 import {GLTFLoader} from './GLTFLoader.js';
 const {sin,cos,PI}=Math, ease=T.MathUtils.smoothstep, damp=T.MathUtils.damp;
@@ -38,6 +39,24 @@ export async function loadEagle(scene,renderer,camera){
  root.visible=shadow.visible=false;scene.add(root,shadow);
  let t=0,phase=0,fold=1,feet=1,amp=0,grip=0;
  const feetJ=[joint.FootL,joint.FootR],arms=[joint.ArmL,joint.ArmR],fore=[joint.ForeL,joint.ForeR],hands=[joint.HandL,joint.HandR];
+ // Bind-space samples at the three front talons. No mesh raycasts.
+ const probe=new T.Vector3(),offsets=[0,0],vertical=new T.Vector3(0,1,0),align=new T.Quaternion();
+ function settle(step,walk){
+  const up=Math.max(.7,cos(root.rotation.x)*cos(root.rotation.z));
+  for(let j=0;j<2;j++){
+   const foot=feetJ[j];
+   foot.updateWorldMatrix(true,false);
+   let rise=-Infinity;
+   for(let k=-1;k<=1;k++){
+    probe.set((j?-.03:.03)+.081*k,.79-.053*Math.abs(k),-.33).applyMatrix4(foot.matrixWorld);
+    rise=Math.max(rise,groundAt(probe.x,probe.z)-probe.y);
+   }
+   offsets[j]=T.MathUtils.clamp(rise-.45+(walk?3.5*Math.max(0,(j?-1:1)*sin(step)):0),-12,13);
+  }
+  const body=(offsets[0]+offsets[1])*.5;
+  skin.position.y+=body;
+  for(let j=0;j<2;j++)feetJ[j].position.z+=(offsets[j]-body)/(34*up);
+ }
  // body origin height 0.90 m in the perch pose
  function pose(dt,mode,progress,yaw,bank,pitch,ground,saddle){
   root.visible=true;t+=dt;tack.visible=saddle;
@@ -60,15 +79,20 @@ export async function loadEagle(scene,renderer,camera){
     fore[i].rotation.set(.043*amp*sin(phase),s*(amp*-.22*sin(phase-.76)+grip*.19),s*(grip*.31+.068*amp*cos(phase-.5)));
     hands[i].rotation.set(.077*amp*cos(phase),-s*.28*amp*sin(phase-1.45),s*(grip*.11+.074*amp*cos(phase-.92)));
     feetJ[i].rotation.x=-1.24*feet+(walk?.52*s*cos(step):0);
-    feetJ[i].position.z=-.195+(walk?.162*Math.max(0,s*sin(step)):0);
+    feetJ[i].position.z=-.195;
   }
   joint.Tail.rotation.set(.088*amp*cos(phase)+(land?.23:0)-.13*feet,0,-bank*.44);
   joint.Head.rotation.set(-.27*feet+.042*cos(t*2)+.21*pitch,bank*.42,rest?.34*sin(t*1.21):-.11*bank);
   joint.Jaw.rotation.x=launch&&progress<.53?.17:0;
+  if(rest||walk)settle(step,walk);
   const p=root.position,h=p.y-ground;
   shadow.visible=h<650;
   if(shadow.visible){
-   shadow.position.set(p.x,ground+1.3,p.z);shadow.rotation.y=yaw;
+   shadow.position.set(p.x,ground+1.3,p.z);shadow.rotation.set(-PI/2,yaw,0);
+   if(rest||walk){
+    probe.set(groundAt(p.x-15,p.z)-groundAt(p.x+15,p.z),30,groundAt(p.x,p.z-15)-groundAt(p.x,p.z+15)).normalize();
+    shadow.quaternion.premultiply(align.setFromUnitVectors(vertical,probe));
+   }
    shadow.scale.set(410-312*fold,167,1);
    shadow.material.uniforms.strength=(1-ease(h,28,650))*.39;
   }
