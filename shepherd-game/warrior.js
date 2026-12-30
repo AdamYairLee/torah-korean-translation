@@ -312,6 +312,6 @@ export function encounter(env){
    }
   }catch(error){fail(error)}
  }
- return {frame,get playing(){return mode==='fight'&&!paused},get mode(){return mode},get game(){return game}};
+ return {frame,get mode(){return mode},get game(){return game}};
 }
 const floorRow=j=>Math.floor(j/4),clamped=x=>min(1,max(0,x));
