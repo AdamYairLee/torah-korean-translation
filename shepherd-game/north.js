@@ -1,4 +1,4 @@
-import * as Lake from "./kinneret.js?v=3.42.4";
+import * as Lake from "./kinneret.js?v=3.44.4";
 import {profile} from "./valleyData.js?v=3.39.0-r1";
 import {stoneNoise as noise} from "./limestone.js?v=3.4.0";
 import {channel,banks,lakeY,waterLevel} from "./jordan.js?v=3.42.0";
@@ -25,7 +25,8 @@ export const spring={name:'하로드 샘',x:3388,z:-28441};
 export const sites=[{name:'베이트 엘',x:27,z:-7629},towns[0],{name:'그리짐산',x:958,z:-16760},
  towns[1],{name:'에발산',x:1064,z:-17952},{name:'길보아산',x:4732,z:-26310},towns[2],spring];
 export const path=[[0,-3800],[27,-7629],[700,-9400],[1525,-11990],[1780,-14100],[2310,-16040],[2110,-17236],[2810,-18620],[3510,-20740],[4640,-23110],[5670,-25130],[6550,-26390],[7476,-26945],[7360,-28050],[5210,-28580],[3388,-28441]];
-export const camps=[[980,-5470],[-932,-6940],[1850,-8640],[-345,-10560],[2680,-12890],[995,-14890],[3120,-16480],[3830,-18570],[2680,-20470],[5390,-21920],[3980,-23830],[6290,-24830],[8690,-26510],[6760,-29120],[2340,-27760],[320,-25870],[-1830,-22400],[-1250,-13500],[-1780,-17300],[1180,-23500],[7820,-22700]];
+const ridgeCamps=[[980,-5470],[-932,-6940],[1850,-8640],[-345,-10560],[2680,-12890],[995,-14890],[3120,-16480],[3830,-18570],[2680,-20470],[5390,-21920],[3980,-23830],[6290,-24830],[8690,-26510],[6760,-29120],[2340,-27760],[320,-25870],[-1830,-22400],[-1250,-13500],[-1780,-17300],[1180,-23500],[7820,-22700]];
+export const camps=[...ridgeCamps,...Lake.pastures];
 export function road(z){
  let i=1;while(i<path.length-1&&z<path[i][1])i++;
  const [x0,z0]=path[i-1],[x1,z1]=path[i];
@@ -106,7 +107,7 @@ function shape(x,z){
    const d=hypot((x-site.x)/site.rx,v/site.rz);
    y=blend((site.base-715)*1.28,y,ease(d,1.065,1.92));
  }
- for(const [cx,cz] of camps){
+ for(const [cx,cz] of ridgeCamps){
   const v=abs(z-cz);if(v>600||abs(x-cx)>600)continue;
   y=blend(descent(cx,cz,(dem(cx,cz)-715)*1.28,influence(cx,cz))+.06*crag,y,ease(hypot(x-cx,v),335,595));
  }
@@ -169,7 +170,7 @@ export function vertex(i,j,base){
    const terrain=blend(plain,original,ease(d,1040,2220));
    h=blend(h,terrain,strength*ease(d,88,230));
   }
-  if(h!==original)for(const [cx,cz] of camps){
+  if(h!==original)for(const [cx,cz] of ridgeCamps){
    if(abs(x-cx)<880&&abs(z-cz)<880)h=blend(original,h,max(ease(hypot(x-cx,z-cz),354,740),1-ease(banks(z).left-x,195,336)));
   }
  }
