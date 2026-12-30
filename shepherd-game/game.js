@@ -4228,12 +4228,23 @@ function resetLongAbsence(saved){
 function absenceRecord(){
  return {seconds:missingFlock.seconds,shown:missingFlock.shown};
 }
-function suspendAbsence(){missingFlock.stamp=null}
+function suspendAbsence(){
+ // On return check for a reunion before spending another second.
+ missingFlock.stamp=null;
+ missingFlock.sample=0;
+}
+function absencePaused(p){
+ // Preserve the accumulated time and the one-shot latch throughout
+ // an activity, including its transitions, countdown and results.
+ if(battle||battleCurtain||mt.race||at.active||mt.crossing||mt.tunnel)return true;
+ if(Wadi.low(p.x,p.y,p.z)||caveDepth(p)>0)return true;
+ return isInsideTempleCourt(p.x,p.z)&&!aboveCityWall(p);
+}
 document.addEventListener("visibilitychange",suspendAbsence);
 function trackAbsence(stamp){
  const m=missingFlock;
  if(!S||b||document.hidden||lessonMode||mt.journey||!mt.player||!mt.sheep?.length||ut.flockLost||
-    (battle&&!battle.playing)||(mt.race&&!mt.race.running)){
+    absencePaused(mt.player.position)){
    suspendAbsence();return;
  }
  const elapsed=m.stamp===null?0:(stamp-m.stamp)/1000;
@@ -4242,9 +4253,7 @@ function trackAbsence(stamp){
  m.sample-=elapsed;
  if(m.sample<=0){
    m.sample=.5;
-   // Separate combat and race scenes move the actors to local coordinates.
-   // Their apparent distance must not count as a reunion.
-   if(battle||mt.race||mt.boarded||mt.tunnel||mt.insideLoom)m.apart=true;
+   if(mt.boarded||mt.insideLoom)m.apart=true;
    else{
      const p=mt.player.position;
      let close=0,near=0;
@@ -4260,8 +4269,8 @@ function trackAbsence(stamp){
  }
  if(!m.apart||m.shown)return;
  m.seconds=Math.min(600,m.seconds+elapsed);
- if(m.seconds<600||battle||mt.race||battleCurtain||mt.crossing||mt.insideLoom||mt.tunnel||
-    mt.duel?.active||H||at.active||specialSlingAttack.active||mt.swim?.deep||
+ if(m.seconds<600||mt.insideLoom||
+    mt.duel?.active||H||specialSlingAttack.active||mt.swim?.deep||
     mt.enemies.some(a=>a.userData.hp>0)||mt.southGateGuard?.alerted||mt.eastGateGuard?.alerted||
     e('#notice').textContent.trim()||e('#dangerNotice').textContent.trim())return;
  m.shown=true;
@@ -10675,7 +10684,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.4'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.5'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
