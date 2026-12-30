@@ -1,7 +1,7 @@
 import {portViews,portInstances,clipBatch} from './portView.js?v=3.42.7';
 import {diveView,lakeLight} from './lakeDepth.js?v=3.42.1';
 import {lakeTown} from './lakeTowns.js?v=3.42.5';
-import * as Lake from "./kinneret.js?v=3.42.4";
+import * as Lake from "./kinneret.js?v=3.44.4";
 import {basalt,waterfront} from "./harbor.js?v=3.42.7";
 import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 // Playable interpretations of the mound settlements. No claim that their
@@ -9,7 +9,7 @@ import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {ground} from './geography.js?v=3.42.1';
-import {towns,penById,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.42.4';
+import {towns,penById,start,vertex,unit,road,ease,camps,basin,waterY,spring,inHarod,surfaceY,altarSite,pillowSite} from './north.js?v=3.44.4';
 import {carve,stoneFinish,grainMap} from './masonry.js?v=3.31.0';
 import {oilJar} from './artisan.js?v=3.13.0';
 import {seed,outcrops,limestone,stoneNoise} from './limestone.js?v=3.4.0';
@@ -333,7 +333,7 @@ export function plantData(ix,iz,g,step){
  let k=0;
  for(let j=0;j<150;j++){
   const x=(ix+rng())*span,z=start-(iz+rng())*span;
-  if(z< -31000&&Lake.ports.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.32)||towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<340&&abs(z-b)<340)||abs(x-road(z))<72||hypot(x-altarSite.x,z-altarSite.z)<157||hypot(x-pillowSite.x,z-pillowSite.z)<65||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
+  if(z< -31000&&Lake.ports.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.32)||towns.some(t=>hypot((x-t.x)/t.rx,(z-t.z)/t.rz)<1.19)||camps.some(([a,b])=>abs(x-a)<(b< -30000?405:340)&&abs(z-b)<(b< -30000?405:340))||abs(x-road(z))<72||hypot(x-altarSite.x,z-altarSite.z)<157||hypot(x-pillowSite.x,z-pillowSite.z)<65||basin(x,z)<149||(x>6840&&margin(x,z)<139))continue;
   if(x<14200&&(z< -24700||banks(z).left-x>1290)&&j<65&&z< -6380&&sin(.006*x)+cos(.006*z)>-.48){
    trees.push({x,z,y:groundAt(x,z),scale:69+rng()*62,rotation:rng()*tau});continue;
   }
@@ -390,7 +390,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.42.7',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.44.4',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data}};
      builder.onerror=builder.onmessageerror=stop;
    }

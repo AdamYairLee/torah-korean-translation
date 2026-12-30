@@ -5,7 +5,7 @@ self.onmessage=async({data})=>{
  const buffers=[];
  let g,waterGeo,plants;
  if(data.step){
-   const north=await import('./northView.js?v=3.42.7');
+   const north=await import('./northView.js?v=3.44.4');
    g=north.tile(col,row,data.step);
    if(data.channel)waterGeo=north.riverGeometry(g);
    if(data.plant){

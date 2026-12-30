@@ -3,7 +3,7 @@ import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
 import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
-import * as Lake from "./kinneret.js?v=3.42.4";
+import * as Lake from "./kinneret.js?v=3.44.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
@@ -25,8 +25,8 @@ import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.3
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.28.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
-import * as north from "./north.js?v=3.42.4";
-import {highlands} from "./northView.js?v=3.44.0";
+import * as north from "./north.js?v=3.44.4";
+import {highlands} from "./northView.js?v=3.44.4";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
@@ -3844,6 +3844,8 @@ function ce() {
   mt.spottedCamp=null;
   const refresh=mt.guideDirty||(mt.goalSite?.position.x<4100&&mt.goalSite.position.z>=-3800);
   clearCampShapes();
+  // Retire the previous palm collider before validating the next camp.
+  if(mt.goalSite)mt.goalSite.userData.campTreeLocal=null;
   rest=null;
   for(const sheep of mt.sheep)sheep.userData.feeding=null;
   if (!le(Z.x, Z.z)) {
@@ -4214,8 +4216,90 @@ function desertCamp(p,previous){
   }
   return best;
 }
+// Accumulate active seconds, never a wall-clock deadline. A mid-activity
+// save holds the elapsed time and latch, but no browser timestamps.
+const missingFlock={seconds:0,shown:false,stamp:null,sample:0,apart:false};
+function resetLongAbsence(saved){
+ const m=missingFlock;
+ m.seconds=t.MathUtils.clamp(savedNumber(saved?.seconds,0),0,600);
+ m.shown=saved?.shown===true;
+ m.sample=0;m.stamp=null;m.apart=m.seconds>0||m.shown;
+}
+function absenceRecord(){
+ return {seconds:missingFlock.seconds,shown:missingFlock.shown};
+}
+function suspendAbsence(){missingFlock.stamp=null}
+document.addEventListener("visibilitychange",suspendAbsence);
+function trackAbsence(stamp){
+ const m=missingFlock;
+ if(!S||b||document.hidden||lessonMode||mt.journey||!mt.player||!mt.sheep?.length||ut.flockLost||
+    (battle&&!battle.playing)||(mt.race&&!mt.race.running)){
+   suspendAbsence();return;
+ }
+ const elapsed=m.stamp===null?0:(stamp-m.stamp)/1000;
+ m.stamp=stamp;
+ if(elapsed<0||elapsed>2)return;
+ m.sample-=elapsed;
+ if(m.sample<=0){
+   m.sample=.5;
+   // Separate combat and race scenes move the actors to local coordinates.
+   // Their apparent distance must not count as a reunion.
+   if(battle||mt.race||mt.boarded||mt.tunnel||mt.insideLoom)m.apart=true;
+   else{
+     const p=mt.player.position;
+     let close=0,near=0;
+     for(const s of mt.sheep){
+       const d=p.distanceToSquared(s.position);
+       if(d<460*460)close++;
+       if(d<850*850)near++;
+     }
+     if(close*2>=mt.sheep.length){
+       m.apart=false;m.seconds=0;m.shown=false;
+     }else if(near*2<mt.sheep.length)m.apart=true;
+   }
+ }
+ if(!m.apart||m.shown)return;
+ m.seconds=Math.min(600,m.seconds+elapsed);
+ if(m.seconds<600||battle||mt.race||battleCurtain||mt.crossing||mt.insideLoom||mt.tunnel||
+    mt.duel?.active||H||at.active||specialSlingAttack.active||mt.swim?.deep||
+    mt.enemies.some(a=>a.userData.hp>0)||mt.southGateGuard?.alerted||mt.eastGateGuard?.alerted||
+    e('#notice').textContent.trim()||e('#dangerNotice').textContent.trim())return;
+ m.shown=true;
+ eo(warText("양 떼가 당신을 그리워하고 있습니다.","Your flock misses you.","הצאן שלך מתגעגע אליך."));
+}
+
+// Keep assignments on the bank the shepherd can reach. Switching banks
+// is deliberate at either crossing, never a straight-line shortcut through water.
+function lakeBank(p){
+  return p.x>(p.z< -35900?Lake.upper(p.z):p.z> -31110?9380:9600)?1:0;
+}
+function inLakePastures(p){
+  return p.z< -30200&&p.x>5600;
+}
+function lakesideCamp(p,prev){
+  const side=lakeBank(p);
+  let best=null,score=Infinity;
+  for(const [x,z] of Lake.pastures){
+    if(lakeBank({x,z})!==side||Math.hypot(x-prev.x,z-prev.z)<1220)continue;
+    const distance=Math.hypot(p.x-x,p.z-z);
+    if(distance<920||!le(x,z))continue;
+    const recent=st.slice(-2).some(v=>v.x===x&&v.z===z);
+    const cost=distance+(recent?1250:0)+Math.random()*700;
+    if(cost<score){score=cost;best=new t.Vector3(x,0,z)}
+  }
+  return best;
+}
+function campNotice(){
+  if(inLakePastures(Z))eo(warText("키네레트 호숫가에 새 야영지가 정해졌습니다.","A new camp awaits by Lake Kinneret.","נקבע מחנה חדש לחוף הכנרת."));
+  else eo("쇼므론에 새 야영지가 정해졌습니다.");
+}
+
 function northernCamp(p,prev){
- const spots=north.camps.filter(([x,z])=>Math.hypot(x-p.x,z-p.z)>955&&Math.hypot(x-prev.x,z-prev.z)>1220&&le(x,z))
+ if(inLakePastures(p)){
+   const site=lakesideCamp(p,prev);
+   if(site)return site;
+ }
+ const spots=north.camps.filter(([x,z])=>(z> -30000||p.z< -27600&&p.x>5100&&x<9600)&&Math.hypot(x-p.x,z-p.z)>955&&Math.hypot(x-prev.x,z-prev.z)>1220&&le(x,z))
   .map(([x,z])=>({x,z,cost:Math.hypot(x-p.x,z-p.z)+Math.random()*930+(z>p.z?550:0)})).sort((a,b)=>a.cost-b.cost);
  if(spots.length)return new t.Vector3(spots[0].x,0,spots[0].z);
 }
@@ -4226,10 +4310,13 @@ function regionalCamp(dt){
   mt.checkCampIn=1.25;
   const p=mt.player.position;
   if(p.z< -3800){
-    if(p.z< -4310&&(Z.z>=-3800||Math.hypot(Z.x-p.x,Z.z-p.z)>4820)&&
+    const lake=inLakePastures(p);
+    const target=inLakePastures(Z);
+    const swap=lake&&(!target||lakeBank(p)!==lakeBank(Z))&&!Lake.onBridge(p.x,p.z,75);
+    if(p.z< -4310&&(swap||Z.z>=-3800||Math.hypot(Z.x-p.x,Z.z-p.z)>(lake?5600:4820))&&
        mt.sheep.some(s=>!s.userData.safeHold&&Math.hypot(s.position.x-p.x,s.position.z-p.z)<640)){
       const next=northernCamp(p,Z);
-      if(next){Z.copy(next);ce();eo("쇼므론에 새 야영지가 정해졌습니다.");}
+      if(next){Z.copy(next);ce();campNotice();}
     }
     return;
   }
@@ -4336,6 +4423,18 @@ function updateCampStoneGrounding() {
 }
 function le(e, o) {
   if (!Number.isFinite(e) || !Number.isFinite(o)) return !1;
+  if(o< -30000){
+    if(!Lake.pastures.some(([x,z])=>Math.hypot(e-x,o-z)<1)||
+       rift.outside(e,o,370)||Lake.distance(e,o)<420||Lake.onBridge(e,o,410)||
+       Lake.ports.some(q=>Math.hypot((e-q.x)/(q.rx+420),(o-q.z)/(q.rz+420))<1))return false;
+    const y=te(e,o);
+    if(!Number.isFinite(y)||jt({x:e,y:y+pt,z:o},345))return false;
+    for(let j=0;j<16;j++){
+      const a=j*Math.PI/8,x=e+360*Math.cos(a),z=o+360*Math.sin(a);
+      if(rift.outside(x,z,18)||Lake.distance(x,z)<45||rift.depth(x,z)>0||Math.abs(te(x,z)-y)>19)return false;
+    }
+    return true;
+  }
   if(o< -3800)return north.camps.some(([x,z])=>Math.hypot(e-x,o-z)<1)&&!jt({x:e,y:te(e,o)+pt,z:o},320);
   if(e>=4200){
     // Allow negative elevations along the descent. Keep the site and its
@@ -8485,7 +8584,7 @@ function Te() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
+  resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -10195,7 +10294,7 @@ function challengeRoof(lake=false){
     },
     pay(coins,gain){
       ut.money=Math.min(1e7,ut.money+coins);ut.respect+=gain;
-      before.state.worldTime=ut.worldTime;before.state.money=ut.money;before.state.respect=ut.respect;before.raceStats=stats;before.lakeRaceStats=mt.lakeRaceStats;
+      before.state.worldTime=ut.worldTime;before.state.money=ut.money;before.state.respect=ut.respect;before.raceStats=stats;before.lakeRaceStats=mt.lakeRaceStats;before.flock.away=absenceRecord();
       oo(true,before);
     },
     save(){performanceState.nextHudAt=0;$e();oo(true)}
@@ -10562,7 +10661,7 @@ async function challengeDesert(nestSite=null){
  // result screen must never restore the cleared camp under the player.
  function retireCamp(){
    if(!entry||!mt.outposts.retire(entry))return false;
-   before.outposts=mt.outposts.record();
+   before.outposts=mt.outposts.record();before.flock.away=absenceRecord();
    return true;
  }
  const reset=(ratio,curtain)=>{
@@ -10576,7 +10675,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.3'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.44.4'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
@@ -14853,6 +14952,7 @@ function displayGreeting(){
   }
 }
 function Qe(stamp) {
+  trackAbsence(Number.isFinite(stamp)?stamp:performance.now());
   if (!S || b || document.visibilityState === "hidden") {
     if(idleFor>0)stopIdle();
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
@@ -15118,7 +15218,7 @@ function buildSaveRecord() {
       hp: Number.isFinite(sheep.userData.hp) ? sheep.userData.hp : 100,
     })),
     flock: {
-      wellSeed:mt.wellSeed,pin:mt.pin??null,boarded:!!mt.boarded,northernPen:mt.northernPen??null,
+      away:absenceRecord(),wellSeed:mt.wellSeed,pin:mt.pin??null,boarded:!!mt.boarded,northernPen:mt.northernPen??null,
       waitingForPickup: citySheepWaitingForPickup,
       playerWasInsideJerusalem,
       nightWatch: {
@@ -15254,7 +15354,7 @@ function no() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
+  resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {

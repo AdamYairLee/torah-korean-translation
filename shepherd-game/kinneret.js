@@ -67,6 +67,12 @@ export function region(x,z){
  if(z< -31100&&distance(x,z)<430)return lakeName;
  return distance(x,z)<80?'야르덴 강':'갈릴리 산지';
 }
+// Open small shore meadows on either side of the two crossings.
+// Keep the original coast, the race lane and the upper plateau intact.
+export const pastures=[
+ [8390,-31520],[7300,-34050],[8990,-36590],
+ [10670,-31360],[11385,-33130],[11580,-34670]
+];
 export function height(x,z,prior){
  const i=min(149.999,max(0,(x-2500)/95)),j=min(124.999,max(0,(-z-29000)/95));
  const k=floor(i)+151*floor(j),f=i%1;
@@ -97,6 +103,15 @@ export function height(x,z,prior){
    h=blend(h,16,trail);
   }
  }
+ if(d>190&&z< -30800){
+   for(const [px,pz] of pastures){
+    if(abs(z-pz)>620||abs(x-px)>620)continue;
+    const r=hypot(x-px,z-pz);
+    if(r>=620)continue;
+    const meadow=24+.014*(x-px)*(px>9900?1:-1)+.7*n;
+    h=blend(h,meadow,(1-ease(r,379,620))*ease(d,190,245));
+   }
+ }
  // Smooth wading shelf, then a deeper, off-centre northern basin.
  const abyss=1-ease(hypot((x-9540)/1290,(z+34650)/2360),0,1);
  let bed=-.36*min(98,-d)-(61+170*abyss)*ease(-d,98,790);
@@ -113,7 +128,12 @@ export function range(z,river){
  // Keep the full Harod plain and the western approach open through
  // Arbel. Beyond its latitude only the ridge and the lakeshore are playable.
  const west=z>=cliff.z ? -3720 : min(e.left-283-910*arbel,blend(8110,8520,ease(-z,35400,36140)));
- const east=max(e.right+315,11210*ease(-z,35550,36100));
+ let east=max(e.right+315,11210*ease(-z,35550,36100));
+ // Retain the plateau boundary between clearings.
+ for(let i=3;i<pastures.length;i++){
+  const [px,pz]=pastures[i],dz=abs(z-pz);
+  if(dz<590)east=blend(east,max(east,px+426),1-ease(dz,392,590));
+ }
  // Enough level ground for the entire flock to clear the eastern
  // abutment and turn north. The lower Jordan crossing limit stays intact.
  const bank=blend(river,east,north);
