@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.46.0';
+import {hud} from './warHud.js?v=3.46.1';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign .panel~.panel{display:none}

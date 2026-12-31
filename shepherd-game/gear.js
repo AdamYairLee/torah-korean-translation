@@ -1,7 +1,7 @@
 import {recital,harpMotion} from "./kinnor.js?v=3.14.0";
 export {openingHarp} from "./kinnor.js?v=3.14.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {closedHand,cup,detail} from './fletcher.js?v=3.46.0';
+import {closedHand,cup,detail} from './fletcher.js?v=3.46.1';
 import {grip as wrap,sculpt,sleeves} from "./shaftArt.js?v=3.16.1";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);

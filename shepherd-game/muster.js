@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {smokeMap,tr} from './warCamp.js?v=3.44.3';
-import {fronts} from './fronts.js?v=3.46.0';
+import {fronts} from './fronts.js?v=3.46.1';
 const posts=[
  [[-170,3135],[485,3770]],[[4770,2240],[5250,4230]],
  [[1525,-11540],[1525,-11002]],[[7850,-32797],[8404,-33102]],[[5140,4175],[5260,4380]]

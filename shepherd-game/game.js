@@ -1,5 +1,5 @@
-import {setupOption,preference,watch,horn} from './muster.js?v=3.46.0';
-import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.0';
+import {setupOption,preference,watch,horn} from './muster.js?v=3.46.1';
+import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.1';
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
@@ -15,7 +15,7 @@ import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
-import {createImpacts} from "./pulses.js?v=3.46.0";
+import {createImpacts} from "./pulses.js?v=3.46.1";
 import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0-r1";
 import {buildJericho} from "./jericho.js?v=3.36.0-r1";
 import {cinema,followPivot} from "./lens.js?v=3.36.1";
@@ -49,7 +49,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.44.0";
 import * as raider from "./bandit.js?v=3.43.7";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.46.0";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.46.1";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -2486,7 +2486,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.46.0",
+  Wt = "3.46.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10644,7 +10644,7 @@ let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepare
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.46.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.46.1'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
@@ -10803,7 +10803,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.46.0'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.46.1'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
