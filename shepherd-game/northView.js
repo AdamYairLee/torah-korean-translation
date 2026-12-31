@@ -520,7 +520,12 @@ export function highlands(scene,mt,collide,mobile,label){
    queue.shift();attached=true;
    if(!b){
     b=q;b.obj=new T.Mesh(ready,q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=6&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
-    clipBatch(b.obj,!mobile);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
+    // The dense port and steep lakeside leave costly gaps in a single
+    // coarse draw range. Pack the nearby shore on foot, as on mobile.
+    // Select once per tile so shadow passes never toggle policies.
+    const port=Lake.ports[0];
+    const shore=hypot(b.x-port.x,b.z-port.z)<span*1.35;
+    clipBatch(b.obj,!mobile&&!shore);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;b.waterData=q.waterData;b.plants=q.plants;fill(b);
