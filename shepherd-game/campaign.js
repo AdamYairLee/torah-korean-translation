@@ -246,7 +246,13 @@ export function campaign(env){
    const overhead=cam.clone();
    overhead.position.set(h.x-sin(camYaw)*301,h.ground+531,h.z-cos(camYaw)*301);
    overhead.lookAt(h.x+sin(camYaw)*44,h.ground+29,h.z+cos(camYaw)*44);
-   land.draw(renderer,overhead);
+   // The combat camera can swing past the city as the player targets a
+   // flanking attacker. The residential cells all share one relief shader.
+   const cell=entry.site===0?env.scene.getObjectByName('Quarter houses'):null;
+   const culled=cell?.frustumCulled;
+   if(cell)cell.frustumCulled=false;
+   try{land.draw(renderer,overhead)}
+   finally{if(cell)cell.frustumCulled=culled}
   }
   finally{renderer.setScissor(scissor);renderer.setScissorTest(test);s.bread=baked}
   fx.frame(2,sim.actorList,d.staff,false,cam);
