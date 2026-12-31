@@ -193,6 +193,24 @@ export function campaign(env){
   }
  }
  let lockedEye=null;
+ // Short automatic steps in a combo can reuse the exact same landscape.
+ // Check both ends of the body against the actual projection, and the
+ // moving sight line against the ground. Release at once for manual input.
+ const projected=new T.Vector3();
+ function inFrame(){
+  const dx=h.x-lockedEye.x,dz=h.z-lockedEye.z;
+  if(dx*dx+dz*dz>=128*128||Math.abs(h.ground-lockedEye.y)>=14)return false;
+  for(let j=0;j<2;j++){
+   projected.set(h.x,h.ground+h.y+72*j,h.z).project(cam);
+   if(Math.abs(projected.x)>.58||Math.abs(projected.y)>.82||projected.z>=1||projected.z<=-1)return false;
+  }
+  const p=cam.position,focus=h.ground+38;
+  for(let i=1;i<=5;i++){
+   const u=i/5;
+   if(land.floor(h.x+(p.x-h.x)*u,h.z+(p.z-h.z)*u)+21>focus+(p.y-focus)*u)return false;
+  }
+  return true
+ }
  function aimCamera(dt,jump=false){
   if(mobile){
    let target,dist=Infinity;
@@ -212,10 +230,11 @@ export function campaign(env){
   const sh=reduced?0:game.shake*4;
   const offset=sh>.15?Math.round(sh*cos(clock*83))+'px '+Math.round(sh*sin(clock*71))+'px':oldOffset;
   if(canvas.style.translate!==offset)canvas.style.translate=offset;
-  const planted=!jump&&!h.moving&&!h.air&&h.y===0&&
+  const melee=!mobile&&s.site===3&&(h.attack||keys.KeyJ)&&!h.attack?.ult;
+  const planted=!jump&&!h.moving&&!h.air&&(h.y===0||(melee&&h.attack?.mode==='slam'))&&h.attack?.mode!=='quake'&&
    !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.axisX&&!keys.axisZ;
   if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===pitch&&
-     Math.hypot(h.x-lockedEye.x,h.z-lockedEye.z)<36&&Math.abs(h.ground-lockedEye.y)<9)return;
+     (melee?inFrame():Math.hypot(h.x-lockedEye.x,h.z-lockedEye.z)<36&&Math.abs(h.ground-lockedEye.y)<9))return;
   lockedEye=null;
   const slam=h.attack?.mode==='quake',distance=slam?566:mobile?302:255,angle=slam?1.01:pitch;
   eye.set(h.x-distance*sin(camYaw)*cos(angle),52+distance*sin(angle)+h.y*.39,h.z-distance*cos(camYaw)*cos(angle));
@@ -229,7 +248,7 @@ export function campaign(env){
 
   aim.set(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
   cam.lookAt(aim);
-  if(planted&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch}
+  if(planted&&h.y===0&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch}
  }
  function draw(dt,preview=false,paced=false){
   const hiding=(mode==='intro'||preview)&&dog&&t>1.8;

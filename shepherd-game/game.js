@@ -29,7 +29,7 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.45.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.44.4";
-import {highlands} from "./northView.js?v=3.47.3";
+import {highlands} from "./northView.js?v=3.47.4";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
@@ -1308,6 +1308,28 @@ const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
    }
    for(let j=0;j<o.children.length;j++)updateBranch(o.children[j],force)
   }
+// Three uploads vertex attributes while building its render list, before
+// testing material visibility. Invisible proxies submit no draw calls.
+// Their geometries are the original tiles with the same disposal path.
+function stageLakeTiles(){
+  const batch=new t.Scene(),camera=new t.Camera(),hidden=new t.MeshBasicMaterial();
+  hidden.visible=false;
+  const empty=new t.BufferGeometry(),ground=new t.Mesh(empty,hidden),water=new t.Mesh(empty,hidden);
+  ground.frustumCulled=water.frustumCulled=false;
+  batch.add(ground,water);
+  return (tile,river)=>{
+    if(!c||document.hidden||c.getRenderTarget()||c.getContext().isContextLost())return;
+    const clear=c.autoClear,shadows=c.shadowMap.autoUpdate,dirty=c.shadowMap.needsUpdate;
+    try{
+      c.autoClear=c.shadowMap.autoUpdate=c.shadowMap.needsUpdate=false;
+      ground.geometry=tile;water.visible=!!river;water.geometry=river||empty;
+      c.render(batch,camera)
+    }finally{
+      ground.geometry=water.geometry=empty;
+      c.autoClear=clear;c.shadowMap.autoUpdate=shadows;c.shadowMap.needsUpdate=dirty
+    }
+  }
+}
 function renderPlay(dt){
   if(mt.swim&&r.position.y<Lake.surface&&!mt.insideLoom&&!mt.tunnel){
     return mt.north.dive(r,()=>renderView(dt));
@@ -2432,7 +2454,7 @@ async function runGameStartup(e) {
   mt.outposts=outposts(i,te,(x,z)=>!rift.outside(x,z,245)&&rift.shore(x,z)>260&&!Wadi.inside(x,z),IS_MOBILE_DEVICE,()=>mt.openTent);
   mt.lakeHunter=lakeEncounter(i,IS_MOBILE_DEVICE,rift.depth);
   mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
-  mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
+  mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"),stageLakeTiles());
   mt.landmarks=landmarks(i,Ot,IS_MOBILE_DEVICE);
   terrainField(mt.terrain.geometry,geo.ground,(x,y,z)=>
     .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));

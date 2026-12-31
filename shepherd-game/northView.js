@@ -426,7 +426,7 @@ export function northStream(mobile){
  }
  return {ahead,take,has:q=>ready.has(id(q))};
 }
-export function highlands(scene,mt,collide,mobile,label){
+export function highlands(scene,mt,collide,mobile,label,stageBuffers){
  const rock=new T.MeshStandardMaterial({color:0x907b60,roughness:.87,normalMap:mt.terrain.material.normalMap});
  const stone=new T.MeshStandardMaterial({vertexColors:true});stoneFinish(stone,mobile);
  const sign=shelterSign(label);
@@ -543,6 +543,9 @@ export function highlands(scene,mt,collide,mobile,label){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;b.waterData=q.waterData;b.plants=q.plants;fill(b);
    }
+   // Upload near-field vertex attributes as the worker delivers them.
+   // Skip remote speculative tiles and never nest a second world pass.
+   if(ready&&n===0&&!racing&&eye&&p.z< -30080&&q.gap<5400)stageBuffers?.(ready,b.surface?.geometry);
    if(q.i<6&&!b.detail&&(!racing||!ready)&&q.gap<(mobile?3020:3540)&&last){
     b.detail=orchard(b,mt.northOlives,mobile,rock);b.obj.add(b.detail);
    }

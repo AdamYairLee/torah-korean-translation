@@ -38,7 +38,7 @@ const SHELL_FILES = [
   "./town.js",
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
-  "./north.js?v=3.44.4", "./northView.js?v=3.47.3", "./ridgeData.js", "./northMap.js?v=3.42.4",
+  "./north.js?v=3.44.4", "./northView.js?v=3.47.4", "./northView.js?v=3.47.3", "./ridgeData.js", "./northMap.js?v=3.42.4",
   "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.45.0","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.42.8","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
