@@ -419,7 +419,7 @@ export function campaign(env){
    // the player's first input. Motion and simulation continue on each tick.
    draw(dt,false,mode==='fight'||mode==='intro');
    if(mode==='fight'){
-    screen.draw(cam,dt);
+    screen.draw(cam,dt,land);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
     // Do not replace active fighters. Back-pressure only changes future dispatch.
     missed=elapsed>.065?missed+1:Math.max(0,missed-2);

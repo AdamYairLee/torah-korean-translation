@@ -3,6 +3,37 @@ import {hud} from './warHud.js?v=3.46.1';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
+#warHUD .objectives{position:absolute;right:1.8%;top:4%;width:min(17%,244px);box-sizing:border-box;background:linear-gradient(108deg,#26160ede,#150d08bc);border-top:2px solid #f2cf88;box-shadow:0 4px 12px #1d11052e;border-radius:0 0 6px 6px;padding:7px 11px 10px;font-size:clamp(11px,1vw,17px);font-variant-numeric:tabular-nums}
+#warHUD .objectives header{margin:0 0 5px;display:flex;align-items:center;gap:6px;color:#ffdda0;font-size:1.04em;letter-spacing:.02em}
+#warHUD .objectives header:before{content:"";width:10px;height:12px;background:linear-gradient(90deg,#fff0bd 50%,#d6a65b 50%);clip-path:polygon(0 12%,50% 0,100% 12%,92% 68%,50% 100%,8% 68%)}
+#warHUD .objective{line-height:1.25;color:#fff4df;--health:#61e6bc}
+#warHUD .objective+.objective{margin-top:6px}
+#warHUD .objective div{display:flex;justify-content:space-between;gap:3px;white-space:nowrap}
+#warHUD .objective .value{color:var(--health);direction:ltr}
+#warHUD .objective.warn{--health:#ffc35b}
+#warHUD .objective.critical{--health:#ff7156}
+#warHUD .objective.hit{color:#ffbc9b}
+#warHUD .track{display:block;margin-top:2px;height:clamp(4px,.66vh,8px);border:1px solid #b0967299;background:#210e08;border-radius:2px;overflow:hidden}
+#warHUD .track span{display:block;height:100%;background:linear-gradient(#ffffff34,#0003),var(--health);transform-origin:left;transition:transform .13s ease-out}
+#warHUD .worldLife{position:absolute;top:0;left:0;transform-origin:left top;pointer-events:none;--health:#66edca;padding:2px 3px 3px;background:#130e0bd9;border-radius:4px;width:58px;box-sizing:border-box;z-index:1}
+#warHUD .worldLife .track{height:4px;margin:0}
+#warHUD .worldLife span.index{position:absolute;bottom:-3px;right:100%;padding:1px 4px;border-radius:4px 0 0 4px;background:#130e0bd9;font-size:11px;color:#fff1c8}
+#warHUD .worldLife.warn{--health:#ffc35b}
+#warHUD .worldLife.critical{--health:#ff7156}
+#warHUD .worldLife.hit{box-shadow:0 0 0 1px #ff6234,0 0 10px #ff9239}
+#warHUD .down small{font:700 clamp(16px,2vw,30px)/1.4 system-ui;color:#ffe9b0;font-style:normal}
+#warHUD .lostReason{font-size:1.25em;margin-bottom:12px;color:#ffe1a1}
+#warHUD .choices{z-index:3}
+@media(pointer:coarse),(max-height:550px){
+ #warHUD .objectives{right:1.8%;top:max(16%,64px);width:19%;padding:5px 8px 7px;font-size:clamp(10px,1.2vw,14px)}
+ #warHUD .objective+.objective{margin-top:3px}
+ #warHUD .objectives header{margin-bottom:3px}
+}
+@media(max-height:400px){
+ #warHUD .objectives{top:19%;font-size:10px}
+ #warHUD .objectives header{display:none}
+ #warHUD .track{height:3px;margin-top:1px}
+}
 #warHUD .job small.threat{color:#fff0ac;background:#621b0aca;padding:3px 8px;display:inline-block;border-left:3px solid #ffac57}
 #warHUD.campaign .panel~.panel{display:none}
 #warHUD.campaign .line{border:none;background:none;white-space:normal;width:77%;font-size:1em;pointer-events:none}
@@ -35,9 +66,9 @@ body.warLost #rendererHost{filter:grayscale(100%) brightness(.68)}
 @media(max-height:550px){#warHUD.campaign .panel{padding:6px 10px;font-size:.85em}#warHUD.campaign .panel i{height:6px;margin-top:2px}#warHUD.campaign .prompt{width:40%;left:29%;bottom:8%;text-wrap:balance;word-break:keep-all;font-size:clamp(13px,1.8vw,18px)}}
 `;
 const tasks=[
- [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['왼쪽 기수를 막거나 오른쪽 수레를 구하세요','Stop the flag bearer on the left or rescue the cart on the right','עצור את נושא הדגל משמאל או חלץ את העגלה מימין'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['선봉장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
- [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디까지 수레 두 대를 호위하세요','Escort two carts to Ein Gedi','לווה שתי עגלות לעין גדי'],['길목의 선봉장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
- [['쉴로 성문 앞의 방패대를 돌파하세요','Break the shield wall at Shiloh','פרוץ את חומת המגינים בשילה'],['슉헴에서 두 전령 중 한 명을 먼저 구하세요','Rescue a messenger at Shechem','חלץ שליח בשכם'],['베이트 쉐안의 적 기수를 저지하세요','Stop the standard-bearer at Beit She’an','עצור את נושא הדגל בבית שאן'],['길보아에서 아군의 퇴로를 여세요','Clear the retreat at Gilboa','פתח דרך נסיגה בגלבוע']],
+ [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['오른쪽 수레를 지키며 왼쪽 기수를 막으세요','Protect the cart on the right and stop the flag bearer','הגן על העגלה מימין ועצור את נושא הדגל משמאל'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['선봉장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
+ [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디까지 수레 세 대를 호위하세요','Escort all three carts to Ein Gedi','לווה את שלוש העגלות לעין גדי'],['길목의 선봉장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
+ [['쉴로 성문 앞의 방패대를 돌파하세요','Break the shield wall at Shiloh','פרוץ את חומת המגינים בשילה'],['슉헴에서 두 전령을 모두 지키세요','Protect both messengers at Shechem','הגן על שני השליחים בשכם'],['베이트 쉐안의 적 기수를 저지하세요','Stop the standard-bearer at Beit She’an','עצור את נושא הדגל בבית שאן'],['길보아에서 아군의 퇴로를 여세요','Clear the retreat at Gilboa','פתח דרך נסיגה בגלבוע']],
  [['티베리야의 승선로를 지키세요','Hold the boarding lanes at Tiberias','הגן על הרציף בטבריה'],['남쪽 다리를 지키세요','Hold the southern bridge','הגן על הגשר הדרומי'],['북쪽 다리의 우회군을 막으세요','Block the flanking force in the north','עצור את האיגוף בגשר הצפוני'],['마지막 배가 떠날 때까지 항구를 지키세요','Hold the port until the last boat leaves','הגן על הנמל עד שהסירה האחרונה תפליג']],
  [['수레를 지키세요','Protect the cart','הגן על העגלה'],['협곡의 방패대를 돌파하세요','Break the pass defenses','פרוץ את קו המגינים במעבר'],['선봉장을 막고 수레를 통과시키세요','Beat the commander and escort the cart','הבס את המפקד והעבר את העגלה']]
 ];
@@ -67,6 +98,64 @@ export function display(sim,mobile,chime){
  rescue.style.cssText='position:absolute;transform:translate(-50%,-100%);width:24px;height:27px;background:linear-gradient(75deg,#184b9a,#41c5ff);clip-path:polygon(0 13%,50% 0,100% 13%,94% 68%,50% 100%,6% 68%);border-top:3px solid white';
  rescue.hidden=true;rescue.textContent='✦';rescue.style.textAlign='center';
  const set=(el,v)=>{if(el.textContent!==v)el.textContent=v};
+ const labels={cart:['수레','Cart','עגלה'],family:['피란민','Evacuee','פליט'],runner:['전령','Messenger','שליח'],pier:['승선로','Pier','רציף'],gate:['방어선','Defense','קו הגנה'],beacon:['봉화대','Beacon','משואה']};
+ function caption(g){
+  if(g.kind==='family'&&g.id===4)return tr('코헨','Kohen','כהן');
+  const label=tr(...labels[g.kind]);
+  return s.goals.some(other=>other!==g&&other.kind===g.kind)?label+' '+(g.id+1):label
+ }
+ const board=document.createElement('aside');
+ board.className='objectives';board.hidden=true;
+ const title=document.createElement('header');title.dir='auto';title.textContent=tr('보호 대상','Protect','להגנה');board.append(title);
+ el.append(board);
+ const health=Array.from({length:6},()=>{
+  const row=document.createElement('div'),pin=document.createElement('div');
+  row.className='objective';row.hidden=pin.hidden=true;
+  row.innerHTML='<div><span dir="auto"></span><span class="value"></span></div><span class="track"><span></span></span>';
+  pin.className='worldLife';
+  pin.innerHTML='<span class="index"></span><span class="track"><span></span></span>';
+  board.append(row);el.append(pin);
+  return {row,pin,name:row.firstChild.firstChild,read:row.firstChild.lastChild,
+    meter:row.lastChild.firstChild,bar:pin.lastChild.firstChild}
+ });
+ function drawHealth(cam,land){
+  const visible=s.mode!=='clear';
+  if(board.hidden===visible)board.hidden=!visible;
+  const w=innerWidth,h=innerHeight;
+  for(let j=0;j<health.length;j++){
+   const item=health[j],{row,pin}=item,g=s.goals[j];
+   if(!visible||!g||g.boarded){if(!row.hidden)row.hidden=true;if(!pin.hidden)pin.hidden=true;continue}
+   if(row.hidden)row.hidden=false;
+   const hp=Math.ceil(g.hp),struck=g.hit>0;
+   if(item.goal!==g){
+    item.goal=g;item.title=caption(g);
+    set(item.name,item.title);set(pin.firstChild,String(g.id+1));
+    pin.firstChild.hidden=!s.goals.some(o=>o.kind===g.kind&&o!==g);
+   }
+   if(hp!==item.hp||struck!==item.struck){
+    item.hp=hp;item.struck=struck;
+    const state=(hp<=25?' critical':hp<=50?' warn':'')+(struck?' hit':'');
+    row.className='objective'+state;pin.className='worldLife'+state;
+    set(item.read,hp+'%');
+    item.meter.style.transform=item.bar.style.transform='scaleX('+hp*.01+')'
+   }
+   if((g.kind==='family'||g.kind==='runner')&&hp===100){if(!pin.hidden)pin.hidden=true;continue}
+   const y=land.floor(g.x,g.z)+(g.kind==='beacon'?118:g.kind==='cart'?76:90);
+   point.set(g.x,y,g.z).project(cam);
+   const x=Math.round((1+point.x)*w*.5),top=Math.round((1-point.y)*h*.5);
+   const show=point.z<1&&point.z> -1&&x>58&&x<w-37&&top>Math.max(82,h*.16)&&top<h*.91&&!(x>w*.78&&top<h*.48);
+   if(pin.hidden===show)pin.hidden=!show;
+   if(show&&(x!==item.x||top!==item.top)){
+    item.x=x;item.top=top;
+    pin.style.transform='translate3d('+(x-28)+'px,'+top+'px,0)';
+   }
+  }
+ }
+ function lostReason(){
+  const g=s.goals[s.lostSlot];
+  if(!g||g.hp>0)return '';
+  return caption(g)+' 0% · '+tr('보호 실패','Protection failed','ההגנה נכשלה')
+ }
  const line=get('line');
  const attack=tr('공격','Attack','תקיפה'),skill=tr('필살기','Special','מיוחדת');
  const jump=document.createElement('button');jump.className='jump';jump.textContent=tr('점프','Jump','קפיצה');touch.append(jump);
@@ -79,6 +168,8 @@ export function display(sim,mobile,chime){
  function buttons(items){
   panel.replaceChildren();panel.hidden=!items;
   if(!items)return;
+  const reason=s.failed&&lostReason();
+  if(reason){const p=document.createElement('div');p.className='lostReason';p.dir='auto';p.textContent=reason;panel.append(p)}
   for(const [title,fn] of items){
    const b=document.createElement('button');b.textContent=title;b.onclick=fn;panel.append(b)
   }
@@ -86,29 +177,32 @@ export function display(sim,mobile,chime){
   const small=document.createElement('small');small.dir='auto';panel.append(small)
  }
  function hide(){
-  for(const o of [job,touch,chief,rescue,mark,get('pause'),prompt])o.hidden=true;
+  for(const {pin} of health)pin.hidden=true;
+  for(const o of [board,job,touch,chief,rescue,mark,get('pause'),prompt])o.hidden=true;
   ui.call()
  }
  return {ui,get,buttons,hide,alarm,show(text){if(panel.lastChild)panel.lastChild.textContent=text},
  lost(){
-  hide();document.body.classList.add('warLost');get('down').hidden=false;get('down').textContent=tr('패배','Defeat','תבוסה')
+  hide();document.body.classList.add('warLost');get('down').hidden=false;get('down').textContent=tr('패배','Defeat','תבוסה');
+  const reason=lostReason();if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
  },
  reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
- draw(cam,dt){
+ draw(cam,dt,land){
+  drawHealth(cam,land);
   ui.draw(game,cam,dt,sim.actorList);
   if(job.hidden)job.hidden=get('pause').hidden=prompt.hidden=false;
   if(touch.hidden===mobile)touch.hidden=!mobile;
   if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
   const p=s.stage;
   set(job.firstChild,s.mode==='clear'?tr('길이 열렸습니다','Route secured','הדרך נפתחה'):tr(...tasks[s.site][p]));
-  const status=s.site===0?tr('남문','Gate','שער'):s.site===1?tr('수레','Carts','עגלות'):
+  const status=s.site===0?tr('방어','Defense','הגנה'):s.site===1?tr('수레','Carts','עגלות'):
    s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('수레','Cart','עגלה');
   const progress=s.site===4?Math.ceil(s.carts[0])+'%':s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
    s.site===3?(p===3&&s.phase>=.99?3:p>0||s.phase>=.98?2:s.phase>=.9?1:0)+'/3':Math.ceil(s.point)+'%';
   const alive=config.waves.reduce((a,b)=>a+b,0)-s.direct-s.friendly-s.retreat;
   const threat=s.danger>0;
-  const labels={cart:['수레','Cart','עגלה'],family:['피란민','Evacuees','פליטים'],runner:['전령','Messenger','שליח'],pier:['부두','Pier','רציף'],gate:['방어선','Defensive line','קו הגנה'],beacon:['봉화대','Beacon','משואה']};
-  const state=threat?tr(...labels[s.alert])+' '+tr('피격','under attack','תחת מתקפה')+' '+s.condition+'%':status+' '+progress;
+  const target=s.goals[s.struck];
+  const state=threat&&target?caption(target)+' '+tr('피격','under attack','תחת מתקפה')+' '+s.condition+'%':status+' '+progress;
   job.lastChild.classList.toggle('threat',threat);
   set(job.lastChild,state+'  ·  '+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
   const full=game.h.meter>=100;

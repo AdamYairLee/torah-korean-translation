@@ -9,7 +9,7 @@ export function updateGoals(s,dt){
  function add(kind,id,x,z,yaw=0,channel='point'){
   const g=goals[n]??={slot:n,travel:0,panic:0,hit:0,side:0};
   n++;
-  const hp=channel==='point'?s.point:s[channel][id];
+  const hp=channel==='point'?(g.hp??s.point):s[channel][id];
   const mobile=kind==='family'||kind==='runner';
   g.hit=max(0,g.hit-dt);g.panic=max(0,g.panic-dt);
   if(mobile){
@@ -55,13 +55,39 @@ export function updateGoals(s,dt){
  }else add('gate',0,0,p===1?189:142);
  goals.length=n
 }
+// Each protected unit owns its own health. Convoys and paired lanes
+// retain the legacy indexed arrays across stages and save files.
+function syncPoint(s){
+ let low=100;
+ for(const goal of s.goals)if(goal.channel==='point'&&!goal.boarded)low=min(low,goal.hp);
+ s.point=low
+}
+export function repairGoals(s,n){
+ if(s.failed)return;
+ for(const g of s.goals)if(g.channel==='point'&&!g.boarded&&g.hp>0)g.hp=min(100,g.hp+n);
+ syncPoint(s)
+}
+export function checkGoals(s){
+ if(s.failed)return true;
+ for(const g of s.goals){
+  if(g.boarded)continue;
+  if(g.channel!=='point')g.hp=min(g.hp,s[g.channel][g.id]);
+  if(g.hp<=0){
+   s.failed=true;s.won=false;s.lostSlot=g.slot;
+   return true
+  }
+ }
+ return false
+}
 export function damageGoal(s,g,amount){
- if(!g.hp||g.boarded)return;
- const damage=g.channel==='point'&&(s.site===0||s.site===2)?amount*.029:Math.max(1,Math.round(amount*.095));
- const hp=g.channel==='point'?(s.point=Math.max(0,s.point-damage)):
-  (s[g.channel][g.id]=Math.max(0,s[g.channel][g.id]-damage));
- g.hp=hp;g.hit=.42;g.panic=1.45;
- s.danger=1.65;s.alert=g.kind;s.condition=Math.ceil(hp);
+ if(!g.hp||g.boarded||s.failed||s.won||amount<=0)return;
+ const damage=max(1,Math.round(amount*(s.site===2?.058:.11)));
+ g.hp=max(0,g.hp-damage);
+ if(g.channel==='point')syncPoint(s);
+ else s[g.channel][g.id]=g.hp;
+ g.hit=.42;g.panic=1.45;
+ s.danger=1.65;s.alert=g.kind;s.struck=g.slot;s.condition=Math.ceil(g.hp);
+ if(!g.hp)checkGoals(s)
 }
 export function chooseGoal(q,s){
  let best=Infinity,chosen;

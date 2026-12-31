@@ -2,7 +2,7 @@ import {fronts,roll} from './fronts.js?v=3.47.4';
 import {combat} from './warMoves.js?v=3.47.4';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
 import {relocates} from './warLand.js?v=3.47.4';
-import {updateGoals,damageGoal,chooseGoal,breadLife} from './mission.js?v=3.47.4';
+import {updateGoals,damageGoal,chooseGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.47.4';
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
 const unit=(index)=>({id:index,hp:0,max:140,x:0,z:0,y:0,yaw:0,timer:0,step:0,bar:0,gone:true});
@@ -112,7 +112,9 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   if(!same){
    h.x=0;h.z=125;h.yaw=PI;h.y=h.air=h.land=0;h.wasJump=false;h.attack=null;h.pain=0;
   }
-  if(stage>0&&(site===0||site===2))s.point=100;
+  // The new stage introduces new people or a different structure.
+  // The same three desert wagons and the canyon wagon keep their HP.
+  s.point=100;s.lostSlot=-1;s.struck=-1;
   h.protect=2;updateGoals(s,0);
   for(const q of foes){q.hp=0;q.gone=true;q.lunge=0;q.bar=0;q.mode='hunt';q.boss=q.flag=false}
   for(const a of guards){if(!a.hp)send(a);else if(!same){a.x=65*(a.id-(guards.length-1)/2);a.z=114;constrain(a)}}
@@ -180,8 +182,8 @@ export function campaignBattle(entry,phone,fx,sound,shout){
    s.choice=h.x<0?-1:1;s.notice=3;
    if(site===2&&s.choice<0){for(const a of guards){if(!a.hp)send(a);else a.ready=1}morale(6)}
    if(site===1&&s.choice>0)s.next+=1.8;
-   if(site===3&&s.choice<0&&s.standard)s.point=min(100,s.point+14);
-   if(s.choice<0)s.next+=2;else {morale(6);s.point=min(100,s.point+10)}
+   if(site===3&&s.choice<0&&s.standard)repairGoals(s,14);
+   if(s.choice<0)s.next+=2;else {morale(6);repairGoals(s,10)}
   }
   if(p===2&&!s.relief&&guards.some(a=>a.hp>0&&gap(a,h)<71&&a.hp<a.max*.65)){
    s.relief=true;s.notice=2.2;morale(10);
@@ -211,8 +213,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
    s.regroup=true;for(const a of guards)if(a.hp)a.z=225;
    s.morale=24;s.notice=2;s.next+=1.7
   }
-  if(!s.defense&&(s.point<40||s.carts.some(n=>n===0))){s.defense=true;morale(-12)}
-  if(s.point<=0||site===4&&!s.carts[0]||s.carts.filter(n=>n>0).length<2||!s.lanes.some(Boolean)){s.failed=true;return}
+  if(!s.defense&&s.goals.some(g=>!g.boarded&&g.hp<40)){s.defense=true;morale(-12)}
   const out=s.issued===waves[p],end=p===last;
   const losses=s.issued-active,ratio=losses/waves[p];
   // A cleared corridor moves the actual evacuation column. No time limit.
@@ -255,7 +256,9 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   if(s.think<=0){s.think=.157;plan()}
   const x=h.x,z=h.z;
   jumping(dt,keys);
+  if(checkGoals(s))return;
   game.tick(dt,keys,cam,held);
+  if(s.failed)return;
   for(const q of foes){q.bar=max(0,q.bar-dt);q.open=max(0,q.open-dt)}
   for(const a of guards)allyTick(a,dt);
   if(h.hp>0&&h.hp<h.max){
@@ -279,9 +282,16 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   // Retry must not mutate the saved checkpoint's bread, carts or lane arrays.
   Object.assign(s,JSON.parse(JSON.stringify(fields)));
   gs.forEach((a,j)=>Object.assign(guards[j],a));game.restore(JSON.parse(JSON.stringify(record.game)));
+  s.lostSlot=record.state.lostSlot??-1;
+  s.struck=record.state.struck??-1;
   if(!record.state.goals){
    s.goals=[];s.reserve=max(0,s.reserve-(site===4?20:50));
    if(site===0&&s.stage===2)for(const a of actorList)constrain(a)
+  }
+  // An older checkpoint could start a stage with one broken cart or
+  // one lost lane. Keep retries playable when importing that checkpoint.
+  if(record.state.lostSlot==null){
+   for(const values of [s.carts,s.lanes])for(let j=0;j<values.length;j++)if(values[j]===0)values[j]=1;
   }
   updateGoals(s,0)
  }
