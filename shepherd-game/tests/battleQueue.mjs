@@ -92,3 +92,18 @@ for(let j=0;j<120;j++){
  scene.onAfterRender({},scene,camera);assert.ok(peak.visible)
 }
 console.log('120 near/far landscape changes passed')
+
+// A transient driver stall must not disable pacing for the rest of a fight.
+failure=false;
+let clock=0;
+const slow=battleQueue(gpu,()=>clock);
+for(let k=0;k<2;k++){assert.ok(slow.ready());slow.submitted()}
+for(let k=0;k<12;k++){
+ clock+=1501;
+ assert.ok(slow.ready());slow.submitted();
+ assert.equal(live.size,2);
+ for(let t=0;t<60;t++){clock+=16;assert.equal(slow.ready(),false)}
+}
+done=sent;assert.ok(slow.ready());assert.equal(live.size,0);
+slow.submitted();slow.reset();assert.equal(live.size,0);
+console.log('12 GPU delays, 720 blocked resubmissions and recovery passed')

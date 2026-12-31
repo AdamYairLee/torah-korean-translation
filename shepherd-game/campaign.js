@@ -194,11 +194,12 @@ export function campaign(env){
  }
  function draw(dt,preview=false,paced=false){
   const hiding=(mode==='intro'||preview)&&dog&&t>1.8;
-  view.draw(cam,clock,hiding);
+  // Poll before staging visual-only geometry. Even on a saturated GPU,
+  // advance actor transitions, terrain heights, combat and effect history.
+  const present=!paced||queue.ready();
+  view.draw(cam,clock,hiding,present);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
-  // Keep physics, input, particles and hit detection current. Only the
-  // two render calls can queue behind an unfinished frame.
-  if(paced&&!queue.ready())return;
+  if(!present)return;
   if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
   // The walking scene updates the mobile CPU skin before the actor pass.
   // Its bind inverses and bone transforms must come from this same jump frame.

@@ -220,13 +220,15 @@ export function band(scene,models,uniform=null,lods=null,maxActors=24){
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
  const gear=Object.values(weapons);
- return {pools,view,draw(actors,camera,time){
+ return {pools,view,draw(actors,camera,time,present=true){
   const eye=camera.position;
   camera.updateMatrixWorld();
   view.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  uniform?.begin();
-  for(const p of pools)p.batch.count=0;
-  for(const b of gear)b.count=0;
+  if(present){
+   uniform?.begin();
+   for(const p of pools)p.batch.count=0;
+   for(const b of gear)b.count=0;
+  }
   // Limit the highest LOD to one close-up, hysteresis avoids switching at equal range.
   let close=null,nearest=Infinity;
   for(const a of actors){
@@ -247,13 +249,14 @@ export function band(scene,models,uniform=null,lods=null,maxActors=24){
   for(const a of actors){
    if(a.gone||!a.inView)continue;
    a.high=a===close;
+   const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;
+   if(a.lastClip!==a.clip){a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor}
+   a.cursor=cursor;
+   if(!present)continue;
    const {batch,data,vat,palette}=pools[a.high?0:pools.length>2?a.bandLOD:1],i=batch.count++;
    root.position.set(a.x,(a.ground||0)+(a.y||0),a.z);root.rotation.y=a.yaw;
    root.scale.set(a.width,a.height,a.depth);root.updateMatrix();
    batch.setMatrixAt(i,root.matrix);batch.setColorAt(i,a.color);
-   const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;
-   if(a.lastClip!==a.clip){a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor}
-   a.cursor=cursor;
    const blend=step(0,.115,time-a.transitionAt),from=Math.round(a.from)*stride;
    const low=Math.floor(cursor),start=low*stride,f=cursor-low,off=i*stride;
    for(let j=0;j<stride;j++){
@@ -275,6 +278,7 @@ export function band(scene,models,uniform=null,lods=null,maxActors=24){
     b.setMatrixAt(b.count++,hand);
    }
   }
+  if(!present)return;
   uniform?.end();
   for(const b of gear)if(b.count)b.instanceMatrix.needsUpdate=true;
   for(const {batch,data,vat} of pools){

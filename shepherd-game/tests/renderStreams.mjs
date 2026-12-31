@@ -119,6 +119,30 @@ import {band} from '../warBand.js'
    assert.ok(Number.isFinite(v))
    assert.equal(v,palette[j*16+c*4+r])
   }
+  // Saturation must leave the most recent buffers intact. Once the driver
+  // is ready, the visible pose has to match an unthrottled game tick.
+  const reference=band(new T.Scene(),[actor,actor],gear,null,count)
+  const clones=foes.map(a=>({...a}))
+  reference.draw(clones,lens,0)
+  for(let tick=1;tick<=90;tick++){
+   const show=tick%6===0
+   const before=batch.instanceMatrix.version
+   for(const group of [clones,foes])for(const a of group){
+    a.clip=tick%13<6?'cut':'thrust'
+    a.phase=(a.id+tick)%30/30
+    a.z=-260+tick
+    a.x=tick%17===0?700:a.id
+   }
+   reference.draw(clones,lens,tick/60)
+   army.draw(foes,lens,tick/60,show)
+   assert.deepEqual(foes,clones)
+   if(!show){assert.equal(batch.instanceMatrix.version,before);continue}
+   const expected=reference.pools[1]
+   assert.equal(batch.count,expected.batch.count)
+   assert.deepEqual(rows,expected.vat.image.data)
+   assert.deepEqual(batch.instanceMatrix.array,expected.batch.instanceMatrix.array)
+  }
+
  }
  console.log('8/24 actor palette and texture fallback passed')
 }

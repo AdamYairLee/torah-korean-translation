@@ -244,6 +244,10 @@ function townModel(site,collide,mobile,label,stone,sign){
   const g=mergeGeometries(parts);for(const part of parts)part.dispose();
   const mesh=new T.Mesh(g,parts===beams?materials:stone);
   mesh.receiveShadow=true;mesh.castShadow=parts===walls;
+  // Let opaque Tiberias masonry populate depth before shading the ground
+  // behind it. Use the same colour draw, geometry and shadow settings.
+  // Keep sky, transparent surfaces and the distant town in their own order.
+  if(site.id===4&&parts===walls)mesh.renderOrder=-1;
   if(parts===far)lod.addLevel(mesh,mobile?1440:2300);else near.add(mesh);
  }
  if(terracotta.length){

@@ -194,11 +194,16 @@ export function buildView(scene,env,sim){
  return {army,dispose(){
    line?.dispose();guards.dispose();decor.dispose();
    for(const p of army.pools)p.vat.dispose()
- },draw(camera,time,intro){
+ },draw(camera,time,intro,present=true){
   const s=sim.s;
   for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
+  uniform.lite=env.mobile||!!s.lowDetail;
+  if(!present){
+   army.draw(intro?[]:sim.game.foes,camera,time,false);
+   return;
+  }
   for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
-  uniform.lite=env.mobile||!!s.lowDetail;decor(s,time,camera);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
+  decor(s,time,camera);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
   guards.begin();
   if(!intro)for(const a of s.guards){
    if(a.gone)continue;

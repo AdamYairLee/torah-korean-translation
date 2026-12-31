@@ -173,11 +173,14 @@ export function portInstances(mesh){
  const s=new T.Sphere();
  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
  let version=-1,count=0;
+ const worldMatrix=new T.Matrix4();
  // This is computed before WebGLObjects.update, including on the first draw.
- const filter=()=>{
-  let dirty=all.version!==version;
+ // Pass the active camera explicitly. A separately loaded harbour module
+ // can have its own copy of the mesh-local culling scratch space.
+ const filter=(frustum=view)=>{
+  let dirty=all.version!==version||!worldMatrix.equals(mesh.matrixWorld);
   if(dirty){
-   version=all.version;count=mesh.count;shown.fill(-1);
+   worldMatrix.copy(mesh.matrixWorld);version=all.version;count=mesh.count;shown.fill(-1);
    for(let j=0;j<count;j++){
     m.fromArray(all.array,j*16);
     s.copy(mesh.geometry.boundingSphere).applyMatrix4(m).applyMatrix4(mesh.matrixWorld);
@@ -187,7 +190,7 @@ export function portInstances(mesh){
   let n=0;
   for(let j=0;j<count;j++){
    s.center.fromArray(spheres,4*j);s.radius=spheres[j*4+3];
-   if(!view.intersectsSphere(s))continue;
+   if(!frustum.intersectsSphere(s))continue;
    if(shown[n]!==j)dirty=true;
    if(dirty){
     shown[n]=j;
@@ -249,7 +252,7 @@ export function portViews(scene,mt,cells,ground){
  function hide(obj){off.push(obj);obj.visible=false}
  function pack(mesh){
   if(!mesh.visible)return;
-  mesh.userData.portFilter();packs.push(mesh);if(!mesh.count)hide(mesh);
+  mesh.userData.portFilter(view);packs.push(mesh);if(!mesh.count)hide(mesh);
  }
  function remote(obj){
   if(!obj.visible||!obj.isMesh||obj.isSkinnedMesh||obj.isInstancedMesh)return;
