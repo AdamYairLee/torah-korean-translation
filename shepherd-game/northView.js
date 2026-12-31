@@ -1,9 +1,9 @@
-import {portViews,portInstances,clipBatch} from './portView.js?v=3.42.7';
+import {portViews,portInstances,clipBatch} from './portView.js?v=3.47.2';
 import {diveView,lakeLight} from './lakeDepth.js?v=3.42.1';
 import {lakeTown} from './lakeTowns.js?v=3.42.5';
 import * as Lake from "./kinneret.js?v=3.44.4";
 import {basalt,waterfront} from "./harbor.js?v=3.42.7";
-import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
+import {terrainField,finishTerrain} from "./strata.js?v=3.47.2";
 // Playable interpretations of the mound settlements. No claim that their
 // houses or towers coexisted. East and north-west entrances at Tell Balata.
 import * as T from './three.module.js';
@@ -17,7 +17,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.42.7";
+import {earth,fromWorker} from "./basin.js?v=3.47.2";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -370,18 +370,26 @@ function orchard(b,levels,mobile,groundMat){
 // Generate one replacement at a time. Never remove the live tile until
 // its successor arrives. Stale jobs cannot replace the player's current cell.
 let builder,request,disabled=false;
+const spare=new Map();
+function adoptTile(q,data){
+ q.waterData=data.water;q.plants=data.plants;
+ return fromWorker(data.land)
+}
 function nextTile(q,urgent){
  if(disabled||typeof Worker==='undefined')return tile(q.i,q.j,q.step);
  const key=q.key*100+q.step;
+ if(spare.has(key)){
+   const data=spare.get(key);spare.delete(key);
+   return adoptTile(q,data)
+ }
  if(request){
    // Prefer a completed worker tile even after the player crosses the
    // boundary. Never wait for another tile when the floor is missing.
    if(!request.result)return urgent?tile(q.i,q.j,q.step):undefined;
    const done=request;request=null;
-   if(done.key===key){
-     q.waterData=done.result.water;q.plants=done.result.plants;
-     return fromWorker(done.result.land);
-   }
+   if(done.key===key)return adoptTile(q,done.result);
+   spare.set(done.key,done.result);
+   if(spare.size>2)spare.delete(spare.keys().next().value);
  }
  if(urgent)return tile(q.i,q.j,q.step);
  function stop(){
@@ -390,7 +398,7 @@ function nextTile(q,urgent){
  }
  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.44.4',import.meta.url),{type:'module'});
+     builder=new Worker(new URL('./riftWorker.js?v=3.47.2',import.meta.url),{type:'module'});
      builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data}};
      builder.onerror=builder.onmessageerror=stop;
    }
@@ -476,7 +484,7 @@ export function highlands(scene,mt,collide,mobile,label){
   }
   // A reordered queue should not discard a valid completed job on a bend.
   // Preserve absolute priority for a missing floor.
-  if(racing&&request?.result&&queue.length>1&&cells.has(queue[0].key)){
+  if(request?.result&&queue.length>1&&max(abs(p.x-queue[0].x),abs(p.z-queue[0].z))>span*.5+1){
    const j=queue.findIndex(q=>q.key*100+q.step===request.key);
    if(j>0)queue.unshift(queue.splice(j,1)[0]);
   }
@@ -490,7 +498,7 @@ export function highlands(scene,mt,collide,mobile,label){
    if(!b||b.step!==q.step){
      // Keep the existing drawable terrain until its worker upgrade is
      // ready. Only a genuinely missing floor requires a blocking build.
-     q.plant=racing&&q.i<6&&q.gap<(mobile?3020:3540)&&last;
+     q.plant=q.i<6&&q.gap<(mobile?3020:3540)&&last;
      if(airYaw!==null&&urgent&&!b&&q.step<4&&!request?.result){
        // First paint a welded coarse patch. The worker upgrades it next tick.
        ready=tile(q.i,q.j,4);q.step=4;anchorX=Infinity;
@@ -500,7 +508,7 @@ export function highlands(scene,mt,collide,mobile,label){
    queue.shift();attached=true;
    if(!b){
     b=q;b.obj=new T.Mesh(ready,q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=6&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
-    if(b.j>=14)clipBatch(b.obj);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
+    clipBatch(b.obj);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;b.waterData=q.waterData;b.plants=q.plants;fill(b);

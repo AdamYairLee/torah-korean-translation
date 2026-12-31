@@ -27,12 +27,66 @@ function ranges(g){
 }
 const point=new T.Vector3();
 
+// Compact bounds for short contiguous runs. Built once per index buffer,
+// in the terrain worker for streamed tiles. No per-run objects or copies.
+const run=54;
+export function terrainBounds(g){
+ const src=g.index.array,p=g.attributes.position.array;
+ const a=new Float32Array(6*Math.ceil(src.length/run));
+ for(let k=0,j=0;k<src.length;k+=run,j+=6){
+  let x=Infinity,y=x,z=x,u=-x,v=u,w=u;
+  for(let i=k,end=Math.min(src.length,k+run);i<end;i++){
+   const b=src[i]*3;
+   x=Math.min(x,p[b]);y=Math.min(y,p[b+1]);z=Math.min(z,p[b+2]);
+   u=Math.max(u,p[b]);v=Math.max(v,p[b+1]);w=Math.max(w,p[b+2]);
+  }
+  a[j]=x-.35;a[j+1]=y-.35;a[j+2]=z-.35;
+  a[j+3]=u+.35;a[j+4]=v+.35;a[j+5]=w+.35;
+ }
+ return a
+}
+function terrainPass(g,index){
+ let state=cache.get(g);
+ if(!state){
+  const bounds=g.userData.runBounds||terrainBounds(g),src=index.array;
+  state={bounds,src,count:src.length,mask:new Uint8Array(bounds.length/6).fill(1),packed:null};
+  cache.set(g,state);
+ }
+ const {bounds,mask,src}=state;
+ let changed=false;
+ for(let j=0,k=0;j<mask.length;j++,k+=6){
+  box.min.fromArray(bounds,k);box.max.fromArray(bounds,k+3);
+  const show=+view.intersectsBox(box);
+  if(show!==mask[j]){mask[j]=show;changed=true}
+ }
+ if(changed){
+  let out=0;
+  const dst=state.packed??=new src.constructor(src.length);
+  // Contiguous runs are copied as a block. Preserve the original winding
+  // and triangle order even when the light camera and eye disagree.
+  for(let j=0;j<mask.length;){
+   if(!mask[j]){j++;continue}
+   const start=j*run;
+   while(j<mask.length&&mask[j])j++;
+   const end=Math.min(src.length,j*run);
+   dst.set(src.subarray(start,end),out);out+=end-start;
+  }
+  state.count=out;
+  if(out){index.clearUpdateRanges();index.addUpdateRange(0,out);index.needsUpdate=true}
+ }
+ if(state.count<src.length){
+  index.array=state.packed;
+  g.setDrawRange(0,state.count);
+ }
+}
+
 function begin(camera,g,mesh){
  const index=g.index;
  if(!index||index.count<1440)return;
+ view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
+ if(g.attributes.soil)return terrainPass(g,index);
  let state=cache.get(g);
  if(!state)state=ranges(g);
- view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
  let changed=false;
  for(const part of state.parts){
   const show=view.intersectsBox(part.bounds);

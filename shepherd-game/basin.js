@@ -1,7 +1,8 @@
+import {clipBatch} from './portView.js?v=3.47.2';
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {surfaceY} from './north.js?v=3.42.4';
 import {currents} from './hydrology.js?v=3.33.0';
-import {terrainField,finishTerrain} from "./strata.js?v=3.39.0-r1";
+import {terrainField,finishTerrain} from "./strata.js?v=3.47.2";
 import {wetlands} from "./marsh.js?v=3.42.7";
 import * as T from "./three.module.js";
 import {seed,stoneNoise as noise} from "./limestone.js?v=3.4.0";
@@ -104,6 +105,10 @@ function materials(terrain,mobile,air,rings){
   q.fragmentShader='varying vec3 site; uniform vec4 air;\n'+q.fragmentShader
    .replace('#include <map_fragment>',`
      float northMix=1.-smoothstep(-5700.,-3860.,site.z);
+     // Inland mineral coverage is one. The old gravel only contributes
+     // on the blended shoreline. Include a screen-derivative margin.
+     vec2 shorePad=2.*fwidth(site.xy);
+     if(site.x+shorePad.x>4200. && site.y-shorePad.y< -1810.){
      vec2 st=site.xz+site.y*vec2(.16,.38);
      float gravel=texture2D(map,st*.00258).r;
      float coast=texture2D(map,mat2(.005,.008,-.008,.005)*st+gravel*.033).r;
@@ -120,12 +125,15 @@ function materials(terrain,mobile,air,rings){
        diffuseColor.rgb+=crust*vec3(.09,.11,.12)*smoothstep(.44,.57,crystals);
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.55,.516)*(.59+1.05*coast+.18*crystals),crust*.94);
      }
+     }
    `).replace('#include <opaque_fragment>',`
      float seam=(1.-smoothstep(3800.,4080.,site.x))*smoothstep(1210.,3600.,length(vViewPosition));
      float dist=length(vViewPosition);
      vec3 glow=mix(vec3(.012,.021,.05),vec3(.37,.412,.49),air.x);
      vec3 light=mix(vec3(.035,.057,.12),vec3(.92,.88,.84),air.x)+vec3(.42,.16,.05)*air.y;
-     vec3 lip=vColor.rgb*(.16+.66*texture2D(map,site.xz*.0035).r)*light;
+     vec2 lipUV=site.xz*.0035,lx=dFdx(lipUV),ly=dFdy(lipUV);
+     vec3 lip=vec3(0.);
+     if(seam>0.)lip=vColor.rgb*(.16+.66*textureGrad(map,lipUV,lx,ly).r)*light;
      vec3 clay=mix(vec3(.026,.04,.079),vec3(.37,.31,.31),air.x);
      outgoingLight=mix(outgoingLight,clay*(.55+.48*max(0.,dot(normal,mat3(viewMatrix)*normalize(vec3(.5,.7,.1))))),smoothstep(1980.,5500.,dist)*.66*(1.-northMix));
      outgoingLight=mix(outgoingLight,mix(lip,glow,.7*smoothstep(410.,6060.,dist)),seam);
@@ -226,7 +234,7 @@ function materials(terrain,mobile,air,rings){
 }
 // A single indexed batch for each local patch of gravel, salt, dry shrubs
 // and river reeds. Anchor the bottom ring below the actual triangular floor.
-function details(a,b,mobile,material){
+export function debrisGeometry(a,b,mobile){
  const rand=seed(8798+a*127+b*573),pos=[],rgb=[],idx=[],flex=[],c=new T.Color();
  const add=(x,y,z,v,bend=0)=>{flex.push(bend);pos.push(x,y,z);rgb.push(v*c.r,v*c.g,v*c.b);return pos.length/3-1};
  function shard(x,z,r,h,col){
@@ -287,7 +295,7 @@ function details(a,b,mobile,material){
  shape.setAttribute('position',new T.Float32BufferAttribute(pos,3));shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
  shape.setAttribute('flex',new T.Float32BufferAttribute(flex,1));
  shape.setIndex(idx);shape.computeVertexNormals();shape.computeBoundingSphere();shape.boundingSphere.radius+=4;
- const mesh=new T.Mesh(shape,material);mesh.receiveShadow=true;return mesh;
+ return shape;
 }
 // Keep the old LOD or the continuous horizon until a replacement is ready.
 // Only one job may be outstanding, even when a new game replaces the scene.
@@ -299,28 +307,39 @@ export function fromWorker(data){
    g.setAttribute(name,new T.BufferAttribute(values,size,normalized));
  g.setIndex(new T.BufferAttribute(data.index,1));
  g.boundingSphere=new T.Sphere(new T.Vector3().fromArray(data.center),data.radius);
+ if(data.runs)g.userData.runBounds=data.runs;
  return g;
 }
-function requestTile(id,col,row,fine){
+// A turn can change the front of the queue while the worker finishes.
+ // Hold just two displaced results, never whole offscreen scene graphs.
+const spare=new Map();
+function requestTile(id,col,row,fine,debris,mobile){
+ const key=id*2+Number(fine);
+ if(spare.has(key)){
+   const data=spare.get(key);spare.delete(key);
+   return {g:fromWorker(data.land),waterGeo:fromWorker(data.water),chips:data.chips};
+ }
  if(offline||typeof Worker==='undefined')return tile(col,row,fine);
  if(job){
    if(!job.result)return null;
    const completed=job;job=null;
    if(completed.id===id&&completed.fine===fine){
      const data=completed.result;
-     return {g:fromWorker(data.land),waterGeo:fromWorker(data.water)};
+     return {g:fromWorker(data.land),waterGeo:fromWorker(data.water),chips:data.chips};
    }
+   spare.set(completed.id*2+Number(completed.fine),completed.result);
+   if(spare.size>2)spare.delete(spare.keys().next().value);
  }
  function stop(){
    offline=true;terrainWorker?.terminate();terrainWorker=job=null;
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.42.7',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.47.2',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
-   terrainWorker.postMessage({col,row,fine});
+   terrainWorker.postMessage({col,row,fine,debris,mobile});
    job={id,fine,timer:setTimeout(stop,8000)};
    return null;
  }catch{stop();return tile(col,row,fine)}
@@ -378,7 +397,7 @@ export function landscape(scene,terrain,mobile){
        // A warp can touch four surrounding tiles. The playable cell
        // must be exact immediately, all other geometry can stream in.
        const urgent=d<1||(!q&&d<40**2&&budget>0);
-       const made=urgent?tile(i,j,fine):budget>0?requestTile(id,i,j,fine):null;
+       const made=urgent?tile(i,j,fine):budget>0?requestTile(id,i,j,fine,!q?.debris&&d<(mobile?740:1170)**2,mobile):null;
        if(!made){
          if(q)q.keep=true;
          pending=true;continue;
@@ -389,13 +408,20 @@ export function landscape(scene,terrain,mobile){
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
        const {g,waterGeo}=made;
-       q.land=new T.Mesh(g,rock);q.land.receiveShadow=true;root.add(q.land);
+       q.land=clipBatch(new T.Mesh(g,rock));q.land.receiveShadow=true;
+       q.land.matrixAutoUpdate=false;root.add(q.land);
+       if(made.chips&&!q.debris)q.chips=made.chips;
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}
      }
      q.keep=true;
      q.land.castShadow=fine||!mobile&&d<2450**2;
      if(d<(mobile?740:1170)**2&&!q.debris){
-       if(budget>0){q.debris=details(i,j,mobile,gravel);root.add(q.debris);budget--;}
+       if(budget>0){
+         const geo=q.chips?fromWorker(q.chips):debrisGeometry(i,j,mobile);
+         q.chips=null;q.debris=new T.Mesh(geo,gravel);
+         q.debris.receiveShadow=true;q.debris.matrixAutoUpdate=false;
+         root.add(q.debris);budget--;
+       }
        else pending=true;
      }
      if(q.debris)q.debris.visible=d<(mobile?760:1200)**2;
