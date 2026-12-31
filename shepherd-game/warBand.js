@@ -1,4 +1,4 @@
-import {sculpt} from './shaftArt.js?v=3.34.0';
+import {sculpt} from './shaftArt.js?v=3.47.1';
 import * as T from './three.module.js';
 const {sin,cos,PI}=Math, M=T.Matrix4;
 export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise'];
@@ -68,12 +68,14 @@ function joints(clip,u){
 }
 const step=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
 const count=13,stride=count*16;
+let poseTable;
 function table(){
+ if(poseTable)return poseTable;
  const arr=new Float32Array(clips.length*frames*stride);
  for(let c=0;c<clips.length;c++)for(let j=0;j<frames;j++){
   joints(clips[c],j/intervals).forEach((m,k)=>m.toArray(arr,(c*frames+j)*stride+k*16));
  }
- return arr;
+ return poseTable=arr;
 }
 function joint(name){
  const i=name.startsWith('R_')?3:8;
@@ -259,6 +261,7 @@ export function band(scene,models,uniform=null,lods=null){
   uniform?.end();
   for(const b of gear)if(b.count)b.instanceMatrix.needsUpdate=true;
   for(const {batch,data,vat} of pools){
+   if(uniform)batch.visible=batch.count>0;
    if(!batch.count)continue;
    vat.needsUpdate=data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
   }

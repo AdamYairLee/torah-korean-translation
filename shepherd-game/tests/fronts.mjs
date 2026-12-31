@@ -143,3 +143,29 @@ for(const phone of [true,false]){
 }
 delete globalThis.document;delete globalThis.window;
 
+// Both ultimate footprints sample exactly the same terrain as a cold lookup.
+// The work per tick is bounded, including interruptions and sector changes.
+for(const [mode,size] of [['quake',715],['homer',510]]){
+ const s={site:1,stage:0},env={hide:[],stream(){}};
+ const sample=(x,z)=>13*Math.sin(x*.03)-8*Math.cos(z*.04);
+ let count=0;
+ const hot=warLand({...env,ground(x,z){count++;return sample(x,z)}},{s});
+ const cold=warLand({...env,ground:sample},{s});
+ for(s.stage=0;s.stage<2;s.stage++){
+  hot.locate();cold.locate();count=0;
+  hot.prime({});assert.equal(count,0);
+  const attack={ult:true,time:.16,contact:.66,len:1,mode};
+  const h={attack,x:127,z:-49,yaw:Math.PI/2};
+  for(let tick=0;tick<32;tick++){
+   const prior=count;hot.prime(h);
+   assert.ok(count-prior<=144);
+  }
+  const prior=count;assert.ok(prior>0);
+  attack.done=true;hot.prime(h);assert.equal(count,prior);
+  for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){
+   const x=157+size*i/24,z=-49+size*j/24;
+   assert.equal(hot.floor(x,z),cold.floor(x,z));
+  }
+  assert.equal(hot.floor(1710,-1500),cold.floor(1710,-1500));
+ }
+}

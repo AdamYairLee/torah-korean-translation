@@ -2,14 +2,14 @@
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {clone} from './SkeletonUtils.js';
-import {guardRig} from './shaftArt.js?v=3.34.0';
+import {guardRig} from './shaftArt.js?v=3.47.1';
 
 
-import {kit,loaves} from './frontKit.js?v=3.46.1';
-import {band} from './warBand.js?v=3.47.0';
+import {kit,loaves} from './frontKit.js?v=3.47.1';
+import {band} from './warBand.js?v=3.47.1';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
-function soldier(model,size,armed){
+function soldier(model,size,armed,stream){
  const actor=new T.Group(),m=armed?model.clone(true):clone(model);
  m.updateMatrixWorld(true);
  const box=new T.Box3().setFromObject(m);
@@ -22,10 +22,56 @@ function soldier(model,size,armed){
  if(armed&&part&&!part.geometry.index){
   part.geometry=part.geometry.clone();part.geometry.setIndex(Array.from({length:part.geometry.attributes.position.count},(_,i)=>i))
  }
- const pose=armed?guardRig(m,size/152.4):null;
+ const pose=armed?guardRig(m,size/152.4,stream):null;
  m.traverse(o=>{if(o.isMesh)o.userData.borrowedActor=true});
  actor.add(m);actor.userData.pose=pose;
  return actor;
+}
+// Keep only one local rig. Capture its pose, shield and spear matrices
+// independently for each ally. The walking guards retain their own rig.
+function guardLine(scene,source,count){
+ const stream={},model=soldier(source,77,true,stream),parts=[];
+ model.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  const geometry=mesh.geometry.clone(),mail=!!geometry.attributes.guardWeight;
+  const batch=new T.InstancedMesh(geometry,mesh.material,count);
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  batch.name='Battle '+(mail?'shields':'spears');
+  batch.userData.borrowedActor=true;
+  // Instanced bounding spheres would have to be recomputed on every step.
+  batch.frustumCulled=false;
+  if(mail)for(const key of ['guardStep','charge']){
+   geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage));
+  }
+  scene.add(batch);parts.push({mesh,batch,mail})
+ });
+ return {model,begin(){for(const p of parts)p.batch.count=0},
+  append(){
+   model.updateMatrixWorld(true);
+   for(const {mesh,batch,mail} of parts){
+    const k=batch.count++;
+    batch.setMatrixAt(k,mesh.matrixWorld);
+    if(mail){
+     const a=batch.geometry.attributes;
+     stream.step.toArray(a.guardStep.array,k*3);stream.charge.toArray(a.charge.array,k*3)
+    }
+   }
+  },
+  end(){
+   for(const {batch,mail} of parts){
+    batch.visible=batch.count>0;
+    if(!batch.visible)continue;
+    batch.instanceMatrix.needsUpdate=true;
+    if(mail){
+     const a=batch.geometry.attributes;
+     a.guardStep.needsUpdate=a.charge.needsUpdate=true
+    }
+   }
+  },
+  dispose(){
+   for(const {batch,mail} of parts){batch.geometry.dispose();if(mail)batch.material.dispose()}
+  }
+ }
 }
 function merge(items,mat,parent){
  const g=mergeGeometries(items);for(const v of items)v.dispose();
@@ -72,7 +118,7 @@ function theatre(scene,env,sim){
  const sun=new T.DirectionalLight(desert?0xffdfb7:0xffebca,2.2);
  sun.position.set(-420,671,263);
  scene.add(sun,new T.HemisphereLight(0xf3f6ff,green?0x8d9167:0xb58a64,1.72));
- const tex=env.world.dirtMap.clone();tex.needsUpdate=true;
+ const tex=id===2?env.world.dirtMap.clone():null;if(tex)tex.needsUpdate=true;
  const group=new T.Group();scene.add(group);
  const items=[];
  for(let i=0;i<(id===4?1:3);i++){
@@ -138,18 +184,19 @@ export function buildView(scene,env,sim){
  const uniform=kit(formation,sim.config.team,env.mobile);
  const army=band(formation,env.models,uniform,env.rankIndices);
  const line=reserveLine(scene,env,sim,formation,army);
- const guards=sim.s.guards.map(()=>{const g=soldier(env.guard,77,true);scene.add(g);return g});
+ const guards=guardLine(scene,env.guard,sim.s.guards.length);
  return {army,dispose(){
-   line?.dispose();for(const g of guards)g.traverse(p=>{if(p.material?.onBeforeCompile&&p.geometry?.attributes?.guardWeight)p.material.dispose()});
+   line?.dispose();guards.dispose();
    for(const p of army.pools)p.vat.dispose()
  },draw(camera,time,intro){
   const s=sim.s;
   for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
   for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
   uniform.lite=env.mobile||!!s.lowDetail;decor(s,time);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
-  for(let j=0;j<guards.length;j++){
-   const a=s.guards[j],g=guards[j];g.visible=!intro&&!a.gone;
-   if(!g.visible)continue;
+  guards.begin();
+  if(!intro)for(const a of s.guards){
+   if(a.gone)continue;
+   const g=guards.model;
    const t=a.swing>0?1-a.swing/.78:0,wind=sin(PI*Math.min(1,t/.42)),jab=sin(PI*Math.max(0,Math.min(1,(t-.34)/.62)));
    const thrust=1.6*jab-.43*wind,block=a.style===1,step=a.run?sin(a.step):0;
    const lunge=12*jab-6*wind,lower=3.2*jab+1.3*Math.abs(step);
@@ -157,8 +204,12 @@ export function buildView(scene,env,sim){
    g.rotation.set(a.down?0:.16*jab-.09*wind+.055*Math.abs(step),a.yaw+(block?-.52:.36)*(jab-wind),
     a.down?Math.min(1.53,(2.6-a.timer)*3):.07*step+.12*wind-.09*jab,'YXZ');
    g.userData.pose?.(step+.81*jab-.4*wind,Math.max(0,a.ready-.43*wind+.07*jab),thrust*(block?.51:1));
+   guards.append();
   }
-  army.draw(intro?[]:sim.game.foes,camera,time)
+  guards.end();
+  army.draw(intro?[]:sim.game.foes,camera,time);
+  // Allow the preflight render to prepare even currently empty variants.
+  if(time===0&&!intro)formation.traverse(o=>{if(o.isInstancedMesh)o.visible=true})
  }};
 }
 

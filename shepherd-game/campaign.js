@@ -1,5 +1,5 @@
-import {warLand} from './warLand.js?v=3.47.0';
-import {preloadKit} from './frontKit.js?v=3.46.1';
+import {warLand} from './warLand.js?v=3.47.1';
+import {preloadKit} from './frontKit.js?v=3.47.1';
 import {fronts} from './fronts.js?v=3.46.1';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
@@ -17,12 +17,12 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.47.0';
-import {voices,release} from './warrior.js?v=3.47.0';
+import {effects} from './warArt.js?v=3.47.1';
+import {voices,release} from './warrior.js?v=3.47.1';
 import {posture} from './warMoves.js?v=3.47.0';
 import {campaignBattle} from './frontBattle.js?v=3.47.0';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.47.0';
+import {buildView} from './frontView.js?v=3.47.1';
 import {display} from './frontText.js?v=3.46.1';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
@@ -284,7 +284,7 @@ export function campaign(env){
      lastStage=s.stage;land.locate();camYaw=PI;audio.set(s);clear();aimCamera(1,true);
      ui.fade.animate([{opacity:.92},{opacity:0}],{duration:370})
     }
-    pose(dt);aimCamera(dt);
+    land.prime(h);pose(dt);aimCamera(dt);
     if(clock>nextAudio){audio.update(s,game.foes,h);nextAudio=clock+.25}
     if(s.failed||s.won){
      clear();screen.hide();mode=s.won?'win':'down';wait=s.won?.45:1.6;

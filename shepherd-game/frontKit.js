@@ -121,7 +121,7 @@ function shape(k,s,boss=false){
   mail=batch(shape('mail',team)),shaft=batch(shape('pike',team)),shield=batch(shape('shield',team)),coat=emboss(team),standard=batch(shape('flag',team));
  const j=new T.Matrix4(),o=new T.Object3D(),grip=new T.Matrix4().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8);
  function put(b,X){b.setMatrixAt(b.count++,X)}
- return {lite,begin(){for(const p of parts)p.count=0},end(){for(const p of parts)if(p.count)p.instanceMatrix.needsUpdate=true},
+ return {lite,begin(){for(const p of parts)p.count=0},end(){for(const p of parts){p.visible=p.count>0;if(p.visible)p.instanceMatrix.needsUpdate=true}},
   place(q,root,palette,off){
    const far=q.remote&&!q.boss;
    put(q.boss?leader:far?farHead:head,j.fromArray(palette,off+16).premultiply(root));
