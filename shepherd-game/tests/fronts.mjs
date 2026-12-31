@@ -55,3 +55,45 @@ for(let site=0;site<5;site++)for(let seed of [1023,110801]){
 }
 assert.ok(wins>=8);
 
+const often=schedule({seed:321,remaining:600});
+assert.equal(advance(often,599,1,true,600),null);
+assert.equal(advance(often,1,1,true,600).site,1);
+for(const mobile of [true,false]){
+ const battle=campaignBattle({site:mobile?4:3,seed:31},mobile,{combo(){},slam(){},burst(){}},()=>{},()=>{});
+ const {h}=battle.game;
+ const tick=keys=>battle.tick(1/60,keys,Math.PI,false);
+ tick(mobile?{jump:true}:{ShiftLeft:true});
+ assert.ok(h.air>0);
+ for(let j=0;j<60;j++)tick({});
+ assert.equal(h.air,0);
+ let moves=0,last;
+ for(let j=0;j<210;j++){
+  tick({KeyJ:true});
+  if(h.attack&&last!==h.attack)moves++;
+  last=h.attack
+ }
+ assert.ok(moves>=5);
+ for(let j=0;j<80;j++)tick({});
+ assert.equal(h.attack,null);
+}
+
+// The projected terrain camera and the foot-height sampler must rotate
+// together on the two bridge decks and on Jerusalem's western approach.
+import {warLand} from '../warLand.js';
+import {PerspectiveCamera} from '../three.module.js';
+for(const [site,{waves}] of fronts.entries()){
+ const s={site,stage:0},cam=new PerspectiveCamera();
+ const ground=(x,z)=>.125*x-.25*z;
+ let world;
+ const field=warLand({inlet:{x:9110,z:-36810,halfLength:216,halfWidth:72},
+  ground,stream(){},hide:[],renderTerrain(c){world=c.position.clone()}},{s});
+ for(s.stage=0;s.stage<waves.length;s.stage++){
+  field.locate();
+  for(const [x,z] of [[0,125],[26,-192],[-20,100]]){
+   cam.position.set(x,field.floor(x,z),z);
+   field.draw(null,cam);
+   assert.ok(Math.abs(world.y-ground(world.x,world.z))<.001);
+   if(!site)assert.ok(Math.abs(world.z)<3800);
+  }
+ }
+}

@@ -1,12 +1,12 @@
-import {currents} from './hydrology.js?v=3.33.0';
+
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.34.0';
-import {carve,stoneFinish} from './masonry.js';
-import {seed} from './limestone.js?v=3.4.0';
-import {kit,loaves} from './frontKit.js?v=3.45.0';
-import {band} from './warBand.js?v=3.45.0';
+
+
+import {kit,loaves} from './frontKit.js?v=3.46.0';
+import {band} from './warBand.js?v=3.46.0';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
 function soldier(model,size,armed){
@@ -16,7 +16,13 @@ function soldier(model,size,armed){
  m.scale.setScalar(size/(box.max.y-box.min.y));m.updateMatrixWorld(true);box.setFromObject(m);
  const c=box.getCenter(new V());
  m.position.set(-c.x,-box.min.y,-c.z);m.updateMatrixWorld(true);
- const pose=armed?guardRig(m,71/152.4):null;
+ // Some mobile GLBs are unindexed. Supply an identity index on a private
+ // geometry before weighting the shield and splitting off the spear.
+ const part=m.getObjectByProperty('isMesh',true);
+ if(armed&&part&&!part.geometry.index){
+  part.geometry=part.geometry.clone();part.geometry.setIndex(Array.from({length:part.geometry.attributes.position.count},(_,i)=>i))
+ }
+ const pose=armed?guardRig(m,size/152.4):null;
  m.traverse(o=>{if(o.isMesh)o.userData.borrowedActor=true});
  actor.add(m);actor.userData.pose=pose;
  return actor;
@@ -62,106 +68,11 @@ function cart(boat){
 }
 function theatre(scene,env,sim){
  const id=sim.s.site,desert=id===1||id===4,green=id===2||id===3,lake=id===3,phone=env.mobile;
- const rand=seed(431+id),seg=phone?56:92;
- scene.background=new T.Color(desert?0xb3c4ce:0x85b9e5);
- scene.fog=new T.FogExp2(desert?0xe1c5a2:0xb8ccdb,phone?.00126:.00083);
- const sun=new T.DirectionalLight(desert?0xffdfb7:0xffebca,2.32);
- sun.position.set(-420,671,263);scene.add(sun,new T.HemisphereLight(0xf3f6ff,green?0x8d9167:0xb58a64,1.68));
- const tex=env.world.dirtMap.clone();tex.needsUpdate=true;tex.wrapT=tex.wrapS=T.RepeatWrapping;tex.repeat.set(19,19);
- const ground=new T.PlaneGeometry(5860,5860,seg,seg).rotateX(-PI/2);
- const v=ground.attributes.position,color=[];
  const ease=T.MathUtils.smoothstep;
- const terrain=(x,z)=>{
-  const d=Math.hypot(x,z),angle=Math.atan2(x,z),w=sin(z*.007+x*.003)+.6*sin(z*.013-x*.008)+.28*sin(z*.022+x*.02);
-  if(lake){
-   const bank=ease(d,1160,2110);
-   const apron=(1-ease(Math.abs(z+664),123,275))*(1-ease(Math.abs(x),617,990));
-   const bed=-2-86*ease(Math.abs(x),132,236);
-   return bed*(1-apron)*(1-bank)+(12+w*7)*apron+bank*(155+75*w+58*cos(9*angle))
-  }
-  const ridge=(285+100*w+50*sin(6*angle)+60*cos(11*angle))*(1+.35*cos(d*.004));
-  const level=ease(d,570,1580);
-  if(id===4)return level*ridge+ease(Math.abs(x+54*sin(z*.009)),243,640)*(155+36*w);
-  if(id===1&&x>0)return level*ridge-145*ease(x,535,800)*(1-ease(x,1410,1900));
-  return level*ridge;
- };
- for(let j=0;j<v.count;j++){
-  const x=v.getX(j),z=v.getZ(j),y=terrain(x,z),f=.88+.11*sin(x*.014+sin(z*.008))+.075*rand();
-  v.setY(j,y);
-  const tint=green?ease(Math.abs(x+115*cos(z*.012)),42,333):0;
-  color.push(f*(1-.41*tint),f*(1-.17*tint),f*(1-.53*tint))
- }
- ground.setAttribute('color',new T.Float32BufferAttribute(color,3));ground.computeVertexNormals();
- scene.add(new T.Mesh(ground,new T.MeshStandardMaterial({map:tex,color:desert?0xffdfae:0xffebc6,roughness:.97,vertexColors:true})));
- const rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({color:lake?0x524840:0xad9475,map:tex}),phone?48:120),ghost=new T.Object3D();
- for(let j=0;j<rocks.count;j++){
-  let x=(j%2?-1:1)*((id===4?260:525)+rand()**2*518),z=(rand()-.5)*1620;
-  const size=4+rand()**2*63;ghost.position.set(x,terrain(x,z)-3,z);ghost.scale.set(size*1.6,size*.74,size);
-  ghost.rotation.set(.35*rand(),rand()*PI,.23*rand());ghost.updateMatrix();rocks.setMatrixAt(j,ghost.matrix)
- }
- scene.add(rocks);
- let water,deck,leaves=[];const wave={value:0};
- if(lake||id===1){
-  water=new T.Mesh(new T.PlaneGeometry(3580,3110).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x398995,roughness:.23,metalness:.18}));
-  water.position.set(0,-18,0);
-  // The same band-limited wave slopes used on the exploration map.
-  const slopes=currents(false);
-  water.material.onBeforeCompile=shader=>{
-   shader.uniforms.flow={value:slopes};shader.uniforms.sec=wave;
-   shader.vertexShader='varying vec2 shore;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n shore=position.xz;');
-   shader.fragmentShader='uniform sampler2D flow; uniform float sec; varying vec2 shore;\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
-    #include <normal_fragment_maps>
-    vec2 w=texture2D(flow,shore/331.+vec2(.024,.014)*sec).rg+texture2D(flow,shore.yx/115.-vec2(.016,.035)*sec).rg-1.;
-    vec3 n=normalize(vec3(w.x*.25,1.,w.y*.25));
-    normal=normalize(mat3(viewMatrix)*n);
-    float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
-    diffuseColor.rgb=mix(vec3(.025,.15,.19),vec3(.23,.55,.58),clamp(.32+w.x*.18+rim*.82,0.,1.));`)
-  };scene.add(water);
- }
- const wall=new T.Group();scene.add(wall);
- if(!desert){
-  const mat=new T.MeshStandardMaterial({vertexColors:true,color:lake?0x55535a:0xffebd9});stoneFinish(mat,phone);
-  const chunks=[],tower=lake?147:id===2?194:263;
-  function cut(x,y,z,w,h,d){chunks.push(carve(w,h,d,0xd2b894,chunks.length+21,'wall',true).translate(x,y,z))}
-  for(const side of [-1,1]){
-   cut(side*495,tower*.31,-622,650,tower*.73,119);cut(side*167,tower*.45,-590,146,tower*1.1,174);
-   for(let m=0;m<19;m++)cut(side*(110+m*34),m<4?tower+11:tower*.675+11,-538,19,26,33);
-   for(let j=0;j<3;j++)cut(side*(270+165*j),64,-551,42,tower*.69,50);
-   const gate=new T.Mesh(new T.BoxGeometry(88,138,11),new T.MeshStandardMaterial({map:tex,color:0x714024}));
-   gate.position.set(side*45,69,-580);wall.add(gate);leaves.push(gate)
-  }
-  cut(0,151,-578,209,38,95);merge(chunks,mat,wall);
-  if(lake){
-   const p=[];
-   for(let j=0;j<3;j++){
-    const sign=j%2?1:-1;
-    p.push(carve(90,22,57,0x7e7669,j+4,'wall',true).translate(sign*191,-11,-248+j*214));
-   }
-   for(let j=-5;j<=5;j++){
-    p.push(carve(335,45,96,0x635e55,j+17,'wall',true).translate(0,-22,j*96));
-    for(let side of [-1,1])p.push(carve(19,53,96,0x464643,j+20,'wall',true).translate(side*167,-12,j*96))
-   }
-   deck=merge(p,mat,scene);deck.position.y=-.85;
-  }
- }
- if(green&&!lake){
-  const trees=env.world.northOlives;
-  if(trees?.[2]?.[0]?.isBufferGeometry){
-   const treeset=new T.InstancedMesh(trees[2][0],trees[2][1],trees[2][0].index.count>500?10:24);
-   treeset.userData.borrowedOlives=true;
-   for(let j=0;j<treeset.count;j++){
-    const x=(j%2?1:-1)*(541+380*rand()),z=-790+1600*rand();
-    ghost.position.set(x,terrain(x,z)-7,z);ghost.scale.setScalar(83+rand()*59);ghost.rotation.set(0,rand()*6,0);ghost.updateMatrix();
-    treeset.setMatrixAt(j,ghost.matrix)
-   }
-   scene.add(treeset)
-  }
-  const level=trees?.at?.(-1);
-  if(level?.isObject3D)for(let k=0;k<8;k++){
-   const tree=level.clone();tree.traverse(o=>o.userData.borrowedActor=true);
-   const x=(k%2?1:-1)*(537+k*26),z=-400+109*k;tree.position.set(x,terrain(x,z),z);scene.add(tree)
-  }
- }
+ const sun=new T.DirectionalLight(desert?0xffdfb7:0xffebca,2.2);
+ sun.position.set(-420,671,263);
+ scene.add(sun,new T.HemisphereLight(0xf3f6ff,green?0x8d9167:0xb58a64,1.72));
+ const tex=env.world.dirtMap.clone();tex.needsUpdate=true;
  const group=new T.Group();scene.add(group);
  const items=[];
  for(let i=0;i<(id===4?1:3);i++){
@@ -178,28 +89,31 @@ function theatre(scene,env,sim){
    const stand=new T.Mesh(new T.CylinderGeometry(17,27,81,9),new T.MeshStandardMaterial({color:0x846142,map:tex}));
    stand.position.set(side*271,39,-398);scene.add(stand);
    const light=new T.Mesh(new T.IcosahedronGeometry(13,1),new T.MeshBasicMaterial({color:0xffb327,toneMapped:false}));
-   scene.add(light);light.position.set(side*271,90,-398);lights.push(light)
+   scene.add(light);light.position.set(side*271,90,-398);light.userData.pole=stand;lights.push(light)
   }
  }
  return (s,time)=>{
   const p=s.stage,u=s.phase;
-  wave.value=time;if(deck)deck.visible=true;
+  const ground=env.land.floor;
   if(wagon){wagon.visible=p===1&&u<.97;wagon.position.set(210*(1-u),0,74-534*u);wagon.rotation.y=PI}
+  if(wagon?.visible)wagon.position.y=ground(wagon.position.x,wagon.position.z);
   passengers.forEach((a,j)=>{
    if(lake){
     const f=ease(p+u,j===0?0:j===1?.76:2,j===0?.99:j===1?1.42:3);
-    a.visible=f<1;
-    a.position.set((j%2?1:-1)*(134*f+92*ease(f,.85,1)),1.5*Math.abs(sin(6*time+j)),265*(1-f)+(-248+j*214)*f);
+    a.visible=f<1&&p===0;
+    a.position.set(68+15*j+30*f,1.5*Math.abs(sin(6*time+j)),(72-56*j)*(1-f)+(-143+j*62)*f);
     a.rotation.y=Math.atan2((j%2?1:-1)*238,-513+j*214)
    }else{
     a.visible=p===1&&(!s.choice||u<.66);
     a.position.set((j?1:-1)*192,0,-56+460*u);a.rotation.y=0
    }
+   a.position.y+=ground(a.position.x,a.position.z);
   });
   for(const [j,o] of items.entries()){
    if(lake){
     const sails=[1,1,3][j],f=ease((p-sails)+u,j===1?.44:0,1);
-    o.position.set((j%2?1:-1)*(238+f*613),-19+1.3*cos(time+j),-248+j*214-f*379);o.rotation.y=j%2?1.9:-1.9;
+    o.visible=(p===0||p===3)&&f<1;
+    o.position.set(248+j*44+f*613,env.water-env.land.origin.y+1.3*cos(time+j),-166+j*142-f*256);o.rotation.y=1.9;
    }else if(desert){
     o.visible=s.carts[j]>0;
     const f=id===4?(p+u)/3:ease(p+u,j*.67,2.2+j*.82);
@@ -209,10 +123,13 @@ function theatre(scene,env,sim){
     o.position.set((j%2?1:-1)*(229*(1-f)+21)+6*sin(time*4+j),Math.abs(1.8*sin(time*7)),388-f*870-j*41);
     o.rotation.y=PI;o.visible=f<1;
    }
+   if(!lake)o.position.y+=ground(o.position.x,o.position.z);
   }
-  for(let k=0;k<leaves.length;k++)leaves[k].position.x=(k?1:-1)*(45+86*(id===2?ease(p+u,.4,1):1-.52*ease(p+u,.83,1)-.48*ease(p+u,3.77,4)));
-  for(let k=0;k<lights.length;k++){lights[k].visible=p+u>=k+.73;lights[k].scale.y=1.4+.37*sin(11*time)}
-  if(id===2){wall.visible=p<2;wall.position.z=-p*120;}
+  for(let k=0;k<lights.length;k++){
+   const pnt=lights[k].position;
+   lights[k].visible=p+u>=k+.73;lights[k].scale.y=1.4+.37*sin(11*time);
+   pnt.y=90+ground(pnt.x,pnt.z);lights[k].userData.pole.position.y=pnt.y-51;
+  }
  }
 }
 export function buildView(scene,env,sim){
@@ -227,12 +144,19 @@ export function buildView(scene,env,sim){
    for(const p of army.pools)p.vat.dispose()
  },draw(camera,time,intro){
   const s=sim.s;
+  for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
+  for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
   uniform.lite=env.mobile||!!s.lowDetail;decor(s,time);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
   for(let j=0;j<guards.length;j++){
    const a=s.guards[j],g=guards[j];g.visible=!intro&&!a.gone;
    if(!g.visible)continue;
-   g.position.set(a.x,a.down?8:0,a.z);g.rotation.set(0,a.yaw,a.down?Math.min(1.53,(2.6-a.timer)*3):0,'YXZ');
-   g.userData.pose?.(a.run?sin(a.step):0,a.ready||0,(a.swing||0)*2.55)
+   const t=a.swing>0?1-a.swing/.78:0,wind=sin(PI*Math.min(1,t/.42)),jab=sin(PI*Math.max(0,Math.min(1,(t-.34)/.62)));
+   const thrust=1.6*jab-.43*wind,block=a.style===1,step=a.run?sin(a.step):0;
+   const lunge=12*jab-6*wind,lower=3.2*jab+1.3*Math.abs(step);
+   g.position.set(a.x+sin(a.yaw)*lunge,a.ground+(a.down?8:0)-lower,a.z+cos(a.yaw)*lunge);
+   g.rotation.set(a.down?0:.16*jab-.09*wind+.055*Math.abs(step),a.yaw+(block?-.52:.36)*(jab-wind),
+    a.down?Math.min(1.53,(2.6-a.timer)*3):.07*step+.12*wind-.09*jab,'YXZ');
+   g.userData.pose?.(step+.81*jab-.4*wind,Math.max(0,a.ready-.43*wind+.07*jab),thrust*(block?.51:1));
   }
   army.draw(intro?[]:sim.game.foes,camera,time)
  }};
@@ -241,7 +165,7 @@ export function buildView(scene,env,sim){
 // The units awaiting dispatch are shown behind the fighting line. Draw their
 // actual uniform once into an atlas rather than issuing a second skinned army.
 function reserveLine(scene,env,sim,formation,army){
- if(env.mobile)return null;
+ const maxRanks=env.mobile?16:54;
  const {renderer}=env,rt=new T.WebGLRenderTarget(192,256,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
  const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),clear=renderer.getClearColor(new T.Color());
  const lens=new T.OrthographicCamera(-38,38,90,-10,1,400);
@@ -256,22 +180,27 @@ function reserveLine(scene,env,sim,formation,army){
   scene.add(formation);renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha)
  }
  const mat=new T.MeshBasicMaterial({map:rt.texture,alphaTest:.44,side:T.DoubleSide,color:0xebe0d1});
- const mesh=new T.InstancedMesh(new T.PlaneGeometry(76,100),mat,24);
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(76,100),mat,maxRanks);
  mesh.userData.keepMaps=true;mesh.frustumCulled=false;scene.add(mesh);
  const o=new T.Object3D();
  return {dispose:()=>rt.dispose(),draw(s,time,camera,hide){
   mesh.count=0;
-  const n=Math.min(sim.config.waves[s.stage]-s.issued,24);
+  const n=Math.min(sim.config.waves[s.stage]-s.issued,maxRanks);
   if(!n||hide||s.mode!=='active'||camera.position.z< -450)return;
-  const lake=s.site===3,wide=lake?6:12;
+  const lake=s.site===3,bridge=lake&&(s.stage===1||s.stage===2),wide=lake?3:env.mobile?4:7;
+  const throat=bridge?(s.stage===2?192:271):lake?300:525;
   for(let j=0;j<n;j++){
-   const r=Math.floor(j/wide),side=(j%2?1:-1),i=Math.floor(j%wide/2);
-   const x=side*((lake?22:117)+i*(lake?43:53)+8*(r%2)),z=(lake?-390:-433)-r*(lake?32:53)+7*sin(time*1.46+j);
+   const r=Math.floor(j/wide),lane=j%wide;
+   const stride=(time*1.84+j*.023)%1,slide=(r+1-(time*1.82%1))*42;
+   const x=(lane-(wide-1)*.5)*(lake?(bridge?41:30):46)+6*sin(time*2+lane)+(!lake?sin(r*1.8)*15:0),z=-throat-slide;
+   if(lake&&!bridge&&slide>58||bridge&&slide>100)continue;
    const d=Math.hypot(sim.game.h.x-x,sim.game.h.z-z);
    if(d<168)continue;
-   o.position.set(x,40+1.35*sin(time*4+j*3.72),z);
+   o.position.set(x,env.land.floor(x,z)+40+2.1*sin(stride*2*PI),z);
    o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z);
-   o.scale.setScalar((.93+.055*cos(j))*T.MathUtils.smoothstep(d,168,274));o.updateMatrix();
+   o.rotation.z=.035*cos(stride*PI*2);
+   const size=(.95+.055*cos(j))*T.MathUtils.smoothstep(d,168,274);
+   o.scale.set(size,size*(1+.035*sin(stride*2*PI)),size);o.updateMatrix();
    mesh.setMatrixAt(mesh.count++,o.matrix);
   }
   mesh.instanceMatrix.needsUpdate=true

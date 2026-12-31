@@ -1,9 +1,9 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.45.0';
-import {groundSet,effects} from './warArt.js?v=3.44.3';
-import {combat,posture} from './warMoves.js?v=3.45.0';
-import {hud} from './warHud.js?v=3.45.0';
+import {band} from './warBand.js?v=3.46.0';
+import {groundSet,effects} from './warArt.js?v=3.46.0';
+import {combat,posture} from './warMoves.js?v=3.46.0';
+import {hud} from './warHud.js?v=3.46.0';
 import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
@@ -121,7 +121,8 @@ export function encounter(env){
   if(mode!=='fight'||finishing)return;
   if(key)keys[key]=press;
   if(press&&(key==='KeyQ'||key==='KeyE'))game.press(key==='KeyQ'?'homer':'quake');
-  if(e.button===0||key==='ControlLeft'||key==='ControlRight'){
+  if(key==='KeyJ'&&press)game.press('tap');
+  if(e.button===0){
    const id=key||'mouse';
    if(press&&held===null){held=id;heldAt=performance.now()}
    else if(!press&&held===id){held=null;game.press(performance.now()-heldAt>=420?'charge':'tap')}

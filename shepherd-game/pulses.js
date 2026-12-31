@@ -4,6 +4,13 @@ import * as T from './three.module.js';
 export function createImpacts(scene,mobile){
  const flashShape=new T.SphereGeometry(8,10,7),rimShape=new T.RingGeometry(4,7,24);
  const chipShape=new T.DodecahedronGeometry(1,0),transform=new T.Matrix4();
+ const rubble=new T.IcosahedronGeometry(1,0),v=rubble.attributes.position;
+ for(let j=0;j<v.count;j++){
+   let x=v.getX(j),y=v.getY(j),z=v.getZ(j),w=1+.21*Math.sin(x*13+z*48+y*33);
+   v.setXYZ(j,x*w,y*w*.65,z*w*.78)
+ }
+ rubble.computeVertexNormals();
+ const grit=new T.MeshStandardMaterial({roughness:.93});
  const reserve=mobile?5:8,free=[],active=[],lines=[[],[]],live=new Set();
  const prewarm=scene.userData.prewarm??=[];
  function makeBurst(){
@@ -14,11 +21,28 @@ export function createImpacts(scene,mobile){
    const chips=new T.InstancedMesh(chipShape,new T.MeshBasicMaterial({transparent:true}),10);
    chips.name='Impact fragments';chips.instanceMatrix.setUsage(T.DynamicDrawUsage);
    chips.boundingSphere=new T.Sphere(new T.Vector3(),36);
-   group.add(flash,rim,chips);
-   return {group,flash,rim,chips,stretch:new T.Matrix4(),age:0,radius:1,fall:0};
+   const gritMesh=new T.InstancedMesh(rubble,grit,10);
+   gritMesh.boundingSphere=new T.Sphere(new T.Vector3(),66);
+   for(let j=0;j<10;j++)gritMesh.setColorAt(j,new T.Color([0x7c6248,0xc09d71,0x937655,0x574835,0xbbac91][j%5]));
+   group.add(flash,rim,chips,gritMesh);
+   return {group,gritMesh,flash,rim,chips,stretch:new T.Matrix4(),age:0,radius:1,fall:0};
  }
  function pose(b){
    const {flash,rim,chips,age,fall}=b,f=age/.46;
+   chips.visible=!b.stone;b.gritMesh.visible=b.stone;
+   if(b.stone){
+    flash.visible=rim.visible=false;
+    for(let j=0;j<10;j++){
+     const phi=b.angle+j*2.4,dist=(29+10*(j%5))*(1-Math.exp(-age*3))*.76;
+     const u=age/(.27+.056*(j%5)),lift=Math.max(0,1-Math.abs(1-u*2)**2)*(5+j%4*3);
+     const bounce=u<1?lift:Math.max(0,1-((u-1.18)/.18)**2)*1.5;
+     const r=(j===0?3.9:.96+1.03*(j%3))*Math.min(1,Math.max(0,(.87-age)*4));
+     transform.makeRotationZ(j+Math.min(age,.39)*(10+j)).multiply(b.stretch.makeScale(r,r*.78,r*.8));
+     transform.setPosition(Math.cos(phi)*dist,bounce-.8+r*.42,Math.sin(phi)*dist);
+     b.gritMesh.setMatrixAt(j,transform)
+    }
+    b.gritMesh.instanceMatrix.needsUpdate=true;return
+   }
    flash.scale.setScalar(b.radius*(1+2.5*f));rim.scale.setScalar(1+5.5*f);
    flash.material.opacity=Math.max(0,1-1.35*f);rim.material.opacity=Math.max(0,.9-1.2*f);
    flash.visible=!b.strike&&flash.material.opacity>0;rim.visible=!b.strike&&rim.material.opacity>0;
@@ -36,19 +60,19 @@ export function createImpacts(scene,mobile){
  }
  function burst(point,kind){
    const b=free.pop()||makeBurst();b.age=b.fall=0;b.radius=kind==='target'?1.5:1;
-   b.crush=kind==="crush";b.strike=b.crush||kind==="club";
+   b.stone=kind==="ground";b.angle=Math.random()*6.28;b.crush=kind==="crush";b.strike=b.crush||kind==="club";
    b.chips.boundingSphere.radius=b.crush?72:36;
    const color=b.crush?0xc19a6b:b.strike?0x75d6ff:kind==='target'?16766298:kind==='enemy'?16730930:14205851;
-   for(const m of b.group.children)m.material.color.setHex(color);
+   for(const m of [b.chips,b.flash,b.rim])m.material.color.setHex(color);
    b.group.position.copy(point);pose(b);scene.add(b.group);active.push(b);
  }
  function frame(dt){
    for(let j=active.length-1;j>=0;j--){
      const b=active[j];b.fall+=70*b.age*dt;b.age+=dt;
-     if(b.age<.46){pose(b);continue}
+     if(b.age<(b.stone?.87:.46)){pose(b);continue}
      scene.remove(b.group);active[j]=active[active.length-1];active.pop();
      if(free.length<reserve)free.push(b);
-     else {b.chips.dispose();for(const m of b.group.children)m.material.dispose()}
+     else {b.gritMesh.dispose();b.chips.dispose();for(const m of [b.chips,b.flash,b.rim])m.material.dispose()}
    }
  }
  function makeLine(k){
