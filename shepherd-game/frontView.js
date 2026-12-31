@@ -1,13 +1,13 @@
-import {convoy} from './convoy.js?v=3.47.3';
+import {missionArt} from './missionArt.js?v=3.47.4';
 import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
-import {mergeGeometries} from './BufferGeometryUtils.js';
+
 import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.47.1';
 
 
-import {kit,loaves} from './frontKit.js?v=3.47.1';
+import {kit,loaves} from './frontKit.js?v=3.47.4';
 import {band} from './warBand.js?v=3.47.1';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
@@ -75,114 +75,13 @@ function guardLine(scene,source,count){
   }
  }
 }
-function merge(items,mat,parent){
- const g=mergeGeometries(items);for(const v of items)v.dispose();
- const m=new T.Mesh(g,mat);parent.add(m);return m
-}
-function cart(boat){
- const g=new T.Group(),wood=new T.MeshStandardMaterial({color:0x784023,roughness:.84});
- const timber=[],rim=[];
- for(const sign of [-1,1]){
-  if(!boat){
-   const hub=new T.TorusGeometry(16,2.4,5,20).rotateY(PI/2).translate(sign*25,17,0);
-   rim.push(hub);
-   for(let i=0;i<5;i++)timber.push(new T.BoxGeometry(2,32,1.6).rotateX(i*.628).translate(sign*25,17,0));
-   timber.push(new T.BoxGeometry(3,3,102).translate(13*sign,19,28))
-  }
-  for(let j=0;j<5;j++){
-   const plank=new T.BoxGeometry(3,5,boat?127:58,1,1,boat?12:1);
-   const p=plank.attributes.position;
-   if(boat)for(let k=0;k<p.count;k++){
-    const z=p.getZ(k),f=(z/64)**2;
-    p.setX(k,p.getX(k)+sign*(j*1.4-(21+j*1.4)*f));p.setY(k,p.getY(k)+f*13);
-   }
-   plank.translate(21*sign,(boat?4:21)+j*5.2,0);plank.computeVertexNormals();timber.push(plank);
-  }
- }
- for(let i=0;i<5;i++)timber.push(new T.BoxGeometry(41,4,boat?13:11.8).translate(0,boat?6:19,(i-2)*(boat?13:12)));
- if(boat){
-  timber.push(new T.BoxGeometry(3,98,3).translate(0,51,0));
-  const sail=new T.PlaneGeometry(53,56,10,2),p=sail.attributes.position;
-  for(let j=0;j<p.count;j++)p.setZ(j,10*cos(p.getX(j)*.061));
-  sail.computeVertexNormals();sail.translate(0,65,0);
-  merge([sail],new T.MeshStandardMaterial({side:2,color:0xf1e1bb}),g)
- }else{
-  for(let j=0;j<3;j++)timber.push(new T.BoxGeometry(42,6,3).translate(0,24+j*6,-29));
-  merge(rim,new T.MeshStandardMaterial({color:0x372319}),g);
-  const sack=new T.Mesh(new T.SphereGeometry(16,10,7),new T.MeshStandardMaterial({color:0xc6a875,roughness:.96}));
-  sack.position.set(0,34,2);sack.scale.y=1.22;g.add(sack)
- }
- merge(timber,wood,g);return g
-}
 function theatre(scene,env,sim){
- const id=sim.s.site,desert=id===1||id===4,green=id===2||id===3,lake=id===3,phone=env.mobile;
- const ease=T.MathUtils.smoothstep;
+ const id=sim.s.site,desert=id===1||id===4,green=id===2||id===3;
+
  const sun=new T.DirectionalLight(desert?0xffdfb7:0xffebca,2.2);
  sun.position.set(-420,671,263);
  scene.add(sun,new T.HemisphereLight(0xf3f6ff,green?0x8d9167:0xb58a64,1.72));
- const tex=id===2?env.world.dirtMap.clone():null;if(tex)tex.needsUpdate=true;
- const group=new T.Group();scene.add(group);
- const items=[];
- for(let i=0;i<(id===4?1:3);i++){
-  const o=lake||desert?cart(lake):id===0&&env.civilian?soldier(env.civilian,59,false):null;
-  if(o){items.push(o);group.add(o)}
- }
- const lights=[];
- const passengers=env.civilian&&(lake||id===2)?Array.from({length:lake?3:2},()=>soldier(env.civilian,58,false)):[];
- const groupPose=lake?convoy(scene,passengers):null;
- if(!groupPose)for(const p of passengers)scene.add(p);
- const wagon=id===0?cart(false):null;
- if(wagon)scene.add(wagon);
- if(id===2){
-  for(let side of [-1,1]){
-   const stand=new T.Mesh(new T.CylinderGeometry(17,27,81,9),new T.MeshStandardMaterial({color:0x846142,map:tex}));
-   stand.position.set(side*271,39,-398);scene.add(stand);
-   const light=new T.Mesh(new T.IcosahedronGeometry(13,1),new T.MeshBasicMaterial({color:0xffb327,toneMapped:false}));
-   scene.add(light);light.position.set(side*271,90,-398);light.userData.pole=stand;lights.push(light)
-  }
- }
- const update=(s,time,camera)=>{
-  const p=s.stage,u=s.phase;
-  const ground=env.land.floor;
-  if(wagon){wagon.visible=p===1&&u<.97;wagon.position.set(210*(1-u),0,74-534*u);wagon.rotation.y=PI}
-  if(wagon?.visible)wagon.position.y=ground(wagon.position.x,wagon.position.z);
-  passengers.forEach((a,j)=>{
-   if(lake){
-    const f=ease(p+u,j===0?0:j===1?.76:2,j===0?.99:j===1?1.42:3);
-    a.visible=f<1&&p===0;
-    a.position.set(68+15*j+30*f,1.5*Math.abs(sin(6*time+j)),(72-56*j)*(1-f)+(-143+j*62)*f);
-    a.rotation.y=Math.atan2((j%2?1:-1)*238,-513+j*214)
-   }else{
-    a.visible=p===1&&(!s.choice||u<.66);
-    a.position.set((j?1:-1)*192,0,-56+460*u);a.rotation.y=0
-   }
-   a.position.y+=ground(a.position.x,a.position.z);
-  });
-  groupPose?.draw(camera);
-  for(const [j,o] of items.entries()){
-   if(lake){
-    const sails=[1,1,3][j],f=ease((p-sails)+u,j===1?.44:0,1);
-    o.visible=(p===0||p===3)&&f<1;
-    o.position.set(248+j*44+f*613,env.water-env.land.origin.y+1.3*cos(time+j),-166+j*142-f*256);o.rotation.y=1.9;
-   }else if(desert){
-    o.visible=s.carts[j]>0;
-    const f=id===4?(p+u)/3:ease(p+u,j*.67,2.2+j*.82);
-    o.position.set(id===4?111:193+(j-1)*87,0,365-810*f);o.rotation.y=PI;
-   }else{
-    const f=ease(p+u,[0,2,2.46][j],[1,2.53,3][j]);
-    o.position.set((j%2?1:-1)*(229*(1-f)+21)+6*sin(time*4+j),Math.abs(1.8*sin(time*7)),388-f*870-j*41);
-    o.rotation.y=PI;o.visible=f<1;
-   }
-   if(!lake)o.position.y+=ground(o.position.x,o.position.z);
-  }
-  for(let k=0;k<lights.length;k++){
-   const pnt=lights[k].position;
-   lights[k].visible=p+u>=k+.73;lights[k].scale.y=1.4+.37*sin(11*time);
-   pnt.y=90+ground(pnt.x,pnt.z);lights[k].userData.pole.position.y=pnt.y-51;
-  }
- }
- update.dispose=()=>groupPose?.dispose();
- return update;
+ return missionArt(scene,env,sim,soldier);
 }
 export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);

@@ -153,6 +153,14 @@ tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;}
 for(let j=0;j<v.count;j++){let x=v.getX(j),y=v.getY(j),z=v.getZ(j),u=1+.021*cos(x*1.4)*sin(z*1.24)+.02*sin(.47*x+.8*z)+.015*sin(.6*y+.32*z);v.setXYZ(j,x*u,y*.53*u+.28*sin(.8*z+x)*sin(x*.6),z*u);uv.setXY(j,.5+x/19,.5-z/19);let f=(y>0?.84+.016*y:.45);col.push(f,f*.99,f*.93)}
 geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.computeVertexNormals();
 const bread=new T.InstancedMesh(geo,new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.28,roughness:.91,vertexColors:true}),6);
+ // Per-instance opacity keeps a fresh loaf solid next to an expiring one.
+ const fade=new T.InstancedBufferAttribute(new Float32Array(6),1).setUsage(T.DynamicDrawUsage);
+ geo.setAttribute('lifeAlpha',fade);
+ bread.material.transparent=true;
+ bread.material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float lifeAlpha; varying float foodOpacity;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n foodOpacity=lifeAlpha;');
+  shader.fragmentShader='varying float foodOpacity;\n'+shader.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=foodOpacity;\n#include <opaque_fragment>');
+ };
  const light=document.createElement('canvas');light.width=light.height=128;
  const ctx=light.getContext('2d'),glow=ctx.createRadialGradient(64,64,0,64,64,64);
  glow.addColorStop(0,'#fff6c7');glow.addColorStop(.32,'rgba(255,201,78,.73)');glow.addColorStop(.73,'rgba(255,166,38,.14)');glow.addColorStop(1,'rgba(255,144,25,0)');
@@ -164,13 +172,14 @@ const bread=new T.InstancedMesh(geo,new T.MeshStandardMaterial({map:tex,bumpMap:
  return (drops,t,camera)=>{
   bread.count=halo.count=0;
   for(const b of drops){
-   const pulse=sin(b.id+t*3);
+   const pulse=sin(b.id+t*3),alpha=T.MathUtils.smoothstep(b.life??20,0,2.5);
+   fade.setX(bread.count,alpha);
    ghost.position.set(b.x,(b.ground||0)+20+pulse*2.1,b.z);
    ghost.scale.setScalar(.905);ghost.rotation.set(.23,t*.68,.17);ghost.updateMatrix();
    bread.setMatrixAt(bread.count++,ghost.matrix);
-   ghost.scale.setScalar(41+4*pulse);ghost.quaternion.copy(camera.quaternion);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
-   ghost.position.y=(b.ground||0)+.58;ghost.rotation.set(-PI/2,0,0);ghost.scale.set(38,28,1);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
+   ghost.scale.setScalar((41+4*pulse)*alpha);ghost.quaternion.copy(camera.quaternion);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
+   ghost.position.y=(b.ground||0)+.58;ghost.rotation.set(-PI/2,0,0);ghost.scale.set(38*alpha,28*alpha,1);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
   }
-  if(bread.count){submit(bread.instanceMatrix,bread.count);submit(halo.instanceMatrix,halo.count)}
+  if(bread.count){fade.needsUpdate=true;submit(bread.instanceMatrix,bread.count);submit(halo.instanceMatrix,halo.count)}
  };
 }

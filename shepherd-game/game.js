@@ -1,5 +1,6 @@
 import {setupOption,preference,watch,horn} from './muster.js?v=3.47.0';
-import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.1';
+import {backdrop} from './backdrop.js?v=3.47.4';
+import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.47.4';
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
@@ -1397,6 +1398,10 @@ function primeReverseView(){
     // Shared buffers only, with no second copy of the landscape.
     if(grove)for(const lod of grove.children)pick(lod);
     pick(i.getObjectByName("Quarter houses"));
+    // Upload one representative per harbour surface in the existing tiny
+    // startup pass. Keep the real objects attached to the walking world.
+    const wharf=mt.north?.raceModels?.();
+    if(wharf)for(const k of [1,3,5,6])wharf[k]?.traverse(pick);
     const cell=mt.landTiles?.find(o=>o.geometry.attributes.soil);
     if(cell)for(const mat of [mt.east?.rock,mt.north?.material]){
       if(!mat)continue;
@@ -2530,7 +2535,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.47.3",
+  Wt = "3.47.4",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10688,9 +10693,11 @@ let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepare
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.47.3'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.47.4'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
-   mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
+   Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
+    new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
+     .catch([loadCityBoy1Model,loadCityBoyModel,loadCityGirl1Model,loadCityGirlModel,loadKohenModel][j])))]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
 }
 // Waiting at the lake gate can lead straight to a manual battle, even
@@ -10750,9 +10757,11 @@ async function startCampaign(entry){
  const underlay=()=>{
   const pos=mt.player.position.clone();
   const a=performanceState,stats={};
-  let anchor=null;
+  let anchor=null,revision=0;
+  const layer=backdrop(c);
+  stats.layer=layer.stats;
   function stream(p,across){
-   anchor=p;
+   anchor=p;revision++;
    const old=mt.player.position.clone();
    mt.player.position.copy(p);
    try{
@@ -10767,7 +10776,7 @@ async function startCampaign(entry){
   }
   return {scene:i,ground:te,inlet:Lake.inlet,water:Lake.surface,stream,
    hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
-   restoreTerrain(){stream(pos)},
+   restoreTerrain(){layer.close();stream(pos)},
    renderTerrain(camera){
     // Dedicated landscape camera. Keep the PC battle index buffers static
     // while the player turns, shakes the camera, or jumps.
@@ -10778,14 +10787,25 @@ async function startCampaign(entry){
      const corner=camera.far*Math.hypot(1,1/m[0],1/m[5]);
      mt.north?.frame(anchor,.016,camera.position,true,true,null,corner)
     }
-    else if(anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
+    // Replace the leisure fleet at its berths only while the evacuation
+    // vessels are docked. The harbour updates berth visibility every frame.
+    if(entry.site===3&&anchor.z===-33075){for(const ship of mt.north?.fleet||[])ship.visible=false}
+    else if(anchor.z>=-3800&&anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
     const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;
     if(haze!=null)i.fog.density=Math.max(haze,IS_MOBILE_DEVICE?.00094:.00067);
     c.shadowMap.autoUpdate=false;
     const auto=i.matrixWorldAutoUpdate;
     try{
      if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
-     c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
+     // Keep streaming even with a stationary camera. A replaced tile,
+     // attached orchard or newly added object invalidates its backdrop.
+     let signature=revision+'|'+i.children.length+'|'+haze;
+     if(anchor.z< -3800&&mt.north)for(const tile of mt.north.cells.values())
+      signature+=':'+tile.obj.geometry.id+(tile.detail?.visible?'v':'');
+     stats.calls=stats.tris=0;
+     layer.pass(camera,signature,()=>{
+      c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
+     });
     }finally{i.matrixWorldAutoUpdate=auto;c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}
    },stats
   }

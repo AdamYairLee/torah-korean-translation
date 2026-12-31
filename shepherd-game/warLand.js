@@ -12,7 +12,14 @@ export function theatrePoint(site,stage,inlet){
  if(site===2)return [[1525,-10935],[1430,-16160],[7476,-25900],[4710,-26320]][stage];
  if(site===1)return [[5100,1860],[5300,3440],[5420,5210],[5370,5660]][stage];
  if(site===4)return [5250,4270];
- return stage===2?[1480,2340]:[-400,3390,Math.PI/2]
+ return stage===2?[980,2340]:[-400,3390,Math.PI/2]
+}
+export function relocates(site,from,to){
+ // Both southern-gate waves share an origin, as do all canyon waves.
+ if(from===to)return false;
+ if(site===3)return !([0,3].includes(from)&&[0,3].includes(to));
+ const a=theatrePoint(site,from),b=theatrePoint(site,to);
+ return a.some((v,i)=>b[i]!==v)
 }
 export function warLand(env,sim){
  const camera=new T.PerspectiveCamera(),origin=new T.Vector3(),turn=new T.Quaternion(),up=new T.Vector3(0,1,0);
@@ -28,6 +35,9 @@ export function warLand(env,sim){
   return heights[slot]
  }
  function floor(x,z){
+  // The gate retreat follows the valley west of the two cave entrances.
+  // Use the triangle height, not a second bilinear approximation.
+  if(s.site===0&&current===2)return raw(x,z);
   const a=x/unit+80,b=z/unit+80,u=Math.floor(a),v=Math.floor(b);
   if(u<0||v<0||u>=160||v>=160)return raw(x,z);
   return ((1-a+u)*corner(u,v)+(a-u)*corner(u+1,v))*(1-b+v)+((1-a+u)*corner(u,v+1)+(a-u)*corner(u+1,v+1))*(b-v)
@@ -57,6 +67,7 @@ export function warLand(env,sim){
  const hidden=[];
  function locate(){
   if(current===s.stage)return;
+  if(current>=0&&!relocates(s.site,current,s.stage)){current=s.stage;return}
   current=s.stage;
   const [x,z,angle=0]=theatrePoint(s.site,current,env.inlet);
   across=Math.sign(angle);turn.setFromAxisAngle(up,angle);

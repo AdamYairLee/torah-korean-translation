@@ -202,16 +202,16 @@ export function combat(count,fx,sound,front=null){
   if(a.plan<=0){
    a.plan=d>210?.26:.087+random()*.045;
    const waiting=foes.reduce((n,q)=>n+(q.mode==='strike'),0);
-   const ready=a.cool<=0&&waiting<3;
+   const ready=a.cool<=0&&(waiting<3||aim.channel&&waiting<5);
    if(!ready&&a.kind===4&&d<81)a.cool=Math.max(.39,a.cool);
    if(ready&&d<range){
     front?.cry(a);
     a.mode='strike';a.timer=0;a.fired=false;a.yaw=target;return;
    }
    const angle=a.angle+.46*sin(clock*.8+a.id);
-   const circle=ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
+   const circle=aim.channel?(ready?0:48):ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
    const tx=x+sin(angle)*circle,tz=z+cos(angle)*circle,gap=hypot(tx,tz);
-   const speed=min(gap*2.4,(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
+   const speed=min(gap*(aim.channel?3.1:2.4),(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
    a.dx=tx/max(1,gap)*speed;a.dz=tz/max(1,gap)*speed;
    if(d<42){a.dx-=x/d*86;a.dz-=z/d*86}
    near(a.x,a.z,41,q=>{
@@ -247,7 +247,7 @@ export function combat(count,fx,sound,front=null){
   // A full gauge press survives the rest of the current swing or landing.
   buffer=mode;expires=clock+(special?Math.max(.36,(h.attack?h.attack.len-h.attack.time:0)+.17,h.air?.96:0):.36)
  },
- tick(dt,keys,cam,holding){
+ tick(dt,keys,cam,holding,secured=false){
   if(frozen>0){
    if(!front){frozen-=dt;return}
    // Ease through impact instead of skipping animation, motion and AI.
@@ -282,7 +282,7 @@ export function combat(count,fx,sound,front=null){
     }
    }
    if(p>.16&&p<a.contact){h.x+=sin(h.yaw)*dt*60;h.z+=cos(h.yaw)*dt*60}
-   if(!a.done&&p>=a.contact){impact(a);a.done=true}
+   if(!a.done&&p>=a.contact){if(!secured)impact(a);a.done=true}
    if(a.time>=a.len){h.attack=null;comboUntil=clock+.56}
   }else{
    const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
@@ -293,7 +293,7 @@ export function combat(count,fx,sound,front=null){
    }
   }
   posture(h,clock);
-  for(const q of foes){enemy(q,dt);bound(q)}
+  if(!secured)for(const q of foes){enemy(q,dt);bound(q)}
   bound(h);
  }};
 }

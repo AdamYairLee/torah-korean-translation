@@ -1,10 +1,10 @@
 // World-space boundaries. One clock belongs to the save, not to each map.
 export const fronts=[
- {team:'ash',waves:[60,100,120,80],allies:100},
- {team:'bab',waves:[50,90,90,70],allies:100},
- {team:'pel',waves:[90,120,140,130],allies:200},
- {team:'ash',waves:[60,100,110,90],allies:100},
- {team:'bab',waves:[8,16,12],allies:30}
+ {team:'ash',waves:[60,100,120,80],allies:50},
+ {team:'bab',waves:[50,90,90,70],allies:50},
+ {team:'pel',waves:[90,120,140,130],allies:150},
+ {team:'ash',waves:[60,100,110,90],allies:50},
+ {team:'bab',waves:[8,16,12],allies:10}
 ];
 export function region(x,z,mobile){
  if(mobile)return x>=4540&&x<=6820&&z>=2850&&z<6960?4:-1;

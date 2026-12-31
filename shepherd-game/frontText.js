@@ -2,11 +2,13 @@ import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.46.1';
 import {Vector3} from './three.module.js';
 const css=`
+#warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:2px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
+#warHUD .job small.threat{color:#fff0ac;background:#621b0aca;padding:3px 8px;display:inline-block;border-left:3px solid #ffac57}
 #warHUD.campaign .panel~.panel{display:none}
 #warHUD.campaign .line{border:none;background:none;white-space:normal;width:77%;font-size:1em;pointer-events:none}
 #warHUD.campaign .tag.ready{box-shadow:none}
 #warHUD .job,#warHUD .alarm,#warHUD .prompt,#warHUD .chief,#warHUD .down{position:absolute;text-align:center;font-weight:950;line-height:1.27}
-#warHUD .job{left:29%;top:4%;width:53%;font-size:clamp(16px,1.8vw,37px);text-shadow:0 2px 4px #160900,0 0 10px #170800}
+#warHUD .job{left:29%;top:max(26px,5%);width:53%;font-size:clamp(16px,1.8vw,37px);text-shadow:0 2px 4px #160900,0 0 10px #170800}
 #warHUD .job small{display:block;color:#ffde97;font-size:.76em;margin-top:5px}
 #warHUD .prompt{bottom:14%;left:14%;width:72%;font-size:clamp(16px,2.1vw,34px);color:#c0ffff;text-shadow:0 2px 4px #011720,0 0 8px #062446}
 #warHUD .chief{color:#ffe291;font-size:clamp(15px,1.7vw,32px);top:-7px;left:50%;transform:translate(-50%,-100%);text-shadow:0 2px 4px black,0 0 6px #160a00;white-space:nowrap}
@@ -57,6 +59,9 @@ export function display(sim,mobile,chime){
  el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div><div class="mark" hidden>◆</div>');
  const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt'),mark=get('mark');
  const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('선봉장 아라드','Commander Arad','מפקד החלוץ ערד');el.append(chief);chief.hidden=true;
+ const full=document.createElement('button');full.className='full';full.dir='auto';
+ full.textContent=tr('F11키 - 전체 화면 켜기 / 끄기','F11 - Toggle fullscreen','מקש F11 להפעלה או לכיבוי של מסך מלא');
+ el.append(full);
  const point=new Vector3();
  const rescue=document.createElement('div');el.append(rescue);
  rescue.style.cssText='position:absolute;transform:translate(-50%,-100%);width:24px;height:27px;background:linear-gradient(75deg,#184b9a,#41c5ff);clip-path:polygon(0 13%,50% 0,100% 13%,94% 68%,50% 100%,6% 68%);border-top:3px solid white';
@@ -98,10 +103,14 @@ export function display(sim,mobile,chime){
   set(job.firstChild,s.mode==='clear'?tr('길이 열렸습니다','Route secured','הדרך נפתחה'):tr(...tasks[s.site][p]));
   const status=s.site===0?tr('남문','Gate','שער'):s.site===1?tr('수레','Carts','עגלות'):
    s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('수레','Cart','עגלה');
-  const progress=s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
-   s.site===3?((p>=3&&s.phase>=.99)?3:p>=2?2:p===1?(s.phase>=.44?1:0):0)+'/3':Math.ceil(s.point)+'%';
+  const progress=s.site===4?Math.ceil(s.carts[0])+'%':s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
+   s.site===3?(p===3&&s.phase>=.99?3:p>0||s.phase>=.98?2:s.phase>=.9?1:0)+'/3':Math.ceil(s.point)+'%';
   const alive=config.waves.reduce((a,b)=>a+b,0)-s.direct-s.friendly-s.retreat;
-  set(job.lastChild,status+' '+progress+'  ·  '+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
+  const threat=s.danger>0;
+  const labels={cart:['수레','Cart','עגלה'],family:['피란민','Evacuees','פליטים'],runner:['전령','Messenger','שליח'],pier:['부두','Pier','רציף'],gate:['방어선','Defensive line','קו הגנה'],beacon:['봉화대','Beacon','משואה']};
+  const state=threat?tr(...labels[s.alert])+' '+tr('피격','under attack','תחת מתקפה')+' '+s.condition+'%':status+' '+progress;
+  job.lastChild.classList.toggle('threat',threat);
+  set(job.lastChild,state+'  ·  '+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
   const full=game.h.meter>=100;
   if(full&&!announced){clock=3.6;announced=true;chime?.()}
   if(!full){announced=false;clock=0}clock=Math.max(0,clock-dt);

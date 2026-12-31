@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {schedule,advance,region,fronts,rewards} from '../fronts.js';
 import {campaignBattle} from '../frontBattle.js';
-assert.deepEqual(fronts.map(s=>s.allies),[100,100,200,100,30]);
+assert.deepEqual(fronts.map(s=>s.allies),[50,50,150,50,10]);
 assert.deepEqual(fronts.map(s=>s.waves.reduce((a,b)=>a+b)),[360,300,480,360,36]);
 assert.deepEqual(rewards,{camp:30,win:150,rep:30});
 const clock=schedule({seed:321});
