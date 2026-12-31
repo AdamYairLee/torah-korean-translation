@@ -2,6 +2,7 @@ const CACHE_VERSION = "protect-the-flock-v3.47.3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
+  "./convoy.js?v=3.47.3","./battleQueue.js?v=3.47.3",
   "./battleStreams.js?v=3.47.3",
   "./rankIndex.js?v=3.47.0","./palm347.js?v=3.47.0",
   "./muster.js?v=3.47.0","./warLand.js?v=3.47.1","./fletcher.js?v=3.47.0","./warArt.js?v=3.47.3",

@@ -1,3 +1,4 @@
+import {convoy} from './convoy.js?v=3.47.3';
 import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
@@ -128,7 +129,8 @@ function theatre(scene,env,sim){
  }
  const lights=[];
  const passengers=env.civilian&&(lake||id===2)?Array.from({length:lake?3:2},()=>soldier(env.civilian,58,false)):[];
- for(const p of passengers)scene.add(p);
+ const groupPose=lake?convoy(scene,passengers):null;
+ if(!groupPose)for(const p of passengers)scene.add(p);
  const wagon=id===0?cart(false):null;
  if(wagon)scene.add(wagon);
  if(id===2){
@@ -139,7 +141,7 @@ function theatre(scene,env,sim){
    scene.add(light);light.position.set(side*271,90,-398);light.userData.pole=stand;lights.push(light)
   }
  }
- return (s,time)=>{
+ const update=(s,time,camera)=>{
   const p=s.stage,u=s.phase;
   const ground=env.land.floor;
   if(wagon){wagon.visible=p===1&&u<.97;wagon.position.set(210*(1-u),0,74-534*u);wagon.rotation.y=PI}
@@ -156,6 +158,7 @@ function theatre(scene,env,sim){
    }
    a.position.y+=ground(a.position.x,a.position.z);
   });
+  groupPose?.draw(camera);
   for(const [j,o] of items.entries()){
    if(lake){
     const sails=[1,1,3][j],f=ease((p-sails)+u,j===1?.44:0,1);
@@ -178,6 +181,8 @@ function theatre(scene,env,sim){
    pnt.y=90+ground(pnt.x,pnt.z);lights[k].userData.pole.position.y=pnt.y-51;
   }
  }
+ update.dispose=()=>groupPose?.dispose();
+ return update;
 }
 export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);
@@ -187,13 +192,13 @@ export function buildView(scene,env,sim){
  const line=reserveLine(scene,env,sim,formation,army);
  const guards=guardLine(scene,env.guard,sim.s.guards.length);
  return {army,dispose(){
-   line?.dispose();guards.dispose();
+   line?.dispose();guards.dispose();decor.dispose();
    for(const p of army.pools)p.vat.dispose()
  },draw(camera,time,intro){
   const s=sim.s;
   for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
   for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
-  uniform.lite=env.mobile||!!s.lowDetail;decor(s,time);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
+  uniform.lite=env.mobile||!!s.lowDetail;decor(s,time,camera);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
   guards.begin();
   if(!intro)for(const a of s.guards){
    if(a.gone)continue;

@@ -227,7 +227,7 @@ function behindRidge(eye,b,grid){
 }
 export function portViews(scene,mt,cells,ground){
  const prior=scene.onBeforeRender,afterView=scene.onAfterRender,off=[],packs=[];
- let seam=null,eyeForPort=null,clipped=false;
+ let seam=null,eyeForPort=null,clipped=false,summit=null;
  // The south-facing bend also sees the origin with the world camera's
  // 36,500-unit far plane. Only remove small, remote city props. Keep the
  // entire terrain, horizon mesh, atmospheric sky, waterways and all
@@ -267,6 +267,17 @@ export function portViews(scene,mt,cells,ground){
   const eye=camera.position;
   view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   eyeForPort=eye;
+  // The summit sphere spans several kilometres and can cross the far
+  // plane even when the closest vertex is farther than the entire view.
+  // Use the original mesh extent, including the skirt, for a second test.
+  if(camera.userData.sweepTerrain&&eye.z< -30000){
+    if(!summit?.parent)summit=scene.getObjectByName('Hermon');
+    if(summit?.visible){
+     if(!summit.geometry.boundingBox)summit.geometry.computeBoundingBox();
+     box.copy(summit.geometry.boundingBox).applyMatrix4(summit.matrixWorld).expandByScalar(2);
+     if(!view.intersectsBox(box))hide(summit)
+    }
+  }
   const race=mt.race?.lake&&mt.race.active&&camera.isPerspectiveCamera&&eye.z< -30200?mt.race:null;
   if(race!==lastRun){
    lastRun=race;remoteCity.length=0;

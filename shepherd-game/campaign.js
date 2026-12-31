@@ -19,6 +19,7 @@ import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
 import {effects} from './warArt.js?v=3.47.1';
 import {voices,release} from './warrior.js?v=3.47.1';
+import {battleQueue} from './battleQueue.js?v=3.47.3';
 import {posture} from './warMoves.js?v=3.47.0';
 import {campaignBattle} from './frontBattle.js?v=3.47.0';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
@@ -55,7 +56,7 @@ export function campaign(env){
   return {...entry,...sim.record(),camYaw,pitch,clock,audio:audio.record(),camera:cam.position.toArray()}
  }
  function finish(result,menu=false){
-  if(closed)return;closed=true;env.cover?.remove();land.close();clear();once.abort();audio.stop();screen.reset();ui.destroy();
+  if(closed)return;closed=true;queue.reset();env.cover?.remove();land.close();clear();once.abort();audio.stop();screen.reset();ui.destroy();
   d.restoreFallPose?.();root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);d.staff.visible=stashStaff;
   for(const [m,state] of visibility)m.visible=state;
   for(const [o,parent,p,r,v] of saved){
@@ -71,7 +72,7 @@ export function campaign(env){
  }
  function retry(){
   if(mode!=='lost')return;
-  sim.retry();mode='fight';screen.reset();clear();camYaw=PI;pitch=.42;prev=0;wait=0;
+  queue.reset();sim.retry();mode='fight';screen.reset();clear();camYaw=PI;pitch=.42;prev=0;wait=0;
   ui.fade.style.opacity=0;lock();audio.resume();audio.set(s);aimCamera(1,true)
  }
  async function save(menu=false){
@@ -191,10 +192,13 @@ export function campaign(env){
   aim.set(h.x+sin(camYaw)*44+sh*cos(clock*83),h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
   cam.lookAt(aim)
  }
- function draw(dt,preview=false){
+ function draw(dt,preview=false,paced=false){
   const hiding=(mode==='intro'||preview)&&dog&&t>1.8;
   view.draw(cam,clock,hiding);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
+  // Keep physics, input, particles and hit detection current. Only the
+  // two render calls can queue behind an unfinished frame.
+  if(paced&&!queue.ready())return;
   if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
   // The walking scene updates the mobile CPU skin before the actor pass.
   // Its bind inverses and bone transforms must come from this same jump frame.
@@ -203,7 +207,9 @@ export function campaign(env){
   const previous=renderer.autoClear;
   renderer.autoClear=false;
   try{renderer.render(scene,cam)}finally{renderer.autoClear=previous}
+  if(paced)queue.submitted();
  }
+ const queue=battleQueue(renderer.getContext());
  const onlyHero=[h];let missed=0;
  // A scissored compile can return before the driver has uploaded the
  // formation and first ground tiles. Poll without blocking input or music.
@@ -274,7 +280,7 @@ export function campaign(env){
    try{
     land.draw(renderer,overhead);
     // The chase view and the flock close-up see different materials.
-    if(dog&&!entry.state)land.draw(renderer,cam)
+    if(dog&&!entry.state&&entry.site!==3)land.draw(renderer,cam)
    }
    finally{if(cell)cell.frustumCulled=culled}
   }
@@ -283,6 +289,15 @@ export function campaign(env){
   for(const o of animals)o.visible=false;
   if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44)}
   if(dog&&!entry.state){
+   // At Tiberias the dog close-up faces away from the fleet. Prime the
+   // actual opening camera once behind the existing cover instead of
+   // relying on a 12px landscape scissor to populate the visible tiles.
+   // Do not advance AI, input, or the intro clock during this pass.
+   if(entry.site===3&&env.cover){
+    draw(0);
+    await new Promise(requestAnimationFrame);
+    if(closed)return;
+   }
    // Warm the real close-up (including fleece, dog and the forward shore).
    // Do not advance the intro or consume an input while the cover is up.
    const alarmHidden=screen.alarm.hidden;
@@ -335,7 +350,7 @@ export function campaign(env){
      screen.buttons([[tr('다시 도전','Retry','ניסיון נוסף'),retry],[tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>finish(false)]]);return
     }
    }
-   draw(dt);
+   draw(dt,false,mode==='fight'||(mode==='intro'&&entry.site===3));
    if(mode==='fight'){
     screen.draw(cam,dt);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
