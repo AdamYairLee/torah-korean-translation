@@ -3,7 +3,7 @@ import {region as warRegion,advance as warAdvance,schedule as warSchedule,reward
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
-import {clipBatch as clipTouchGround} from './portView.js?v=3.42.7';
+import {clipBatch as clipGround} from './portView.js?v=3.47.2';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.44.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
@@ -23,19 +23,19 @@ import {trough as drinkingWater} from './hydrology.js?v=3.33.0';
 import {landmarks} from './landmarks.js?v=3.43.9';
 import {settleScenery,animalCoat,loadLevels,fitFleece,chooseResolution} from "./living.js?v=3.36.1";
 import {outcrops as weatheredStone,stoneNoise as groundNoise} from "./limestone.js?v=3.4.0";
-import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.35.0";
+import {terrainField,finishTerrain,screeField,rootShade} from "./strata.js?v=3.47.2";
 import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.js?v=3.33.0";
 import {journey} from "./journey.js?v=3.45.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.44.4";
-import {highlands} from "./northView.js?v=3.44.4";
+import {highlands} from "./northView.js?v=3.47.2";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.44.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.42.7";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.47.2";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -1286,6 +1286,18 @@ function scheduleDeferredMobileAssetWarmup() {
 }
 
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  // The world pass only renders the visible walking-world branches. Keep the
+  // engine's own propagation for rigs, bones and specialised scene nodes.
+  function updateBranch(o,force=false){
+   if(!o.visible){if(force)o.matrixWorldNeedsUpdate=true;return}
+   if(o.isBone||o.isSkinnedMesh||o.updateMatrixWorld!==t.Object3D.prototype.updateMatrixWorld){
+    o.updateMatrixWorld(true);return
+   }
+   if(o.matrixAutoUpdate||o.matrixWorldNeedsUpdate||force){
+    o.updateWorldMatrix(false,false);o.matrixWorldNeedsUpdate=false;force=true
+   }
+   for(let j=0;j<o.children.length;j++)updateBranch(o.children[j],force)
+  }
 function renderPlay(dt){
   if(mt.swim&&r.position.y<Lake.surface&&!mt.insideLoom&&!mt.tunnel){
     return mt.north.dive(r,()=>renderView(dt));
@@ -1297,7 +1309,16 @@ function directTouchView(scene){
 }
 function renderView(dt){
   const [scene,camera]=playView();
+  // Only suppress the default full-tree update during this world pass.
+  // Restore it even if an effect or another render target fails.
   if(scene===i)mt.runnerDetail?.view(mt,camera);
+  const auto=scene===i&&scene.matrixWorldAutoUpdate;
+  try{
+    if(auto){updateBranch(scene);scene.matrixWorldAutoUpdate=false}
+    paintScene(scene,camera,dt);
+  }finally{if(auto)scene.matrixWorldAutoUpdate=true}
+}
+function paintScene(scene,camera,dt){
   // Lake views already clip their resident ridge cells in portViews.
   // Apply the same exact view planes to the distant northern panorama.
   if(IS_MOBILE_DEVICE&&scene===i&&camera.position.z>=-30900){
@@ -1363,7 +1384,16 @@ function primeReverseView(){
     for(const name of ["Distant rampart","Altar smoke","Stitched hide awning","Silwan cave 2",
                        "Club afterglow","Impact fragments","Spiralling light","Bethel ascent","Bethel stone"])pick(i.getObjectByName(name));
     const grove=i.getObjectByName("OliveGroveSpatialBatch");
-    if(grove)pick(grove.children.at(-1));
+    // Warm the real shader variants during the existing 4 px pass.
+    // Shared buffers only, with no second copy of the landscape.
+    if(grove)for(const lod of grove.children)pick(lod);
+    pick(i.getObjectByName("Quarter houses"));
+    const cell=mt.landTiles?.find(o=>o.geometry.attributes.soil);
+    if(cell)for(const mat of [mt.east?.rock,mt.north?.material]){
+      if(!mat)continue;
+      const sample=new t.Mesh(cell.geometry,mat);
+      sample.receiveShadow=true;pick(sample)
+    }
     i.traverse(o=>{if(o.name.startsWith("Waystone · "))pick(o)});
     mt.southGateGuard?.userData.importedModel?.traverse(pick);
     for(const o of i.userData.prewarm||[])if(o.name==="Impact fragments")pick(o);
@@ -2394,9 +2424,9 @@ async function runGameStartup(e) {
     .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));
   finishTerrain(mt.terrain.material,IS_MOBILE_DEVICE,"central");
   mt.landTiles=geo.tileGround(mt.terrain);
-  // Each ground tile owns its index buffers. Reuse the harbour frustum
-  // filter on mobile, preserving the full collision surface and seams.
-  if(IS_MOBILE_DEVICE)for(const tile of mt.landTiles||[])clipTouchGround(tile);
+  // Each tile owns its indices. Test each triangle run independently
+  // for camera and sun, leaving the original collision geometry intact.
+  for(const tile of mt.landTiles||[])clipGround(tile);
   mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
     if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
     if(z< -3800)return z> -30000&&x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
@@ -2449,6 +2479,11 @@ async function runGameStartup(e) {
   });
   mt.runnerDetail??=runnerDetail(IS_MOBILE_DEVICE);
   settleScenery(i,mt,performanceState.cityStaticBatches);
+  // The two architectural LODs have private indices and fixed vertices.
+  // Never apply this to a waving awning, a skinned mesh or a shared prop.
+  i.traverse(o=>{
+   if(o.name==='Quarter houses'&&o.userData.lod&&o.isMesh&&!o.isInstancedMesh)clipGround(o)
+  });
   setLoadingStage(94, "graphics");
   await paintFrame();
   await finishStartupWarmup(
@@ -2486,7 +2521,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.47.1",
+  Wt = "3.47.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10687,16 +10722,6 @@ async function startCampaign(entry){
   const pos=mt.player.position.clone();
   const a=performanceState,stats={};
   let anchor=null;
-  // The field only renders the visible walking-world branches. Keep the
-  // engine's own propagation for rigs, bones and specialised scene nodes.
-  function updateBranch(o){
-   if(!o.visible)return;
-   if(o.isBone||o.isSkinnedMesh||o.updateMatrixWorld!==t.Object3D.prototype.updateMatrixWorld){
-    o.updateMatrixWorld(true);return
-   }
-   o.updateWorldMatrix(false,false);
-   for(let j=0;j<o.children.length;j++)updateBranch(o.children[j])
-  }
   function stream(p,across){
    anchor=p;
    const old=mt.player.position.clone();
@@ -10715,6 +10740,9 @@ async function startCampaign(entry){
    hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
    restoreTerrain(){stream(pos)},
    renderTerrain(camera){
+    // Dedicated landscape camera. Keep the PC battle index buffers static
+    // while the player turns, shakes the camera, or jumps.
+    camera.userData.sweepTerrain=!IS_MOBILE_DEVICE;
     if(anchor.z<-3800)mt.north?.frame(anchor,.016,camera.position,true,true);
     else if(anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
     const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;

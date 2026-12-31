@@ -136,7 +136,7 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  float bedding=exposureMask*(1.-smoothstep(110.,BED_LIMIT,dist));
  float broad=bedding*(1.-smoothstep(3.,11.,pixelSpan));
  float fine=bedding*(1.-smoothstep(.7,3.4,pixelSpan));
- float seamPhase=sin(plane*.074)+.32*sin(plane*.174+climate.y);
+ float seamPhase=bedding>0.?sin(plane*.074)+.32*sin(plane*.174+climate.y):0.;
  float lamina=seamPhase*broad;
  float inset=(1.-smoothstep(.015,.36,abs(seamPhase+.39)))*fine;
  float wall=clamp(bluff+.12*lamina*bluff*(1.-bluff),0.,1.);
@@ -179,7 +179,7 @@ void mineralMix(inout vec3 color, out vec3 perturbation, out float rough, out fl
  vec4 levels=vec4(sand.b,bed.b,stones.b,straw.b);
  vec3 loam=vec3(.95,.84,.74),chalk=vec3(1.14,1.13,1.11);
  vec3 scree=vec3(.91,.865,.79),hay=vec3(.79,.92,.62);
- float thread=fine*sin(plane*.38+1.2*climate.x+.45*sin(plane*.136));
+ float thread=fine>0.?fine*sin(plane*.38+1.2*climate.x+.45*sin(plane*.136)):0.;
  float layer=.951+.071*lamina-(.105+.135*climate.y)*inset+.092*climate.y+.043*thread;
  vec3 albedo=loam*w.x*sand.b+chalk*w.y*bed.b*layer+scree*w.z*stones.b+hay*w.w*straw.b;
  float drift=clamp(.73+fines.r*.68+.18*(climate.x-.5),.6,1.22);
@@ -213,12 +213,15 @@ export function finishTerrain(mat,mobile,region){
      // Both BC5 and ASTC store the two horizontal slopes in R and G.
      const sign=region==='north'?'1.':'-1.';
      q.fragmentShader=q.fragmentShader.replace('#include <normal_fragment_maps>',`
-       vec2 microGrad=texture2D(normalMap,vNormalMapUv).rg*2.-1.;
+       vec2 uxN=dFdx(vNormalMapUv),uyN=dFdy(vNormalMapUv);
+       if(dot(vViewPosition,vViewPosition)<396900.){
+       vec2 microGrad=textureGrad(normalMap,vNormalMapUv,uxN,uyN).rg*2.-1.;
        vec3 grainNormal=vec3(microGrad.x,0.,${sign}*microGrad.y);
        vec3 geoN=normalize(strataN);
        float clarity=1.-smoothstep(115.,630.,length(vViewPosition));
        grainNormal-=geoN*dot(geoN,grainNormal);
-       normal=normalize(normal+mat3(viewMatrix)*grainNormal*normalScale.x*.68*clarity);`);
+       normal=normalize(normal+mat3(viewMatrix)*grainNormal*normalScale.x*.68*clarity);
+       }`);
    }
    q.vertexShader=vary+'attribute vec4 soil; attribute vec3 slopePlane;\n'+q.vertexShader
     .replace('#include <beginnormal_vertex>',`
@@ -228,6 +231,11 @@ export function finishTerrain(mat,mobile,region){
       objectNormal=normalize(mix(objectNormal,slopePlane,soften));
       strataN=objectNormal;`)
     .replace('#include <begin_vertex>','#include <begin_vertex>\nstrataPos=position;soilInfo=soil;');
+   // The north's original base map has no alpha. Above the salt
+   // basin the mineral layers replace its RGB with unit weight.
+   if(region==='north')q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',`
+     vec2 baseDx=dFdx(vMapUv),baseDy=dFdy(vMapUv);
+     if(strataPos.y< -1814.)diffuseColor*=textureGrad(map,vMapUv,baseDx,baseDy);`);
    const weight=region==='central'?'(1.-paved)*(1.-mud)*(1.-stream)':region==='east'?
      '1.-smoothstep(4200.,5400.,strataPos.x)*(1.-smoothstep(-1858.,-1810.,strataPos.y))':
      'smoothstep(-1870.,-1814.,strataPos.y)';
@@ -235,6 +243,9 @@ export function finishTerrain(mat,mobile,region){
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 mineralSlope; float mineralRough, mineralAO;
      float mineralWeight=${weight};
+     ${region==='central'?`if(street.z-2.*fwidth(street.z)>.94){
+       mineralSlope=vec3(0.);mineralRough=1.;mineralAO=1.;
+     }else`:''}
      mineralMix(diffuseColor.rgb,mineralSlope,mineralRough,mineralAO,mineralWeight);
      if(rootShade[0].z>0. && rootShade[0].z<1. && dot(vViewPosition,vViewPosition)<250000.){
        float dark=0.;
@@ -301,36 +312,59 @@ export function screeField(scene,mobile,ground,eligible,outcrops,grain){
  }
  (scene.userData.prewarm??=[]).push(batch[0]);
  const size=177,range=mobile?406:641;
- let oldX=Infinity,oldZ=Infinity;
+ // Cell-local sampling is deterministic. Keep only the overlapping cells
+ // from the last update. Sub-cell fading, capacity and order remain live.
+ const cells=new Map(),span=65536;
+ let oldX=Infinity,oldZ=Infinity,epoch=0;
+ function patch(i,j){
+   const random=seed((Math.imul(i,94536833)^Math.imul(j,19349663))>>>0);
+   const cx=(i+random())*size,cz=(j+random())*size;
+   const stones=[];
+   if(eligible(cx,cz)){
+     const grade=hypot(ground(cx+30,cz)-ground(cx-30,cz),ground(cx,cz+30)-ground(cx,cz-30))/60;
+     const slopeWeight=s(grade,.08,.68);
+     const count=1+floor((1.62+4.7*slopeWeight)*random());
+     for(let k=0;k<count;k++){
+       const a=random()*6.28,d=13+random()*69,u=cx+d*cos(a),v=cz+.67*d*sin(a);
+       const mesh=batch[floor(random()*3)],magnitude=.16+random()**2*(.74+.62*slopeWeight);
+       const rot=random()*6.28,hue=.63+random()*.61;
+       stones.push({u,v,mesh,magnitude,rot,hue,rotation:undefined,y:0});
+     }
+   }
+   return {stones,epoch}
+ }
  function update(x,z){
    if((x-oldX)**2+(z-oldZ)**2<68**2)return;
-   oldX=x;oldZ=z;
+   oldX=x;oldZ=z;epoch++;
    for(const m of batch)m.count=0;
    for(let j=floor((z-range)/size);j<=floor((z+range)/size);j++){
      for(let i=floor((x-range)/size);i<=floor((x+range)/size);i++){
-       const random=seed((Math.imul(i,94536833)^Math.imul(j,19349663))>>>0);
-       const cx=(i+random())*size,cz=(j+random())*size;
-       if(!eligible(cx,cz))continue;
-       const grade=hypot(ground(cx+30,cz)-ground(cx-30,cz),ground(cx,cz+30)-ground(cx,cz-30))/60;
-       const slopeWeight=s(grade,.08,.68);
-       const count=1+floor((1.62+4.7*slopeWeight)*random());
-       for(let k=0;k<count;k++){
-         const a=random()*6.28,d=13+random()*69,u=cx+d*cos(a),v=cz+.67*d*sin(a);
-         const mesh=batch[floor(random()*3)],magnitude=(.16+random()**2*(.74+.62*slopeWeight));
-         const rot=random()*6.28,hue=.63+random()*.61;
+       const key=i+j*span;
+       let cell=cells.get(key);
+       if(!cell){cell=patch(i,j);cells.set(key,cell)}
+       cell.epoch=epoch;
+       for(const q of cell.stones){
+         const {u,v,mesh,magnitude,hue}=q;
          const distance=hypot(u-x,v-z);
-         if(distance>=range||mesh.count>=mesh.instanceMatrix.count||!eligible(u,v))continue;
-         slope.set(ground(u-6,v)-ground(u+6,v),12,ground(u,v-6)-ground(u,v+6)).normalize();
-         if(slope.y<.42)continue;
+         if(distance>=range||mesh.count>=mesh.instanceMatrix.count||q.rotation===null)continue;
+         if(!q.rotation){
+           q.rotation=null;
+           if(!eligible(u,v))continue;
+           slope.set(ground(u-6,v)-ground(u+6,v),12,ground(u,v-6)-ground(u,v+6)).normalize();
+           if(slope.y<.42)continue;
+           pose.quaternion.setFromUnitVectors(up,slope);pose.rotateY(q.rot);
+           q.rotation=pose.quaternion.clone();q.y=ground(u,v);
+         }
          const scale=magnitude*(1-s(distance,.73*range,range));
-         pose.position.set(u,ground(u,v)-.76*scale,v);
-         pose.quaternion.setFromUnitVectors(up,slope);pose.rotateY(rot);
+         pose.position.set(u,q.y-.76*scale,v);
+         pose.quaternion.copy(q.rotation);
          pose.scale.set(scale,.93*scale,scale*.85);pose.updateMatrix();
          mesh.setMatrixAt(mesh.count,pose.matrix);
          mesh.setColorAt(mesh.count++,shade.setRGB(hue,.89*hue,.74*hue));
        }
      }
    }
+   for(const [key,cell] of cells)if(cell.epoch!==epoch)cells.delete(key);
    for(const m of batch){
      m.visible=m.count>0;
      if(m.visible){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
