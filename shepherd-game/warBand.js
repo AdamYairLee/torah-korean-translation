@@ -1,3 +1,4 @@
+import {submit} from './battleStreams.js?v=3.47.3';
 import {sculpt} from './shaftArt.js?v=3.47.1';
 import * as T from './three.module.js';
 const {sin,cos,PI}=Math, M=T.Matrix4;
@@ -88,8 +89,8 @@ function joint(name){
  if(/Hip|Pelvis|Root/.test(name))return 2;
  return 0;
 }
-function body(source,index,simplified=null,shared=null){
- const capacity=index===0?1:24; // Only the nearest raider can select the close-up mesh.
+function body(source,index,simplified=null,shared=null,maxActors=24){
+ const capacity=index===0?1:maxActors; // Only the nearest raider can select the close-up mesh.
  const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
  const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
  if(!rest)throw Error('Missing bandit portrait coordinates');
@@ -121,17 +122,33 @@ function body(source,index,simplified=null,shared=null){
  // The affine last row is constant. Upload three rows per bone instead of four.
  const palette=new Float32Array(capacity*stride),rows=new Float32Array(capacity*count*12),vat=new T.DataTexture(rows,count*3,capacity,T.RGBAFormat,T.FloatType);
  const mat=mesh.material.clone(),portrait=mesh.material.onBeforeCompile;
- mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-3';
+ mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-4-'+capacity;
  mat.onBeforeCompile=(s,renderer)=>{
   portrait.call(mat,s,renderer);
-  s.uniforms.atlasPose={value:vat};
-  s.vertexShader=`uniform highp sampler2D atlasPose;attribute vec3 binding;attribute vec4 stance;
-   varying vec3 dye; varying vec4 role;
+  // Same three full-precision rows per joint. Avoid per-frame texture
+  // synchronization where the *whole* formation fits, including reinforcements.
+  // Reserve room for projection, lighting and engine uniforms on smaller GPUs.
+  const length=capacity*count*3;
+  // Avoid large uniform arrays on 24-slot desktop ranks. They force
+  // a complete upload even when just one soldier occupies this LOD.
+  const direct=capacity<=8&&renderer.capabilities.maxVertexUniforms>=length+88;
+  const pose=direct?`
+   uniform highp vec4 rankRows[${length}];
+   mat4 pose(float bone){
+    int a=int(bone)*3+gl_InstanceID*${count*3};
+    return transpose(mat4(rankRows[a],rankRows[a+1],rankRows[a+2],vec4(0.,0.,0.,1.)));
+   }`:`
+   uniform highp sampler2D atlasPose;
    mat4 pose(float bone){
     ivec2 a=ivec2(int(bone)*3,gl_InstanceID);
     return transpose(mat4(texelFetch(atlasPose,a,0),texelFetch(atlasPose,a+ivec2(1,0),0),
       texelFetch(atlasPose,a+ivec2(2,0),0),vec4(0.,0.,0.,1.)));
-   }
+   }`;
+  if(direct)s.uniforms.rankRows={value:rows};
+  else s.uniforms.atlasPose={value:vat};
+  s.vertexShader=`${pose}
+   attribute vec3 binding;attribute vec4 stance;
+   varying vec3 dye; varying vec4 role;
   `+s.vertexShader.replace('#include <beginnormal_vertex>',`
     mat4 transformBone=pose(binding.x);
     if(binding.z>.001)transformBone=transformBone*(1.-binding.z)+pose(binding.y)*binding.z;
@@ -192,14 +209,14 @@ function toolsFor(scene){
  }
  return sets;
 }
-export function band(scene,models,uniform=null,lods=null){
- const pools=models.map((model,i)=>body(model,i)),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
+export function band(scene,models,uniform=null,lods=null,maxActors=24){
+ const pools=models.map((model,i)=>body(model,i,null,null,maxActors)),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
  const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
  // Same bone bindings, UVs and normals in every rank. Only the index lists
  // differ. If a different GLB was loaded, use its original index instead.
  const base=pools[1].batch.geometry;
  if(lods&&base.attributes.position.count===8264&&base.index.count===33015)
-  for(const idx of lods)pools.push(body(models[1],pools.length,idx,base));
+  for(const idx of lods)pools.push(body(models[1],pools.length,idx,base,maxActors));
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
  const gear=Object.values(weapons);
@@ -263,7 +280,8 @@ export function band(scene,models,uniform=null,lods=null){
   for(const {batch,data,vat} of pools){
    if(uniform)batch.visible=batch.count>0;
    if(!batch.count)continue;
-   vat.needsUpdate=data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
+   vat.needsUpdate=true;
+   submit(data,batch.count);submit(batch.instanceColor,batch.count);submit(batch.instanceMatrix,batch.count);
   }
  }};
 }

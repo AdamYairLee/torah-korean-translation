@@ -235,7 +235,12 @@ export function followShadow(renderer,scene,world,layers,mobile){
  const previous=scene.onBeforeRender;
  scene.onBeforeRender=function(renderer,scene,camera,target){
    previous.call(this,renderer,scene,camera,target);
-   const enabled=key.shadow.intensity>0&&hero.visible&&hero.parent&&hero.layers.test(camera.layers);
+   // The campaign temporarily reparents David into its local scene.
+   // A parent alone does not make him a caster in this world. Keep the
+   // light slot stable and resume on the first frame back, also for mounts.
+   let owner=hero.parent;
+   while(owner&&owner!==scene)owner=owner.parent;
+   const enabled=key.shadow.intensity>0&&hero.visible&&owner===scene&&hero.layers.test(camera.layers);
    depth.intensity=enabled?key.shadow.intensity:0;
    if(!enabled&&depth.map)return;
    // Matrix updates for the scene have finished. Follow the final position,

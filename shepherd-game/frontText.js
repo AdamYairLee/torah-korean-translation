@@ -96,8 +96,10 @@ export function display(sim,mobile,chime){
   if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
   const p=s.stage;
   set(job.firstChild,s.mode==='clear'?tr('길이 열렸습니다','Route secured','הדרך נפתחה'):tr(...tasks[s.site][p]));
-  const status=[tr('남문','Gate','שער'),tr('수레','Carts','עגלות'),tr('봉화','Beacons','משואות'),tr('출항','Departures','הפלגות'),tr('수레','Cart','עגלה')][s.site];
-  const progress=[Math.ceil(s.point)+'%',s.carts.filter(x=>x>0).length+'/3',Math.min(2,Math.floor(p+s.phase+.27))+'/2',((p>=3&&s.phase>=.99)?3:p>=2?2:p===1?(s.phase>=.44?1:0):0)+'/3',Math.ceil(s.point)+'%'][s.site];
+  const status=s.site===0?tr('남문','Gate','שער'):s.site===1?tr('수레','Carts','עגלות'):
+   s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('수레','Cart','עגלה');
+  const progress=s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
+   s.site===3?((p>=3&&s.phase>=.99)?3:p>=2?2:p===1?(s.phase>=.44?1:0):0)+'/3':Math.ceil(s.point)+'%';
   const alive=config.waves.reduce((a,b)=>a+b,0)-s.direct-s.friendly-s.retreat;
   set(job.lastChild,status+' '+progress+'  ·  '+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
   const full=game.h.meter>=100;

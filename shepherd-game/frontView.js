@@ -1,3 +1,4 @@
+import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
@@ -61,10 +62,10 @@ function guardLine(scene,source,count){
    for(const {batch,mail} of parts){
     batch.visible=batch.count>0;
     if(!batch.visible)continue;
-    batch.instanceMatrix.needsUpdate=true;
+    submit(batch.instanceMatrix,batch.count);
     if(mail){
      const a=batch.geometry.attributes;
-     a.guardStep.needsUpdate=a.charge.needsUpdate=true
+     submit(a.guardStep,batch.count);submit(a.charge,batch.count)
     }
    }
   },
@@ -182,7 +183,7 @@ export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);
  const formation=new T.Group();scene.add(formation);
  const uniform=kit(formation,sim.config.team,env.mobile);
- const army=band(formation,env.models,uniform,env.rankIndices);
+ const army=band(formation,env.models,uniform,env.rankIndices,sim.game.foes.length);
  const line=reserveLine(scene,env,sim,formation,army);
  const guards=guardLine(scene,env.guard,sim.s.guards.length);
  return {army,dispose(){
@@ -254,6 +255,6 @@ function reserveLine(scene,env,sim,formation,army){
    o.scale.set(size,size*(1+.035*sin(stride*2*PI)),size);o.updateMatrix();
    mesh.setMatrixAt(mesh.count++,o.matrix);
   }
-  mesh.instanceMatrix.needsUpdate=true
+  submit(mesh.instanceMatrix,mesh.count)
  }}
 }

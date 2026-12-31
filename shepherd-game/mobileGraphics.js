@@ -39,8 +39,11 @@ export function mobileDavid(mesh){
   const geom=new T.BufferGeometry();
   geom.setIndex(g.index);
   if(g.attributes.color)geom.setAttribute("color",g.attributes.color);
-  const dynamic=()=>new T.BufferAttribute(new Float32Array(3*n),3).setUsage(T.DynamicDrawUsage);
-  const p=dynamic(),dir=dynamic();
+  // A single contiguous stream per pose. Never quantize normals or change
+  // the CPU skinning path used on phones with sensitive joint precision.
+  const stream=new T.InterleavedBuffer(new Float32Array(6*n),6).setUsage(T.StreamDrawUsage);
+  const p=new T.InterleavedBufferAttribute(stream,3,0);
+  const dir=new T.InterleavedBufferAttribute(stream,3,3);
   geom.setAttribute("position",p);geom.setAttribute("normal",dir);
   geom.setAttribute("uv",new T.BufferAttribute(bindUV,2));
   geom.setAttribute("restPoint",new T.BufferAttribute(rest,3));
@@ -71,7 +74,7 @@ export function mobileDavid(mesh){
     surface.material=mat;
     geom.setDrawRange(g.drawRange.start,g.drawRange.count);
     rig.update();
-    const a=rig.data,out=p.array,norm=dir.array;
+    const a=rig.data,out=stream.array;
     // Keep the last complete pose if an interrupted clip has a bad joint.
     let dirty=false;
     for(let i=0;i<a.length;i++){
@@ -95,10 +98,10 @@ export function mobileDavid(mesh){
         ny+=f*(u*a[b+1]+v*a[b+5]+w*a[b+9]);
         nz+=f*(u*a[b+2]+v*a[b+6]+w*a[b+10]);
       }
-      out[j]=px;out[j+1]=py;out[j+2]=pz;
-      norm[j]=nx;norm[j+1]=ny;norm[j+2]=nz;
+      const t=j*2;out[t]=px;out[t+1]=py;out[t+2]=pz;
+      out[t+3]=nx;out[t+4]=ny;out[t+5]=nz;
     }
-    p.needsUpdate=dir.needsUpdate=true;
+    stream.needsUpdate=true;
     return true;
   }
   if(!update())throw Error("Invalid first pose");
