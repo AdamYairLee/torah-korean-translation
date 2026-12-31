@@ -46,6 +46,16 @@ export function posture(h,t){
   v.turn=-.32*f;v.yaw=-.42*(1-f);v.lift=.62*(1-f)+f*(2.17-2.78*step(hit-.24,hit,p));
   v.bend+=10*v.plant;v.lean=.77*step(hit-.14,hit,p)*rest-.27*jump;
  }
+ if(h.air||h.land){
+  const u=(h.air||0)/.76,arc=Math.sin(PI*u),take=step(0,.22,u),fall=step(.56,1,u);
+  const soft=h.land?Math.sin(PI*h.land/.17):0;
+  h.y+=4*u*(1-u)*79;
+  if(!a){
+   v.swing=true;v.knee=.88*arc;v.lean=.22*arc+.3*soft;v.nod=-.16*arc;
+   v.bend+=7*soft+3*arc;v.turn=.33*arc;v.wind=.28*arc;v.plant=.3*fall*arc;
+   v.yaw=-1.06-.62*arc;v.lift=.62+(.28-.88*take)*arc;v.extend=.47*arc
+  }
+ }
  return v;
 }
 const comboCharge=[0,0,7,10,13,17];
@@ -201,7 +211,7 @@ export function combat(count,fx,sound,front=null){
    const angle=a.angle+.46*sin(clock*.8+a.id);
    const circle=ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
    const tx=x+sin(angle)*circle,tz=z+cos(angle)*circle,gap=hypot(tx,tz);
-   const speed=min(gap*2.4,strong?77:a.kind===4?125:pike?82:97);
+   const speed=min(gap*2.4,(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
    a.dx=tx/max(1,gap)*speed;a.dz=tz/max(1,gap)*speed;
    if(d<42){a.dx-=x/d*86;a.dz-=z/d*86}
    near(a.x,a.z,41,q=>{
@@ -217,7 +227,7 @@ export function combat(count,fx,sound,front=null){
   else clip(a,a.kind===1?'guard':'idle',(clock*.7+a.id*.37)%1);
  }
  function bound(a){
-  if(front)front.constrain(a);
+  if(front){front.constrain(a);return}
   const r=hypot(a.x,a.z);if(r>535){a.x*=535/r;a.z*=535/r}
  }
  return {h,actors,foes,get kill(){return kill},get shake(){return shake},get focus(){return focusTime>0?focus:null},
@@ -235,9 +245,10 @@ export function combat(count,fx,sound,front=null){
   h.pain=max(0,h.pain-2.86*dt);h.protect-=dt;
   index();
   if(!h.attack){
+   if(keys.KeyJ&&!holding&&!h.air&&(!buffer||clock>expires)){buffer='tap';expires=clock+.36}
    if(clock>comboUntil)streak=0;
    h.hold=holding?h.hold+dt:0;
-   if(buffer&&clock<=expires){
+   if(buffer&&clock<=expires&&!h.air){
     if(buffer==='tap'){
      if(!streak||streak>=5){line=floor(random()*chains.length);streak=0}
      start(chains[line][streak++]);
@@ -250,6 +261,14 @@ export function combat(count,fx,sound,front=null){
   const a=h.attack;
   if(a){
    a.time+=dt;const p=a.time/a.len;
+   if(keys.KeyJ&&!a.charge&&a.mode!=='quake'&&a.mode!=='homer'){
+    const dx=+!!keys.KeyD-!!keys.KeyA,dz=+!!keys.KeyW-!!keys.KeyS;
+    if(dx||dz){
+     const angle=cam-atan2(dx,dz);
+     h.x+=sin(angle)*dt*84;h.z+=cos(angle)*dt*84;
+     if(p<a.contact)h.yaw+=delta(h.yaw,angle)*min(1,dt*9)
+    }
+   }
    if(p>.16&&p<a.contact){h.x+=sin(h.yaw)*dt*60;h.z+=cos(h.yaw)*dt*60}
    if(!a.done&&p>=a.contact){impact(a);a.done=true}
    if(a.time>=a.len){h.attack=null;comboUntil=clock+.56}

@@ -1,6 +1,7 @@
 import {recital,harpMotion} from "./kinnor.js?v=3.14.0";
 export {openingHarp} from "./kinnor.js?v=3.14.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
+import {closedHand,cup,detail} from './fletcher.js?v=3.46.0';
 import {grip as wrap,sculpt,sleeves} from "./shaftArt.js?v=3.16.1";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
@@ -442,7 +443,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
 // Camera-space hands. Distances are in world units. Both bands share one
 // moving pouch, while the left wrist stays locked to the fork handle.
 function handRig(wardrobe,group,sign,size=.5){
-  const hold=wrap(group,sign,wardrobe);
+  const hold=group.name==="ClubView"?wrap(group,sign,wardrobe):closedHand(group,sign,wardrobe,group.name==="Fork"&&sign===1,wardrobe.lite);
   return (at,edge)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*22,-8.5,13):V(sign*edge*.99,-12,-14),size);
 }
 // Tapered fork with inner grain, bound tips and a hide-wrapped handle.
@@ -462,9 +463,14 @@ function yoke(fork){
     g.computeVertexNormals();add(g,0xae6532,1.65);
     oval(4*s,.67,.06,.66,.16,.66,0xcf9651);
     for(let j=0;j<5;j++)add(new T.TorusGeometry(.745,.154,6,16).rotateX(Math.PI/2).rotateZ(-.09*s).translate((3.95+j*.018)*s,-.72+j*.272,0),j===2?brass:hide);
-    ends.push([V(s*4,0,0),stick(fork,0xd4a15c,.135,V(),up)]);
+    ends.push([V(s*4,0,0),detail(stick(fork,0xb48452,.13,V(),up),"hide")]);
   }
-  const frame=finish();fork.add(frame);return {frame,ends};
+  for(const s of [-1,1]){
+    const pts=Array.from({length:77},(_,i)=>V(s*(3.99+.86*Math.sin(i*.39)),.069+i*.015-.88,.86*Math.cos(i*.39)));
+    add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),76,.061,5),0xbd9665);
+    for(let j=0;j<10;j++)add(new T.TubeGeometry(new T.LineCurve3(V(s*.11,-9+j*.38,1.081),V(-s*.11,-8.84+j*.38,1.081)),2,.044,4),0xd6a773)
+  }
+  const frame=detail(finish(),'ash');fork.add(frame);return {frame,ends};
 }
 function braid(spin){
   const {add,oval,finish}=sculpt();
@@ -480,9 +486,9 @@ function braid(spin){
     add(new T.TubeGeometry(seam,20,.55,6),0xe2b778);
     for(let j=0;j<5;j++)add(new T.TorusGeometry(1,.25,5,10).rotateX(Math.PI/2).translate(s*4.53,-35.7-.5*j,0),hide);
   }
-  oval(0,-42,0,5.33,2.54,3.71,hide);
+  const pocket=cup(spin,1.56);pocket.position.y=-42;
   add(new T.TorusGeometry(3.15,.81,6,18).rotateY(.52).translate(1,-.4,0),0xbb8446,1);
-  spin.add(finish());
+  spin.add(detail(finish(),'hide'));
 }
 // Project the fork between the two tips, 77% down the viewport.
 // Both render and launch must share this camera-local point during zoom.
@@ -492,16 +498,16 @@ export function forkMuzzle(cam){
 export function viewHands(root,grip,spin,stone,small=false){
   const wardrobe=sleeves(small);
   const old=new T.Group(),fork=new T.Group();
-  root.add(old,fork);old.add(grip);
+  wardrobe.lite=small;fork.name="Fork";root.add(old,fork);old.add(grip);
   const right=handRig(wardrobe,old,1,.49),brace=handRig(wardrobe,fork,-1,.49),pull=handRig(wardrobe,fork,1,.415);
   const {frame,ends}=yoke(fork);
   braid(spin);
-  const pouch=bead(fork,hide,0,0,0,1.55,.84,.55);
+  const pouch=cup(fork,.49);pouch.rotation.x=-.88;
   fork.name="Fork";pouch.name="Sling pouch";
   for(const [,band] of ends)band.name="Band";
   const shot=new T.Mesh(stone.geometry,stone.material);
   shot.scale.set(.85/3.9,.82/3.9,.81/3.9);fork.add(shot);
-  const rod=new T.Group(),head=new T.Group();root.add(rod);rod.add(head);
+  const rod=new T.Group(),head=new T.Group();rod.name="ClubView";root.add(rod);rod.add(head);
   const holdRod=handRig(wardrobe,rod,-1);
   stick(head,wood,1,V(0,-3,0),V(0,12,0),1.8);
   bead(head,honey,0,12,0,1.78,1.9,1.78);
@@ -542,7 +548,7 @@ export function viewHands(root,grip,spin,stone,small=false){
       pouch.position.copy(mid);shot.position.copy(mid);shot.position.z-=.62;
       shot.visible=loaded&&(charging||release>.3);
       const recoil=charging?0:Math.sin(Math.PI*clamp(release/.32));
-      pull(mid.clone().add(V(.38+recoil*5,-.88-2*recoil,.52+recoil*2)),edge);
+      pull(mid.clone().add(V(.38+recoil*5,-.7-2*recoil,.38+recoil*2)),edge);
     }else{
       if(charging)phase=(phase+dt*(8+power*6))%(Math.PI*2);
       else if(release<.18)phase=T.MathUtils.lerp(castFrom,castTo,smooth(release/.18));

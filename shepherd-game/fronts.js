@@ -20,11 +20,11 @@ export function schedule(s={}){
 export function roll(s){
  s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296
 }
-export function advance(s,seconds,site,safe){
+export function advance(s,seconds,site,safe,period=1800){
  if(s.active)return s.active;
  s.remaining=Math.max(0,s.remaining-seconds);
  if(s.remaining>0||site<0||!safe)return null;
- s.remaining=1800;
+ s.remaining=period;
  if(roll(s)>=.4)return null;
  return s.active={id:++s.number,site,seed:s.seed,version:1}
 }

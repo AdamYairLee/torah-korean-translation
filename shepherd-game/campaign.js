@@ -1,31 +1,33 @@
-import {preloadKit} from './frontKit.js?v=3.45.0';
-import {fronts} from './fronts.js?v=3.45.0';
+import {warLand} from './warLand.js?v=3.46.0';
+import {preloadKit} from './frontKit.js?v=3.46.0';
+import {fronts} from './fronts.js?v=3.46.0';
 export const preload=site=>preloadKit(fronts[site].team);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.44.3';
-import {voices,release} from './warrior.js?v=3.45.0';
-import {posture} from './warMoves.js?v=3.45.0';
-import {campaignBattle} from './frontBattle.js?v=3.45.0';
-import {battleAudio} from './frontMusic.js?v=3.45.0';
-import {buildView} from './frontView.js?v=3.45.0';
-import {display} from './frontText.js?v=3.45.0';
+import {effects} from './warArt.js?v=3.46.0';
+import {voices,release} from './warrior.js?v=3.46.0';
+import {posture} from './warMoves.js?v=3.46.0';
+import {campaignBattle} from './frontBattle.js?v=3.46.0';
+import {battleAudio} from './frontMusic.js?v=3.46.0';
+import {buildView} from './frontView.js?v=3.46.0';
+import {display} from './frontText.js?v=3.46.0';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
 export function campaign(env){
  const {world,renderer,entry,mobile}=env,hero=world.player,d=hero.userData,root=d.bodyRoot;
- const ratio=renderer.getPixelRatio(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,innerWidth/innerHeight,1.5,5000);
- const audio=battleAudio(env,entry.audio),fx=effects(scene),sim=campaignBattle(entry,mobile,fx,voices(env.audio),audio.shout);
+ const ratio=renderer.getPixelRatio(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,innerWidth/innerHeight,1.5,mobile?2050:3100);
+ const audio=battleAudio(env,entry.audio),fx=effects(scene,(x,z)=>env.land?.floor(x,z)||0),sim=campaignBattle(entry,mobile,fx,voices(env.audio),audio.shout);
  const {s,game}=sim,{h}=game,screen=display(sim,mobile,env.chime),{ui}=screen;
  fx.combo=ui.combo;
+ const land=env.land=warLand(env,sim);
  const once=new AbortController(),keys={},saved=[],visibility=[];
  const flock=world.boarded?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
  const dog=flock.length?world.dog:null,camel=world.camel&&dog?new world.camel.constructor({mobile:true}):null;
  if(camel)camel.scale.copy(world.camel.scale);
  const animals=[dog,...flock,camel].filter(Boolean);
  const stashStaff=d.staff.visible,shift=atan2(-env.site.x,-env.site.z);
- const delay=entry.state?0:dog?4.06:1.92;
+ const delay=entry.state?0:dog?4.06:.01;
  let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??PI,pitch=entry.pitch??.42,held=null,
   heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +42,7 @@ export function campaign(env){
   return {...entry,...sim.record(),camYaw,pitch,clock,audio:audio.record(),camera:cam.position.toArray()}
  }
  function finish(result,menu=false){
-  if(closed)return;closed=true;clear();once.abort();audio.stop();screen.reset();ui.destroy();
+  if(closed)return;closed=true;env.cover?.remove();land.close();clear();once.abort();audio.stop();screen.reset();ui.destroy();
   d.restoreFallPose?.();root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);d.staff.visible=stashStaff;
   for(const [m,state] of visibility)m.visible=state;
   for(const [o,parent,p,r,v] of saved){
@@ -93,7 +95,8 @@ export function campaign(env){
    camYaw-=e.movementX*.003;pitch=clamp(pitch+e.movementY*.002,.19,.84);
   }
   if(down&&(k==='KeyQ'||k==='KeyE'))game.press(k==='KeyQ'?'homer':'quake');
-  if(k==='ControlLeft'||k==='ControlRight'||(!mobile&&(e.type==='mousedown'||e.type==='mouseup')&&e.button===0)){
+  if(k==='KeyJ'&&down)game.press('tap');
+  if(!mobile&&(e.type==='mousedown'||e.type==='mouseup')&&e.button===0){
    if(down)lock();press(k||'mouse',down)
   }
  }
@@ -101,6 +104,7 @@ export function campaign(env){
  on(window,'blur',e=>{if(e.target===window)pause()});on(document,'visibilitychange',()=>{if(document.hidden)pause()});
  on(screen.get('pause'),'click',pause);
  if(mobile){
+  on(screen.get('jump'),'pointerdown',e=>{e.preventDefault();keys.jump=true});
   const pad=screen.get('pad'),hit=screen.get('hit'),special=screen.get('special');let lastY=0,rect;
   function move(e){
    if(stick!==e.pointerId)return;
@@ -121,7 +125,7 @@ export function campaign(env){
  function pose(dt,nod=0){
   posture(h,clock);
   if(nod){h.pose.nod+=nod;h.pose.yaw=1.45;h.pose.lift=-.26}
-  hero.position.set(h.x,30+h.y,h.z);hero.rotation.set(0,h.yaw+h.turn,0);
+  h.ground=land.floor(h.x,h.z);hero.position.set(h.x,h.ground+30+h.y,h.z);hero.rotation.set(0,h.yaw+h.turn,0);
   root.position.set(0,d.bodyBaseY,0);root.rotation.set(0,0,0);
   d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving,h.moving);root.userData.warPose(h.pose);
  }
@@ -131,24 +135,24 @@ export function campaign(env){
   const shake=reduced?0:t>.48&&t<.94?7*(1-ease(t,.48,.94)):0;
   if(!visible){
    pose(dt);cam.position.set(25+shake*cos(64*t),123+shake*sin(67*t),308);cam.lookAt(0,36,1);
-   screen.alarm.hidden=t<.48||t>1.82;
+   screen.alarm.hidden=true;
   }else{
    screen.alarm.hidden=true;
    const z=t-1.8,k=ease(z,1.04,2.22),length=k*220;
    pose(dt,.001+.57*sin(PI*ease(z,.04,.65)));
-   const herd=(o,x,b)=>{o.position.set(x+length*sin(shift),1,b+length*cos(shift));o.rotation.set(0,shift-PI/2,0)};
+   const herd=(o,x,b)=>{o.position.set(x+length*sin(shift),1,b+length*cos(shift));o.position.y=land.floor(o.position.x,o.position.z)+1;o.rotation.set(0,shift-PI/2,0)};
    herd(dog,26,72);dog.rotation.y=-1.98+(shift-PI/2+1.98)*k;
    dog.gait(k?148:0,dt,()=>0);dog.head.rotation.z-=.52*sin(PI*ease(z,.55,1.13));
    flock.forEach((o,j)=>{herd(o,93+(j%4)*46,128+Math.floor(j/4)*45);env.animate(o,k>0,1)});
    if(camel){herd(camel,277,179);camel.updateProceduralGait(k?3.9:0,0,dt,()=>0)}
    if(z<.62){cam.position.set(30,52,62);cam.lookAt(0,45,125)}
    else if(z<1.14){cam.position.set(9,24,111);cam.lookAt(26,23,72)}
-   else{cam.position.set(-93,151+119*k,324+154*k);cam.lookAt(88+length*.5*sin(shift),26,120+length*.5*cos(shift))}
-   ui.fade.style.opacity=ease(z,1.98,2.26)
+   else{cam.position.set(-93,151+119*k+Math.max(0,land.floor(-93,324+154*k)),324+154*k);cam.lookAt(88+length*.5*sin(shift),26,120+length*.5*cos(shift))}
+   ui.fade.style.opacity=0
   }
   if(t>=delay){
    mode='fight';clear();screen.alarm.hidden=true;for(const o of animals)o.visible=false;
-   ui.fade.style.opacity=0;ui.fade.animate([{opacity:1},{opacity:0}],{duration:305});
+   ui.fade.style.opacity=0;
    audio.set(s);aimCamera(1,true)
   }
  }
@@ -163,10 +167,15 @@ export function campaign(env){
   }
   const slam=h.attack?.mode==='quake',distance=slam?566:mobile?302:255,angle=slam?1.01:pitch;
   eye.set(h.x-distance*sin(camYaw)*cos(angle),52+distance*sin(angle)+h.y*.39,h.z-distance*cos(camYaw)*cos(angle));
-  if(eye.z< -482)eye.z=-482;
+  eye.y+=h.ground;
+  for(let i=1;i<=5;i++){
+   const u=i/5,x=h.x+(eye.x-h.x)*u,z=h.z+(eye.z-h.z)*u;
+   const ceiling=land.floor(x,z)+23,focus=h.ground+38;
+   eye.y=max(eye.y,focus+(ceiling-focus)/u)
+  }
   cam.position.lerp(eye,jump?1:1-Math.exp(-dt*14));
   const sh=reduced?0:game.shake*4;cam.position.y+=sh*sin(clock*71);
-  aim.set(h.x+sin(camYaw)*44+sh*cos(clock*83),29+h.y*.4,h.z+cos(camYaw)*44);
+  aim.set(h.x+sin(camYaw)*44+sh*cos(clock*83),h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
   cam.lookAt(aim)
  }
  function draw(dt){
@@ -174,11 +183,24 @@ export function campaign(env){
   view.draw(cam,clock,hiding);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
   if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
-  renderer.render(scene,cam)
+  // The walking scene updates the mobile CPU skin before the actor pass.
+  // Its bind inverses and bone transforms must come from this same jump frame.
+  if(mobile)hero.updateMatrixWorld(true);
+  land.draw(renderer,cam);
+  const previous=renderer.autoClear;
+  renderer.autoClear=false;
+  try{renderer.render(scene,cam)}finally{renderer.autoClear=previous}
  }
  const onlyHero=[h];let missed=0;
  async function warm(){
-  ui.call();ui.el.style.background='#100e0b';
+  ui.call();ui.fade.style.opacity=0;
+  if(!entry.state){
+   await new Promise(ok=>setTimeout(ok,Math.max(0,3090-(performance.now()-(env.onset||performance.now())))));
+   if(closed)return;
+   screen.alarm.hidden=false;
+   if(!reduced)env.cover.animate([0,1,-1,.65,-.5,.35,-.27,.11,0].map(x=>({transform:'scale(1.025) translate('+x*9+'px,'+x*5+'px)'})),{duration:480});
+   await new Promise(ok=>setTimeout(ok,1250))
+  }
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
   await Promise.all([new Promise(requestAnimationFrame),preload(entry.site)]);
   const cap=Math.min(ratio,Math.sqrt((mobile?330000:1300000)/(innerWidth*innerHeight)));
@@ -194,7 +216,7 @@ export function campaign(env){
   }
   if(dog)for(const m of [dog.parts,dog.far]){visibility.push([m,m.visible]);m.visible=m===dog.parts}
   for(const o of animals)o.position.set(0,0,0);
-  d.staff.visible=true;pose(0);aimCamera(1,true);
+  land.locate();d.staff.visible=true;pose(0);aimCamera(1,true);
   const baked=s.bread;s.bread=[{id:1,x:0,z:0}];
   fx.slam(0,0,true);view.draw(cam,0,false);fx.frame(.024,sim.actorList,d.staff,true,cam);
   await compileWorld(renderer,scene,cam);
@@ -203,10 +225,15 @@ export function campaign(env){
   finally{renderer.setScissor(scissor);renderer.setScissorTest(test);s.bread=baked}
   fx.frame(2,sim.actorList,d.staff,false,cam);
   for(const o of animals)o.visible=false;
-  if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,29+h.y*.4,h.z+cos(camYaw)*44)}
+  if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44)}
   await Promise.race([audio.ready,new Promise(done=>setTimeout(done,720))]);
   ui.el.style.background='';ui.fade.style.opacity=0;mode=entry.state?'fight':'intro';
-  audio.begin();if(entry.state)audio.set(s)
+  audio.begin();if(entry.state)audio.set(s);
+  draw(.016);if(env.cover){
+   env.cover.animate([{opacity:1},{opacity:0}],{duration:305,fill:'forwards'}).finished.then(()=>env.cover.remove(),()=>env.cover.remove())
+  }
+  screen.alarm.hidden=true;
+  if(dog&&!entry.state)t=1.8
  }
  function fail(error){console.error(error);finish(false)}
  warm().catch(fail);
@@ -220,9 +247,9 @@ export function campaign(env){
    if(mode==='intro')intro(dt);
    else if(mode==='fight'){
     const steps=Math.ceil(dt*60);
-    for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,camYaw,held!==null);
+    for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,camYaw,held!==null);keys.jump=false;
     if(lastStage!==s.stage){
-     lastStage=s.stage;camYaw=PI;audio.set(s);clear();aimCamera(1,true);
+     lastStage=s.stage;land.locate();camYaw=PI;audio.set(s);clear();aimCamera(1,true);
      ui.fade.animate([{opacity:.92},{opacity:0}],{duration:370})
     }
     pose(dt);aimCamera(dt);
@@ -234,7 +261,7 @@ export function campaign(env){
    }else{
     wait-=dt;
     if(mode==='down'&&!h.hp){
-     const f=ease(1.6-wait,0,.55);hero.rotation.z=1.43*f;hero.position.y=30-15*f
+     const f=ease(1.6-wait,0,.55);hero.rotation.z=1.43*f;hero.position.y=h.ground+30-15*f
     }
     if(wait<=0){
      if(mode==='win'){finish(true);return}
@@ -260,5 +287,5 @@ export function campaign(env){
    }
   }catch(err){fail(err)}
  }
- return {frame,get mode(){return mode},get paused(){return paused},game,sim,record:env.record,snapshot};
+ return {frame,stats:env.stats,land,get mode(){return mode},get paused(){return paused},game,sim,record:env.record,snapshot};
 }

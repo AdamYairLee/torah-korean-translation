@@ -252,14 +252,19 @@ function radiance(scene,plane){
  return mesh;
 }
 
-export function effects(scene){
+export function effects(scene,ground=()=>0){
  const plane=new T.PlaneGeometry(1,1).rotateX(-PI/2),dummy=new T.Object3D();
  function decal(map,cap,alpha){
   const b=new T.InstancedMesh(plane,new T.MeshBasicMaterial({map,transparent:true,opacity:alpha,depthWrite:false,color:0x331d10}),cap);
   b.frustumCulled=false;scene.add(b);return b;
  }
  const puff=flareTexture(),shade=decal(puff,38,.78);
- const star=radiance(scene,plane);
+ const star=radiance(scene,new T.PlaneGeometry(1,1,24,24).rotateX(-PI/2));
+ function project(x,z){
+  const pts=star.geometry.attributes.position;
+  for(let i=0;i<pts.count;i++)pts.setY(i,ground(x+pts.getX(i)*star.scale.x,z+pts.getZ(i)*star.scale.z));
+  pts.needsUpdate=true;star.frustumCulled=false;
+ }
  const glow=new T.PointLight(0x008bff,0,430);scene.add(glow);
  const chips=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshStandardMaterial({roughness:.87}),110);
  const dust=decal(puff,32,.24);dust.material.color.set(0xe4bd8b);dust.geometry=new T.PlaneGeometry(1,1);
@@ -274,7 +279,7 @@ export function effects(scene){
    for(let j=0;j<count;j++){
     const q=slots[pool.i++%slots.length],a=random()*PI*2,f=(.34+random()*.83)*(k===2?95:169)*power;
     q.age=0;q.life=(k===2?1.1:.92)*(.66+random()*.57);
-    q.p.set(x+cos(a)*7,y,z+sin(a)*7);q.v.set(cos(a)*f,(k===2?37:70+random()*164)*Math.sqrt(power),sin(a)*f);
+    q.p.set(x+cos(a)*7,y+ground(x,z),z+sin(a)*7);q.v.set(cos(a)*f,(k===2?37:70+random()*164)*Math.sqrt(power),sin(a)*f);
     q.size=k===2?77*power:(.85+random()*3.9)*Math.sqrt(power);
     q.color=random()<.5?rock:sand;
    }
@@ -295,21 +300,25 @@ export function effects(scene){
  }`}));
  trail.material.forceSinglePass=true;trail.frustumCulled=false;trail.renderOrder=5;scene.add(trail);
  const pt=new V();let history=0;
- return {burst,sweep(x,z){rune=1.48;star.material.uniforms.sweep.value=1;star.position.set(x,1.2,z);star.scale.set(510,1,510);glow.position.set(x,63,z)},slam(x,z,superHit){
+ return {burst,sweep(x,z){rune=1.48;star.material.uniforms.sweep.value=1;star.position.set(x,1.2,z);star.scale.set(510,1,510);project(x,z);glow.position.set(x,ground(x,z)+63,z)},slam(x,z,superHit){
    burst(x,3,z,superHit?2.2:1.3,true);
-   if(superHit){star.material.uniforms.sweep.value=0;rune=1.48;star.scale.set(715,1,715);star.position.set(x,1.1,z);glow.position.set(x,67,z)}
+   if(superHit){star.material.uniforms.sweep.value=0;rune=1.48;star.scale.set(715,1,715);star.position.set(x,1.1,z);project(x,z);glow.position.set(x,ground(x,z)+67,z)}
   },
   frame(dt,actors,staff,active,camera,animals){
    let n=0;
    for(const a of actors){
     if(a.gone)continue;
-    dummy.rotation.set(0,a.yaw||0,0);dummy.position.set(a.x,.7,a.z);
+    dummy.rotation.set(0,a.yaw||0,0);dummy.position.set(a.x,(a.ground||0)+1.3,a.z);
+    if(a.ground!=null){
+     const dx=(ground(a.x+12,a.z)-ground(a.x-12,a.z))/24,dz=(ground(a.x,a.z+12)-ground(a.x,a.z-12))/24;
+     dummy.rotation.set(-Math.atan(dz),0,Math.atan(dx));dummy.rotateY(a.yaw||0)
+    }
     const w=(a.width||1)*(a.down?73:52);
     dummy.scale.set(w,1,a.down?88:49);dummy.updateMatrix();shade.setMatrixAt(n++,dummy.matrix);
    }
    if(animals)for(const o of animals){
     if(n>=38||!o.visible)continue;
-    dummy.rotation.set(0,o.rotation.y,0);dummy.position.set(o.position.x,.62,o.position.z);
+    dummy.rotation.set(0,o.rotation.y,0);dummy.position.set(o.position.x,o.position.y+.62,o.position.z);
     dummy.scale.set(63,1,33);dummy.updateMatrix();shade.setMatrixAt(n++,dummy.matrix);
    }
    shade.count=n;shade.instanceMatrix.needsUpdate=true;
@@ -321,7 +330,7 @@ export function effects(scene){
     for(const q of slots){
      q.age+=dt;if(q.age>q.life)continue;
      q.v.y-=dt*(k===2?9:477);q.p.addScaledVector(q.v,dt);
-     if(q.p.y<0)continue;
+     if(q.p.y<ground(q.p.x,q.p.z))continue;
      dummy.position.copy(q.p);
      const s=q.size*(k===2?sin(PI*q.age/q.life):1-q.age/q.life);
      if(k===2){dummy.quaternion.copy(camera.quaternion);dummy.scale.set(s,s*.73,1)}

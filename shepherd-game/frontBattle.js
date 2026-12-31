@@ -1,12 +1,12 @@
-import {fronts,roll} from './fronts.js?v=3.45.0';
-import {combat} from './warMoves.js?v=3.45.0';
+import {fronts,roll} from './fronts.js?v=3.46.0';
+import {combat} from './warMoves.js?v=3.46.0';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
 const unit=(index)=>({id:index,hp:0,max:140,x:0,z:0,y:0,yaw:0,timer:0,step:0,bar:0,gone:true});
 export function campaignBattle(entry,phone,fx,sound,shout){
  const site=entry.site,config=fronts[site],{waves,team}=config,last=waves.length-1;
- const cap=entry.game?.foes?.length||(phone?6:15),guardCount=entry.state?.guards?.length||(phone?2:5);
+ const cap=entry.game?.foes?.length||(phone?8:24),guardCount=entry.state?.guards?.length||(phone?2:5);
  const s={site,seed:entry.seed,stage:0,serial:0,phase:0,credit:0,direct:0,friendly:0,retreat:0,
   reserve:config.allies,guards:Array.from({length:guardCount},(_,i)=>unit(i)),morale:60,
   point:100,lanes:[100,100],carts:[100,100,100],bread:[],drop:0,won:false,failed:false,
@@ -16,11 +16,12 @@ export function campaignBattle(entry,phone,fx,sound,shout){
  const stageAlly=()=>s.guards.reduce((n,a)=>n+(a.hp>0),0);
  const morale=n=>s.morale=Math.min(100,max(0,s.morale+n));
  function constrain(a){
-  if(site===3&&a.hp&&a.down&&a.id!=null&&a.height&&Math.abs(a.x)>163&&!a.boss){
-   a.hp=0;a.gone=true;a.paid=true;s.retreat++;
-  }
-  const half=site===3?145:site===4?208:464;
-  a.x=min(half,max(-half,a.x));a.z=min(410,max(-425,a.z))
+  const bridge=site===3&&(s.stage===1||s.stage===2);
+  const half=site===3?(s.stage===2?59:bridge?82:42):site===4?208:site===0&&s.stage!==2?252:site===2&&s.stage===1?217:390;
+  const far=bridge?(s.stage===2?210:280):site===3?312:550;
+  const near=site===3?(bridge?far:130):site===0&&s.stage!==2?253:380;
+  // Only the advancing columns use the approach beyond the defended line.
+  a.x=min(half,max(-half,a.x));a.z=min(near,max(a.height?-far:-Math.min(far-24,376),a.z))
  }
  function fallen(q,hero){
   if(q.paid)return;q.paid=true;s[hero?'direct':'friendly']++;
@@ -53,7 +54,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   const id=config.allies-s.reserve--;
   a.max=id%12===11?253:id%3===0?206:140;
   Object.assign(a,{hp:a.max,code:id,gone:false,down:false,x:(a.id%2?-1:1)*(56+37*a.id),z:185,
-   timer:.4+random(),bar:0,ready:0,swing:0,run:false,yaw:PI,flag:a.max===253});
+   strike:null,timer:.4+random(),bar:0,ready:0,swing:0,run:false,yaw:PI,flag:a.max===253});
   constrain(a)
  }
  function spawn(q){
@@ -62,20 +63,11 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   const escort=s.call&&s.guardWave>0&&!boss;if(escort)s.guardWave--;
   const kind=boss?3:escort?1:flag?2:[1,2,0,2,4,1,0][(j+s.stage)%7];
   const hp=boss?780:flag?230:kind===1?160:90+Math.floor(random()*26);
-  const a=(j%6-2.5)*.32;
-  let x=site===3?((j%3)-1)*87:sin(a)*345,z=-322+random()*79;
-  if(site===3)z-=Math.floor(j%6/3)*90;
-  if(site===1&&s.stage===2&&j%3===0){z=370;x=j%2?207:-207}
-  if(site===2&&j%4===1){x=j%8>3?-398:398;z=-170}
-  if(s.stage===1&&flag){x=-198;z=-127}
-  if(site===1&&s.stage===1&&s.choice>0){x=280;z=j%2?-258:320}
-  if(site===2&&s.stage===2&&!s.standard){x=j%2?-398:398;z=-175}
-  if(site===3&&s.stage===2&&j%5===0){z=351;x=103}
-  if(hypot(x-h.x,z-h.z)<140)z=h.z>0?-350:350;
-  if(escort){
-   const chief=foes.find(a=>a.hp&&a.boss);
-   if(chief){x=chief.x+(s.guardWave?-72:72);z=chief.z-62}
-  }
+  const lanes=site===3?3:phone?4:7,lane=j%lanes,rank=Math.floor(j/lanes);
+  const a=((lane+.5)/lanes-.5)*1.56;
+  const gate=site===3?(s.stage===2?207:s.stage===1?277:304):540;
+  let x=(lane-(lanes-1)*.5)*(site===3?((s.stage===1||s.stage===2)?48:32):45)+sin(rank*1.9)*9+random()*11-5;
+  let z=-gate+random()*14+(rank===0?58:0);
   Object.assign(q,{signal:flag?3.4:0,code:++s.serial,kind,max:hp,hp,boss,flag,x,z,y:0,gone:false,width:boss?1.23:.94+random()*.13,
    height:boss?1.19:.97+.07*random(),depth:boss?1.14:1,face:random(),paid:false,clip:'run',phase:random(),
    down:false,timer:0,yaw:atan2(h.x-x,h.z-z),plan:0,flash:0,angle:a*3.8,mark:-1,walk:0,
@@ -85,11 +77,11 @@ export function campaignBattle(entry,phone,fx,sound,shout){
  function begin(stage){
   Object.assign(s,{stage,issued:0,phase:0,next:0,think:0,wait:0,mode:'active',choice:0,relief:false,flank:0,
     regroup:false,guardWave:0,isolated:false,standard:0,bossDead:false,call:false,rush:false,bread:[],banner:0,volley:0,defense:false});
-  h.x=0;h.z=125;h.yaw=PI;h.y=0;h.protect=2;h.attack=null;h.pain=0;
+  h.x=0;h.z=125;h.yaw=PI;h.y=h.air=h.land=0;h.wasJump=false;h.protect=2;h.attack=null;h.pain=0;
   for(const q of foes){q.hp=0;q.gone=true;q.lunge=0;q.bar=0;q.mode='hunt';q.boss=q.flag=false}
   for(const a of guards){if(!a.hp)send(a);else{a.x=65*(a.id-(guards.length-1)/2);a.z=114;constrain(a)}}
-  for(let j=0;j<min(s.slow?4:6,cap);j++)spawn(foes[j]);
-  s.next=1.3;checkpoint=copy();
+  for(let j=0;j<min(s.slow?4:phone?6:site===3?6:14,cap);j++)spawn(foes[j]);
+  s.next=.21;checkpoint=copy();
  }
  function plan(){
   for(const q of foes){
@@ -114,16 +106,22 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   const x=p.x-a.x,z=p.z-a.z,r=hypot(x,z)||1;
   a.yaw=atan2(x,z);
   a.swing=max(0,a.swing-dt);
+  if(a.strike!=null&&a.swing<.36){
+   const victim=foes[a.strike];a.strike=null;
+   if(victim?.hp>0&&victim.code===a.lock&&gap(a,victim)<89&&!victim.down){
+    shout(true,a);victim.hp=max(victim.boss?1:0,victim.hp-(s.morale>=70?24:19));
+    victim.flash=.63;victim.bar=1.4;
+    if(!victim.hp){fallen(victim,false);Object.assign(victim,{down:true,mode:'down',timer:0,hang:.35,heightArc:15,style:'flat',vx:0,vz:0})}
+   }
+  }
   a.ready=p!==h?.94:.35;a.run=r>(p===h?145:66);
   if(s.morale<30&&a.z<36&&r>74){a.z+=dt*61;a.run=false;a.ready=1;a.step-=dt*6}
+  if(a.swing>.12)a.run=false;
   if(a.run){
    const move=dt*(s.morale>=70?99:s.morale<30?57:80);
    a.x+=move*x/r;a.z+=move*z/r;a.step+=dt*10
   }else if(p!==h&&a.timer<=0&&!q.down){
-   a.timer=1.15+random()*.81;a.swing=.38;
-   shout(true,a);
-   q.hp=max(q.boss?1:0,q.hp-(s.morale>=70?24:19));q.flash=.63;q.bar=1.4;
-   if(!q.hp){fallen(q,false);Object.assign(q,{down:true,mode:'down',timer:0,hang:.35,heightArc:15,style:'flat',vx:0,vz:0})}
+   a.timer=1.15+random()*.81;a.swing=.78;a.strike=q.id;a.lock=q.code;a.style=(a.style+1||a.id)%3;
   }
   for(const other of actorList){
    if(other===a||!other.hp||other.gone)continue;
@@ -194,6 +192,13 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   s.think-=dt;s.next-=dt;s.flank=max(0,s.flank-dt);
   if(s.think<=0){s.think=.157;plan()}
   const x=h.x,z=h.z;
+  const jump=keys.ShiftLeft||keys.ShiftRight||keys.Space||keys.jump;
+  if(jump&&!h.wasJump&&!h.air&&!h.attack&&!h.land)h.air=.001;
+  h.wasJump=!!jump;
+  if(h.air){
+   h.air+=dt;
+   if(h.air>=.76){h.air=0;h.land=.17}
+  }else h.land=max(0,(h.land||0)-dt);
   game.tick(dt,keys,cam,held);
   for(const q of foes){q.bar=max(0,q.bar-dt);q.open=max(0,q.open-dt)}
   for(const a of guards)allyTick(a,dt);
@@ -207,8 +212,8 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   }
   const protectSlots=s.stage===last&&!s.bossDead&&!s.call&&s.issued>=waves[last]-2&&foes.some(q=>q.boss&&q.hp);
   if(!protectSlots&&s.next<=0&&s.issued<waves[s.stage]){
-   const slot=foes.find(a=>a.gone&&a.id<(s.slow?4:s.lowDetail?10:cap));
-   if(slot){spawn(slot);s.next=s.rush||s.flank>0?.27:s.standard?.82:.53}
+   const slot=foes.find(a=>a.gone&&a.id<(s.slow?4:s.lowDetail?15:cap));
+   if(slot){spawn(slot);s.next=s.issued%(phone?4:7)===0?(s.rush||s.flank>0?.26:s.standard?1.04:.65):.066}
   }
   tactical(dt);if(!h.hp&&!s.won)s.failed=true;
  }

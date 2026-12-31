@@ -77,7 +77,7 @@ export function battleAudio(env,restore){
  return {record,pause,resume,stop,ready,
  begin(){
   if(ended||paused)return;
-  if(!restore)ready.then(b=>{if(b&&!ended&&!paused)alarm=make(b,bus,0,.29)});
+  if(!restore&&!env.warned)ready.then(b=>{if(b&&!ended&&!paused)alarm=make(b,bus,0,.29)});
   play(current,remaining?.pos||0);
  },
  set(s){

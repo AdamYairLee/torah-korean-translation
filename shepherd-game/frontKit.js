@@ -56,6 +56,17 @@ const brass=0xd4a55c,dark=0x37211b,iron=0x48515b,brown=0x7e4c2b,ivory=0xffebbd;
 const colors={ash:0x952a23,bab:0x263e7a,pel:0x116263,blue:0x203e66};
 function shape(k,s,boss=false){
  const a=s==='ash',p=s==='pel',b=s==='bab',c=colors[s],metal=a?iron:b?0xab723e:0xb68651,trim=boss?0xffdc76:brass;
+ if(k==='distantHead'){
+  profile(metal,-.4,0,1,[[7,58.4],[7.35,61],[5.4,65],[0,a?73:66]],1.055);
+  profile(c,-.4,0,1,[[7.41,59],[7.58,61]],1.05);
+  if(p)profile(ivory,-.4,0,1,[[7,62],[9,70]],1.04)
+ }
+ if(k==='distantMail')profile(metal,0,0,0,[[9.2,31],[10.4,43],[4.6,46]],.695);
+ if(k==='distantShield'){
+  const R=p?12.8:14.3;
+  add(new T.LatheGeometry([[0,-.5],[R,.23],[R,1.6],[.001,2]].map(v=>new T.Vector2(...v)),12).rotateX(PI/2),dark);
+  add(new T.CylinderGeometry(3,4,3,8).rotateX(PI/2),trim,0,0,3)
+ }
  if(k==='head'){
  profile(metal,-.4,0,1,a?[[7,58.4],[7.35,60],[6.7,63],[5.4,66],[2.6,69],[.6,72],[0,73]]:b?[[7.3,58.5],[7.4,62],[6.3,64],[4,65.4],[0,66]]:[[7,58.5],[7.3,62],[6,64.4],[0,65.6]],1.055);
  for(let j=0;j<2;j++)ring(trim,-.4,58.8+j*2.35,1,7.25,.36,1);
@@ -101,25 +112,27 @@ function shape(k,s,boss=false){
 
  const parts=[];
  function batch(g,m=mat){
-  const mesh=new T.InstancedMesh(g,m,15);
+  const mesh=new T.InstancedMesh(g,m,24);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;
   parts.push(mesh);scene.add(mesh);return mesh
  }
+ const farHead=batch(shape('distantHead',team)),farMail=batch(shape('distantMail',team)),farShield=batch(shape('distantShield',team));
  const head=batch(shape('head',team)),leader=batch(shape('head',team,true)),
   mail=batch(shape('mail',team)),shaft=batch(shape('pike',team)),shield=batch(shape('shield',team)),coat=emboss(team),standard=batch(shape('flag',team));
  const j=new T.Matrix4(),o=new T.Object3D(),grip=new T.Matrix4().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8);
  function put(b,X){b.setMatrixAt(b.count++,X)}
  return {lite,begin(){for(const p of parts)p.count=0},end(){for(const p of parts)if(p.count)p.instanceMatrix.needsUpdate=true},
   place(q,root,palette,off){
-   put(q.boss?leader:head,j.fromArray(palette,off+16).premultiply(root));
-   put(mail,j.fromArray(palette,off).premultiply(root));
+   const far=q.remote&&!q.boss;
+   put(q.boss?leader:far?farHead:head,j.fromArray(palette,off+16).premultiply(root));
+   put(far?farMail:mail,j.fromArray(palette,off).premultiply(root));
    put(shaft,j.fromArray(palette,off+80).multiply(grip).premultiply(root));
    const yaw=q.yaw+.38;
    o.position.set(15.3,27.5,6.5).applyMatrix4(j.fromArray(palette,off+160).premultiply(root));
    o.position.x+=5*sin(yaw);o.position.y+=2.45;o.position.z+=5*cos(yaw);
    o.rotation.set(.08,yaw,.1,'YXZ');o.scale.setScalar(q.height);o.updateMatrix();
-   put(shield,o.matrix);put(coat,o.matrix);
-   if(q.flag&&!q.down){o.position.set(q.x-9*cos(q.yaw),q.y+11,q.z+9*sin(q.yaw));o.rotation.set(0,q.yaw,q.signal>0?.43*sin(q.signal*7):.06);o.scale.setScalar(.87);o.updateMatrix();put(standard,o.matrix)}
+   put(far?farShield:shield,o.matrix);if(!far)put(coat,o.matrix);
+   if(q.flag&&!q.down){o.position.set(q.x-9*cos(q.yaw),(q.ground||0)+q.y+11,q.z+9*sin(q.yaw));o.rotation.set(0,q.yaw,q.signal>0?.43*sin(q.signal*7):.06);o.scale.setScalar(.87);o.updateMatrix();put(standard,o.matrix)}
   }
  }
 }
@@ -151,11 +164,11 @@ const bread=new T.InstancedMesh(geo,new T.MeshStandardMaterial({map:tex,bumpMap:
   bread.count=halo.count=0;
   for(const b of drops){
    const pulse=sin(b.id+t*3);
-   ghost.position.set(b.x,20+pulse*2.1,b.z);
+   ghost.position.set(b.x,(b.ground||0)+20+pulse*2.1,b.z);
    ghost.scale.setScalar(.905);ghost.rotation.set(.23,t*.68,.17);ghost.updateMatrix();
    bread.setMatrixAt(bread.count++,ghost.matrix);
    ghost.scale.setScalar(41+4*pulse);ghost.quaternion.copy(camera.quaternion);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
-   ghost.position.y=.58;ghost.rotation.set(-PI/2,0,0);ghost.scale.set(38,28,1);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
+   ghost.position.y=(b.ground||0)+.58;ghost.rotation.set(-PI/2,0,0);ghost.scale.set(38,28,1);ghost.updateMatrix();halo.setMatrixAt(halo.count++,ghost.matrix);
   }
   if(bread.count)bread.instanceMatrix.needsUpdate=halo.instanceMatrix.needsUpdate=true;
  };

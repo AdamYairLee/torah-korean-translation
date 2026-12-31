@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.45.0';
+import {hud} from './warHud.js?v=3.46.0';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign .panel~.panel{display:none}
@@ -10,7 +10,7 @@ const css=`
 #warHUD .job small{display:block;color:#ffde97;font-size:.76em;margin-top:5px}
 #warHUD .prompt{bottom:14%;left:14%;width:72%;font-size:clamp(16px,2.1vw,34px);color:#c0ffff;text-shadow:0 2px 4px #011720,0 0 8px #062446}
 #warHUD .chief{color:#ffe291;font-size:clamp(15px,1.7vw,32px);top:-7px;left:50%;transform:translate(-50%,-100%);text-shadow:0 2px 4px black,0 0 6px #160a00;white-space:nowrap}
-#warHUD .alarm{inset:0;display:grid;place-content:center;background:radial-gradient(transparent 24%,#210c005e)}
+#warHUD .alarm{transform:scale(.78);inset:0;display:grid;place-content:center;background:none}
 #warHUD .alarm svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 7px 5px #1b0a0366)}
 #warHUD .alarm strong{position:relative;transform:skew(-10deg) rotate(-6deg);font-size:min(10.2vw,19vh);letter-spacing:-.07em;color:#ffe499;paint-order:stroke fill;-webkit-text-stroke:.109em #2e0c08;text-shadow:.02em .08em #ae2d12,.04em .13em #270c06;white-space:nowrap}
 #warHUD .alarm span{position:relative;color:#fff;margin-top:6vh;font-size:min(3.1vw,6vh);paint-order:stroke fill;-webkit-text-stroke:.17em #310f08}
@@ -23,7 +23,7 @@ body.warLost #rendererHost{filter:grayscale(100%) brightness(.68)}
 #warHUD .choices button{min-width:230px}
 #warHUD .choices button:hover{background:#745128}
 #warHUD .touch button,#warHUD .pad{position:absolute;bottom:8%;width:min(19vh,12vw);height:min(19vh,12vw);border-radius:50%;padding:0;display:grid;place-items:center;line-height:1.2}
-#warHUD .touch .hit{right:4%}
+#warHUD .touch .hit{right:4%}#warHUD .touch .jump{right:4%;bottom:30%;font-size:.87em}
 #warHUD .touch .special{right:17%;color:#ccffff;box-shadow:0 0 17px #48e2ff;font-size:.89em}
 #warHUD .pad{left:5%;width:min(30vh,19vw);height:min(30vh,19vw);background:#34240555}
 #warHUD .pad:after{content:'';height:45%;width:45%;border-radius:50%;background:#fffbdb96;transform:translate(var(--x,0),var(--y,0))}
@@ -64,6 +64,8 @@ export function display(sim,mobile,chime){
  const set=(el,v)=>{if(el.textContent!==v)el.textContent=v};
  const line=get('line');
  const attack=tr('공격','Attack','תקיפה'),skill=tr('필살기','Special','מיוחדת');
+ const jump=document.createElement('button');jump.className='jump';jump.textContent=tr('점프','Jump','קפיצה');touch.append(jump);
+ if(!mobile)line.textContent+=tr('　 Shift · 점프','　 Shift · Jump','　 Shift · קפיצה');
  get('hit').textContent=attack;special.textContent=skill+' ↑';
  if(mobile)line.style.display='none';
  alarm.querySelector('strong').textContent=tr('적군이다!!','Enemies!!','אויבים!!');
@@ -108,7 +110,7 @@ export function display(sim,mobile,chime){
   if(p===2&&!s.relief){
    const ally=s.guards.find(a=>a.hp>0&&a.hp<a.max*.65);
    if(ally){
-    point.set(ally.x,86,ally.z).project(cam);rescue.hidden=point.z>=1||Math.abs(point.x)>.97||Math.abs(point.y)>.86;
+    point.set(ally.x,(ally.ground||0)+86,ally.z).project(cam);rescue.hidden=point.z>=1||Math.abs(point.x)>.97||Math.abs(point.y)>.86;
     rescue.style.left=(1+point.x)*50+'%';rescue.style.top=(1-point.y)*50+'%'
    }
   }
@@ -117,13 +119,13 @@ export function display(sim,mobile,chime){
    if(!a.hp)continue;
    const dist=(a.x-game.h.x)**2+(a.z-game.h.z)**2;if(dist<best){closest=a;best=dist}
    if(!a.boss)continue;
-   point.set(a.x,a.y+a.height*83,a.z).project(cam);
+   point.set(a.x,(a.ground||0)+a.y+a.height*83,a.z).project(cam);
    if(Math.abs(point.y)<.92&&Math.abs(point.x)<.92&&point.z<1){
     chief.hidden=false;chief.style.left=(1+point.x)*50+'%';chief.style.top=(1-point.y)*50+'%';
    }
   }
   if(closest&&!closest.inView){
-   point.set(closest.x,28,closest.z).project(cam);
+   point.set(closest.x,(closest.ground||0)+28,closest.z).project(cam);
    mark.hidden=false;mark.style.top='48%';mark.style.left=(point.x*(point.z>1?-1:1)>0?'95%':'3%');
   }
  }};

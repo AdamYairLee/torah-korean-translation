@@ -87,7 +87,7 @@ function joint(name){
  return 0;
 }
 function body(source,index){
- const capacity=index===0?1:15; // Only the nearest raider can select the close-up mesh.
+ const capacity=index===0?1:24; // Only the nearest raider can select the close-up mesh.
  const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
  const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
  if(!rest)throw Error('Missing bandit portrait coordinates');
@@ -202,18 +202,19 @@ export function band(scene,models,uniform=null){
   let close=null,nearest=Infinity;
   for(const a of actors){
    if(a.gone)continue;
-   bound.center.set(a.x,(a.y||0)+32*a.height,a.z);
+   bound.center.set(a.x,(a.ground||0)+(a.y||0)+32*a.height,a.z);
    bound.radius=(a.kind===2?101:80)*Math.max(a.height,a.width,a.depth);
    a.inView=view.intersectsSphere(bound);
    if(!a.inView){a.high=false;continue}
-   const d=(a.x-eye.x)**2+(a.z-eye.z)**2+(eye.y-38)**2;
+   const d=(a.x-eye.x)**2+(a.z-eye.z)**2+(eye.y-38-(a.ground||0))**2;
+   a.remote=d>(uniform?.lite?216:344)**2;
    if(!uniform?.lite&&d<(a.high?188:162)**2&&d*(a.high?.76:1)<nearest){close=a;nearest=d*(a.high?.76:1)}
   }
   for(const a of actors){
    if(a.gone||!a.inView)continue;
    a.high=a===close;
    const {batch,data,vat,palette}=pools[a.high?0:1],i=batch.count++;
-   root.position.set(a.x,a.y||0,a.z);root.rotation.y=a.yaw;
+   root.position.set(a.x,(a.ground||0)+(a.y||0),a.z);root.rotation.y=a.yaw;
    root.scale.set(a.width,a.height,a.depth);root.updateMatrix();
    batch.setMatrixAt(i,root.matrix);batch.setColorAt(i,a.color);
    const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;

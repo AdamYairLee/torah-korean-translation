@@ -1,4 +1,5 @@
-import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.45.0';
+import {setupOption,preference,watch,horn} from './muster.js?v=3.46.0';
+import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.0';
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
@@ -14,7 +15,7 @@ import {say as raceText} from './raceUI.js?v=3.42.8';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
-import {createImpacts} from "./pulses.js?v=3.43.7";
+import {createImpacts} from "./pulses.js?v=3.46.0";
 import {stoneMesh,scatter,dryStone} from "./flints.js?v=3.36.0-r1";
 import {buildJericho} from "./jericho.js?v=3.36.0-r1";
 import {cinema,followPivot} from "./lens.js?v=3.36.1";
@@ -48,7 +49,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.44.0";
 import * as raider from "./bandit.js?v=3.43.7";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.43.7";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.46.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -2485,7 +2486,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.45.0",
+  Wt = "3.46.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8594,7 +8595,7 @@ function Te() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule();warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
+  warClock=warSchedule({remaining:(interval||10)*60});warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -8942,9 +8943,9 @@ function beltKey(event) {
     }
     return true;
   }
-  if (key==="ControlLeft" || key==="ControlRight") {
+  if (key==="KeyJ") {
     if(S&&!b&&L==="staff"&&!event.altKey&&!event.metaKey&&!event.repeat&&fieldReady()&&threat()){
-      event.preventDefault();beginField(key);return true;
+      event.preventDefault();K.KeyJ=true;return true;
     }
     if (S && !b && !event.repeat && !event.metaKey && !event.altKey &&
         !at.active && wares.some(item=>item.id===L)) {
@@ -9007,7 +9008,7 @@ function Re() {
   e("#meleePreview").src=mounted?"assets/ui/weapon-staff.svg":"assets/ui/weapon-rod.svg";
   const t = e("#weaponIcon");
   document.body.classList.toggle("underwaterMelee",fists);
-  e("#weaponHud small").textContent=fists?"Ctrl":"Q · E";
+  e("#weaponHud small").textContent=fists?"J":"Q · E";
   if (t) t.style.backgroundImage=!fists&&item?'url("./assets/ui/market-'+L+'-v25.svg")':"";
   t &&
     (t.classList.toggle("fork",forkOwned && L==="sling"),t.classList.toggle("sling", "sling" === L),
@@ -10636,11 +10637,14 @@ function desertScore(event){
 document.addEventListener("visibilitychange",()=>desertScore("sync"));
 
 
-let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
+let interval=preference(),station=null,joinNow=false,offerAvailable=false;
+const warAudio=()=>y&&v>0?[m,M]:[];
+setupOption(n=>{interval=n;warClock.remaining=(n||10)*60;joinNow=false});
+let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.45.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.46.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
@@ -10652,21 +10656,66 @@ function checkWar(stamp){
  }
  const dt=warStamp==null?0:Math.max(0,Math.min(.5,(stamp-warStamp)/1000));warStamp=stamp;
  const site=warRegion(p.x,p.z,IS_MOBILE_DEVICE);
- if(!warClock.active&&warClock.remaining>dt){
-  warClock.remaining-=dt;
-  if(warClock.remaining<15&&site>=0&&warKitSite!==site){
-   warKitSite=site;prepareWar().then(([mod])=>mod.preload(site)).catch(()=>{warKitSite=-1});
-  }
-  return false;
- }
+ station??=watch(i,te,loadSouthGateGuardModel,warAudio);
  const d=mt.player.userData;
  const safe=!mt.swim&&!mt.float&&!mt.voyage&&!mt.seat&&!mt.buck&&!mt.duel?.active&&!specialSlingAttack.active&&!G&&!P&&!d.climb&&!d.inTent&&
   (mount||d.grounded)&&!threat()&&![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated);
- const entry=warAdvance(warClock,dt,site,safe);
+ station.update(dt,p,site,safe);
+ if(!warClock.active&&site>=0&&safe&&joinNow){
+  warClock.seed=(Math.imul(warClock.seed,1664525)+1013904223)>>>0;
+  warClock.active={site,seed:warClock.seed,id:++warClock.number,version:1}
+ }
+ joinNow=false;
+ if(!warClock.active&&!interval)return false;
+ if(!warClock.active&&warClock.remaining<15&&site>=0&&warKitSite!==site){
+  warKitSite=site;prepareWar().then(([mod])=>mod.preload(site)).catch(()=>{warKitSite=-1});
+ }
+ const entry=warAdvance(warClock,dt,site,safe,interval*60);
  if(!entry)return false;
  startCampaign(entry);return true
 }
 async function startCampaign(entry){
+ station?.reset();joinNow=false;
+ const tone=entry.state?null:horn(warAudio);
+ const screen=document.createElement("canvas"),src=c.domElement;
+ screen.width=src.width;screen.height=src.height;
+ screen.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1850";
+ const still=screen.getContext('2d');
+ const capture=()=>{renderPlay(0);still.drawImage(src,0,0,screen.width,screen.height)};
+ capture();e("#rendererHost").append(screen);
+ const underlay=()=>{
+  const pos=mt.player.position.clone();
+  const a=performanceState,stats={};
+  let anchor=null;
+  function stream(p,across){
+   anchor=p;
+   const old=mt.player.position.clone();
+   mt.player.position.copy(p);
+   try{
+    mt.crossingView?.(p);mt.north?.frame(p,.016,null,true,true);
+    mt.wadi?.update(p,.016);mt.east?.frame(mt.player,.016,0,false);
+    mt.scree?.update(p.x,p.z);mt.jericho?.update(p,true);
+    updateJerusalemBuildingLOD();
+    mt.updateAcacias?.(p,true);mt.updateWaystones?.(p,n);
+    for(const tile of mt.landTiles||[])tile.userData.range(p.x,p.z,1300);
+    a.nextTreesAt=a.nextAdaptiveQualityAt=0;
+   }finally{mt.player.position.copy(old)}
+  }
+  return {scene:i,ground:te,inlet:Lake.inlet,water:Lake.surface,stream,
+   hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
+   restoreTerrain(){stream(pos)},
+   renderTerrain(camera){
+    if(anchor.z<-3800)mt.north?.frame(anchor,.016,camera.position,true,true);
+    else if(anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
+    const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;
+    if(haze!=null)i.fog.density=Math.max(haze,IS_MOBILE_DEVICE?.00094:.00067);
+    c.shadowMap.autoUpdate=false;
+    try{c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles}
+    finally{c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}
+   },stats
+  }
+ };
+
  const before=buildSaveRecord(),h=mt.player,d=h.userData;
  const reset=()=>{
   for(const k in K)K[k]=false;
@@ -10682,7 +10731,7 @@ async function startCampaign(entry){
  }
  function exit(ratio,result,menu){
   if(result!==null){
-   warClock.remaining=2700;warClock.active=null;
+   warClock.remaining=(interval===30?2700:600);warClock.active=null;
    const gain=result?Math.min(100-ut.respect,warPay.rep):0;
    if(result){ut.respect+=gain;ut.money=Math.min(1e7,ut.money+warPay.win)}
    before.state.money=ut.money;before.state.respect=ut.respect;
@@ -10695,11 +10744,12 @@ async function startCampaign(entry){
  }
  try{
   const [{campaign},models,guard,civilian]=await prepareWar();
-  battle=campaign({entry,models,guard,civilian,renderer:c,world:mt,site:h.position.clone(),mobile:IS_MOBILE_DEVICE,
+  const onset=tone?await tone:null;
+  battle=campaign({onset,...underlay(),warned:true,cover:screen,entry,models,guard,civilian,renderer:c,world:mt,site:h.position.clone(),mobile:IS_MOBILE_DEVICE,
    audio:()=>y&&v>0?[m,M]:[],pauseAudio:()=>b||document.hidden||!y||!v,
    chime:()=>Ut(880,.19,.033,"sine",980),animate:updateRiggedAnimalAnimation,save:()=>oo(true,record()),record,exit});
  }catch(err){
-  console.error(err);exit(null,null);warClock.remaining=60;
+  screen.remove();console.error(err);exit(null,null);warClock.remaining=60;
   warClock.active=null;eo(warText('전투를 불러오지 못했습니다.','Could not load the battle.','טעינת הקרב נכשלה.'))
  }
 }
@@ -10753,7 +10803,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.45.0'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.46.0'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
@@ -10770,6 +10820,8 @@ function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.sky?.flying){mt.sky.key("KeyF");return}
+  if(joinNow)return;
+  if(station?.prompt&&offerAvailable){joinNow=true;return}
   if(mt.sky?.use())return;
   if(mt.insideLoom){if(!mt.fitting?.active)useLoom();return;}
   if(mt.tunnel){useTunnel();return;}
@@ -10786,7 +10838,7 @@ function interact(){
     if(!w.deep)stopDiveFight(w);
     else if(!w.briefed){
       w.briefed=true;
-      eo(IS_MOBILE_DEVICE?"주먹 버튼으로 반격 · 5칸 충전 후 필살기":"좌클릭 또는 Ctrl로 반격 · 5칸 충전 후 필살기");
+      eo(IS_MOBILE_DEVICE?"주먹 버튼으로 반격 · 5칸 충전 후 필살기":"좌클릭 또는 J로 반격 · 5칸 충전 후 필살기");
     }
     Re();return;
   }
@@ -10833,7 +10885,9 @@ function updateInteractionPrompt(){
   const localPen=active&&!market&&regionalPen();
   const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
   const vessel=active&&nearbyShip();
-  const label=(active&&mt.sky?.prompt())||(active&&atOutpost()?warName()+warText(" 참여"," · Join"," · הצטרפות"):active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":""));
+  const localLabel=(active&&mt.sky?.prompt())||(active&&atOutpost()?warName()+warText(" 참여"," · Join"," · הצטרפות"):active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":""));
+  const label=localLabel||(active&&!market&&!mount&&!mt.tunnel&&!mt.insideLoom&&station?.prompt)||'';
+  offerAvailable=!!(!localLabel&&label);
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");
@@ -11310,8 +11364,8 @@ function updateScore(dt){
   if(!m)Rt();
   fieldMusic.sync(a.userData.type==="bandit"?"alley":"wild",m,M);
 }
-window.addEventListener("blur",()=>mt.duel?.cancel());
-document.addEventListener("visibilitychange",()=>{if(document.hidden){mt.duel?.cancel();fieldMusic.pause()}musicCheck=0});
+window.addEventListener("blur",()=>{K.KeyJ=false;mt.duel?.cancel()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){K.KeyJ=false;mt.duel?.cancel();fieldMusic.pause()}musicCheck=0});
 function earnCharge(key){
   if(mt.journey||at.active||mt.race||battle||ut[key]>=fullCharge)return;
   ut[key]=(ut[key]||0)+1;showWeaponCharge();
@@ -11665,7 +11719,7 @@ for(const type of ["pointerup","click"])
     }
     if(t.code==="KeyM"&&S&&!b&&!mt.tunnel){K.KeyM=true;t.preventDefault();return;}
     if(mt.voyage&&!mt.voyage.sail&&S&&!b&&t.code==="Space"&&!t.repeat)mt.voyage.queued=true;
-    if(mt.swim?.deep&&S&&!b&&t.code.startsWith("Control")){
+    if(mt.swim?.deep&&S&&!b&&t.code==="KeyJ"){
       t.preventDefault();if(!t.repeat&&!t.metaKey&&!t.altKey)beginPunch();return;
     }
     if((mt.float||mt.voyage||mt.swim)&&S&&!b&&/^(Control|Key[QER]|Digit)/.test(t.code)){t.preventDefault();return;}
@@ -13484,6 +13538,12 @@ function _e(o, n) {
       const o = mt.player;
       if (!o) return;
       k=Math.max(0,k-e);
+      if(K.KeyJ){
+        if(!fieldReady()||!threat()||b||!S)K.KeyJ=false;
+        else if(!mt.duel.active&&k<=0){
+          beginField('KeyJ');mt.duel.release('KeyJ')
+        }
+      }
       if(mt.duel?.pending)mt.duel.tick(e,fieldReady(),ut.clubCharge===fullCharge);
       o.userData.staffSwing=Math.max(0,o.userData.staffSwing-e);
       if(o.userData.strike && o.userData.staffSwing<=.15){
@@ -15436,7 +15496,7 @@ function no() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule(saved.campaign);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
+  warClock=warSchedule(saved.campaign);if(interval===10)warClock.remaining=Math.min(600,warClock.remaining);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
