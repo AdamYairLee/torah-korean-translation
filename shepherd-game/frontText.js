@@ -2,7 +2,7 @@ import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.46.1';
 import {Vector3} from './three.module.js';
 const css=`
-#warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:2px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
+#warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
 #warHUD .job small.threat{color:#fff0ac;background:#621b0aca;padding:3px 8px;display:inline-block;border-left:3px solid #ffac57}
 #warHUD.campaign .panel~.panel{display:none}
 #warHUD.campaign .line{border:none;background:none;white-space:normal;width:77%;font-size:1em;pointer-events:none}

@@ -111,7 +111,12 @@ function wagon(mat){
  function hitch(driver){
   const l=driver.root.getObjectByName('L_Hand'),r=driver.root.getObjectByName('R_Hand');
   if(!l||!r)return;
-  bed.worldToLocal(l.getWorldPosition(left));bed.worldToLocal(r.getWorldPosition(right));
+  // The hand joint sits at the wrist. Extend along each forearm to
+  // anchor the wrapping inside the palm instead of across the cuff.
+  l.getWorldPosition(left);r.getWorldPosition(right);
+  left.addScaledVector(dir.subVectors(left,l.parent.getWorldPosition(dir)).normalize(),2.75);
+  right.addScaledVector(dir.subVectors(right,r.parent.getWorldPosition(dir)).normalize(),2.75);
+  bed.worldToLocal(left);bed.worldToLocal(right);
   for(let j=0;j<2;j++){
    const handle=handles[j],target=(left.x<right.x)===(j===0)?left:right;
    dir.subVectors(target,handle.position);
@@ -265,7 +270,7 @@ export function missionArt(scene,env,sim,soldier){
   if(site===3&&(p===0||p===3))boats.forEach(({root,sail},j)=>{
    if(p===3&&j<2)return;
    const f=p===3?T.MathUtils.smoothstep(u,.915,1):j===2?0:T.MathUtils.smoothstep(u,.83+j*.085,1);
-   const x=(p===3?216:206+j*49)+f*410,y=env.water-env.land.origin.y+1.47*cos(t*1.5+j),z=(p===3?-137:-137+j*162)-f*226;
+   const x=(p===3?216:206+(j===0?0:j===1?152:212))+f*410,y=env.water-env.land.origin.y+1.47*cos(t*1.5+j),z=(p===3?-137:-137+j*162)-f*226;
    if(!visible(x,y+51,z,134))return;
    root.visible=true;root.position.set(x,y,z);root.rotation.set(.032*sin(t+j),1.58+.4*f,.049*cos(t*1.6+j),'YXZ');
    sail.rotation.y=.075*sin(t*2+j);sail.scale.z=.88+.16*sin(t*3+j);

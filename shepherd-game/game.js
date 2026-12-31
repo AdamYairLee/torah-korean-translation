@@ -10818,7 +10818,6 @@ async function startCampaign(entry){
     c.shadowMap.autoUpdate=false;
     const auto=i.matrixWorldAutoUpdate;
     try{
-     if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
      // Keep streaming even with a stationary camera. A replaced tile,
      // attached orchard or newly added object invalidates its backdrop.
      let signature=revision+'|'+i.children.length+'|'+haze;
@@ -10826,6 +10825,9 @@ async function startCampaign(entry){
       signature+=':'+tile.obj.geometry.id+(tile.detail?.visible?'v':'');
      stats.calls=stats.tris=0;
      layer.pass(camera,signature,()=>{
+      // A cache hit needs neither the landscape nor its matrix walk.
+      // Propagate the latest transforms before each real terrain pass.
+      if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
       c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
      });
     }finally{i.matrixWorldAutoUpdate=auto;c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}

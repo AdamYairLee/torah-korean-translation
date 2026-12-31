@@ -199,7 +199,9 @@ export function campaign(env){
  const projected=new T.Vector3();
  function inFrame(){
   const dx=h.x-lockedEye.x,dz=h.z-lockedEye.z;
-  if(dx*dx+dz*dz>=128*128||Math.abs(h.ground-lockedEye.y)>=14)return false;
+  // Rely on the projection and terrain tests on slopes, where
+  // height changes alone would restart the camera mid-strike.
+  if(dx*dx+dz*dz>=144*144)return false;
   for(let j=0;j<2;j++){
    projected.set(h.x,h.ground+h.y+72*j,h.z).project(cam);
    if(Math.abs(projected.x)>.58||Math.abs(projected.y)>.82||projected.z>=1||projected.z<=-1)return false;
@@ -413,7 +415,9 @@ export function campaign(env){
      screen.buttons([[tr('다시 도전','Retry','ניסיון נוסף'),retry],[tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>finish(false)]]);return
     }
    }
-   draw(dt,false,mode==='fight'||(mode==='intro'&&entry.site===3));
+   // Do not build up a queue of stale herd flyover frames in front of
+   // the player's first input. Motion and simulation continue on each tick.
+   draw(dt,false,mode==='fight'||mode==='intro');
    if(mode==='fight'){
     screen.draw(cam,dt);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);

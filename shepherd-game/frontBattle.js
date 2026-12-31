@@ -22,6 +22,25 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   const half=site===3?(s.stage===2?59:bridge?82:42):site===4?208:site===0?(s.stage===2?288:252):site===2&&s.stage===1?217:390;
   const far=bridge?(s.stage===2?210:280):site===3?312:550;
   const near=site===3?(bridge?far:130):site===0&&s.stage!==2?253:380;
+  // Keep approaching soldiers outside the wheel hubs and out of the
+  // shafts, with room to attack from either side. No displacement on death.
+  if(a.hp&&!a.down&&a!==h&&(site===1||site===4||site===0&&s.stage===1)){
+   for(const g of s.goals||[]){
+    if(g.kind!=='cart'||!g.hp)continue;
+    const x=a.x-g.x,z=a.z-g.z;
+    if(Math.abs(x)>110||Math.abs(z)>110)continue;
+    const dx=sin(g.yaw),dz=cos(g.yaw);
+    const u=x*dz-z*dx,v=x*dx+z*dz;
+    const side=v>39?29:46;
+    if(Math.abs(u)>=side||v<=-46||v>=87)continue;
+    const w=side-Math.abs(u),back=v+46,front=87-v;
+    if(w<=Math.min(back,front)){
+     const shove=u>=0?w:-w;a.x+=dz*shove;a.z-=dx*shove;
+    }else{
+     const shove=back<front?-back:front;a.x+=dx*shove;a.z+=dz*shove;
+    }
+   }
+  }
   // Only the advancing columns use the approach beyond the defended line.
   a.x=min(half,max(-half,a.x));a.z=min(near,max(a.height?-far:-Math.min(far-24,376),a.z))
  }

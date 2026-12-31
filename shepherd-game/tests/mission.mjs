@@ -50,3 +50,22 @@ for(let x=-288;x<=288;x+=2)for(let z=-376;z<=380;z+=2){
  assert.ok(!passage(a,c));assert.ok(Math.abs(land.origin.y+land.floor(x,z)-ground(a,c))<1e-5);count++;
 }
 console.log('19 objectives, combat, interception, transitions, bread/save, retry and',count,'valley samples passed')
+
+// Saved games from before mission targets existed lose the surplus reserve
+// exactly once, including on retry. No second reduction after the next save.
+for(let site=0;site<5;site++){
+ const base=build(site),old=base.record(),n=site===4?20:50;
+ for(const snap of [old,old.checkpoint]){
+  delete snap.state.goals;snap.state.reserve+=n;
+ }
+ const migrated=build(site,old);
+ const check=sim=>assert.equal(sim.s.reserve+sim.stageAlly(),fronts[site].allies);
+ check(migrated);migrated.retry();check(migrated);
+ check(build(site,migrated.record()))
+}
+for(const site of [1,4]){
+ const sim=build(site),g=sim.s.goals[0],a=sim.s.guards[0];
+ a.x=g.x;a.z=g.z;step(sim);
+ assert.ok(Math.hypot(a.x-g.x,a.z-g.z)>=45.99);
+}
+console.log('Five save migrations and two cart collision checks passed');
