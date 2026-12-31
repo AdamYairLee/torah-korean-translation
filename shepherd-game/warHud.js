@@ -22,7 +22,7 @@ body.desertDuel #rendererHost:before,body.desertDuel #rendererHost:after{display
 #warHUD .tag.ready{box-shadow:0 0 8px #f90;border-color:#ffef9f}
 #warHUD canvas{position:absolute;width:24%;height:auto;right:2%;top:33%}
 `;
-export function hud(n){
+export function hud(n,front=false){
  const el=document.createElement('div');el.id='warHUD';
  const role=[tr('검객','Swordsman','סייף'),tr('방패병','Shield bearer','נושא מגן'),tr('창병','Spearman','נושא חנית'),tr('철퇴병','Mauler','לוחם אלה'),tr('척후병','Skirmisher','סייר')];
  const boss=tr('강도 두목','Bandit chief','ראש השודדים'),foes=tr('강도단','Raiders','שודדים');
@@ -58,25 +58,25 @@ export function hud(n){
   const col=g.createLinearGradient(0,-45,0,40);col.addColorStop(0,'white');col.addColorStop(1,k===5?'#ffba36':'#70ebff');g.fillStyle=col;
   g.fillText(s,0,28,480);g.restore();
   const tile=cached[k]=document.createElement("canvas");tile.width=600;tile.height=334;tile.getContext("2d").drawImage(canvas,0,0);
- },draw(game,camera,dt){
+ },draw(game,camera,dt,actors=game.foes){
   if(!card.hidden)card.hidden=true;if(panel.hidden)panel.hidden=false;
   const {h,foes:list,focus,kill}=game;
   const target=focus||list.find(a=>a.hp>0)||list[0];
-  text(nums[0],h.hp+' / '+h.max);text(nums[1],target.hp+' / '+target.max);
-  text(caps[0],h.meter===100?ready+'  Q / E':energy+'  '+h.meter+'%');
-  text(caps[1],foes+'  '+kill+' / '+n);
-  text(enemy,target.id===0?boss:role[target.kind]);
+  text(nums[0],h.hp+' / '+h.max);if(!front)text(nums[1],target.hp+' / '+target.max);
+  text(caps[0],!front&&h.meter===100?ready+'  Q / E':energy+'  '+h.meter+'%');
+  if(!front)text(caps[1],foes+'  '+kill+' / '+n);
+  if(!front)text(enemy,target.id===0?boss:role[target.kind]);
   bar(bars[0],h.hp/h.max);bar(bars[1],h.meter/100);bar(bars[2],target.hp/target.max);
   comboTime=Math.max(0,comboTime-dt);canvas.style.opacity=Math.min(1,comboTime*5);
   canvas.style.transform='scale('+(1+Math.max(0,comboTime-.7)*2)+')';
   red.style.opacity=h.pain;red.style.transform='translateX('+Math.sin(game.time*89)*h.pain*2+'%)';
-  const w=innerWidth,ht=innerHeight;for(const a of list){
-   const t=tags[a.id];if(!a.hp){if(!t.hidden)t.hidden=true;continue}pos.set(a.x,a.y+(a.down&&a.y<3?29:76*a.height),a.z).project(camera);
+  const w=innerWidth,ht=innerHeight;for(let idx=0;idx<actors.length;idx++){
+   const a=actors[idx];if(a===h)continue;const t=tags[a===list[a.id]?a.id:list.length+a.id];if(!a.hp||(front&&!(a.bar>0))){if(!t.hidden)t.hidden=true;continue}pos.set(a.x,a.y+(a.down&&a.y<3?29:a.height?76*a.height:77),a.z).project(camera);
    const hide=!a.hp||pos.z<0||pos.z>1||Math.abs(pos.x)>1||Math.abs(pos.y)>.88;
    if(t.hidden!==hide)t.hidden=hide;
    if(!hide){
     t.style.transform='translate3d('+Math.round(w*(1+pos.x)/2)+'px,'+Math.round(ht*(1-pos.y)/2)+'px,0)';
-    bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',a.mode==='strike'&&a.phase<.67);
+    if(front&&!t.firstChild.style.background)t.firstChild.style.background=a.height?"#ee6340":"#81cded";bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',!front&&a.mode==='strike'&&a.phase<.67);
    }
   }
  },destroy(){el.remove();document.body.classList.remove('desertDuel')}};

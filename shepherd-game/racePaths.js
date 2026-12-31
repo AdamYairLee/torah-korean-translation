@@ -1,5 +1,5 @@
 // Gate coordinates are horizontal targets. Heights come from the playable floors.
-export const purses=[[10,5,2],[15,8,3],[25,12,5],[35,18,8],[50,25,10]];
+export const purses=[[8,4,2],[9,5,3],[11,6,3],[12,7,4],[14,9,5]];
 export const routes=[
  [[0,2640],[-130,2432],[-146,2131],[-158,1780],[-445,1628],[-470,1369],[-184,1136],[0,980]],
  [[0,2640],[145,2448],[161,2150],[156,1797],[435,1852],[486,1489],[350,1485],[196,1488],[0,1310]],
@@ -56,7 +56,7 @@ export function award(log,course,place,respect){
   const mask=1<<course, repeat=!!(log.done&mask), firstWin=place===1&&!(log.won&mask);
   const pay=purses[course][place-1]||0;
   const coins=repeat?Math.round(pay*.3):pay;
-  const gain=firstWin?Math.min(100-respect,course+1):0;
+  const gain=firstWin?Math.min(100-respect,1):0;
   log.done|=mask;
   if(firstWin)log.won|=mask;
   return {coins,gain,repeat};

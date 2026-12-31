@@ -3,7 +3,7 @@ import * as T from './three.module.js';
 import * as Lake from './kinneret.js?v=3.42.4';
 import {display as scoreboard,say,stamp} from './raceUI.js?v=3.42.8';
 import {borrow,trumpet,podium} from './raceArt.js?v=3.42.6';
-import {award} from './racePaths.js?v=3.38.1';
+import {award} from './racePaths.js?v=3.45.0';
 const {sin,cos,PI,min,max,abs,hypot}=Math;
 const {clamp,damp}=T.MathUtils;
 const V=(...a)=>new T.Vector3(...a);

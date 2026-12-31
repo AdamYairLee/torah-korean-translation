@@ -3,7 +3,7 @@ import {recital} from "./kinnor.js?v=3.14.0";
 import {parchment} from "./masonry.js?v=3.9.0";
 import {forage} from "./wells.js?v=3.26.0";
 import {strawButt} from "./artisan.js?v=3.13.0";
-import {translator} from "./journeyText.js?v=3.28.0";
+import {translator} from "./journeyText.js?v=3.45.0";
 
 const V=T.Vector3, clamp=T.MathUtils.clamp, ease=T.MathUtils.smoothstep;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

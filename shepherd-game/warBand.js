@@ -185,8 +185,8 @@ function toolsFor(scene){
  }
  return sets;
 }
-export function band(scene,models){
- const pools=models.map(body),root=new T.Object3D(),poses=table(),weapons=toolsFor(scene);
+export function band(scene,models,uniform=null){
+ const pools=models.map(body),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
  const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
@@ -195,6 +195,7 @@ export function band(scene,models){
   const eye=camera.position;
   camera.updateMatrixWorld();
   view.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  uniform?.begin();
   for(const p of pools)p.batch.count=0;
   for(const b of gear)b.count=0;
   // Limit the highest LOD to one close-up, hysteresis avoids switching at equal range.
@@ -206,7 +207,7 @@ export function band(scene,models){
    a.inView=view.intersectsSphere(bound);
    if(!a.inView){a.high=false;continue}
    const d=(a.x-eye.x)**2+(a.z-eye.z)**2+(eye.y-38)**2;
-   if(d<(a.high?188:162)**2&&d*(a.high?.76:1)<nearest){close=a;nearest=d*(a.high?.76:1)}
+   if(!uniform?.lite&&d<(a.high?188:162)**2&&d*(a.high?.76:1)<nearest){close=a;nearest=d*(a.high?.76:1)}
   }
   for(const a of actors){
    if(a.gone||!a.inView)continue;
@@ -232,12 +233,14 @@ export function band(scene,models){
     }
    }
    data.setXYZW(i,a.kind,a.face,a.flash,a.id?0:1);
+   if(uniform){uniform.place(a,root.matrix,palette,off);continue}
    const b=weapons[a.kind];
    if(b){
     hand.fromArray(palette,off+16*(a.kind===1?10:5)).multiply(a.kind===1?shield:grip).premultiply(root.matrix);
     b.setMatrixAt(b.count++,hand);
    }
   }
+  uniform?.end();
   for(const b of gear)if(b.count)b.instanceMatrix.needsUpdate=true;
   for(const {batch,data,vat} of pools){
    if(!batch.count)continue;

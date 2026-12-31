@@ -305,6 +305,7 @@
     '성전 뜰에서 에너지가 회복되었습니다.':'האנרגיה של דוד התחדשה בחצר המקדש.',
     '게임을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.':'לא ניתן היה להתחיל את המשחק. נסה שוב בעוד רגע.',
     '성 안의 사람을 공격해 경비병이 추격합니다.':'תקפת אדם בתוך העיר, והשומר רודף אחריך.',
+    '양을 모두 지켰습니다!':'שמרת על כל הכבשים!',
     '나를 속이려 하지 마!':'אל תעבוד עלי!',
     '화면 회전 안내':'הנחיה לסיבוב המסך','기기를 가로로 돌려주세요':'סובבו את המכשיר למצב אופקי',
     '게임은 휴대폰과 태블릿에서 가로 화면으로 진행됩니다.':'המשחק פועל בטלפונים ובטאבלטים במצב אופקי.',
@@ -544,7 +545,7 @@
     "물품 사용":"Use item",
     "↑ ↓ 선택 · Enter 구매 · Esc 닫기":"↑ ↓ select · Enter buy · Esc close",
     "해가 지기 전에 양 떼를 모아 야영지로 향하세요.":"Gather the flock and head to camp before dark.",
-    "양을 모두 지켰습니다! 야간 보너스 10셰켈":"Flock protected! Night bonus of 10 shekels",
+    "양을 모두 지켰습니다! 야간 보너스 10셰켈":"Flock protected! Night bonus of 10 shekels","양을 모두 지켰습니다!":"Flock protected!",
     "맹수가 양 떼에 접근합니다!":"A predator is approaching the flock!",
 
     '양떼를 지켜라':'Protect the Flock','양 떼를 지켜라':'Protect the Flock',
@@ -699,7 +700,7 @@
     [/^돌\s*([\d,]+)(\/25)?$/, 'אבנים $1$2'],
     [/^존중\s*([\d,]+)(\/100)?$/, 'כבוד $1$2'],
     [/^([\d,.]+)\s*셰켈$/, '$1 שקלים'],
-    [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25)$/, 'כבוד +$1 · $2+ שקלים'],
+    [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25|30|150)$/, 'כבוד +$1 · $2+ שקלים'],
     [/^(.+)에게 필살기 명중!$/, function (_all, target) { return 'פגיעת המהלך המיוחד ' + hitTarget(target) + '!'; }],
     [/^(.+) 명중!$/, function (_all, target) { return 'פגיעה ' + hitTarget(target) + '!'; }],
     [/^(.+)을 주웠습니다\. \(([\d,]+)\/25\)$/, function (_all, stone, count) { return 'אספת ' + dynamicTerm(stone) + '. (' + count + '/25)'; }]
@@ -718,7 +719,7 @@
     [/^돌\s*([\d,]+)(\/25)?$/, 'Stones $1$2'],
     [/^존중\s*([\d,]+)(\/100)?$/, 'Respect $1$2'],
     [/^([\d,.]+)\s*셰켈$/, '$1 shekels'],
-    [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25)$/, 'Respect +$1 · Shekels +$2'],
+    [/^존중 \+([\d,]+) 상승 · 셰켈 \+(15|25|30|150)$/, 'Respect +$1 · Shekels +$2'],
     [/^(.+)에게 필살기 명중!$/, function (_all, target) { return 'Special attack hit the ' + hitTarget(target).toLowerCase() + '!'; }],
     [/^(.+) 명중!$/, function (_all, target) { return 'Hit the ' + hitTarget(target).toLowerCase() + '!'; }],
     [/^(.+)을 주웠습니다\. \(([\d,]+)\/25\)$/, function (_all, stone, count) { return 'Collected ' + dynamicTerm(stone).toLowerCase() + '. (' + count + '/25)'; }]

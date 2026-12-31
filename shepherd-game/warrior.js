@@ -1,14 +1,14 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.43.4';
+import {band} from './warBand.js?v=3.45.0';
 import {groundSet,effects} from './warArt.js?v=3.44.3';
-import {combat,posture} from './warMoves.js?v=3.43.4';
-import {hud} from './warHud.js?v=3.43.4';
+import {combat,posture} from './warMoves.js?v=3.45.0';
+import {hud} from './warHud.js?v=3.45.0';
 import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
 const flat=()=>0;
-function voices(audio){
+export function voices(audio){
  const [ctx,bus]=audio();
  if(!ctx||!bus)return ()=>{};
  const sample=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.35),ctx.sampleRate),pcm=sample.getChannelData(0);
@@ -28,11 +28,11 @@ function voices(audio){
   }
  };
 }
-function release(scene){
+export function release(scene){
  const disposable=new Set();
  scene.traverse(o=>{
   if(o.isInstancedMesh)disposable.add(o);
-  if(o.userData.borrowedOlives)return;
+  if(o.userData.borrowedOlives||o.userData.borrowedActor)return;
   if(o.geometry&&!o.isSprite)disposable.add(o.geometry);
   if(o.material){disposable.add(o.material);if(!o.userData.keepMaps&&o.material.map)disposable.add(o.material.map)}
  });
@@ -49,7 +49,7 @@ export function encounter(env){
  const flock=world.boarded||env.nest?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
  const dog=flock.length?world.dog:null,camel=world.camel&&dog?new world.camel.constructor({mobile:true}):null;
  if(camel)camel.scale.copy(world.camel.scale);
- const fleece=flock.map(o=>o.userData.flockRig?.mesh).filter(Boolean).map(m=>[m,m.visible]);
+ const fleece=flock.flatMap(o=>[o.userData.importedSheepModel,o.userData.flockRig?.mesh]).filter(Boolean).map(m=>[m,m.visible]);
  const delay=dog?6.2:0,road=atan2(-site.x,-site.z);
  const animals=[...flock,dog,camel].filter(Boolean),allies=[hero,...animals];
  const lock=()=>renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});
@@ -153,7 +153,7 @@ export function encounter(env){
   hero.position.set(h.x,30+h.y,h.z);hero.rotation.set(0,h.yaw+h.turn,0);
   root.position.set(0,d.bodyBaseY,0);root.rotation.set(0,0,0);
   d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving,h.moving);
-  posture(h,t);h.pose.nod+=nod;if(mode==="intro"&&time<delay){h.pose.yaw=-1.45;h.pose.lift=-.26;}
+  posture(h,t);h.pose.nod+=nod;if(mode==="intro"&&time<delay){h.pose.yaw=1.45;h.pose.lift=-.26;}
   root.userData.warPose?.(h.pose);
  }
  // compileAsync alone leaves buffer creation, first uploads and pipeline setup
@@ -262,7 +262,7 @@ export function encounter(env){
  }
  function finish(win){
   mode='result';clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='pointer';
-  const money=win&&!env.nest?60+8*(count-10):0,rep=win&&!env.nest?min(max(0,100-state.respect),5+Math.floor((count-10)/2)):0;
+  const money=win&&!env.nest?count-1:0,rep=win&&!env.nest?min(max(0,100-state.respect),1):0;
   env.complete(win,money,rep);
   const earned=win&&!env.nest?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
   ui.call(win&&env.nest?tr('둥지를 지켰습니다','Nest defended','הקן ניצל'):win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
