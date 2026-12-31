@@ -300,6 +300,22 @@ export function campaign(env){
    if(!reduced)env.cover.animate([0,1,-1,.65,-.5,.35,-.27,.11,0].map(x=>({transform:'scale(1.025) translate('+x*9+'px,'+x*5+'px)'})),{duration:480});
    await new Promise(ok=>setTimeout(ok,1250));
   })();
+  // Let the existing terrain worker populate the opening harbour during
+  // the horn. It uses the normal bounded queue and one update per frame.
+  // Neither gameplay nor the duration of the announcement depends on it.
+  if(!mobile&&entry.site===3&&!entry.state&&world.north){
+   land.locate();
+   const a=land.origin,m=cam.projectionMatrix.elements;
+   const edge=cam.far*Math.hypot(1,1/m[0],1/m[5])+350;
+   let budget=72;
+   const prepareHarbour=()=>{
+    if(mode!=='prepare'||closed||document.hidden||budget--<=0)return;
+    try{world.north.frame(a,.016,a,true,true,null,edge)}
+    catch(e){console.warn('Harbour preparation deferred',e);return}
+    requestAnimationFrame(prepareHarbour)
+   };
+   requestAnimationFrame(prepareHarbour)
+  }
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
   await Promise.all([new Promise(requestAnimationFrame),assets]);
   env.rankIndices=await prepareRanks();env.propMaps=await surface;
