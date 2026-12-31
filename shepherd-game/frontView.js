@@ -1,3 +1,4 @@
+import {mobileActors} from './mobileGraphics.js?v=3.47.3';
 import {missionArt} from './missionArt.js?v=3.47.4';
 import {submit} from './battleStreams.js?v=3.47.3';
 
@@ -25,6 +26,16 @@ function soldier(model,size,armed,stream){
   part.geometry=part.geometry.clone();part.geometry.setIndex(Array.from({length:part.geometry.attributes.position.count},(_,i)=>i))
  }
  const pose=armed?guardRig(m,size/152.4,stream):null;
+ // The 41-joint civilian rigs fit WebGL2's uniform floor. Resolve each
+ // palette in local space once instead of fetching 16 texels per vertex.
+ const own=[];
+ if(!armed){
+  const shared=new Set();
+  m.traverse(o=>{if(o.isMesh)for(const mat of [o.material].flat())shared.add(mat)});
+  mobileActors(m);
+  m.traverse(o=>{if(o.isMesh)for(const mat of [o.material].flat())if(!shared.has(mat))own.push(mat)});
+ }
+ actor.userData.disposeDress=()=>{for(const material of own)material.dispose()};
  m.traverse(o=>{if(o.isMesh)o.userData.borrowedActor=true});
  actor.add(m);actor.userData.pose=pose;
  return actor;

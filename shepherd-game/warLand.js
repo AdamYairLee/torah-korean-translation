@@ -75,7 +75,8 @@ export function warLand(env,sim){
   env.stream(origin,across);
   for(const item of env.hide)if(item?.visible&&item.parent){hidden.push(item);item.visible=false}
  }
- function draw(render,cam){
+ function draw(render,cam,travel=false){
+  camera.userData.travel=travel;
   camera.projectionMatrix.copy(cam.projectionMatrix);camera.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
   camera.near=cam.near;camera.far=cam.far;camera.fov=cam.fov;camera.aspect=cam.aspect;
   camera.position.copy(cam.position).applyQuaternion(turn).add(origin);

@@ -40,7 +40,7 @@ export function backdrop(renderer){
  }
  return {stats,close(){canvas.removeEventListener('webglcontextrestored',reset);release()},
   pass(camera,revision,render){
-   if(blocked||renderer.getRenderTarget()||renderer.getScissorTest()||gl.isContextLost()){
+   if(camera.userData.travel||blocked||renderer.getRenderTarget()||renderer.getScissorTest()||gl.isContextLost()){
     valid=false;return render()
    }
    if(!fb||gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)allocate();

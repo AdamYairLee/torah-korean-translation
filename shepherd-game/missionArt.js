@@ -315,6 +315,6 @@ export function missionArt(scene,env,sim,soldier){
   }
   shade.end()
  };
- update.dispose=()=>{for(const obj of Object.values(mat))obj.dispose();mat.linen.map.dispose()};
+ update.dispose=()=>{for(const o of all)o.root.userData.disposeDress?.();for(const obj of Object.values(mat))obj.dispose();mat.linen.map.dispose()};
  return update
 }

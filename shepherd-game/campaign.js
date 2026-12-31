@@ -243,7 +243,7 @@ export function campaign(env){
   // The walking scene updates the mobile CPU skin before the actor pass.
   // Its bind inverses and bone transforms must come from this same jump frame.
   if(mobile)hero.updateMatrixWorld(true);
-  land.draw(renderer,cam);
+  land.draw(renderer,cam,mode==='fight'&&!lockedEye);
   const previous=renderer.autoClear;
   renderer.autoClear=false;
   try{renderer.render(scene,cam)}finally{renderer.autoClear=previous}
