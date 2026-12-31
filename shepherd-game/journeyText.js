@@ -52,7 +52,7 @@ export const lines = {
   camp:['야영지로 양 떼를 인도하세요.','Lead the flock to camp.','הובל את העדר אל המחנה.'],
   rest:['양 세 마리가 모두 도착하면 잠시 쉬어 가세요.','Let all three sheep settle in and rest.','תן לשלוש הכבשים להגיע ולנוח במחנה.'],
   success:['미션 성공!','Mission complete!','המשימה הושלמה!'],
-  reward:['연습 보상 · 존중 +2 · 15셰켈 (저장되지 않음)','Practice reward · +2 respect · 15 shekels (not saved)','פרס לתרגול בלבד · 2 נקודות כבוד ועוד 15 שקלים (לא נשמר)'],
+  reward:['연습 보상 · 존중 +2 · 30셰켈 (저장되지 않음)','Practice reward · +2 respect · 30 shekels (not saved)','פרס לתרגול בלבד · 2 נקודות כבוד ועוד 30 שקלים (לא נשמר)'],
   end:['이제 당신은 양 떼를 지킬 준비가 되었습니다.\n저 산 너머에는 아직 당신이 발견하지 못한 많은 장소들이 기다리고 있습니다.\n이제 새로운 모험을 시작해 보세요','You’re ready to protect the flock.\nBeyond those hills, many places await discovery.\nNow set out on your own adventure.','עכשיו אתה מוכן להגן על העדר.\nמעבר להרים האלה מחכים לך מקומות רבים שטרם גילית.\nצא להרפתקה חדשה משלך.']
 };
 export function translator(lang){

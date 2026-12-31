@@ -49,7 +49,8 @@ export function posture(h,t){
  return v;
 }
 const comboCharge=[0,0,7,10,13,17];
-export function combat(count,fx,sound){
+export function combat(count,fx,sound,front=null){
+ const random=front?()=>front.random():Math.random;
  const h={x:0,z:125,y:0,hp:520,max:520,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
  const colors=[0x7c2d22,0x275061,0x95642b,0x544062,0x38675a,0x853c29,0x385378,0x694633,0x8d5743];
  const foes=Array.from({length:count},(_,id)=>{
@@ -104,9 +105,9 @@ export function combat(count,fx,sound){
    const x=q.x-h.x,z=q.z-h.z,d=hypot(x,z),f=cos(atan2(x,z)-h.yaw);
    if(q.hp<=0||d>a.range||f<a.arc||q.down&&q.timer<.89)return;
    const direct=d<min(a.range*.86,100)&&f>.25;
-   const guard=q.kind===1&&!smash&&q.mode==='hunt'&&cos(atan2(-x,-z)-q.yaw)>.54;
+   const guard=!(q.open>0)&&q.kind===1&&!smash&&q.mode==='hunt'&&cos(atan2(-x,-z)-q.yaw)>.54;
    const amount=Math.round(a.power*(direct?1:.64)*(guard?.48:1)*(q.down?.74:1)*(1+.065*max(0,streak-1)));
-   q.hp=max(0,q.hp-amount);q.flash=1;focus=q;focusTime=1.55;
+   q.hp=max(0,q.hp-amount);if(front){q.bar=1.4;if(smash)q.open=2;}q.flash=1;focus=q;focusTime=1.55;
    q.front=atan2(-x,-z);q.yaw=q.front;
    if(!smash&&q.hp&&q.mode==="strike"&&(q.kind===3||q.kind===1)&&streak<3){landed++;return}
    q.timer=0;
@@ -118,7 +119,7 @@ export function combat(count,fx,sound){
    q.hang=topple?(a.ult?.77:.4):a.mode==='lift'?.31:0;
    q.heightArc=a.ult?107:slam?43:27;
    q.rest=.95+random()*.62+(q.style==='flat'?.58:0);
-   if(!q.hp)kill++;
+   if(!q.hp){kill++;front?.fallen(q,true)}
    if(landed<4)fx.burst(q.x,29,q.z,direct?.32:.17,true);
    landed++;
   });
@@ -135,7 +136,8 @@ export function combat(count,fx,sound){
  function enemy(a,dt){
   if(a.gone)return;
   a.timer+=dt;a.cool-=dt;a.flash=max(0,a.flash-dt*6);
-  const x=h.x-a.x,z=h.z-a.z,d=hypot(x,z)||.01,target=atan2(x,z);
+  const aim=front?.aim(a,h)||h;
+  const x=aim.x-a.x,z=aim.z-a.z,d=hypot(x,z)||.01,target=atan2(x,z);
   const strong=a.kind===3,pike=a.kind===2;
   const range=pike?99:strong?79:63;
   if(a.down||a.mode==='hurt'){
@@ -162,22 +164,28 @@ export function combat(count,fx,sound){
    }
    return;
   }
+  if(front&&a.boss&&a.lunge>0){
+   a.lunge-=dt;a.yaw=target;clip(a,'thrust',.34);
+   if(a.lunge<=0){a.mode='strike';a.timer=.44;a.fired=false;a.open=2.75}
+   return
+  }
   if(a.mode==='strike'){
    const u=a.timer/(strong?1.42:pike?1.15:.99);
    clip(a,strong?'crush':pike?'thrust':'cut',u);
    // Track a sidestep a little longer, then commit before the forward lunge.
    if(u<.38)a.yaw+=delta(a.yaw,target)*min(1,dt*5);
-   if(u>.52&&u<.65){a.x+=sin(a.yaw)*dt*59;a.z+=cos(a.yaw)*dt*59}
+   if(u>.52&&u<.65){const leap=front&&a.boss&&a.hp<=273?294:59;a.x+=sin(a.yaw)*dt*leap;a.z+=cos(a.yaw)*dt*leap}
    if(u>=.675&&!a.fired){
     a.fired=true;
-    if(d<range+11&&cos(a.yaw-target)>.5&&h.protect<=0&&h.y<32){
+    if(d<range+11&&cos(a.yaw-target)>.5&&(aim!==h||h.protect<=0&&h.y<32)){
      const direct=d<range*.87&&cos(a.yaw-target)>.86;
-     const dmg=Math.round((a.id===0?52:strong?49:pike?31:25)*(direct?1:.53));
+     const dmg=Math.round(((front?a.boss:a.id===0)?52:strong?49:pike?31:25)*(direct?1:.53));
+     if(aim!==h){front.harm(aim,dmg);return}
      h.hp=max(0,h.hp-dmg);h.protect=.55;h.pain=1;shake=.84;
      h.x+=x/d*10;h.z+=z/d*10;sound('hurt',.83);
     }
    }
-   if(u>=1){a.mode='hunt';a.cool=1.16+random()*.89;a.plan=0}
+   if(u>=1){a.mode='hunt';a.cool=(front&&a.boss&&a.hp<273?.65:1.16)+random()*.89;a.plan=0}
    return;
   }
   a.plan-=dt;
@@ -187,6 +195,7 @@ export function combat(count,fx,sound){
    const ready=a.cool<=0&&waiting<3;
    if(!ready&&a.kind===4&&d<81)a.cool=Math.max(.39,a.cool);
    if(ready&&d<range){
+    front?.cry(a);
     a.mode='strike';a.timer=0;a.fired=false;a.yaw=target;return;
    }
    const angle=a.angle+.46*sin(clock*.8+a.id);
@@ -208,10 +217,17 @@ export function combat(count,fx,sound){
   else clip(a,a.kind===1?'guard':'idle',(clock*.7+a.id*.37)%1);
  }
  function bound(a){
+  if(front)front.constrain(a);
   const r=hypot(a.x,a.z);if(r>535){a.x*=535/r;a.z*=535/r}
  }
  return {h,actors,foes,get kill(){return kill},get shake(){return shake},get focus(){return focusTime>0?focus:null},
  get hits(){return hits},get time(){return clock},
+ snapshot(){return {clock,streak,line,expires,comboUntil,frozen,shake,hits,kill,h,foes}},
+ restore(s){
+  ({clock,streak,line,expires,comboUntil,frozen,shake,hits,kill}=s);
+  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.hold=0;
+  s.foes.forEach((v,i)=>{const a=foes[i],color=a.color;Object.assign(a,v);a.color=color.set(v.color);a.lastClip=null;delete a.cursor});
+ },
  press(mode){buffer=mode;expires=clock+.36},
  tick(dt,keys,cam,holding){
   if(frozen>0){frozen-=dt;return}
@@ -238,7 +254,7 @@ export function combat(count,fx,sound){
    if(!a.done&&p>=a.contact){impact(a);a.done=true}
    if(a.time>=a.len){h.attack=null;comboUntil=clock+.56}
   }else{
-   const x=+!!keys.KeyD-!!keys.KeyA,z=+!!keys.KeyW-!!keys.KeyS;
+   const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
    if(x||z){
     const angle=cam-atan2(x,z),v=holding?63:168;
     h.x+=sin(angle)*dt*v;h.z+=cos(angle)*dt*v;

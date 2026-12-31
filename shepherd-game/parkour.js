@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.38.1';
+import {routes,lanes,steer,key,chooseLine,purses,award} from './racePaths.js?v=3.45.0';
 import {courseArt,borrow,trumpet,podium} from './raceArt.js?v=3.42.6';
 import {display,say,stamp} from './raceUI.js?v=3.42.6';
 

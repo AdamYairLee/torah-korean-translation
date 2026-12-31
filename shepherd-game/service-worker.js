@@ -1,10 +1,11 @@
-const CACHE_VERSION = "protect-the-flock-v3.44.5";
+const CACHE_VERSION = "protect-the-flock-v3.45.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
-  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.43.4","./bandit.js?v=3.43.7",
+  "./fronts.js?v=3.45.0","./campaign.js?v=3.45.0","./warHud.js?v=3.45.0","./warBand.js?v=3.45.0","./warrior.js?v=3.45.0","./racePaths.js?v=3.45.0","./frontView.js?v=3.45.0","./frontMusic.js?v=3.45.0","./frontKit.js?v=3.45.0","./frontText.js?v=3.45.0","./frontBattle.js?v=3.45.0",
+  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.45.0","./bandit.js?v=3.43.7",
   "./warCamp.js?v=3.44.3",
-  "./regatta.js?v=3.42.11", "./derby.css?v=3.42.11",
+  "./regatta.js?v=3.45.0", "./derby.css?v=3.42.11",
   "./catfish.js?v=3.42.8",
   "./outletBridge.js?v=3.42.5",
   "./mustard.js?v=3.42.1",
@@ -18,13 +19,13 @@ const SHELL_FILES = [
   "./index.html",
   "./manifest.webmanifest",
   "./game.css?v=3.43.8", "./journey.css", "./journey.js", "./journeyText.js",
-  "./i18n.js?v=3.42.5", "./arrival.css", "./animalSteps.js",
+  "./i18n.js?v=3.45.0", "./arrival.css", "./animalSteps.js",
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.44.5",
+  "./install-pwa.js?v=3.45.0",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.43.7", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.44.4", "./living.js", "./portrait.js", "./aerie.js?v=3.44.3", "./game.js?v=3.44.5", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.43.7", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.44.4", "./living.js", "./portrait.js", "./aerie.js?v=3.44.3", "./game.js?v=3.45.0", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -33,7 +34,7 @@ const SHELL_FILES = [
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
   "./north.js?v=3.44.4", "./northView.js?v=3.44.4", "./ridgeData.js", "./northMap.js?v=3.42.4",
-  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.42.9","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.42.8","./race.css","./raceLines.json",
+  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.45.0","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.42.8","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
   "./shaftArt.js?v=3.39.1",
