@@ -89,8 +89,9 @@ export function display(sim,mobile,chime){
  reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
  draw(cam,dt){
   ui.draw(game,cam,dt,sim.actorList);
-  job.hidden=get('pause').hidden=prompt.hidden=false;
-  touch.hidden=!mobile;special.hidden=game.h.meter<100;
+  if(job.hidden)job.hidden=get('pause').hidden=prompt.hidden=false;
+  if(touch.hidden===mobile)touch.hidden=!mobile;
+  if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
   const p=s.stage;
   set(job.firstChild,s.mode==='clear'?tr('길이 열렸습니다','Route secured','הדרך נפתחה'):tr(...tasks[s.site][p]));
   const status=[tr('남문','Gate','שער'),tr('수레','Carts','עגלות'),tr('봉화','Beacons','משואות'),tr('출항','Departures','הפלגות'),tr('수레','Cart','עגלה')][s.site];
@@ -101,7 +102,9 @@ export function display(sim,mobile,chime){
   if(full&&!announced){clock=3.6;announced=true;chime?.()}
   if(!full){announced=false;clock=0}clock=Math.max(0,clock-dt);
   set(prompt,clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):'');
-  chief.hidden=mark.hidden=rescue.hidden=true;
+  if(!chief.hidden)chief.hidden=true;
+  if(!mark.hidden)mark.hidden=true;
+  if(!rescue.hidden)rescue.hidden=true;
   if(p===2&&!s.relief){
    const ally=s.guards.find(a=>a.hp>0&&a.hp<a.max*.65);
    if(ally){

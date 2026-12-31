@@ -62,10 +62,10 @@ export function hud(n,front=false){
   if(!card.hidden)card.hidden=true;if(panel.hidden)panel.hidden=false;
   const {h,foes:list,focus,kill}=game;
   const target=focus||list.find(a=>a.hp>0)||list[0];
-  text(nums[0],h.hp+' / '+h.max);text(nums[1],target.hp+' / '+target.max);
+  text(nums[0],h.hp+' / '+h.max);if(!front)text(nums[1],target.hp+' / '+target.max);
   text(caps[0],!front&&h.meter===100?ready+'  Q / E':energy+'  '+h.meter+'%');
-  text(caps[1],foes+'  '+kill+' / '+n);
-  text(enemy,target.id===0?boss:role[target.kind]);
+  if(!front)text(caps[1],foes+'  '+kill+' / '+n);
+  if(!front)text(enemy,target.id===0?boss:role[target.kind]);
   bar(bars[0],h.hp/h.max);bar(bars[1],h.meter/100);bar(bars[2],target.hp/target.max);
   comboTime=Math.max(0,comboTime-dt);canvas.style.opacity=Math.min(1,comboTime*5);
   canvas.style.transform='scale('+(1+Math.max(0,comboTime-.7)*2)+')';
@@ -76,7 +76,7 @@ export function hud(n,front=false){
    if(t.hidden!==hide)t.hidden=hide;
    if(!hide){
     t.style.transform='translate3d('+Math.round(w*(1+pos.x)/2)+'px,'+Math.round(ht*(1-pos.y)/2)+'px,0)';
-    if(front)t.firstChild.style.background=a.height?"#ee6340":"#81cded";bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',!front&&a.mode==='strike'&&a.phase<.67);
+    if(front&&!t.firstChild.style.background)t.firstChild.style.background=a.height?"#ee6340":"#81cded";bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',!front&&a.mode==='strike'&&a.phase<.67);
    }
   }
  },destroy(){el.remove();document.body.classList.remove('desertDuel')}};

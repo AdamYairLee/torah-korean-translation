@@ -173,10 +173,10 @@ export function campaign(env){
   const hiding=mode==='intro'&&dog&&t>1.8;
   view.draw(cam,clock,hiding);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
-  if(resize){renderer.setPixelRatio(resize);resize=0}
+  if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
   renderer.render(scene,cam)
  }
- const onlyHero=[h];
+ const onlyHero=[h];let missed=0;
  async function warm(){
   ui.call();ui.el.style.background='#100e0b';
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
@@ -246,9 +246,12 @@ export function campaign(env){
    if(mode==='fight'){
     screen.draw(cam,dt);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
+    // Do not replace active fighters. Back-pressure only changes future dispatch.
+    missed=elapsed>.065?missed+1:Math.max(0,missed-2);
+    if(missed>=9){if(mobile)s.slow=true;else s.lowDetail=true}
     load=max(0,load+dt*(slow?1:-.8));
     if(load>1.3&&clock>settle){
-     const floor=mobile?.60:.72;
+     const floor=mobile?.56:.67;
      if(ratio>floor)resize=max(floor,ratio*.85);
      else if(mobile)s.slow=true;
      else s.lowDetail=true;

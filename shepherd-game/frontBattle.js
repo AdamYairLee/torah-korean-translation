@@ -207,7 +207,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   }
   const protectSlots=s.stage===last&&!s.bossDead&&!s.call&&s.issued>=waves[last]-2&&foes.some(q=>q.boss&&q.hp);
   if(!protectSlots&&s.next<=0&&s.issued<waves[s.stage]){
-   const slot=foes.find(a=>a.gone&&(!s.slow||a.id<4));
+   const slot=foes.find(a=>a.gone&&a.id<(s.slow?4:s.lowDetail?10:cap));
    if(slot){spawn(slot);s.next=s.rush||s.flank>0?.27:s.standard?.82:.53}
   }
   tactical(dt);if(!h.hp&&!s.won)s.failed=true;
