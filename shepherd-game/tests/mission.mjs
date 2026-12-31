@@ -114,3 +114,27 @@ for(const passenger of saved.s.goals.filter(g=>g.kind==='family')){
  assert.ok(passenger.hp===100&&!saved.s.failed);
 }
 console.log(stages,'stages and',slots,'individual objective failures, saves, retries, persistent wagons and boarding immunity passed');
+
+import * as T from '../three.module.js';
+import {lakeStamp} from '../backdrop.js';
+const cam=new T.PerspectiveCamera(54,16/9,1.5,3100),pt=new T.Vector3();
+const tests=new Map(),stamp=()=>lakeStamp(cam,tests,10+tests.size,950,pt);
+const addTile=(k,x,z)=>tests.set(k,{x,z,obj:{geometry:{id:k},visible:true}});
+for(let j=0;j<96;j++){
+ cam.position.set(8500,90+j*3,-33200);
+ cam.rotation.set(-.02-.016*j,j*.71,0,'YXZ');cam.aspect=.7+.25*(j%10);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ tests.clear();
+ const empty=stamp();
+ addTile(500,cam.position.x+42000,cam.position.z);
+ assert.equal(empty,stamp());
+ addTile(1404,cam.position.x+42000,cam.position.z);
+ assert.notEqual(empty,stamp());
+ tests.get(500).detail={visible:true};
+ const resident=stamp();
+ for(let i=0;i<24;i++){
+  pt.set(Math.sin(39*i),Math.cos(104*i),i%3?1:0).unproject(cam);
+  addTile(15,pt.x+950*Math.sin(i),pt.z+950*Math.cos(i));
+  assert.notEqual(resident,stamp());tests.delete(15)
+ }
+}
+console.log('2304 frustum points, offscreen attachments and shore masking passed');

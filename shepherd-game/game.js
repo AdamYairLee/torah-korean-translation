@@ -1,5 +1,5 @@
 import {setupOption,preference,watch,horn} from './muster.js?v=3.47.0';
-import {backdrop} from './backdrop.js?v=3.47.4';
+import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
 import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.47.4';
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
@@ -10780,7 +10780,7 @@ async function startCampaign(entry){
   const pos=mt.player.position.clone();
   const a=performanceState,stats={};
   let anchor=null,revision=0;
-  const layer=backdrop(c);
+  const layer=backdrop(c),farCorner=new t.Vector3();
   stats.layer=layer.stats;
   function stream(p,across){
    anchor=p;revision++;
@@ -10820,9 +10820,14 @@ async function startCampaign(entry){
     try{
      // Keep streaming even with a stationary camera. A replaced tile,
      // attached orchard or newly added object invalidates its backdrop.
-     let signature=revision+'|'+i.children.length+'|'+haze;
-     if(anchor.z< -3800&&mt.north)for(const tile of mt.north.cells.values())
-      signature+=':'+tile.obj.geometry.id+(tile.detail?.visible?'v':'');
+     let signature=revision+'|'+haze+'|';
+     if(!IS_MOBILE_DEVICE&&entry.site===3&&anchor.z< -30900&&mt.north&&!camera.userData.travel){
+      signature+=lakeStamp(camera,mt.north.cells,i.children.length,30*north.unit,farCorner);
+     }else{
+      signature+=i.children.length;
+      if(anchor.z< -3800&&mt.north)for(const tile of mt.north.cells.values())
+       signature+=':'+tile.obj.geometry.id+(tile.detail?.visible?'v':'');
+     }
      stats.calls=stats.tris=0;
      layer.pass(camera,signature,()=>{
       // A cache hit needs neither the landscape nor its matrix walk.

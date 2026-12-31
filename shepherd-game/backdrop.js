@@ -67,3 +67,25 @@ export function backdrop(renderer){
    stamp=revision;valid=true
   }}
 }
+
+// Only for the lake's static PC pass. The cone up to the far plane is
+// contained within the box of the eye and its four far corners. Keep all
+// near features, vegetation and the two cells that mask the shoreline.
+// Invisible streamed ground beyond this box cannot alter the cached pixels.
+export function lakeStamp(camera,cells,roots,half,point){
+ const eye=camera.position;
+ let left=eye.x,right=left,back=eye.z,front=back;
+ for(let x=-1;x<=1;x+=2)for(let y=-1;y<=1;y+=2){
+  point.set(x,y,1).unproject(camera);
+  left=Math.min(left,point.x);right=Math.max(right,point.x);
+  back=Math.min(back,point.z);front=Math.max(front,point.z)
+ }
+ let signature=String(roots-cells.size);
+ const margin=half+96;
+ for(const [key,tile] of cells){
+  if(!tile.detail&&key!==1404&&key!==1504&&(
+    tile.x<left-margin||tile.x>right+margin||tile.z<back-margin||tile.z>front+margin))continue;
+  signature+=':'+tile.obj.geometry.id+(tile.obj.visible?'v':'h')+(tile.detail?.visible?'d':'')
+ }
+ return signature
+}
