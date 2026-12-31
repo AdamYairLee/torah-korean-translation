@@ -663,7 +663,7 @@ function finishFace(mat,watch){
   };
 }
 const watchBuffers=new WeakMap();
-export function guardRig(model,k){
+export function guardRig(model,k,stream=null){
   const part=model.getObjectByProperty("isMesh",true),src=part?.geometry;
   if(!src?.index)return;
   const fist=v(-35.5,78,28);
@@ -711,10 +711,13 @@ export function guardRig(model,k){
   part.geometry=mail;
   part.material=part.material.clone();
   const stride={value:new T.Vector3()},charge={value:new T.Vector3()},unit=k/part.matrixWorld.elements[0];
+  if(stream){
+    stream.step=stride.value;stream.charge=charge.value;
+  }
   part.material.onBeforeCompile=shader=>{
-    shader.uniforms.guardStep=stride;shader.uniforms.charge=charge;
+    if(!stream){shader.uniforms.guardStep=stride;shader.uniforms.charge=charge}
     shader.uniforms.bindUnit={value:unit};
-    shader.vertexShader="attribute vec3 guardWeight;uniform vec3 guardStep,charge;uniform float bindUnit;\n"+shader.vertexShader.replace(
+    shader.vertexShader="attribute vec3 guardWeight;"+(stream?"attribute":"uniform")+" vec3 guardStep,charge;uniform float bindUnit;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>",`#include <begin_vertex>
       transformed.z+=dot(guardWeight.xy,guardStep.xy);
       transformed.y+=abs(guardWeight.x)*max(0.,sign(guardWeight.x)*guardStep.z);
@@ -728,6 +731,7 @@ export function guardRig(model,k){
       objectNormal.xz=faceTurn*objectNormal.xz;`);
   };
   finishFace(part.material,true);
+  if(stream)part.material.customProgramCacheKey=()=>"watch-formation-1";
   return (step,ready,lunge)=>{
     const reach=ready*(8+12*lunge)*unit;
     stride.value.set(step*17*unit,reach,step*6*unit);

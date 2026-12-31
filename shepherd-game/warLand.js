@@ -32,6 +32,28 @@ export function warLand(env,sim){
   if(u<0||v<0||u>=160||v>=160)return raw(x,z);
   return ((1-a+u)*corner(u,v)+(a-u)*corner(u+1,v))*(1-b+v)+((1-a+u)*corner(u,v+1)+(a-u)*corner(u+1,v+1))*(b-v)
  }
+ // Spread ground sampling over the wind-up. The actual impact still
+ // uses floor() at its exact final position even if the budget runs out.
+ let prepared=null,scan=0,left,back,side;
+ function prime(h){
+  const a=h.attack;
+  if(!a?.ult||a.done)return;
+  if(a!==prepared){
+   prepared=a;scan=0;
+   const advance=60*Math.max(0,a.contact*a.len-Math.max(a.time,.16*a.len));
+   const half=a.mode==='quake'?24:17;
+   left=80+Math.floor((h.x+advance*Math.sin(h.yaw))/unit)-half;
+   back=80+Math.floor((h.z+advance*Math.cos(h.yaw))/unit)-half;
+   side=half*2+1
+  }
+  if(scan>=side*side)return;
+  const deadline=performance.now()+.32,limit=Math.min(side*side,scan+144);
+  for(;scan<limit;scan++){
+   const i=left+scan%side,j=back+Math.floor(scan/side);
+   if(i>=0&&j>=0&&i<rows&&j<rows)corner(i,j);
+   if((scan&15)===15&&performance.now()>=deadline){scan++;break}
+  }
+ }
  const hidden=[];
  function locate(){
   if(current===s.stage)return;
@@ -50,5 +72,5 @@ export function warLand(env,sim){
   camera.updateMatrixWorld();
   env.renderTerrain(camera);
  }
- return {locate,floor,draw,origin,close(){for(const item of hidden)item.visible=true;env.restoreTerrain()}}
+ return {locate,prime,floor,draw,origin,close(){for(const item of hidden)item.visible=true;env.restoreTerrain()}}
 }

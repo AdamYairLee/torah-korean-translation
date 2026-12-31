@@ -225,6 +225,8 @@ function radiance(scene,plane){
  }
  void main(){
   float outer=length(xy);vec3 c;
+  // Alpha is exactly zero here. Keep a margin for derivative quads.
+  if(outer>1.035)discard;
   float wave=.08+.91*(1.-exp(-age*4.6));
   if(sweep>.5){
    vec2 uv=xy/max(outer,.00001);

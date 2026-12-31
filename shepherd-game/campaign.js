@@ -1,5 +1,5 @@
-import {warLand} from './warLand.js?v=3.47.0';
-import {preloadKit} from './frontKit.js?v=3.46.1';
+import {warLand} from './warLand.js?v=3.47.1';
+import {preloadKit} from './frontKit.js?v=3.47.1';
 import {fronts} from './fronts.js?v=3.46.1';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
@@ -17,12 +17,12 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.47.0';
-import {voices,release} from './warrior.js?v=3.47.0';
+import {effects} from './warArt.js?v=3.47.1';
+import {voices,release} from './warrior.js?v=3.47.1';
 import {posture} from './warMoves.js?v=3.47.0';
 import {campaignBattle} from './frontBattle.js?v=3.47.0';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.47.0';
+import {buildView} from './frontView.js?v=3.47.1';
 import {display} from './frontText.js?v=3.46.1';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
@@ -205,7 +205,23 @@ export function campaign(env){
   try{renderer.render(scene,cam)}finally{renderer.autoClear=previous}
  }
  const onlyHero=[h];let missed=0;
+ // A scissored compile can return before the driver has uploaded the
+ // formation and first ground tiles. Poll without blocking input or music.
+ async function firstFrameReady(){
+  const gl=renderer.getContext();
+  if(!gl.fenceSync)return;
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)return;
+  const end=performance.now()+220;
+  try{
+   gl.flush();
+   while(!closed&&performance.now()<end&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
+    await new Promise(requestAnimationFrame)
+   }
+  }finally{gl.deleteSync(fence)}
+ }
  async function warm(){
+  let announcement;
   const assets=preload(entry.site);
   ui.call();ui.fade.style.opacity=0;
   if(!entry.state){
@@ -213,7 +229,9 @@ export function campaign(env){
    if(closed)return;
    screen.alarm.hidden=false;
    if(!reduced)env.cover.animate([0,1,-1,.65,-.5,.35,-.27,.11,0].map(x=>({transform:'scale(1.025) translate('+x*9+'px,'+x*5+'px)'})),{duration:480});
-   await new Promise(ok=>setTimeout(ok,1250))
+   // Run setup under the alarm, preserving both the horn and text duration.
+   announcement=new Promise(ok=>setTimeout(ok,1250));
+   await new Promise(requestAnimationFrame)
   }
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
   await Promise.all([new Promise(requestAnimationFrame),assets]);
@@ -258,10 +276,13 @@ export function campaign(env){
   fx.frame(2,sim.actorList,d.staff,false,cam);
   for(const o of animals)o.visible=false;
   if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44)}
-  await Promise.race([audio.ready,new Promise(done=>setTimeout(done,720))]);
+  draw(.016);
+  await Promise.all([announcement,firstFrameReady(),
+   Promise.race([audio.ready,new Promise(done=>setTimeout(done,720))])]);
+  if(closed)return;
   ui.el.style.background='';ui.fade.style.opacity=0;mode=entry.state?'fight':'intro';
   audio.begin();if(entry.state)audio.set(s);
-  draw(.016);if(env.cover){
+  if(env.cover){
    env.cover.animate([{opacity:1},{opacity:0}],{duration:305,fill:'forwards'}).finished.then(()=>env.cover.remove(),()=>env.cover.remove())
   }
   screen.alarm.hidden=true;
@@ -284,7 +305,7 @@ export function campaign(env){
      lastStage=s.stage;land.locate();camYaw=PI;audio.set(s);clear();aimCamera(1,true);
      ui.fade.animate([{opacity:.92},{opacity:0}],{duration:370})
     }
-    pose(dt);aimCamera(dt);
+    land.prime(h);pose(dt);aimCamera(dt);
     if(clock>nextAudio){audio.update(s,game.foes,h);nextAudio=clock+.25}
     if(s.failed||s.won){
      clear();screen.hide();mode=s.won?'win':'down';wait=s.won?.45:1.6;

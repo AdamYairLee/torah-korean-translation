@@ -486,7 +486,16 @@ function dressWilderness(ground,mobile,quarter,colliders) {
           vec2 slopeX=dFdx(vNormalMapUv),slopeY=dFdy(vNormalMapUv);
           `:""}
         vec2 fieldX=dFdx(plan),fieldY=dFdy(plan);
+        // With full mineral coverage, mineralMix replaces the legacy
+        // gravel albedo completely. Keep the strata normal multiplier.
+        #ifdef SHEPHERD_GROUND
+        strata=smoothstep(.036,.33,bedInfo.w);
+        // Keep the neighbouring pixels of every blend for mip derivatives.
+        vec3 rim=fwidth(vec3(street.z,bedInfo.xy))*2.;
+        if(paved<1. && (street.z+rim.x>=.14 || (abs(bedInfo.x)<49.+rim.y && bedInfo.y+rim.z>.01))){
+        #else
         if(paved<1.){
+        #endif
           ${mobile?`
           vec3 gravel=textureGrad(map,gravelUV,gravelX,gravelY).rgb;
           vec3 fines=gravel;

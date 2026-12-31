@@ -47,7 +47,7 @@ import {groves,prepareFlora} from "./groves.js?v=3.35.1";
 import {desert,eastAltar,sconces} from "./craft.js?v=3.9.0";
 import {fieldMap,splash,previewCity} from "./field.js?v=3.44.0";
 import * as raider from "./bandit.js?v=3.43.7";
-import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
+import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.47.1";
 import * as passage from "./tsinor.js?v=3.34.0";
 import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.47.0";
 import * as town from "./town.js?v=3.31.0";
@@ -55,7 +55,7 @@ import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
 import {scree,plantSlopes,buildCaves,buildGrain,dressPen,dressPalace,coverStall,dressHall,palaceAvenue,springEnclosure,prepareOlives,oliveBatch,breeze,windTime} from "./landscape.js?v=3.35.0";
 import * as geo from "./geography.js?v=3.42.1";
-import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.36.1";
+import { installAtmosphere,polishCopper,separateBasin } from "./atmosphere.js?v=3.47.1";
 import * as t from "./three.module.js";
 import { clone as cloneRig } from "./SkeletonUtils.js";
 import { GLTFLoader } from "./GLTFLoader.js";
@@ -2486,7 +2486,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.47.0",
+  Wt = "3.47.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10644,7 +10644,7 @@ let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepare
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.47.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.47.1'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
@@ -10687,6 +10687,16 @@ async function startCampaign(entry){
   const pos=mt.player.position.clone();
   const a=performanceState,stats={};
   let anchor=null;
+  // The field only renders the visible walking-world branches. Keep the
+  // engine's own propagation for rigs, bones and specialised scene nodes.
+  function updateBranch(o){
+   if(!o.visible)return;
+   if(o.isBone||o.isSkinnedMesh||o.updateMatrixWorld!==t.Object3D.prototype.updateMatrixWorld){
+    o.updateMatrixWorld(true);return
+   }
+   o.updateWorldMatrix(false,false);
+   for(let j=0;j<o.children.length;j++)updateBranch(o.children[j])
+  }
   function stream(p,across){
    anchor=p;
    const old=mt.player.position.clone();
@@ -10697,7 +10707,7 @@ async function startCampaign(entry){
     mt.scree?.update(p.x,p.z);mt.jericho?.update(p,true);
     updateJerusalemBuildingLOD();
     mt.updateAcacias?.(p,true);mt.updateWaystones?.(p,n);
-    for(const tile of mt.landTiles||[])tile.userData.range(p.x,p.z,1300);
+    updateSurfaceRange(p,1300);
     a.nextTreesAt=a.nextAdaptiveQualityAt=0;
    }finally{mt.player.position.copy(old)}
   }
@@ -10710,8 +10720,11 @@ async function startCampaign(entry){
     const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;
     if(haze!=null)i.fog.density=Math.max(haze,IS_MOBILE_DEVICE?.00094:.00067);
     c.shadowMap.autoUpdate=false;
-    try{c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles}
-    finally{c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}
+    const auto=i.matrixWorldAutoUpdate;
+    try{
+     if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
+     c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
+    }finally{i.matrixWorldAutoUpdate=auto;c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}
    },stats
   }
  };
@@ -10803,7 +10816,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.47.0'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.47.1'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
@@ -12840,6 +12853,41 @@ function updateRouteChoice(now) {
   // Route effects remain active, but entering a road no longer interrupts play
   // with a feature-description notice.
 }
+// Use the same detail selection when a battle moves the camera to a new
+// sector between the normal 900 ms walking-world distance updates.
+function updateSurfaceRange(player,tileRange){
+  // Short grass and pebbles occupy only a few pixels at this range.
+  const detailRange = n ? (performanceState.mobileThermalTier>=2 ? 800 : 1350) : 2100;
+  for(const cell of mt.landTiles || [])cell.userData.range(player.x,player.z,tileRange);
+  for(const patch of mt.tufts || []){
+    const {center,radius}=patch.geometry.boundingSphere;
+    const d2=(center.x-player.x)**2+(center.z-player.z)**2;
+    patch.visible=d2 < (Math.min(detailRange,n?680:1040)+radius)**2;
+    if(patch.visible)patch.geometry.setDrawRange(0,patch.geometry.index.count*(d2<(radius+(n?190:375))**2?1:.5));
+  }
+  for(const cave of mt.hollows || []) cave.userData.selectDetail(player.x,player.z,detailRange);
+  for(const field of mt.grainFields || []) {
+    const {center,radius}=field.geometry.boundingSphere;
+    field.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
+  }
+  for (const patch of performanceState.wildernessCells || []) {
+    const {center,radius}=patch.geometry.boundingSphere;
+    patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
+  }
+  // Loose pickup stones are useful only near David. Ninety separate meshes no
+  // longer remain in the draw list across the whole map.
+  for (const rock of mt.rocks) {
+    if (!rock?.parent) continue;
+    const dx = player.x - rock.position.x;
+    const dz = player.z - rock.position.z;
+    const rockRange = n
+      ? performanceState.mobileThermalTier >= 2
+        ? 950
+        : 1250
+      : 1650;
+    rock.visible = dx * dx + dz * dz < rockRange * rockRange;
+  }
+}
 function updateAdaptiveRendering(now) {
   if (!c || !mt.player) return;
   const player = mt.journey?.skyline?r.position:mt.player.position;
@@ -12993,37 +13041,7 @@ function updateAdaptiveRendering(now) {
         );
     });
   }
-  // Short grass and pebbles occupy only a few pixels at this range.
-  const detailRange = n ? (performanceState.mobileThermalTier>=2 ? 800 : 1350) : 2100;
-  for(const cell of mt.landTiles || [])cell.userData.range(player.x,player.z,n?650:970);
-  for(const patch of mt.tufts || []){
-    const {center,radius}=patch.geometry.boundingSphere;
-    const d2=(center.x-player.x)**2+(center.z-player.z)**2;
-    patch.visible=d2 < (Math.min(detailRange,n?680:1040)+radius)**2;
-    if(patch.visible)patch.geometry.setDrawRange(0,patch.geometry.index.count*(d2<(radius+(n?190:375))**2?1:.5));
-  }
-  for(const cave of mt.hollows || []) cave.userData.selectDetail(player.x,player.z,detailRange);
-  for(const field of mt.grainFields || []) {
-    const {center,radius}=field.geometry.boundingSphere;
-    field.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
-  }
-  for (const patch of performanceState.wildernessCells || []) {
-    const {center,radius}=patch.geometry.boundingSphere;
-    patch.visible=(center.x-player.x)**2+(center.z-player.z)**2 < (detailRange+radius)**2;
-  }
-  // Loose pickup stones are useful only near David. Ninety separate meshes no
-  // longer remain in the draw list across the whole map.
-  for (const rock of mt.rocks) {
-    if (!rock?.parent) continue;
-    const dx = player.x - rock.position.x;
-    const dz = player.z - rock.position.z;
-    const rockRange = n
-      ? performanceState.mobileThermalTier >= 2
-        ? 950
-        : 1250
-      : 1650;
-    rock.visible = dx * dx + dz * dz < rockRange * rockRange;
-  }
+  updateSurfaceRange(player,n?650:970);
   // Race setup already hides the roaming flock and enemies. Do not let
   // the ordinary distance pass bring them back onto either course.
   if(mt.race?.active)return;
