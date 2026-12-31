@@ -1,4 +1,4 @@
-import {setupOption,preference,watch,horn} from './muster.js?v=3.46.1';
+import {setupOption,preference,watch,horn} from './muster.js?v=3.47.0';
 import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.1';
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
@@ -49,7 +49,7 @@ import {fieldMap,splash,previewCity} from "./field.js?v=3.44.0";
 import * as raider from "./bandit.js?v=3.43.7";
 import {paintMobileRaider,guardRig,animate as poseBandit,resetFade,curvedSword,fitSword} from "./shaftArt.js?v=3.34.0";
 import * as passage from "./tsinor.js?v=3.34.0";
-import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.46.1";
+import {openingHarp,viewHands,makeGuide,forkMuzzle} from "./gear.js?v=3.47.0";
 import * as town from "./town.js?v=3.31.0";
 import {flockLevel,streets,loadSteps,footstep,drip} from "./soundscape.js?v=3.12.0";
 import {createGuide,gather,pasture,slopePace} from "./flock.js?v=3.32.0";
@@ -2486,7 +2486,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.46.1",
+  Wt = "3.47.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10644,7 +10644,7 @@ let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepare
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.46.1'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.47.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
@@ -10656,14 +10656,14 @@ function checkWar(stamp){
  }
  const dt=warStamp==null?0:Math.max(0,Math.min(.5,(stamp-warStamp)/1000));warStamp=stamp;
  const site=warRegion(p.x,p.z,IS_MOBILE_DEVICE);
- station??=watch(i,te,loadSouthGateGuardModel,warAudio);
+ station??=watch(i,te,loadSouthGateGuardModel,warAudio,IS_MOBILE_DEVICE);
  const d=mt.player.userData;
  const safe=!mt.swim&&!mt.float&&!mt.voyage&&!mt.seat&&!mt.buck&&!mt.duel?.active&&!specialSlingAttack.active&&!G&&!P&&!d.climb&&!d.inTent&&
   (mount||d.grounded)&&!threat()&&![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated);
  station.update(dt,p,site,safe);
- if(!warClock.active&&site>=0&&safe&&joinNow){
+ if(!warClock.active&&safe&&joinNow&&station.prompt&&station.choice>=0){
   warClock.seed=(Math.imul(warClock.seed,1664525)+1013904223)>>>0;
-  warClock.active={site,seed:warClock.seed,id:++warClock.number,version:1}
+  warClock.active={site:station.choice,seed:warClock.seed,id:++warClock.number,version:1}
  }
  joinNow=false;
  if(!warClock.active&&!interval)return false;
@@ -10803,7 +10803,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.46.1'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.47.0'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
@@ -10886,8 +10886,12 @@ function updateInteractionPrompt(){
   const otherPen=localPen&&mt.northernPen&&localPen.id!==mt.northernPen.id;
   const vessel=active&&nearbyShip();
   const localLabel=(active&&mt.sky?.prompt())||(active&&atOutpost()?warName()+warText(" 참여"," · Join"," · הצטרפות"):active&&canRaceLake()?lakeRaceTitle():active&&mt.voyage?"배에서 내리기":vessel?(vessel.userData.sail?"돛배 타기":"나룻배 타기"):active&&mt.swim?(mt.swim.deep?"수면으로":"잠수하기"):active&&canSwim()?"수영하기":active&&!mount&&!G&&!P&&raceHost(mt)?raceText("ask"):active&&!market && (localPen?(otherPen||mt.boarded&&!mt.northernPen?"가축 보호소":mt.northernPen?"동물 찾기 · 무료":"동물 맡기기 · 50셰켈"):isCamel()?"낙타에서 내리기":nearbyCamel()?"낙타 타기":mt.float?"유영 끝내기":canFloat()?"유영하기":loomNearby()?loomText("enter"):mt.seat?"일어나기":nearestBench()?"벤치에 앉기":door>=0?"찌노르 들어가기":mount?"양에서 내리기":pen?"가축 상점":nearbyMount()?"양 타기":""));
-  const label=localLabel||(active&&!market&&!mount&&!mt.tunnel&&!mt.insideLoom&&station?.prompt)||'';
-  offerAvailable=!!(!localLabel&&label);
+  // At Tiberias the race occupies the centre of the arch. The flanking
+  // sentry takes precedence only on his side, never over a shop or boat.
+  const atWatch=station?.onDuty&&canRaceLake()&&localLabel===lakeRaceTitle()&&
+    (Math.abs(mt.player.position.x-7850)<100?Math.abs(mt.player.position.x-7850):Math.abs(mt.player.position.z+33270))>32;
+  offerAvailable=!!(active&&!market&&!mount&&!mt.tunnel&&!mt.insideLoom&&station?.prompt&&(!localLabel||atWatch));
+  const label=offerAvailable?station.prompt:localLabel;
   e("#marketPrompt").classList.toggle("hidden",!market||!!label);
   if(market)hudValue("#marketPrompt span",ut.respect>90?"남문 상점 · 존중 할인 10%":"남문 상점");
   const prompt=e("#sheepPrompt");

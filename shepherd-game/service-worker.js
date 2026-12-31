@@ -1,10 +1,11 @@
-const CACHE_VERSION = "protect-the-flock-v3.46.1";
+const CACHE_VERSION = "protect-the-flock-v3.47.0";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
-  "./muster.js?v=3.46.1","./warLand.js?v=3.46.1","./fletcher.js?v=3.46.1","./warArt.js?v=3.46.1",
-  "./fronts.js?v=3.46.1","./campaign.js?v=3.46.1","./warHud.js?v=3.46.1","./warBand.js?v=3.46.1","./warrior.js?v=3.46.1","./racePaths.js?v=3.45.0","./frontView.js?v=3.46.1","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.46.1","./frontText.js?v=3.46.1","./frontBattle.js?v=3.46.1",
-  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.46.1","./bandit.js?v=3.43.7",
+  "./rankIndex.js?v=3.47.0","./palm347.js?v=3.47.0",
+  "./muster.js?v=3.47.0","./warLand.js?v=3.47.0","./fletcher.js?v=3.47.0","./warArt.js?v=3.47.0",
+  "./fronts.js?v=3.46.1","./campaign.js?v=3.47.0","./warHud.js?v=3.46.1","./warBand.js?v=3.47.0","./warrior.js?v=3.47.0","./racePaths.js?v=3.45.0","./frontView.js?v=3.47.0","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.46.1","./frontText.js?v=3.46.1","./frontBattle.js?v=3.47.0",
+  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.47.0","./bandit.js?v=3.43.7",
   "./warCamp.js?v=3.44.3",
   "./regatta.js?v=3.45.0", "./derby.css?v=3.42.11",
   "./catfish.js?v=3.42.8",
@@ -24,9 +25,9 @@ const SHELL_FILES = [
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.46.1",
+  "./install-pwa.js?v=3.47.0",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.46.1", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.44.4", "./living.js", "./portrait.js", "./aerie.js?v=3.44.3", "./game.js?v=3.46.1", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.46.1", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.44.4", "./living.js", "./portrait.js", "./aerie.js?v=3.44.3", "./game.js?v=3.47.0", "./daylight.js", "./strata.js?v=3.39.0-r1", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -77,7 +78,7 @@ const SHELL_FILES = [
   "./assets/ui/market-care-v25.svg",
   "./assets/ui/market-food-v25.svg",
   "./assets/ui/weapon-sling.svg",
-  "./gear.js?v=3.46.1",
+  "./gear.js?v=3.47.0",
   "./kinnor.js",
   "./assets/ui/weapon-rod.svg", "./assets/ui/weapon-staff.svg",
   "./assets/ui/weapon-fork.svg"

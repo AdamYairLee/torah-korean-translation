@@ -238,9 +238,21 @@ export function combat(count,fx,sound,front=null){
   buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.hold=0;
   s.foes.forEach((v,i)=>{const a=foes[i],color=a.color;Object.assign(a,v);a.color=color.set(v.color);a.lastClip=null;delete a.cursor});
  },
- press(mode){buffer=mode;expires=clock+.36},
+ cancelInput(){buffer='';expires=0},
+ press(mode){
+  if(!front){buffer=mode;expires=clock+.36;return}
+  const special=mode==='quake'||mode==='homer';
+  if(special&&h.meter<100)return;
+  if(!special&&clock<=expires&&(buffer==='quake'||buffer==='homer'))return;
+  // A full gauge press survives the rest of the current swing or landing.
+  buffer=mode;expires=clock+(special?Math.max(.36,(h.attack?h.attack.len-h.attack.time:0)+.17,h.air?.96:0):.36)
+ },
  tick(dt,keys,cam,holding){
-  if(frozen>0){frozen-=dt;return}
+  if(frozen>0){
+   if(!front){frozen-=dt;return}
+   // Ease through impact instead of skipping animation, motion and AI.
+   const portion=min(dt,frozen);frozen-=portion;dt-=portion*.35
+  }
   clock+=dt;focusTime-=dt;shake*=Math.exp(-dt*10);
   h.pain=max(0,h.pain-2.86*dt);h.protect-=dt;
   index();

@@ -97,3 +97,49 @@ for(const [site,{waves}] of fronts.entries()){
   }
  }
 }
+
+// Held J and a rapid tap may coincide with a special early in a long swing.
+for(const phone of [false,true])for(const mode of ['quake','homer']){
+ const b=campaignBattle({site:phone?4:0,seed:145},phone,{combo(){},slam(){},burst(){}},()=>{},()=>{});
+ const g=b.game,h=g.h,keys={KeyJ:true};
+ g.press('charge');b.tick(1/60,keys,Math.PI,false);
+ assert.ok(h.attack.len-h.attack.time>.36);
+ h.meter=100;g.press(mode);g.press('tap');
+ for(let j=0;j<80&&!h.attack?.ult;j++)b.tick(1/60,keys,Math.PI,false);
+ assert.equal(h.attack.mode,mode);assert.equal(h.meter,0);
+ while(!h.attack.done)b.tick(1/60,keys,Math.PI,false);
+ const before=h.attack.time;
+ b.tick(1/60,keys,Math.PI,false);assert.ok(h.attack.time>before);
+}
+
+
+import {watch,gatePosts} from '../muster.js';
+import {BoxGeometry,Mesh,Scene} from '../three.module.js';
+const gates=gatePosts();
+assert.equal(new Set(gates.map(g=>g.tag)).size,22);
+assert.deepEqual(fronts.map((_,i)=>gates.filter(g=>g.site===i).length),[4,5,6,6,1]);
+globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
+const model=new Mesh(new BoxGeometry(1,100,1));
+for(const phone of [true,false]){
+ let loads=0;
+ const sentries=watch(new Scene(),()=>0,async()=>{loads++;return model},()=>[],phone);
+ for(const g of gates){
+  const p={x:g.x,y:1,z:g.z},id=region(p.x,p.z,phone);
+  sentries.update(.016,p,id,true);await Promise.resolve();sentries.update(.016,p,id,true);
+  assert.equal(sentries.choice,g.site);assert.ok(sentries.onDuty,g.tag);
+  if(!g.existing){
+   const actor=sentries.sentry.getObjectByName('Gate watch '+g.tag);
+   assert.ok(actor.visible&&actor.scale.y===g.height/100);
+  }
+  for(const [lang,join] of [['ko','참전'],['he','הצטרפות'],['en','Join']]){
+   globalThis.window={ShepherdI18n:{getLanguage:()=>lang}};
+   assert.ok(sentries.prompt.endsWith(join));
+  }
+  sentries.update(.016,p,id,false);assert.equal(sentries.prompt,'');
+  sentries.update(.016,{...p,y:150},id,true);assert.ok(!sentries.onDuty);
+  sentries.update(.016,{...p,z:p.z+111},id,true);assert.ok(!sentries.onDuty)
+ }
+ assert.equal(loads,1);
+}
+delete globalThis.document;delete globalThis.window;
+

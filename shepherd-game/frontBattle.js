@@ -1,5 +1,5 @@
 import {fronts,roll} from './fronts.js?v=3.46.1';
-import {combat} from './warMoves.js?v=3.46.1';
+import {combat} from './warMoves.js?v=3.47.0';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}

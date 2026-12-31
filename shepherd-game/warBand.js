@@ -86,12 +86,16 @@ function joint(name){
  if(/Hip|Pelvis|Root/.test(name))return 2;
  return 0;
 }
-function body(source,index){
+function body(source,index,simplified=null,shared=null){
  const capacity=index===0?1:24; // Only the nearest raider can select the close-up mesh.
  const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
  const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
  if(!rest)throw Error('Missing bandit portrait coordinates');
  const geo=new T.BufferGeometry();
+ if(shared){
+  for(const key of ['normal','uv','facePoint','position','binding'])geo.setAttribute(key,shared.attributes[key]);
+  geo.setIndex(new T.BufferAttribute(simplified,1));
+ }else{
  for(const key of ['normal','uv','facePoint'])geo.setAttribute(key,g.attributes[key].clone());
  geo.setIndex(g.index.clone());
  const pos=rest.clone(),binding=new T.BufferAttribute(new Float32Array(rest.count*3),3);
@@ -109,6 +113,7 @@ function body(source,index){
   else binding.setXYZ(i,a,b,w[b]/(w[a]+w[b]||1));
  }
  geo.setAttribute('position',pos);geo.setAttribute('binding',binding);
+ }
  const data=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage);
  geo.setAttribute('stance',data);
  // The affine last row is constant. Upload three rows per bone instead of four.
@@ -185,9 +190,14 @@ function toolsFor(scene){
  }
  return sets;
 }
-export function band(scene,models,uniform=null){
- const pools=models.map(body),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
+export function band(scene,models,uniform=null,lods=null){
+ const pools=models.map((model,i)=>body(model,i)),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
  const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
+ // Same bone bindings, UVs and normals in every rank. Only the index lists
+ // differ. If a different GLB was loaded, use its original index instead.
+ const base=pools[1].batch.geometry;
+ if(lods&&base.attributes.position.count===8264&&base.index.count===33015)
+  for(const idx of lods)pools.push(body(models[1],pools.length,idx,base));
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
  const gear=Object.values(weapons);
@@ -207,13 +217,18 @@ export function band(scene,models,uniform=null){
    a.inView=view.intersectsSphere(bound);
    if(!a.inView){a.high=false;continue}
    const d=(a.x-eye.x)**2+(a.z-eye.z)**2+(eye.y-38-(a.ground||0))**2;
-   a.remote=d>(uniform?.lite?216:344)**2;
+   const lite=uniform?.lite;
+   a.remote=d>((lite?216:344)*(a.remote?.96:1.04))**2;
+   if(pools.length>2){
+    const near=lite?188:246,mid=lite?300:420,old=a.bandLOD||1;
+    a.bandLOD=d>(mid*(old===3?.94:1.04))**2?3:d>(near*(old>=2?.94:1.04))**2?2:1;
+   }
    if(!uniform?.lite&&d<(a.high?188:162)**2&&d*(a.high?.76:1)<nearest){close=a;nearest=d*(a.high?.76:1)}
   }
   for(const a of actors){
    if(a.gone||!a.inView)continue;
    a.high=a===close;
-   const {batch,data,vat,palette}=pools[a.high?0:1],i=batch.count++;
+   const {batch,data,vat,palette}=pools[a.high?0:pools.length>2?a.bandLOD:1],i=batch.count++;
    root.position.set(a.x,(a.ground||0)+(a.y||0),a.z);root.rotation.y=a.yaw;
    root.scale.set(a.width,a.height,a.depth);root.updateMatrix();
    batch.setMatrixAt(i,root.matrix);batch.setColorAt(i,a.color);

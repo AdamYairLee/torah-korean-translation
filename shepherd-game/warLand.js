@@ -43,8 +43,10 @@ export function warLand(env,sim){
   for(const item of env.hide)if(item?.visible&&item.parent){hidden.push(item);item.visible=false}
  }
  function draw(render,cam){
-  camera.copy(cam,false);camera.position.applyQuaternion(turn).add(origin);
-  camera.quaternion.premultiply(turn);
+  camera.projectionMatrix.copy(cam.projectionMatrix);camera.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+  camera.near=cam.near;camera.far=cam.far;camera.fov=cam.fov;camera.aspect=cam.aspect;
+  camera.position.copy(cam.position).applyQuaternion(turn).add(origin);
+  camera.quaternion.multiplyQuaternions(turn,cam.quaternion);
   camera.updateMatrixWorld();
   env.renderTerrain(camera);
  }
