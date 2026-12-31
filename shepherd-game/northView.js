@@ -452,7 +452,7 @@ export function highlands(scene,mt,collide,mobile,label){
    b.waterData=undefined;
    if(b.surface){if(b.j>=14)clipBatch(b.surface);b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
- function frame(p,dt,eye,slow=false,racing=false,airYaw=null){
+ function frame(p,dt,eye,slow=false,racing=false,airYaw=null,farCorner=Infinity){
   water(p,dt);harbor(p,dt);
   if(!submerge&&p.z< -30080)submerge=diveView(scene,mobile,ground,caustic);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
@@ -499,11 +499,20 @@ export function highlands(scene,mt,collide,mobile,label){
    }
    queue.sort((a,b)=>Number(under(b))-Number(under(a))||(a.priority??a.gap)-(b.priority??b.gap));
   }
-  if(queue.length)loader.ahead(queue,cells,p,last);
+  // Pause distant jobs only in the bounded battle camera. A far-plane
+  // corner can be farther than camera.far. Include the full tile diagonal,
+  // the camera offset and anchor drift, and never drop a resident tile.
+  let deferred=false;
+  if(queue.length&&eye&&Number.isFinite(farCorner)){
+   const q=queue[0];
+   deferred=hypot(q.x-eye.x,q.z-eye.z)>farCorner+span*Math.SQRT2 &&
+    q.gap>farCorner+hypot(eye.x-anchorX,eye.z-anchorZ)+span*Math.SQRT2;
+  }
+  if(queue.length&&!deferred)loader.ahead(queue,cells,p,last);
   // Only the cell actually underneath the player may exceed our budget.
   // Stable tie breaking at the borders keeps both sides of a seam valid.
   let attached=false;
-  for(let n=0;queue.length;n++){
+  for(let n=0;!deferred&&queue.length;n++){
    const q=queue[0];let b=cells.get(q.key),ready;
    const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
    if(n>0&&!urgent)break;
