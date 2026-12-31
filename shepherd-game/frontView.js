@@ -5,8 +5,8 @@ import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.34.0';
 
 
-import {kit,loaves} from './frontKit.js?v=3.46.0';
-import {band} from './warBand.js?v=3.46.0';
+import {kit,loaves} from './frontKit.js?v=3.46.1';
+import {band} from './warBand.js?v=3.46.1';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
 function soldier(model,size,armed){
