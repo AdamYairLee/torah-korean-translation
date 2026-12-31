@@ -33,7 +33,7 @@ export function updateGoals(s,dt){
  }else if(site===1||site===4){
   const small=site===4;
   for(let j=0;j<(small?1:3);j++){
-   const z=small?254-481*(p+u)/3:198-445*u+(j===1?-65:0);
+   const z=small?254-481*(p+u)/3:198-235*(p+u)+(j===1?-65:0);
    add('cart',j,small?104:(j-1)*157,z,Math.PI,'carts')
   }
  }else if(site===2){
@@ -52,7 +52,7 @@ export function updateGoals(s,dt){
    g.deck=across;g.boarded=f>=1;
   }
   add('pier',0,35,-157)
- }else add('gate',0,0,p===1?189:142);
+ }else add('gate',0,p===1?-50:-148,p===1?189:-300);
  goals.length=n
 }
 // Each protected unit owns its own health. Convoys and paired lanes
@@ -81,7 +81,7 @@ export function checkGoals(s){
 }
 export function damageGoal(s,g,amount){
  if(!g.hp||g.boarded||s.failed||s.won||amount<=0)return;
- const damage=max(1,Math.round(amount*(s.site===2?.058:.11)));
+ const damage=max(1,Math.round(amount*(s.site===2?.058:s.site===1?.074:.11)));
  g.hp=max(0,g.hp-damage);
  if(g.channel==='point')syncPoint(s);
  else s[g.channel][g.id]=g.hp;

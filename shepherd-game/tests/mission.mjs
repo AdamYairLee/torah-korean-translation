@@ -29,7 +29,7 @@ const b=build(1),{s,game}=b;
 s.next=100;game.h.x=-352;game.h.z=335;
 for(const q of game.foes){q.gone=true;q.hp=0}
 const q=game.foes[0],g=s.goals[1];
-Object.assign(q,{x:g.x,z:g.z-58,code:1,kind:2,hp:120,gone:false,yaw:0,cool:0});
+Object.assign(q,{x:g.x,z:g.z-58,code:1,role:'raid',kind:2,hp:120,gone:false,yaw:0,cool:0});
 for(const a of s.guards){a.x=-350;a.z=354}
 step(b);
 assert.ok(s.guards.some(a=>a.intercept&&a.target===q.id));
@@ -46,7 +46,7 @@ const rt={site:0,stage:2};
 const land=warLand({ground:(x,z)=>passage(x,z)?.y??ground(x,z),hide:[],stream(){}},{s:rt});land.locate();
 let count=0;
 for(let x=-288;x<=288;x+=2)for(let z=-376;z<=380;z+=2){
- const a=land.origin.x+x,c=land.origin.z+z;
+ const a=land.origin.x+z,c=land.origin.z-x;
  assert.ok(!passage(a,c));assert.ok(Math.abs(land.origin.y+land.floor(x,z)-ground(a,c))<1e-5);count++;
 }
 console.log('19 objectives, combat, interception, transitions, bread/save, retry and',count,'valley samples passed')
@@ -94,7 +94,7 @@ for(const site of [0,1,2,3,4]){
    assert.equal(victim.hp,target.hp);
    for(let k=0;k<130&&!loaded.s.failed;k++)damageGoal(loaded.s,victim,31);
    assert.equal(victim.hp,0);assert.equal(loaded.s.failed,true);
-   assert.equal(loaded.s.lostSlot,slot);assert.equal(loaded.game.h.hp,520);
+   assert.equal(loaded.s.lostSlot,slot);assert.equal(loaded.game.h.hp,420);
    repairGoals(loaded.s,50);step(loaded);
    assert.equal(victim.hp,0);assert.equal(loaded.s.won,false);
    loaded.retry();assert.ok(!loaded.s.failed&&loaded.s.goals.every(g=>g.hp===100));slots++;

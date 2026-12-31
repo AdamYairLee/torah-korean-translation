@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.46.1';
+import {hud} from './warHud.js?v=3.48.0';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
@@ -65,11 +65,23 @@ body.warLost #rendererHost{filter:grayscale(100%) brightness(.68)}
 #warHUD .choices small{color:#ffdf9d}
 @media(max-height:550px){#warHUD.campaign .panel{padding:6px 10px;font-size:.85em}#warHUD.campaign .panel i{height:6px;margin-top:2px}#warHUD.campaign .prompt{width:40%;left:29%;bottom:8%;text-wrap:balance;word-break:keep-all;font-size:clamp(13px,1.8vw,18px)}}
 `;
+const reports={
+ advance:['적 주력 진격 · 아군 방패대 전진','Main assault · Shields moving forward','מתקפה חזיתית · המגינים מתקדמים'],
+ raid:['보급로 습격 · 호위대가 차단합니다','Raid on the supply line · Escorts intercepting','פשיטה על נתיב האספקה · המלווים חוסמים'],
+ flank:['양쪽 우회 공격 · 측면을 지키세요','Flanking attack · Cover the wings','איגוף משני הצדדים · הגנו על האגפים'],
+ guard:['보호 대상에 적 접근 · 호위대를 지원하세요','Enemy closing in · Help the escorts','האויב מתקרב · עזרו למלווים'],
+ breach:['방어선 돌파 위기 · 즉시 지원하세요','Defenses failing · Reinforce now','סכנת פריצה · שלחו תגבורת מיד'],
+ pursuit:['적 추격대가 다비드를 노립니다','Enemy hunters are closing on David','האויב רודף אחרי דוד'],
+ charge:['선봉장 돌격 · 옆으로 피하세요','Commander charging · Dodge sideways','המפקד מסתער · התחמקו הצדה'],
+ rally:['아군 재집결 · 퇴로를 확보하세요','Allies regrouping · Cover the retreat','הכוחות מתארגנים · אבטחו את הנסיגה'],
+ counter:['적 호위대 반격 · 선봉장을 막으세요','Guard counterattack · Stop the commander','מתקפת נגד · עצרו את המפקד'],
+ shift:['전선 이동 · 다음 목표를 지키세요','Front shifting · Cover the next objective','החזית זזה · הגנו על היעד הבא']
+};
 const tasks=[
- [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['오른쪽 수레를 지키며 왼쪽 기수를 막으세요','Protect the cart on the right and stop the flag bearer','הגן על העגלה מימין ועצור את נושא הדגל משמאל'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['선봉장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
- [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디까지 수레 세 대를 호위하세요','Escort all three carts to Ein Gedi','לווה את שלוש העגלות לעין גדי'],['길목의 선봉장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
- [['쉴로 성문 앞의 방패대를 돌파하세요','Break the shield wall at Shiloh','פרוץ את חומת המגינים בשילה'],['슉헴에서 두 전령을 모두 지키세요','Protect both messengers at Shechem','הגן על שני השליחים בשכם'],['베이트 쉐안의 적 기수를 저지하세요','Stop the standard-bearer at Beit She’an','עצור את נושא הדגל בבית שאן'],['길보아에서 아군의 퇴로를 여세요','Clear the retreat at Gilboa','פתח דרך נסיגה בגלבוע']],
- [['티베리야의 승선로를 지키세요','Hold the boarding lanes at Tiberias','הגן על הרציף בטבריה'],['남쪽 다리를 지키세요','Hold the southern bridge','הגן על הגשר הדרומי'],['북쪽 다리의 우회군을 막으세요','Block the flanking force in the north','עצור את האיגוף בגשר הצפוני'],['마지막 배가 떠날 때까지 항구를 지키세요','Hold the port until the last boat leaves','הגן על הנמל עד שהסירה האחרונה תפליג']],
+ [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['보급 수레를 지키고 적 기수를 막으세요','Protect the supply cart and stop the flag bearer','הגן על עגלת האספקה ועצור את נושא הדגל משמאל'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['선봉장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
+ [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디 방면 수레 세 대를 호위하세요','Escort all three carts toward Ein Gedi','לווה את שלוש העגלות לעין גדי'],['길목의 선봉장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
+ [['쉴로 성문 앞의 방패대를 돌파하세요','Break the shield wall at Shiloh','פרוץ את חומת המגינים בשילה'],['두 전령을 모두 지키세요','Protect both messengers','הגן על שני השליחים'],['적의 기수 부대를 저지하세요','Stop the standard-bearer','עצור את נושא הדגל'],['아군의 퇴로를 여세요','Clear the retreat','פתח דרך נסיגה']],
+ [['티베리야의 승선로를 지키세요','Hold the boarding lanes at Tiberias','הגן על הרציף בטבריה'],['항구 남쪽 방어선을 지키세요','Hold the southern barricade','הגן על המחסום הדרומי'],['북쪽 부두의 우회군을 막으세요','Block the flanking force on the north quay','עצור את האיגוף ברציף הצפוני'],['마지막 배가 떠날 때까지 항구를 지키세요','Hold the port until the last boat leaves','הגן על הנמל עד שהסירה האחרונה תפליג']],
  [['수레를 지키세요','Protect the cart','הגן על העגלה'],['협곡의 방패대를 돌파하세요','Break the pass defenses','פרוץ את קו המגינים במעבר'],['선봉장을 막고 수레를 통과시키세요','Beat the commander and escort the cart','הבס את המפקד והעבר את העגלה']]
 ];
 function burst(){
@@ -168,6 +180,7 @@ export function display(sim,mobile,chime){
  function buttons(items){
   panel.replaceChildren();panel.hidden=!items;
   if(!items)return;
+  const heading=document.createElement('strong');heading.textContent=tr('메뉴','Menu','תפריט');panel.append(heading);
   const reason=s.failed&&lostReason();
   if(reason){const p=document.createElement('div');p.className='lostReason';p.dir='auto';p.textContent=reason;panel.append(p)}
   for(const [title,fn] of items){
@@ -182,9 +195,9 @@ export function display(sim,mobile,chime){
   ui.call()
  }
  return {ui,get,buttons,hide,alarm,show(text){if(panel.lastChild)panel.lastChild.textContent=text},
- lost(){
+ lost(change){
   hide();document.body.classList.add('warLost');get('down').hidden=false;get('down').textContent=tr('패배','Defeat','תבוסה');
-  const reason=lostReason();if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
+  const reason=[lostReason(),change?tr('존중 ','Respect ','כבוד ‎')+change:''].filter(Boolean).join(' · ');if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
  },
  reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
  draw(cam,dt,land){
@@ -208,7 +221,10 @@ export function display(sim,mobile,chime){
   const full=game.h.meter>=100;
   if(full&&!announced){clock=3.6;announced=true;chime?.()}
   if(!full){announced=false;clock=0}clock=Math.max(0,clock-dt);
-  set(prompt,clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):'');
+  const order=s.reportTime>0&&reports[s.report];
+  const shade=order?s.severity:0;
+  if(prompt._rank!==shade){prompt._rank=shade;prompt.style.color=['','#c8efff','#ffe1a3','#ffb093'][shade]}
+  set(prompt,order?tr(...order):clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):'');
   if(!chief.hidden)chief.hidden=true;
   if(!mark.hidden)mark.hidden=true;
   if(!rescue.hidden)rescue.hidden=true;
@@ -225,7 +241,7 @@ export function display(sim,mobile,chime){
    const dist=(a.x-game.h.x)**2+(a.z-game.h.z)**2;if(dist<best){closest=a;best=dist}
    if(!a.boss)continue;
    point.set(a.x,(a.ground||0)+a.y+a.height*83,a.z).project(cam);
-   if(Math.abs(point.y)<.92&&Math.abs(point.x)<.92&&point.z<1){
+   if(point.y<.58&&point.y>-.89&&Math.abs(point.x)<.65&&point.z<1){
     chief.hidden=false;chief.style.left=(1+point.x)*50+'%';chief.style.top=(1-point.y)*50+'%';
    }
   }

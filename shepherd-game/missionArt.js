@@ -1,3 +1,4 @@
+import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.0';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 const {sin,cos,PI,atan2,min,max,abs}=Math,V=T.Vector3;
@@ -33,7 +34,8 @@ function materials([map,normalMap,roughnessMap]){
  const basic={vertexColors:true,roughness:.84};
  const grain=new T.MeshStandardMaterial({...basic,map,normalMap,roughnessMap,normalScale:new T.Vector2(.76,.76)});
  const cloth=weave();
- return {grain,metal:new T.MeshStandardMaterial({...basic,roughness:.49,metalness:.51}),
+ return {grain,clay:new T.MeshStandardMaterial({...basic,bumpMap:cloth,bumpScale:.12,roughness:.93}),
+  metal:new T.MeshStandardMaterial({...basic,normalMap,normalScale:new T.Vector2(.27,.24),roughnessMap,roughness:.65,metalness:.48}),
   linen:new T.MeshStandardMaterial({...basic,map:cloth,bumpMap:cloth,bumpScale:.22,side:T.DoubleSide})}
 }
 // Merge fittings by surface and motion. Only axles, sails and fire move
@@ -50,17 +52,17 @@ function bench(group,mat){
   bins.get(kind).push(g)
  }
  function box(x,y,z,w,h,d,col=oak,kind,ax=0,ay=0,az=0){
-  add(new T.BoxGeometry(w,h,d).rotateX(ax).rotateY(ay).rotateZ(az).translate(x,y,z),col,kind)
+  add(timber(w,h,d,x*.133+z*.046+y*.014).rotateX(ax).rotateY(ay).rotateZ(az).translate(x,y,z),col,kind)
  }
  function pole(a,b,r,col=oak,kind,r2=r){
   const v=new V(...a),d=new V(...b).sub(v),m=v.addScaledVector(d,.5);
-  add(new T.CylinderGeometry(r2,r,d.length(),8).applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())).translate(m.x,m.y,m.z),col,kind)
+  add(spindle(r,r2,d.length(),a[1]+b[0]+a[2],kind==='metal').applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())).translate(m.x,m.y,m.z),col,kind)
  }
  function finish(){
   for(const [k,list] of bins){
    const obj=new T.Mesh(mergeGeometries(list),mat[k]);
    obj.receiveShadow=true;obj.castShadow=true;
-   if(k==='grain')obj.userData.keepMaps=true;
+   if(k==='grain'||k==='metal')obj.userData.keepMaps=true;
    group.add(obj);for(const g of list)g.dispose()
   }
  }
@@ -76,14 +78,22 @@ function wagon(mat){
   for(let j=0;j<12;j++){
    const a=j*PI/6;
    w.pole([x,0,0],[x,16*cos(a),16*sin(a)],1.28,oak,undefined,.84);
-   w.add(new T.TorusGeometry(16.4,1.83,6,4,PI/6-.008).rotateZ(a).rotateY(PI/2).translate(x,0,0),j%2?oak:0xc78752)
+   w.add(felloe(a+.004,a+PI/6-.004,14.5,17.9,1.72,5).translate(x,0,0),j%2?oak:0xc78752)
   }
-  w.add(new T.TorusGeometry(18,.66,5,36).rotateY(PI/2).translate(x,0,0),0x584036,'metal');
+  w.add(felloe(0,PI*2,17.7,18.6,1.9,48).translate(x,0,0),0x584036,'metal');
   w.pole([x-4,0,0],[x+4,0,0],4.2,oak);
   w.pole([x+side*3,0,0],[x+side*5,0,0],3.5,bronze,'metal');
+  for(let i=0;i<6;i++){
+   const angle=i*PI/3;
+   w.pole([x,16*cos(angle),16*sin(angle)],[x+side*2.5,16*cos(angle),16*sin(angle)],.69,bronze,'metal',.51)
+  }
   for(const z of [-29,0,29]){
    box(20*side,35,z,3.6,31,3.3,dark);
-   for(const y of [28,43])box(20*side,y,z,3.9,2.4,3.6,bronze,'metal');
+   for(const y of [28,43]){
+    box(20*side,y,z,3.9,2.4,3.6,bronze,'metal');
+    pole([side*21.6,y,z],[side*22.8,y,z],.86,0x634035,'metal',.45)
+   }
+   lash(add,20*side,45,z,2.62,3);
   }
   for(let k=0;k<4;k++)box(18.7*side,26+k*5.6,0,2.7,5.25,62,k%2?oak:0xe9ca96);
   // The two grips follow the actual hand bones, even on a banked road.
@@ -106,11 +116,27 @@ function wagon(mat){
   pole([side*22,30,z],[side*9,54,z],.7,dark,'linen');
   pole([side*9,54,z],[0,56,z],.7,dark,'linen');
  }
+ amphora(add,10,23,18,1.24);amphora(add,10,23,-18,1.1);
+ // Dyed woven cover hangs over the rear rim, including embroidered edges.
+ for(let j=0;j<9;j++){
+  const strip=new T.PlaneGeometry(3.34,36,2,10),a=strip.attributes.position;
+  for(let k=0;k<a.count;k++){
+   const u=(a.getY(k)+18)/36,x=(j-4)*3.3+a.getX(k);
+   a.setXYZ(k,x,24+17*sin(min(1,u*1.55)*PI/2)+.87*cos(x*.98)+4*u,32.7-16*max(0,u-.61)+sin(x*.81))
+  }
+  strip.computeVertexNormals();add(strip,j===1||j===7?0xe8ba77:0x7c2f25,'linen')
+ }
  w.finish();finish();
  const left=new V(),right=new V(),dir=new V();
  function hitch(driver){
   const l=driver.root.getObjectByName('L_Hand'),r=driver.root.getObjectByName('R_Hand');
-  if(!l||!r)return;
+  if(!l||!r){
+   for(const handle of handles){
+    dir.set(Math.sign(handle.position.x)*13,35,65).sub(handle.position);
+    handle.scale.y=dir.length();handle.quaternion.setFromUnitVectors(up,dir.normalize())
+   }
+   return
+  }
   // The hand joint sits at the wrist. Extend along each forearm to
   // anchor the wrapping inside the palm instead of across the cuff.
   l.getWorldPosition(left);r.getWorldPosition(right);
@@ -131,10 +157,9 @@ function ship(mat){
  const beam=z=>30*(1-(z/80)**2);
  for(let side of [-1,1]){
   for(let j=0;j<6;j++){
-   const g=new T.BoxGeometry(2.6,4.3,158,1,1,18),v=g.attributes.position;
-   for(let k=0;k<v.count;k++){
-    const z=v.getZ(k);v.setXYZ(k,v.getX(k)+side*(.54+.091*j)*beam(z),v.getY(k)+j*4.45-4+18*(z/79)**4,z)
-   }
+   const g=timber(2.6,4.3,158,j+.3*side,q=>{
+    q[0]+=side*(.54+.091*j)*beam(q[2]);q[1]+=j*4.45-4+18*(q[2]/79)**4
+   });
    g.computeVertexNormals();add(g,j===4?0x853f2b:j%2?0xf1c689:0xd8975f)
   }
   pole([0,119,0],[side*29,21,1],.65,dark,'linen');
@@ -146,6 +171,14 @@ function ship(mat){
  for(let i=-2;i<=2;i++)box(0,18,23*i,1.86*beam(i*23),2,4.2,dark);
  pole([0,10,0],[0,126,0],2.55,oak,undefined,1.32);
  pole([-42,111,0],[42,111,0],1.37,oak);
+ for(const z of [-58,58]){amphora(add,0,16,z,.86);lash(add,0,15,z,6.4,3)}
+ for(const side of [-1,1]){
+  for(let i=-3;i<=3;i++){
+   const z=i*18,y=20+18*(z/79)**4;
+   pole([side*beam(z),y,z],[side*beam(z),y+9,z],1.44,dark);
+   if(i<3)pole([side*beam(z),y+8,z],[side*beam(z+18),28+18*((z+18)/79)**4,z+18],1.36,oak)
+  }
+ }
  const b=bench(sail,mat);
  for(let j=0;j<10;j++){
   const g=new T.PlaneGeometry(7.45,65,3,12),p=g.attributes.position;
@@ -202,15 +235,37 @@ function post(mat,kind){
   for(let k=0;k<12;k++){
    pole([-11,78+k*.32,10*sin(k)],[11,82+k*.32,-10*sin(k)],2,dark);
   }
+ }else if(kind==='pier'){
+  for(let j=0;j<12;j++)box(0,3+j*.44,j*7-28,49,3.7,6.85,j%3?oak:0xb78759);
+  for(const side of [-1,1]){
+   const x=22*side;
+   pole([x,-3,-33],[x,3,52],2.3,dark);
+   for(const z of [-29,10,49]){
+    pole([x,-14,z],[x,34,z],2.26,dark);
+    lash(add,x,27,z,2.59,4);
+    if(z<49)for(let k=0;k<5;k++){
+     const f=k/5,b=(k+1)/5;
+     pole([x,30-4*sin(f*PI),z+39*f],[x,30-4*sin(b*PI),z+39*b],.78,oak,'linen')
+    }
+   }
+  }
  }else{
+  for(let j=0;j<12;j++){
+   const x=-33+j*6,y=44+4*sin(j*37);
+   pole([x,-9,0],[x,y,0],3.35,j%2?oak:0xc99963,undefined,2.91);
+   pole([x,y-.3,0],[x+.67,y+9,0],2.96,0xe2c193,undefined,.33)
+  }
   for(const x of [-35,35]){
    pole([x,-8,0],[x,55,0],3.5);
    for(let k=0;k<4;k++)pole([x,43+k*2,0],[x,45+k*2,0],3.88,k%2?dark:oak,'linen');
    pole([x,2,side(x)*16],[x,39,0],2.1,dark)
   }
-  for(let k=0;k<5;k++)box(0,9+8.15*k,0,78,7.75,3,k%2?oak:0xd69358);
-  pole([-36,7,2],[36,45,2],2.45,dark);
-  for(const x of [-26,26])box(x,31,2,4,34,1.2,bronze,'metal')
+  for(const y of [11,36]){
+   box(0,y,4,78,5,3.5,oak);
+   for(const x of [-30,-12,12,30])pole([x,y,5],[x,y,7],1.2,bronze,'metal',.69)
+  }
+  pole([-36,7,7],[36,45,7],2.45,dark);
+  for(const x of [-26,26])box(x,28,6,4,34,1.2,bronze,'metal')
  }
  function side(x){return x<0?1:-1}
  finish();return {root,fire}
@@ -254,10 +309,12 @@ export function missionArt(scene,env,sim,soldier){
  if(site===0||site===3)for(let j=0;j<5;j++)people.push(person(j));
  if(site===2)people.push(person(0),person(3));
  if(site===0||site===1||site===4)for(let j=0;j<(site===1?3:1);j++){
-  const w=keep(wagon(mat));w.driver=person([0,2,3][j]);carts.push(w)
+  const w=keep(wagon(mat));w.driver=person([0,2,3][j]);w.driver.root.name='Cart hauler '+(j+1);
+  w.driver.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false}});
+  carts.push(w)
  }
  if(site===3)for(let j=0;j<3;j++)boats.push(keep(ship(mat)));
- for(const kind of (site===2?['gate','beacon']:site===0||site===3?['gate']:[])){
+ for(const kind of (site===2?['gate','beacon']:site===3?['gate','pier']:site===0?['gate']:[])){
   posts[kind]=Array.from({length:site===2?2:1},()=>keep(post(mat,kind)))
  }
  const frustum=new T.Frustum(),vp=new T.Matrix4(),bound=new T.Sphere();
@@ -267,10 +324,10 @@ export function missionArt(scene,env,sim,soldier){
   for(const obj of all)obj.root.visible=false;
   camera.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   shade.start();
-  if(site===3&&(p===0||p===3))boats.forEach(({root,sail},j)=>{
-   if(p===3&&j<2)return;
+  if(site===3)boats.forEach(({root,sail},j)=>{
+   if(p!==0&&j<2)return;
    const f=p===3?T.MathUtils.smoothstep(u,.915,1):j===2?0:T.MathUtils.smoothstep(u,.83+j*.085,1);
-   const x=(p===3?216:206+(j===0?0:j===1?152:212))+f*410,y=env.water-env.land.origin.y+1.47*cos(t*1.5+j),z=(p===3?-137:-137+j*162)-f*226;
+   const x=(j===2?418-202*T.MathUtils.smoothstep(p+u,1.95,3):206+j*152)+f*410,y=env.water-env.land.origin.y+1.47*cos(t*1.5+j),z=(-137+j*162*(j===2?1-T.MathUtils.smoothstep(p+u,1.95,3):1))-f*226;
    if(!visible(x,y+51,z,134))return;
    root.visible=true;root.position.set(x,y,z);root.rotation.set(.032*sin(t+j),1.58+.4*f,.049*cos(t*1.6+j),'YXZ');
    sail.rotation.y=.075*sin(t*2+j);sail.scale.z=.88+.16*sin(t*3+j);
@@ -281,7 +338,7 @@ export function missionArt(scene,env,sim,soldier){
    if(g.boarded)continue;
    if(kind==='pier')yaw=PI/2
    const y=g.deck>0?T.MathUtils.lerp(floor(x,z),env.water-env.land.origin.y+14,min(1,g.deck*14)):floor(x,z),r=kind==='cart'?119:kind==='beacon'?88:62;
-   if(!visible(x,y+38,z,r))continue;
+   if(!visible(x,y+38,z,r)&&!(kind==='cart'&&visible(x+66*sin(yaw),floor(x+66*sin(yaw),z+66*cos(yaw))+36,z+66*cos(yaw),56)))continue;
    const hit=g.hit>0?sin(g.hit*PI/.42):0;
    const dx=sin(yaw),dz=cos(yaw);
    const span=kind==='cart'?26:12;
@@ -310,7 +367,7 @@ export function missionArt(scene,env,sim,soldier){
     shade.put(x,y,z,34,38,yaw,tilt,roll);
     if(!g.deck)shade.put(x+9,floor(x+9,z-5),z-5,26,52,2.1,tilt,roll)
    }else{
-    const {root,fire}=posts[kind==='pier'?'gate':kind][id];
+    const {root,fire}=posts[kind][id];
     root.visible=true;root.position.set(x,y,z);root.rotation.set(tilt+hit*.12,yaw,roll+(g.hp?0:1.16),'YXZ');
     fire.position.y=82;fire.visible=kind==='beacon'&&p+u>=id+.73&&!!g.hp;
     if(fire.visible)fire.userData.clock.value=t+id;

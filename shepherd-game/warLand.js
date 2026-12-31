@@ -1,26 +1,10 @@
 import * as T from './three.module.js';
-// Local combat coordinates are a rigid translation of the walking map. The
-// two Jordan crossings turn east, so that advancing means crossing the deck.
-export function theatrePoint(site,stage,inlet){
- if(site===3){
-  if(stage===1||stage===2){
-   const b=stage===1?{x:9396,z:-30840,halfLength:288,halfWidth:96}:inlet;
-   return [b.x,b.z,-Math.PI/2,b.halfWidth-12,b.halfLength-12]
-  }
-  return [8503,-33075,0,42,160]
- }
- if(site===2)return [[1525,-10935],[1430,-16160],[7476,-25900],[4710,-26320]][stage];
- if(site===1)return [[5100,1860],[5300,3440],[5420,5210],[5370,5660]][stage];
- if(site===4)return [5250,4270];
- return stage===2?[980,2340]:[-400,3390,Math.PI/2]
+// One fixed transform for the entire engagement. The streamed world can
+// move with David without moving the other soldiers or the route.
+export function theatrePoint(site){
+ return [[-400,3390,Math.PI/2],[5898,2544],[1525,-10935],[8503,-33075],[5022,4954]][site]
 }
-export function relocates(site,from,to){
- // Both southern-gate waves share an origin, as do all canyon waves.
- if(from===to)return false;
- if(site===3)return !([0,3].includes(from)&&[0,3].includes(to));
- const a=theatrePoint(site,from),b=theatrePoint(site,to);
- return a.some((v,i)=>b[i]!==v)
-}
+export function relocates(){return false}
 export function warLand(env,sim){
  const camera=new T.PerspectiveCamera(),origin=new T.Vector3(),turn=new T.Quaternion(),up=new T.Vector3(0,1,0);
  const {s}=sim;
@@ -37,7 +21,7 @@ export function warLand(env,sim){
  function floor(x,z){
   // The gate retreat follows the valley west of the two cave entrances.
   // Use the triangle height, not a second bilinear approximation.
-  if(s.site===0&&current===2)return raw(x,z);
+  if(s.site===0&&(s.stage===2||z>850))return raw(x,z);
   const a=x/unit+80,b=z/unit+80,u=Math.floor(a),v=Math.floor(b);
   if(u<0||v<0||u>=160||v>=160)return raw(x,z);
   return ((1-a+u)*corner(u,v)+(a-u)*corner(u+1,v))*(1-b+v)+((1-a+u)*corner(u,v+1)+(a-u)*corner(u+1,v+1))*(b-v)
@@ -66,8 +50,7 @@ export function warLand(env,sim){
  }
  const hidden=[];
  function locate(){
-  if(current===s.stage)return;
-  if(current>=0&&!relocates(s.site,current,s.stage)){current=s.stage;return}
+  if(current>=0)return;
   current=s.stage;
   const [x,z,angle=0]=theatrePoint(s.site,current,env.inlet);
   across=Math.sign(angle);turn.setFromAxisAngle(up,angle);
@@ -75,6 +58,19 @@ export function warLand(env,sim){
   env.stream(origin,across);
   for(const item of env.hide)if(item?.visible&&item.parent){hidden.push(item);item.visible=false}
  }
+ let lastX=0,lastZ=0;
+ const follow=new T.Vector3();
+ function track(h){
+  if((h.x-lastX)**2+(h.z-lastZ)**2<175**2)return;
+  lastX=h.x;lastZ=h.z;
+  follow.set(h.x,0,h.z).applyQuaternion(turn).add(origin);
+  follow.y=env.ground(follow.x,follow.z);env.stream(follow,across)
+ }
+ function walkable(x,z,y){
+  if(!env.walkable)return true;
+  return env.walkable(origin.x+(across?across*z:x),origin.z+(across?-across*x:z),y)
+ }
+ sim.walkable=walkable;
  function draw(render,cam,travel=false){
   camera.userData.travel=travel;
   camera.projectionMatrix.copy(cam.projectionMatrix);camera.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
@@ -84,5 +80,5 @@ export function warLand(env,sim){
   camera.updateMatrixWorld();
   env.renderTerrain(camera);
  }
- return {locate,prime,floor,draw,origin,close(){for(const item of hidden)item.visible=true;env.restoreTerrain()}}
+ return {locate,prime,track,floor,draw,origin,close(){for(const item of hidden)item.visible=true;env.restoreTerrain()}}
 }

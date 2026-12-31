@@ -12,7 +12,7 @@ const copy={
  goal:['지점','Gates','תחנות'],best:['개인 최고 기록','Personal best','שיא אישי'],
  record:['개인 최고 기록 갱신!','New personal best!','שיא אישי חדש!'],
  rules:['붉은 화살표를 따라 깃발 사이 또는 바로 옆을 지나세요.','Follow the red arrows. Pass between the flags or beside either one.','עקבו אחרי החצים האדומים ועברו בין הדגלים או סמוך לאחד מהם.'],
- keys:['Space 달리기 · Shift 점프 · R 복귀 (+3초) · Esc 중단','Space run · Shift jump · R return (+3s) · Esc pause','Space ריצה · Shift קפיצה · R חזרה (3 שניות נוספות) · Esc השהיה'],
+ keys:['Space 달리기 · Shift 점프 · R 복귀 (+3초) · Esc 메뉴','Space run · Shift jump · R return (+3s) · Esc menu','Space ריצה · Shift קפיצה · R חזרה (3 שניות נוספות) · Esc תפריט'],
  touch:['달리기와 점프를 함께 누르세요. ↶ 복귀 (+3초)','Hold Run and tap Jump. ↶ returns you (+3s).','החזיקו את כפתור הריצה ולחצו על קפיצה. ↶ חזרה (3 שניות נוספות)'],
  coins:['셰켈','shekels','שקלים'],respect:['존중','Respect','כבוד'],
  pay:['1 · 2 · 3위 상금','Prizes for 1st, 2nd, 3rd','פרסים לשלושת הראשונים'],
@@ -27,7 +27,7 @@ const copy={
  day:['아침부터 오후까지만 참가할 수 있습니다.','Enter during morning, midday or afternoon.','אפשר להצטרף מהבוקר ועד אחר הצהריים.'],
  ready:['주자들이 모이고 있습니다…','Gathering runners…','הרצים מתאספים…'],
  error:['경기를 준비하지 못했습니다. 다시 시도해 주세요.','Race unavailable. Please try again.','המרוץ אינו זמין כרגע. נסו שוב.'],
- result:['경기 결과','Race results','תוצאות המרוץ'],pause:['경기 일시정지','Race paused','המרוץ מושהה'],
+ result:['경기 결과','Race results','תוצאות המרוץ'],pause:['메뉴','Menu','תפריט'],
  pending:['미완주','Unfinished','לא סיים'],time:['기록','Time','זמן'],place:['순위','Place','מקום'],
  };
 export const say=k=>copy[k][({ko:0,en:1,he:2})[window.ShepherdI18n?.getLanguage()]??1];

@@ -19,7 +19,7 @@ function surface(k){
  if(!image?.naturalWidth)return null;
  const t=new T.Texture(image);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;return t
 }
-export function kit(scene,team,lite){
+export function kit(scene,team,lite,capacity=24){
 const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
 function deco(k){
  const baked=surface(k||'metal');if(baked)return baked;
@@ -113,7 +113,7 @@ function shape(k,s,boss=false){
 
  const parts=[];
  function batch(g,m=mat){
-  const mesh=new T.InstancedMesh(g,m,24);
+  const mesh=new T.InstancedMesh(g,m,capacity);
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;
   parts.push(mesh);scene.add(mesh);return mesh
  }

@@ -1,7 +1,7 @@
-import {prepareProps} from './missionArt.js?v=3.47.4';
-import {warLand,relocates} from './warLand.js?v=3.47.4';
-import {preloadKit} from './frontKit.js?v=3.47.4';
-import {fronts} from './fronts.js?v=3.47.4';
+import {prepareProps} from './missionArt.js?v=3.48.0';
+import {warLand} from './warLand.js?v=3.48.0';
+import {preloadKit} from './frontKit.js?v=3.48.0';
+import {fronts} from './fronts.js?v=3.48.0';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
 function prepareRanks(){
@@ -18,14 +18,14 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.47.1';
-import {voices,release} from './warrior.js?v=3.47.1';
+import {effects} from './warArt.js?v=3.48.0';
+import {voices,release} from './warrior.js?v=3.48.0';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.47.4';
-import {campaignBattle} from './frontBattle.js?v=3.47.4';
+import {posture} from './warMoves.js?v=3.48.0';
+import {campaignBattle} from './frontBattle.js?v=3.48.0';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.47.4';
-import {display} from './frontText.js?v=3.47.4';
+import {buildView} from './frontView.js?v=3.48.0';
+import {display} from './frontText.js?v=3.48.0';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -44,7 +44,7 @@ export function campaign(env){
  const animals=[dog,...flock,camel].filter(Boolean);
  const stashStaff=d.staff.visible,shift=atan2(-env.site.x,-env.site.z);
  const delay=entry.state?0:dog?4.06:.01;
- let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??PI,pitch=entry.pitch??.42,held=null,
+ let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??PI,pitch=entry.pitch??.53,held=null,
   heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const lock=()=>{if(!mobile&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch?.(()=>{})};
@@ -57,25 +57,21 @@ export function campaign(env){
   if(mode==='prepare'||mode==='intro')return entry;
   return {...entry,...sim.record(),camYaw,pitch,clock,audio:audio.record(),camera:cam.position.toArray()}
  }
- function finish(result,menu=false){
+ function finish(result,menu=false,cancel=false){
   if(closed)return;closed=true;canvas.style.translate=oldOffset;queue.reset();env.cover?.remove();land.close();clear();once.abort();audio.stop();screen.reset();ui.destroy();
   d.restoreFallPose?.();root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);d.staff.visible=stashStaff;
   for(const [m,state] of visibility)m.visible=state;
   for(const [o,parent,p,r,v] of saved){
    scene.remove(o);parent?.add(o);o.position.copy(p);o.rotation.copy(r);o.visible=v;
   }
-  camel?.dispose();env.exit(ratio,result,menu);
+  camel?.dispose();env.exit(ratio,result,menu,cancel);
   const cleanup=()=>{view?.dispose();release(scene)};
   if(window.requestIdleCallback)window.requestIdleCallback(cleanup,{timeout:850});else setTimeout(cleanup,80)
  }
  function resume(){
+  lastPresent=0;
   if(pending||closed)return;
   prev=0;paused=false;screen.buttons(null);lock();audio.resume()
- }
- function retry(){
-  if(mode!=='lost')return;
-  queue.reset();sim.retry();mode='fight';screen.reset();clear();camYaw=PI;pitch=.42;prev=0;wait=0;
-  ui.fade.style.opacity=0;lock();audio.resume();audio.set(s);aimCamera(1,true)
  }
  async function save(menu=false){
   if(pending||closed)return;
@@ -88,7 +84,7 @@ export function campaign(env){
   paused=true;clear();free();audio.pause();
   screen.buttons([[tr('계속하기','Resume','המשך'),resume],[tr('저장','Save','שמירה'),()=>save()],
    [tr('저장 후 종료','Save and exit','שמירה ויציאה'),()=>save(true)],
-   [tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>{if(!pending)finish(false)}]])
+   [tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>{if(!pending)finish(null,false,true)}]])
  }
  const on=(el,k,fn)=>el.addEventListener(k,fn,{capture:true,signal:once.signal});
  function press(key,down){
@@ -124,7 +120,7 @@ export function campaign(env){
   if(e.repeat)return;
   if(e.type==='keydown'&&k==='Escape'){if(paused)resume();else pause();return}
   if(paused){if(down&&k==='Enter')resume();return}
-  if(mode==='lost'&&down&&k==='Enter')retry();
+
   if(mode!=='fight')return;
   if(k)keys[k]=down;
   if(e.type==='mousemove'&&!mobile&&document.pointerLockElement){
@@ -229,16 +225,16 @@ export function campaign(env){
   // steering, running, tracking a new opponent or jumping.
   // Shake the composited frame in whole pixels. This keeps world and
   // actors together, without invalidating geometry for a subpixel wobble.
-  const sh=reduced?0:game.shake*4;
+  const sh=reduced?0:max(game.shake*4,(s.shock||0)*6);
   const offset=sh>.15?Math.round(sh*cos(clock*83))+'px '+Math.round(sh*sin(clock*71))+'px':oldOffset;
   if(canvas.style.translate!==offset)canvas.style.translate=offset;
-  const melee=!mobile&&s.site===3&&(h.attack||keys.KeyJ)&&!h.attack?.ult;
+  const melee=!mobile&&(h.attack||keys.KeyJ)&&!h.attack?.ult;
   const planted=!jump&&!h.moving&&!h.air&&(h.y===0||(melee&&h.attack?.mode==='slam'))&&h.attack?.mode!=='quake'&&
    !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.axisX&&!keys.axisZ;
   if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===pitch&&
      (melee?inFrame():Math.hypot(h.x-lockedEye.x,h.z-lockedEye.z)<36&&Math.abs(h.ground-lockedEye.y)<9))return;
   lockedEye=null;
-  const slam=h.attack?.mode==='quake',distance=slam?566:mobile?302:255,angle=slam?1.01:pitch;
+  const slam=h.attack?.mode==='quake',distance=slam?566:mobile?345:348,angle=slam?1.01:pitch;
   eye.set(h.x-distance*sin(camYaw)*cos(angle),52+distance*sin(angle)+h.y*.39,h.z-distance*cos(camYaw)*cos(angle));
   eye.y+=h.ground;
   for(let i=1;i<=5;i++){
@@ -252,14 +248,31 @@ export function campaign(env){
   cam.lookAt(aim);
   if(planted&&h.y===0&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch}
  }
+ let lastPresent=0,pressure=0,nextTerrain=0;
  function draw(dt,preview=false,paced=false){
   const hiding=(mode==='intro'||preview)&&dog&&t>1.8;
-  // Poll before staging visual-only geometry. Even on a saturated GPU,
-  // advance actor transitions, terrain heights, combat and effect history.
+  // Poll before posing ranks or updating shadows. Gameplay always advances.
   const present=!paced||queue.ready();
+  if(!present){
+   // Drain worker results while the previous submission is still pending.
+   // Stay within the same bounded queue and never submit another render.
+   if((entry.site===2||entry.site===3)&&clock>=nextTerrain){
+    nextTerrain=clock+.075;
+    env.advanceTerrain?.()
+   }
+   return
+  }
+  if(paced&&mode==='fight'){
+   // A quiet animation callback can hide a saturated GPU. Use successful
+   // submissions to select the number of nearby human rigs, with hysteresis.
+   const stamp=performance.now(),gap=lastPresent?stamp-lastPresent:0;
+   lastPresent=stamp;
+   pressure=clamp(pressure+(gap>225?3:gap>96?1:gap<60?-1:0),0,12);
+   if(pressure>=5)view.crowded=true;
+   else if(pressure<2)view.crowded=false;
+  }else lastPresent=0;
   view.draw(cam,clock,hiding,present);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
-  if(!present)return;
   if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
   // The walking scene updates the mobile CPU skin before the actor pass.
   // Its bind inverses and bone transforms must come from this same jump frame.
@@ -300,21 +313,21 @@ export function campaign(env){
    if(!reduced)env.cover.animate([0,1,-1,.65,-.5,.35,-.27,.11,0].map(x=>({transform:'scale(1.025) translate('+x*9+'px,'+x*5+'px)'})),{duration:480});
    await new Promise(ok=>setTimeout(ok,1250));
   })();
-  // Let the existing terrain worker populate the opening harbour during
+  // Let the existing terrain worker populate the opening terrain during
   // the horn. It uses the normal bounded queue and one update per frame.
   // Neither gameplay nor the duration of the announcement depends on it.
-  if(!mobile&&entry.site===3&&!entry.state&&world.north){
+  if(!mobile&&(entry.site===2||entry.site===3)&&!entry.state&&world.north){
    land.locate();
    const a=land.origin,m=cam.projectionMatrix.elements;
    const edge=cam.far*Math.hypot(1,1/m[0],1/m[5])+350;
    let budget=72;
-   const prepareHarbour=()=>{
+   const prepareNorthernGround=()=>{
     if(mode!=='prepare'||closed||document.hidden||budget--<=0)return;
     try{world.north.frame(a,.016,a,true,true,null,edge)}
-    catch(e){console.warn('Harbour preparation deferred',e);return}
-    requestAnimationFrame(prepareHarbour)
+    catch(e){console.warn('Northern preparation deferred',e);return}
+    requestAnimationFrame(prepareNorthernGround)
    };
-   requestAnimationFrame(prepareHarbour)
+   requestAnimationFrame(prepareNorthernGround)
   }
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
   await Promise.all([new Promise(requestAnimationFrame),assets]);
@@ -393,10 +406,10 @@ export function campaign(env){
   screen.alarm.hidden=true;
   if(dog&&!entry.state)t=1.8
  }
- function fail(error){console.error(error);finish(false)}
+ function fail(error){console.error(error);finish(null,false,true)}
  warm().catch(fail);
  function frame(stamp){
-  if(closed||paused||mode==='prepare'||mode==='lost')return;
+  if(closed||paused||mode==='prepare')return;
   try{
    const elapsed=prev?(stamp-prev)*.001:1/60;prev=stamp;
    const dt=clamp(elapsed>.45?.034:elapsed,.001,.07);
@@ -404,40 +417,31 @@ export function campaign(env){
    if(cam.aspect!==innerWidth/innerHeight){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);
    else if(mode==='fight'){
-    const steps=Math.ceil(dt*60);
+    const steps=Math.ceil(dt*40);
     for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,camYaw,held!==null);keys.jump=false;
-    if(lastStage!==s.stage){
-     const moved=relocates(s.site,lastStage,s.stage);
-     lastStage=s.stage;audio.set(s);
-     if(moved){
-      land.locate();camYaw=PI;clear();h.ground=land.floor(h.x,h.z);aimCamera(1,true);
-      ui.fade.animate([{opacity:.92},{opacity:0}],{duration:370})
-     }
-    }
-    land.prime(h);pose(dt);aimCamera(dt);
+    if(lastStage!==s.stage){lastStage=s.stage;audio.set(s)}
+    land.track(h);land.prime(h);pose(dt);aimCamera(dt);
     if(clock>nextAudio){audio.update(s,game.foes,h);nextAudio=clock+.25}
     if(s.failed||s.won){
-     clear();screen.hide();mode=s.won?'win':'down';wait=s.won?.45:1.6;
-     if(s.won)audio.stop();else{screen.lost();audio.pause()}
+     clear();screen.hide();mode=s.won?'win':'down';wait=stamp+2200;
+     const change=env.settle?.(s.won)??0;
+     if(s.won){
+      audio.stop();ui.call(tr('전쟁 승리!','Victory!','ניצחון!'),tr('존중 +'+change+' · 셰켈 +150','Respect +'+change+' · Shekels +150','כבוד ‎+'+change+' · שקלים ‎+150'))
+     }else{screen.lost(change);audio.pause()}
     }
    }else{
-    wait-=dt;
     if(mode==='down'&&!h.hp){
-     const f=ease(1.6-wait,0,.55);hero.rotation.z=1.43*f;hero.position.y=h.ground+30-15*f
+     const f=ease(2.2-(wait-stamp)/1000,0,.55);hero.rotation.z=1.43*f;hero.position.y=h.ground+30-15*f
     }
-    if(wait<=0){
-     if(mode==='win'){finish(true);return}
-     mode='lost';free();screen.get('down').hidden=true;
-     screen.buttons([[tr('다시 도전','Retry','ניסיון נוסף'),retry],[tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>finish(false)]]);return
-    }
+    if(stamp>=wait){finish(mode==='win');return}
    }
    // Do not build up a queue of stale herd flyover frames in front of
    // the player's first input. Motion and simulation continue on each tick.
-   draw(dt,false,mode==='fight'||mode==='intro');
+   draw(dt,false,true);
    if(mode==='fight'){
     screen.draw(cam,dt,land);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
-    // Do not replace active fighters. Back-pressure only changes future dispatch.
+    // Never alter the set of active fighters under load.
     missed=elapsed>.065?missed+1:Math.max(0,missed-2);
     if(missed>=9){if(mobile)s.slow=true;else s.lowDetail=true}
     load=max(0,load+dt*(slow?1:-.8));

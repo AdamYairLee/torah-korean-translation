@@ -61,7 +61,7 @@ export function posture(h,t){
 const comboCharge=[0,0,7,10,13,17];
 export function combat(count,fx,sound,front=null){
  const random=front?()=>front.random():Math.random;
- const h={x:0,z:125,y:0,hp:520,max:520,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
+ const h={x:0,z:125,y:0,hp:420,max:420,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
  const colors=[0x7c2d22,0x275061,0x95642b,0x544062,0x38675a,0x853c29,0x385378,0x694633,0x8d5743];
  const foes=Array.from({length:count},(_,id)=>{
    const kind=id===0?3:(id-1)%5;
@@ -78,7 +78,7 @@ export function combat(count,fx,sound,front=null){
  function index(){
   grid.clear();let n=0;
   for(const a of foes)if(a.hp>0){
-   const key=floor(a.x/size)+64*floor(a.z/size);
+   const key=floor(a.x/size)+4096*floor(a.z/size);
    if(!grid.has(key)){
     const b=cells[n]??=[];b.length=0;grid.set(key,b);n++;
    }
@@ -88,7 +88,7 @@ export function combat(count,fx,sound,front=null){
  function near(x,z,r,fn){
   for(let i=floor((x-r)/size);i<=floor((x+r)/size);i++)
   for(let j=floor((z-r)/size);j<=floor((z+r)/size);j++){
-   const b=grid.get(i+j*64);if(b)for(const q of b)fn(q);
+   const b=grid.get(i+j*4096);if(b)for(const q of b)fn(q);
   }
  }
  let clock=0,streak=0,line=0,buffer='',expires=0,comboUntil=0,frozen=0,focus=null,focusTime=0,shake=0,hits=0,kill=0;
@@ -201,15 +201,15 @@ export function combat(count,fx,sound,front=null){
   a.plan-=dt;
   if(a.plan<=0){
    a.plan=d>210?.26:.087+random()*.045;
-   const waiting=foes.reduce((n,q)=>n+(q.mode==='strike'),0);
+   const waiting=front?front.engaged(aim):foes.reduce((n,q)=>n+(q.mode==='strike'),0);
    const ready=a.cool<=0&&(waiting<3||aim.channel&&waiting<5);
    if(!ready&&a.kind===4&&d<81)a.cool=Math.max(.39,a.cool);
-   if(ready&&d<range){
-    front?.cry(a);
+   if(ready&&d<range&&!aim.route){
+    front?.commit(aim);front?.cry(a);
     a.mode='strike';a.timer=0;a.fired=false;a.yaw=target;return;
    }
    const angle=a.angle+.46*sin(clock*.8+a.id);
-   const circle=aim.channel?(ready?0:48):ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
+   const circle=aim.route?0:aim.channel?(ready?0:48):ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
    const tx=x+sin(angle)*circle,tz=z+cos(angle)*circle,gap=hypot(tx,tz);
    const speed=min(gap*(aim.channel?3.1:2.4),(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
    a.dx=tx/max(1,gap)*speed;a.dz=tz/max(1,gap)*speed;
@@ -235,7 +235,7 @@ export function combat(count,fx,sound,front=null){
  snapshot(){return {clock,streak,line,expires,comboUntil,frozen,shake,hits,kill,h,foes}},
  restore(s){
   ({clock,streak,line,expires,comboUntil,frozen,shake,hits,kill}=s);
-  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.hold=0;
+  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.max=420;h.hp=min(h.hp,h.max);h.hold=0;
   s.foes.forEach((v,i)=>{const a=foes[i],color=a.color;Object.assign(a,v);a.color=color.set(v.color);a.lastClip=null;delete a.cursor});
  },
  cancelInput(){buffer='';expires=0},
@@ -293,7 +293,7 @@ export function combat(count,fx,sound,front=null){
    }
   }
   posture(h,clock);
-  if(!secured)for(const q of foes){enemy(q,dt);bound(q)}
+  if(!secured)for(const q of foes)if(!q.gone){enemy(q,dt);bound(q)}
   bound(h);
  }};
 }

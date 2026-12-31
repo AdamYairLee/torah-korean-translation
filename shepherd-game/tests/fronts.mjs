@@ -1,33 +1,42 @@
 // node --experimental-default-type=module tests/fronts.mjs
 import assert from 'node:assert/strict';
-import {schedule,advance,region,fronts,rewards} from '../fronts.js';
+import {schedule,enlist,settleWar,region,fronts,rewards} from '../fronts.js';
 import {campaignBattle} from '../frontBattle.js';
 assert.deepEqual(fronts.map(s=>s.allies),[50,50,150,50,10]);
 assert.deepEqual(fronts.map(s=>s.waves.reduce((a,b)=>a+b)),[360,300,480,360,36]);
 assert.deepEqual(rewards,{camp:30,win:150,rep:30});
 const clock=schedule({seed:321});
-assert.equal(advance(clock,1799,0,true),null);
-assert.equal(advance(clock,1,0,false),null);
-assert.equal(advance(clock,1,-1,true),null);
-const event=advance(clock,1,2,true);
+for(let k=0;k<1000;k++)assert.equal(enlist(clock,2,false),null);
+const event=enlist(clock,2,true);
 assert.equal(event.site,2);
-assert.deepEqual(advance(schedule(clock),321,1,true),event);
+assert.deepEqual(enlist(schedule(clock),0,false),event);
+for(const [start,outcome,end] of [[79,false,49],[5,false,0],[93,true,100],[81,null,81]]){
+ const state={respect:start,money:600};
+ assert.equal(settleWar(state,outcome),end-start);assert.equal(state.respect,end);
+ assert.equal(state.money,outcome===true?750:600)
+}
 assert.equal(region(0,0,true),-1);
 assert.equal(region(5320,4000,true),4);
 let wins=0;
 for(let site=0;site<5;site++)for(let seed of [1023,110801]){
  const enter=x=>campaignBattle({site,seed,...x},site===4,{combo(){},slam(){},burst(){}},()=>{},()=>{});
  const trial=enter();
- trial.game.h.hp=250;trial.s.bread.push({id:5,x:0,z:125});
+ trial.game.h.hp=250;trial.s.bread.push({id:5,x:trial.game.h.x,z:trial.game.h.z});
  trial.tick(1/60,{},0,false);assert.equal(trial.game.h.hp,302);assert.equal(trial.s.bread.length,0);
  trial.game.h.hp=0;trial.tick(1/60,{},0,false);assert.ok(trial.s.failed);trial.retry();
- assert.equal(trial.game.h.hp,520);assert.ok(!trial.s.failed);
+ assert.equal(trial.game.h.hp,420);assert.ok(!trial.s.failed);
  let b=enter(),t=0,m=0,yaw=3.14,energy=0,maxT=0;
  for(;t<60000&&!b.s.won&&!b.s.failed;t++){
  let {game:g,s}=b,h=g.h;
- let target,dist=1e5;
- for(const q of g.foes)if(q.hp&&!q.down){const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<dist){dist=d;target=q}}
- for(const q of s.bread)if(h.hp<463){const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<190&&(d<dist||h.hp<300)){dist=d;target=q}}
+ // Prioritize raiders that have broken through the shield line.
+ let target,dist=1e5,score=Infinity;
+ for(const q of g.foes)if(q.hp&&!q.down){
+  const d=Math.hypot(q.x-h.x,q.z-h.z),goal=s.goals[q.goal];
+  const attacking=goal?.hp&&!goal.boarded&&Math.hypot(q.x-goal.x,q.z-goal.z)<127;
+  const rank=d-(attacking?230:0);
+  if(rank<score){score=rank;dist=d;target=q}
+ }
+ for(const q of s.bread)if(h.hp<=h.max-52){const d=Math.hypot(q.x-h.x,q.z-h.z);if(d<190&&(d<score||h.hp<200)){dist=d;target=q}}
  if(target)yaw=Math.atan2(target.x-h.x,target.z-h.z);
  if(t%5===0&&target&&target.hp&&dist<121){g.press(h.meter===100?'quake':'tap');if(h.meter===100)energy++}
  const now=performance.now();
@@ -55,9 +64,6 @@ for(let site=0;site<5;site++)for(let seed of [1023,110801]){
 }
 assert.ok(wins>=8);
 
-const often=schedule({seed:321,remaining:600});
-assert.equal(advance(often,599,1,true,600),null);
-assert.equal(advance(often,1,1,true,600).site,1);
 for(const mobile of [true,false]){
  const battle=campaignBattle({site:mobile?4:3,seed:31},mobile,{combo(){},slam(){},burst(){}},()=>{},()=>{});
  const {h}=battle.game;
@@ -160,7 +166,9 @@ for(const [mode,size] of [['quake',715],['homer',510]]){
    const prior=count;hot.prime(h);
    assert.ok(count-prior<=144);
   }
-  const prior=count;assert.ok(prior>0);
+  const prior=count;
+  if(s.stage===0)assert.ok(prior>0);
+  else assert.equal(prior,0,"resident terrain was resampled during a same-map objective");
   attack.done=true;hot.prime(h);assert.equal(count,prior);
   for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){
    const x=157+size*i/24,z=-49+size*j/24;

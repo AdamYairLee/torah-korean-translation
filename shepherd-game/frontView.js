@@ -1,5 +1,5 @@
 import {mobileActors} from './mobileGraphics.js?v=3.47.3';
-import {missionArt} from './missionArt.js?v=3.47.4';
+import {missionArt} from './missionArt.js?v=3.48.0';
 import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
@@ -8,7 +8,7 @@ import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.47.1';
 
 
-import {kit,loaves} from './frontKit.js?v=3.47.4';
+import {kit,loaves} from './frontKit.js?v=3.48.0';
 import {band} from './warBand.js?v=3.47.1';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
@@ -58,7 +58,7 @@ function guardLine(scene,source,count){
   }
   scene.add(batch);parts.push({mesh,batch,mail})
  });
- return {model,begin(){for(const p of parts)p.batch.count=0},
+ return {model,parts,begin(){for(const p of parts)p.batch.count=0},
   append(){
    model.updateMatrixWorld(true);
    for(const {mesh,batch,mail} of parts){
@@ -97,25 +97,25 @@ function theatre(scene,env,sim){
 export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);
  const formation=new T.Group();scene.add(formation);
- const uniform=kit(formation,sim.config.team,env.mobile);
- const army=band(formation,env.models,uniform,env.rankIndices,sim.game.foes.length);
- const line=reserveLine(scene,env,sim,formation,army);
- const guards=guardLine(scene,env.guard,sim.s.guards.length);
- return {army,dispose(){
-   line?.dispose();guards.dispose();decor.dispose();
+ const seats=env.mobile?12:24,allied=env.mobile?5:8;
+ const uniform=kit(formation,sim.config.team,env.mobile,Math.max(40,seats));
+ const army=band(formation,env.models,uniform,env.rankIndices,Math.max(seats,40));
+ const guards=guardLine(scene,env.guard,Math.max(40,allied));
+ const crowd=ranks(scene,env,sim,formation,army,guards,seats,allied);
+ return {army,set crowded(v){crowd.tight=v},dispose(){
+   crowd.dispose();guards.dispose();decor.dispose();
    for(const p of army.pools)p.vat.dispose()
  },draw(camera,time,intro,present=true){
   const s=sim.s;
-  for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
-  uniform.lite=env.mobile||!!s.lowDetail;
-  if(!present){
-   army.draw(intro?[]:sim.game.foes,camera,time,false);
-   return;
+  if(!present)return;
+  for(const a of sim.actorList)if(!a.gone&&(a.x!==a.floorX||a.z!==a.floorZ)){
+   a.ground=env.land.floor(a.x,a.z);a.floorX=a.x;a.floorZ=a.z
   }
+  uniform.lite=env.mobile||!!s.lowDetail;
   for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
-  decor(s,time,camera);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
+  decor(s,time,camera);food(s.bread,time,camera);crowd.draw(camera,intro);
   guards.begin();
-  if(!intro)for(const a of s.guards){
+  if(!intro)for(const a of crowd.allies){
    if(a.gone)continue;
    const g=guards.model;
    const t=a.swing>0?1-a.swing/.78:0,wind=sin(PI*Math.min(1,t/.42)),jab=sin(PI*Math.max(0,Math.min(1,(t-.34)/.62)));
@@ -128,53 +128,111 @@ export function buildView(scene,env,sim){
    guards.append();
   }
   guards.end();
-  army.draw(intro?[]:sim.game.foes,camera,time);
+  army.draw(intro?[]:crowd.close,camera,time);
   // Allow the preflight render to prepare even currently empty variants.
   if(time===0&&!intro)formation.traverse(o=>{if(o.isInstancedMesh)o.visible=true})
  }};
 }
 
-// The units awaiting dispatch are shown behind the fighting line. Draw their
-// actual uniform once into an atlas rather than issuing a second skinned army.
-function reserveLine(scene,env,sim,formation,army){
- const maxRanks=env.mobile?16:54;
- const {renderer}=env,rt=new T.WebGLRenderTarget(192,256,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
- const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),clear=renderer.getClearColor(new T.Color());
- const lens=new T.OrthographicCamera(-38,38,90,-10,1,400);
- lens.position.set(0,0,243);lens.lookAt(0,0,0);
- const dummy={...sim.game.foes[0],gone:false,down:false,hp:100,x:0,y:0,z:0,yaw:0,clip:'guard',phase:.3,flag:false,boss:false};
- const stand=new T.Scene();stand.add(formation);
+// Bake the same rigged actors from eight directions in a single pass.
+// Each distant pose is selected by that soldier's true position, yaw,
+// stride or attack. No copies of reserves or decorative formations.
+function ranks(scene,env,sim,formation,army,guards,seats,allied){
+ const {renderer}=env,old=renderer.getRenderTarget(),clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
+ const cols=8,rows=10,w=94,height=108;
+ const rt=new T.WebGLRenderTarget(cols*(env.mobile?112:160),rows*(env.mobile?128:184),{depthBuffer:true});
+ const lens=new T.OrthographicCamera(0,cols*w,rows*height,0,1,900);
+ lens.position.set(0,0,500);lens.updateMatrixWorld();
+ const stand=new T.Scene(),poses=[];
  for(const obj of scene.children)if(obj.isLight)stand.add(obj.clone());
- try{
-  renderer.setRenderTarget(rt);renderer.setClearColor(0,0);
-  army.draw([dummy],lens,0);renderer.render(stand,lens)
- }finally{
-  scene.add(formation);renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha)
+ stand.add(formation);
+ for(const p of guards.parts)stand.add(p.batch);
+ guards.begin();
+ for(let row=0;row<5;row++)for(let col=0;col<cols;col++){
+  const yaw=col*Math.PI/4,x=(col+.5)*w,y=row*height+9,phase=(row+.5)/4;
+  poses.push({...sim.game.foes[0],gone:false,down:false,hp:100,x,y:0,z:0,ground:y,yaw,width:1,height:1,depth:1,
+   clip:row===4?'thrust':'run',phase:row===4?.54:phase,flag:false,boss:false});
+  const g=guards.model;g.position.set(x,y+height*5,0);
+  g.rotation.set(row===4?.19:0,yaw,0,'YXZ');
+  g.userData.pose?.(row===4?.7:sin(phase*PI*2),.85,row===4?1:0);
+  guards.append()
  }
- const mat=new T.MeshBasicMaterial({map:rt.texture,alphaTest:.44,side:T.DoubleSide,color:0xebe0d1});
- const mesh=new T.InstancedMesh(new T.PlaneGeometry(76,100),mat,maxRanks);
- mesh.userData.keepMaps=true;mesh.frustumCulled=false;scene.add(mesh);
- const o=new T.Object3D();
- return {dispose:()=>rt.dispose(),draw(s,time,camera,hide){
-  mesh.count=0;
-  const n=Math.min(sim.config.waves[s.stage]-s.issued,maxRanks);
-  if(!n||hide||s.mode!=='active'||camera.position.z< -450)return;
-  const lake=s.site===3,bridge=lake&&(s.stage===1||s.stage===2),wide=lake?3:env.mobile?4:7;
-  const throat=bridge?(s.stage===2?192:271):lake?300:525;
-  for(let j=0;j<n;j++){
-   const r=Math.floor(j/wide),lane=j%wide;
-   const stride=(time*1.84+j*.023)%1,slide=(r+1-(time*1.82%1))*42;
-   const x=(lane-(wide-1)*.5)*(lake?(bridge?41:30):46)+6*sin(time*2+lane)+(!lake?sin(r*1.8)*15:0),z=-throat-slide;
-   if(lake&&!bridge&&slide>58||bridge&&slide>100)continue;
-   const d=Math.hypot(sim.game.h.x-x,sim.game.h.z-z);
-   if(d<168)continue;
-   o.position.set(x,env.land.floor(x,z)+40+2.1*sin(stride*2*PI),z);
-   o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z);
-   o.rotation.z=.035*cos(stride*PI*2);
-   const size=(.95+.055*cos(j))*T.MathUtils.smoothstep(d,168,274);
-   o.scale.set(size,size*(1+.035*sin(stride*2*PI)),size);o.updateMatrix();
-   mesh.setMatrixAt(mesh.count++,o.matrix);
+ guards.end();
+ try{
+  renderer.setRenderTarget(rt);renderer.setClearColor(0,0);renderer.clear();
+  army.draw(poses,lens,0);renderer.render(stand,lens)
+ }finally{
+  scene.add(formation);for(const p of guards.parts)scene.add(p.batch);
+  renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha)
+ }
+ const cap=sim.actorList.length;
+ // Overlapping ranks use the depth of the nearer fighters. Avoid
+ // processing empty texels below the feet and above the tallest spear.
+ const geo=new T.PlaneGeometry(w,height-5).translate(0,(height+5)*.5-9,0);
+ const uv=geo.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setY(i,(5+(height-5)*uv.getY(i))/height);
+ const tiles=new T.InstancedBufferAttribute(new Float32Array(cap*2),2).setUsage(T.DynamicDrawUsage);
+ geo.setAttribute('frameCell',tiles);
+ const mat=new T.MeshBasicMaterial({map:rt.texture,alphaTest:.32,side:T.DoubleSide,toneMapped:false});
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec2 frameCell;\n'+shader.vertexShader.replace('#include <uv_vertex>',
+   '#include <uv_vertex>\n vMapUv=(frameCell+mix(vec2(.006),vec2(.994),uv))/vec2(8.,10.);')
+ };
+ const mesh=new T.InstancedMesh(geo,mat,cap);mesh.frustumCulled=false;mesh.userData.keepMaps=true;
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
+ mesh.renderOrder=2;
+ const o=new T.Object3D(),frustum=new T.Frustum(),vp=new T.Matrix4(),bound=new T.Sphere(),close=[],allies=[],distant=[];
+ const compare=(a,b)=>a.priority-b.priority;
+ function group(source,list,limit,cam){
+  list.length=0;
+  for(const a of source){
+   if(a.gone)continue;
+   bound.center.set(a.x,a.ground+38+a.y,a.z);bound.radius=a.boss?124:92;
+   a.inView=frustum.intersectsSphere(bound);a.rankHidden=!a.inView;
+   if(!a.inView)continue;
+   const d=cam.position.distanceToSquared(bound.center);
+   const hero=sim.game.h;
+   const combat=(hero.x-a.x)**2+(hero.z-a.z)**2;
+   a.priority=a.boss&&d<520**2?-1:(d*.71+combat*.29)*(a.detailed?.86:1);
+   list.push(a)
   }
-  submit(mesh.instanceMatrix,mesh.count)
+  list.sort(compare);
+  for(let j=0;j<list.length;j++){
+   const a=list[j];
+   a.detailed=a.boss||j<limit&&((a.priority<(env.mobile?380:468)**2)||a.flag||a.down);
+   if(a.detailed)continue;
+   distant.push(a)
+  }
+  let n=0;for(const a of list)if(a.detailed)list[n++]=a;
+  list.length=n
+ }
+ function submitRanks(cam){
+  // Interleave the two armies front to back for early depth rejection.
+  distant.sort(compare);
+  for(const a of distant){
+   const ally=sim.s.guards[a.id]===a;
+   const dx=cam.position.x-a.x,dz=cam.position.z-a.z;
+   const yaw=Math.atan2(dx,dz);
+   const phase=ally?a.step/(2*PI):a.phase;
+   const frame=(ally?a.swing>0:a.mode==='strike')?4:(Math.floor(phase*4)%4+4)%4;
+   const col=(Math.round((a.yaw-yaw)*4/PI)%8+8)%8;
+   const k=mesh.count++;
+   tiles.setXY(k,col,frame+(ally?5:0));
+   o.position.set(a.x,a.ground+a.y,a.z);
+   o.rotation.set(a.down?-1.49:0,yaw,0,'YXZ');
+   o.scale.set(a.width||1,a.height||1,1);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)
+  }
+ }
+ return {close,allies,dispose(){rt.dispose()},draw(cam,hide){
+  mesh.count=0;close.length=allies.length=distant.length=0;
+  if(!hide){
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   const busy=sim.s.lowDetail||sim.s.slow;
+   group(sim.game.foes,close,this.tight?(env.mobile?5:8):busy?(env.mobile?8:16):seats,cam);
+   group(sim.s.guards,allies,this.tight?(env.mobile?2:3):busy?(env.mobile?2:5):allied,cam);
+   submitRanks(cam)
+  }
+  mesh.visible=mesh.count>0;
+  if(mesh.count){submit(mesh.instanceMatrix,mesh.count);submit(tiles,mesh.count)}
  }}
 }

@@ -26,10 +26,10 @@ export function hud(n,front=false){
  const el=document.createElement('div');el.id='warHUD';
  const role=[tr('검객','Swordsman','סייף'),tr('방패병','Shield bearer','נושא מגן'),tr('창병','Spearman','נושא חנית'),tr('철퇴병','Mauler','לוחם אלה'),tr('척후병','Skirmisher','סייר')];
  const boss=tr('강도 두목','Bandit chief','ראש השודדים'),foes=tr('강도단','Raiders','שודדים');
- const menu=tr('J 길게 · 연속 공격　 좌클릭 길게 · 강타　 Q · 회전 강타　 E · 도약 강타　 Esc · 중단','Hold J · Combo   Hold click · Heavy   Q · Grand swing   E · Skyfall   Esc · Pause','החזקת J · רצף   לחיצת עכבר ארוכה · מכה חזקה   Q · סחרור   E · זינוק   Esc · עצירה');
+ const menu=tr('J 길게 · 연속 공격　 좌클릭 길게 · 강타　 Q · 회전 강타　 E · 도약 강타　 Esc · 메뉴','Hold J · Combo   Hold click · Heavy   Q · Grand swing   E · Skyfall   Esc · Menu','החזקת J · רצף   לחיצת עכבר ארוכה · מכה חזקה   Q · סחרור   E · זינוק   Esc · תפריט');
  el.innerHTML='<style>'+css+'</style><div class="vignette"></div><section hidden><div class="panel" style="left:3%"><b></b>'+tr('다비드','David','דוד')+'<i><em></em></i><div class="cap"></div><i class="energy"><em></em></i></div><div class="panel" style="right:3%"><b></b><span></span><i><em></em></i><div class="cap"></div></div><div class="line">'+menu+'</div><canvas width="600" height="334"></canvas></section><div class="call"><strong></strong><span></span></div><div class="fade"></div>';
  const get=q=>el.querySelector(q),all=q=>el.querySelectorAll(q),panel=get('section'),bars=all('em'),nums=all('b'),caps=all('.cap'),enemy=get('.panel span'),red=get('.vignette'),fade=get('.fade'),card=get('.call'),canvas=get('canvas'),g=canvas.getContext('2d');
- const tags=Array.from({length:n},()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<em></em>';panel.prepend(t);return t});
+ const tags=Array.from({length:front?Math.min(n,18):n},()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<em></em>';panel.prepend(t);return t});
  const cached=[],pos=new Vector3(),energy=tr('필살기','Special','מכה מיוחדת'),ready=tr('필살기 준비 완료','Special ready','מכה מיוחדת מוכנה');
  function text(node,s){if(node.textContent!==s)node.textContent=s}
  document.querySelector('#gameScreen').append(el);document.body.classList.add('desertDuel');
@@ -70,14 +70,15 @@ export function hud(n,front=false){
   comboTime=Math.max(0,comboTime-dt);canvas.style.opacity=Math.min(1,comboTime*5);
   canvas.style.transform='scale('+(1+Math.max(0,comboTime-.7)*2)+')';
   red.style.opacity=h.pain;red.style.transform='translateX('+Math.sin(game.time*89)*h.pain*2+'%)';
-  const w=innerWidth,ht=innerHeight;for(let idx=0;idx<actors.length;idx++){
-   const a=actors[idx];if(a===h)continue;const t=tags[a===list[a.id]?a.id:list.length+a.id];if(!a.hp||(front&&!(a.bar>0))){if(!t.hidden)t.hidden=true;continue}pos.set(a.x,(a.ground||0)+a.y+(a.down&&a.y<3?29:a.height?76*a.height:77),a.z).project(camera);
+  const w=innerWidth,ht=innerHeight;let used=0;for(let idx=0;idx<actors.length;idx++){
+   const a=actors[idx];if(a===h||front&&(!a.hp||!(a.bar>0)||a.rankHidden||(a.x-h.x)**2+(a.z-h.z)**2>275**2||used>=tags.length))continue;const t=tags[front?used++:a.id];if(!a.hp||(front&&!(a.bar>0))){if(!t.hidden)t.hidden=true;continue}pos.set(a.x,(a.ground||0)+a.y+(a.down&&a.y<3?29:a.height?76*a.height:77),a.z).project(camera);
    const hide=!a.hp||pos.z<0||pos.z>1||Math.abs(pos.x)>1||Math.abs(pos.y)>.88;
    if(t.hidden!==hide)t.hidden=hide;
    if(!hide){
     t.style.transform='translate3d('+Math.round(w*(1+pos.x)/2)+'px,'+Math.round(ht*(1-pos.y)/2)+'px,0)';
-    if(front&&!t.firstChild.style.background)t.firstChild.style.background=a.height?"#ee6340":"#81cded";bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',!front&&a.mode==='strike'&&a.phase<.67);
+    if(front)t.firstChild.style.background=a.height?"#ee6340":"#81cded";bar(t.firstChild,a.hp/a.max);t.classList.toggle('ready',!front&&a.mode==='strike'&&a.phase<.67);
    }
   }
+  if(front)for(;used<tags.length;used++)if(!tags[used].hidden)tags[used].hidden=true;
  },destroy(){el.remove();document.body.classList.remove('desertDuel')}};
 }
