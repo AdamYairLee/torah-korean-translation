@@ -1,15 +1,28 @@
-import {warLand} from './warLand.js?v=3.46.1';
+import {warLand} from './warLand.js?v=3.47.0';
 import {preloadKit} from './frontKit.js?v=3.46.1';
 import {fronts} from './fronts.js?v=3.46.1';
-export const preload=site=>preloadKit(fronts[site].team);
+// Cache both reductions before the first wave, including on a manual entry.
+let indexLoad;
+function prepareRanks(){
+ return indexLoad??=Promise.all([import('./meshopt_decoder.module.js'),import('./rankIndex.js?v=3.47.0')])
+ .then(async([{MeshoptDecoder:d},{ranks}])=>{
+  await d.ready;
+  return ranks.map(([count,data])=>{
+   const index=new Uint16Array(count);
+   d.decodeIndexBuffer(new Uint8Array(index.buffer),count,2,Uint8Array.from(atob(data),v=>v.charCodeAt(0)));
+   return index
+  })
+ }).catch(e=>{console.warn('Using base army mesh',e);return null})
+}
+export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.46.1';
-import {voices,release} from './warrior.js?v=3.46.1';
-import {posture} from './warMoves.js?v=3.46.1';
-import {campaignBattle} from './frontBattle.js?v=3.46.1';
+import {effects} from './warArt.js?v=3.47.0';
+import {voices,release} from './warrior.js?v=3.47.0';
+import {posture} from './warMoves.js?v=3.47.0';
+import {campaignBattle} from './frontBattle.js?v=3.47.0';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.46.1';
+import {buildView} from './frontView.js?v=3.47.0';
 import {display} from './frontText.js?v=3.46.1';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
@@ -35,7 +48,7 @@ export function campaign(env){
  const free=()=>{if(document.pointerLockElement)document.exitPointerLock?.()};
  function clear(){
   for(const k in keys)keys[k]=0;
-  held=stick=null;screen.get('pad').style.cssText='';h.hold=0
+  game.cancelInput();held=stick=null;screen.get('pad').style.cssText='';h.hold=0
  }
  function snapshot(){
   if(mode==='prepare'||mode==='intro')return entry;
@@ -193,6 +206,7 @@ export function campaign(env){
  }
  const onlyHero=[h];let missed=0;
  async function warm(){
+  const assets=preload(entry.site);
   ui.call();ui.fade.style.opacity=0;
   if(!entry.state){
    await new Promise(ok=>setTimeout(ok,Math.max(0,3090-(performance.now()-(env.onset||performance.now())))));
@@ -202,7 +216,8 @@ export function campaign(env){
    await new Promise(ok=>setTimeout(ok,1250))
   }
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
-  await Promise.all([new Promise(requestAnimationFrame),preload(entry.site)]);
+  await Promise.all([new Promise(requestAnimationFrame),assets]);
+  env.rankIndices=await prepareRanks();
   const cap=Math.min(ratio,Math.sqrt((mobile?330000:1300000)/(innerWidth*innerHeight)));
   if(cap<ratio)renderer.setPixelRatio(cap);
   view=buildView(scene,env,sim);
@@ -219,9 +234,20 @@ export function campaign(env){
   land.locate();d.staff.visible=true;pose(0);aimCamera(1,true);
   const baked=s.bread;s.bread=[{id:1,x:0,z:0}];
   fx.slam(0,0,true);view.draw(cam,0,false);fx.frame(.024,sim.actorList,d.staff,true,cam);
+  // The ribbon only becomes drawable on the second sample.
+  fx.frame(.016,sim.actorList,d.staff,{ult:true},cam);
   await compileWorld(renderer,scene,cam);
   const scissor=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest();
-  try{renderer.setScissorTest(true);renderer.setScissor(0,0,12,12);renderer.render(scene,cam)}
+  try{
+   renderer.setScissorTest(true);renderer.setScissor(0,0,12,12);
+   renderer.render(scene,cam);
+   // Warm the overhead view behind the alarm. The high camera can reveal
+   // materials that are absent from the ordinary combat frustum.
+   const overhead=cam.clone();
+   overhead.position.set(h.x-sin(camYaw)*301,h.ground+531,h.z-cos(camYaw)*301);
+   overhead.lookAt(h.x+sin(camYaw)*44,h.ground+29,h.z+cos(camYaw)*44);
+   land.draw(renderer,overhead);
+  }
   finally{renderer.setScissor(scissor);renderer.setScissorTest(test);s.bread=baked}
   fx.frame(2,sim.actorList,d.staff,false,cam);
   for(const o of animals)o.visible=false;

@@ -1,7 +1,7 @@
 import {recital,harpMotion} from "./kinnor.js?v=3.14.0";
 export {openingHarp} from "./kinnor.js?v=3.14.0";
 import {mergeGeometries} from "./BufferGeometryUtils.js";
-import {closedHand,cup,detail} from './fletcher.js?v=3.46.1';
+import {closedHand,cup,detail} from './fletcher.js?v=3.47.0';
 import {grip as wrap,sculpt,sleeves} from "./shaftArt.js?v=3.16.1";
 import * as T from "./three.module.js";
 const V=(...args)=>new T.Vector3(...args), up=V(0,1,0);
@@ -444,7 +444,7 @@ export function equipDavid(root,rig,posed,staff,club,random=Math.random){
 // moving pouch, while the left wrist stays locked to the fork handle.
 function handRig(wardrobe,group,sign,size=.5){
   const hold=group.name==="ClubView"?wrap(group,sign,wardrobe):closedHand(group,sign,wardrobe,group.name==="Fork"&&sign===1,wardrobe.lite);
-  return (at,edge)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*22,-8.5,13):V(sign*edge*.99,-12,-14),size);
+  return (at,edge,roll)=>hold(at.x,at.y,at.z,group.name==="Fork"?V(sign*22,-8.5,13):V(sign*edge*.99,-12,-14),size,roll);
 }
 // Tapered fork with inner grain, bound tips and a hide-wrapped handle.
 function yoke(fork){
@@ -548,14 +548,14 @@ export function viewHands(root,grip,spin,stone,small=false){
       pouch.position.copy(mid);shot.position.copy(mid);shot.position.z-=.62;
       shot.visible=loaded&&(charging||release>.3);
       const recoil=charging?0:Math.sin(Math.PI*clamp(release/.32));
-      pull(mid.clone().add(V(.38+recoil*5,-.7-2*recoil,.38+recoil*2)),edge);
+      pull(mid.clone().add(V(.99+recoil*5,-.89-2*recoil,-.26+recoil*2)),edge);
     }else{
       if(charging)phase=(phase+dt*(8+power*6))%(Math.PI*2);
       else if(release<.18)phase=T.MathUtils.lerp(castFrom,castTo,smooth(release/.18));
       else phase=T.MathUtils.lerp(Math.PI,Math.PI*2,smooth((release-.18)/.34))%(Math.PI*2);
       const cast=charging?0:Math.sin(Math.PI*clamp(release/.36));
       grip.position.set(edge*.64+Math.sin(phase)*1.17,-3.4-Math.cos(phase)*1.14,-34-6*cast);
-      right(grip.position,edge);
+      right(grip.position,edge,.14*Math.sin(phase)+cast*.29);
       // Positive rotation takes the pouch forward (-Z) across the top.
       spin.quaternion.setFromAxisAngle(axis,phase);
       spin.scale.setScalar(Math.min(.214,half*.69/42,edge*.7/42));

@@ -6,7 +6,7 @@ import {guardRig} from './shaftArt.js?v=3.34.0';
 
 
 import {kit,loaves} from './frontKit.js?v=3.46.1';
-import {band} from './warBand.js?v=3.46.1';
+import {band} from './warBand.js?v=3.47.0';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
 function soldier(model,size,armed){
@@ -136,7 +136,7 @@ export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);
  const formation=new T.Group();scene.add(formation);
  const uniform=kit(formation,sim.config.team,env.mobile);
- const army=band(formation,env.models,uniform);
+ const army=band(formation,env.models,uniform,env.rankIndices);
  const line=reserveLine(scene,env,sim,formation,army);
  const guards=sim.s.guards.map(()=>{const g=soldier(env.guard,77,true);scene.add(g);return g});
  return {army,dispose(){

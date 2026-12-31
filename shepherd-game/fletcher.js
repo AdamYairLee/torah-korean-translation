@@ -12,7 +12,7 @@ export function detail(mesh,kind){
    const a=u*2*PI/size,b=v*2*PI/size,n=(seed=seed*16807%2147483647)/2147483647-.5;
    const vein=17*a+2*sin(2*b+a)+.9*sin(4*b-a)+1.5*sin(3*a);
    const value=kind==='ash'?207+13*sin(vein)+9*cos(vein*3)+13*sin(6*a+sin(b))+n*29-35*Math.max(0,cos(vein*2))**10:
-    kind==='hide'?219+45*n+8*cos(20*a+4*sin(b))+6*sin(16*b-a):233+n*24+4*sin(11*a+3*sin(b*7));
+    kind==='hide'?219+45*n+8*cos(20*a+4*sin(b))+6*sin(16*b-a):239+n*16+2*sin(19*a+3*sin(b*7));
    buf[i++]=value;buf[i++]=value;buf[i++]=value;buf[i++]=255
   }
   map=new T.DataTexture(buf,size,size);map.wrapT=map.wrapS=T.RepeatWrapping;
@@ -47,37 +47,40 @@ export function cup(parent,scale=1){
  }
  const m=detail(finish(),'hide');parent.add(m);m.scale.setScalar(scale);return m
 }
-export function closedHand(parent,side,wardrobe,pinch,small){
- const {add,finish}=sculpt(),skin=0xbf805a;
- add(loft([[-3.36,3.5,.68,.2,.2],[-2.86,3.47,.77,1.09,1.76],[-1.56,3.2,.55,1.54,2.58],[.4,2.97,.13,1.46,2.71],[2.45,2.82,.06,1.53,2.2],[3.04,2.78,-.13,1.1,1.55],[3.23,2.66,.1,.02,.02]],small?12:20),skin);
- function finger(points,w,thumb=false){
-  const line=new T.CatmullRomCurve3(points.map(p=>V(...p))),n=small?14:23,m=small?7:11;
-  const g=new T.TubeGeometry(line,n,w,m),p=g.attributes.position;
-  for(let i=0;i<=n;i++){
-   const f=i/n,c=line.getPointAt(f),r=1.14-.29*f+.043*cos(6*PI*f)-.09*Math.exp(-((f-.66)**2)*510);
-   for(let j=0;j<=m;j++){
-    let k=i*(m+1)+j,b=V().fromBufferAttribute(p,k).sub(c);
-    b.y*=.93;b.multiplyScalar(r*(f>.85?Math.sqrt(Math.max(.0001,1-((f-.85)/.15)**2)):1)).add(c);
-    p.setXYZ(k,b.x,b.y,b.z)
-   }
+import {hands} from './palm347.js?v=3.47.0';
+const grips=[];
+function sculptedGrip(pinch,small,cord){
+ const variant=(pinch?2:0)+(small?1:0),id=variant+(cord?4:0);
+ if(!grips[id]){
+  const [count,data]=hands[variant],bytes=Uint8Array.from(atob(data),ch=>ch.charCodeAt(0));
+  const view=new DataView(bytes.buffer),g=new T.BufferGeometry(),xyz=new Float32Array(count*3);
+  const rgb=new Float32Array(count*3),tint=new T.Color(),start=count*9;
+  for(let k=0;k<xyz.length;k++)xyz[k]=view.getInt16(2*k,true)/4096;
+  // Curl the distal pads around the thinner pair of cords. Deform once,
+  // including the nail beds, leaving the wrist attachment unchanged.
+  if(cord)for(let k=0;k<xyz.length;k+=3){
+   const x=xyz[k],y=xyz[k+1],z=xyz[k+2];
+   const close=1-T.MathUtils.smoothstep(x,0,2.9);
+   xyz[k]+=close*(.6+.56*T.MathUtils.smoothstep(z,-1.8,1.6))*(1-.35*T.MathUtils.smoothstep(y,.6,2));
+   xyz[k+2]-=close*.33*Math.max(-1,Math.min(1,z));
   }
-  g.computeVertexNormals();add(g,thumb?0xcd8860:skin);
-  const tip=line.getPointAt(.865),q=new T.Quaternion().setFromUnitVectors(V(1,0,0),line.getTangentAt(.865));
-  const out=V(0,0,1).applyQuaternion(q);
-  if(out.z<0)out.negate();
-  add(new T.SphereGeometry(1,10,6).scale(w*.62,w*.46,w*.115).applyQuaternion(q).translate(...tip.addScaledVector(out,w*.76).toArray()),0xe6b496)
+  for(let k=0,u=count*6;k<rgb.length;k+=3,u+=3)
+   tint.setRGB(bytes[u]/255,bytes[u+1]/255,bytes[u+2]/255,T.SRGBColorSpace).toArray(rgb,k);
+  const faces=new Uint16Array((bytes.length-start)/2);
+  for(let k=0;k<faces.length;k++)faces[k]=view.getUint16(start+2*k,true);
+  g.setAttribute('position',new T.BufferAttribute(xyz,3));
+  g.setAttribute('color',new T.BufferAttribute(rgb,3));g.setIndex(new T.BufferAttribute(faces,1));g.computeVertexNormals();
+  grips[id]=detail(new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true})),'skin')
  }
- for(let j=0;j<4;j++){
-  const y=2.25-1.47*j,r=1-.065*j,tip=pinch&&j===0;
-  finger([[3.3,y,.11],[3.06,y+.08,-1.47],[1.5,y+.1,-2.4],[-.38*r,y+.04,-2.45*r],[-1.98*r,y,-1.53*r],[-2.19*r,y-.12,.2], [tip?-.8:-1.42*r,y-.16,tip?1.7:1.31*r]],.79-.033*j);
-  if(!small)for(let k=0;k<2;k++)add(new T.TubeGeometry(new T.LineCurve3(V(-2.14*r,y-.44,-.75+k*.23),V(-2.67*r,y+.32,-.67+k*.23)),2,.027,4),0x925136)
- }
- finger([[3.49,-1.64,1.14],[2.91,-.02,2.04],[2,1.31,2.46],[.51,1.99,2.64],[-1.16,1.48,2.38]],1.04,true);
- const hand=detail(finish(),'skin'),limb=wardrobe.attach(),axis=V(),up=V(0,1,0);parent.add(hand,limb);
- hand.rotation.y=side*(pinch?.33:.14);
- return (x,y,z,elbow,scale)=>{
+ return grips[id].clone()
+}
+export function closedHand(parent,side,wardrobe,pinch,small){
+ const hand=sculptedGrip(pinch,small,side>0&&!pinch),limb=wardrobe.attach(),axis=V(),up=V(0,1,0);parent.add(hand,limb);
+ hand.rotation.y=side*(pinch?.09:.19);
+ return (x,y,z,elbow,scale,roll=0)=>{
+  hand.rotation.z=roll;
   hand.position.set(x,y,z);hand.scale.set(side*scale,scale,scale);
-  hand.updateMatrix();limb.position.set(3.41,-1.61,.72).applyMatrix4(hand.matrix);
+  hand.updateMatrix();limb.position.set(3.56,-1.64,1.08).applyMatrix4(hand.matrix);
   axis.subVectors(elbow,limb.position);
   limb.scale.set(scale,Math.max(.45,axis.length()/27),scale);
   limb.quaternion.setFromUnitVectors(up,axis.normalize())

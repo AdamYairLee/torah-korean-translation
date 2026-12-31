@@ -1,8 +1,8 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.46.1';
-import {groundSet,effects} from './warArt.js?v=3.46.1';
-import {combat,posture} from './warMoves.js?v=3.46.1';
+import {band} from './warBand.js?v=3.47.0';
+import {groundSet,effects} from './warArt.js?v=3.47.0';
+import {combat,posture} from './warMoves.js?v=3.47.0';
 import {hud} from './warHud.js?v=3.46.1';
 import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;

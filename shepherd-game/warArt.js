@@ -227,9 +227,11 @@ function radiance(scene,plane){
   float outer=length(xy);vec3 c;
   float wave=.08+.91*(1.-exp(-age*4.6));
   if(sweep>.5){
-   float a=atan(xy.y,xy.x)+age*6.;
-   float band=outer-wave+.089+.09*sin(2.*a);
-   c=ray(band,.003)*(.5+.5*cos(a*2.))*(1.-smoothstep(.07,.58,age));
+   vec2 uv=xy/max(outer,.00001);
+   vec2 phase=vec2(cos(age*6.),sin(age*6.));
+   float x=dot(uv,phase*vec2(1.,-1.)),y=dot(uv.yx,phase);
+   float band=outer-wave+.089+.18*x*y;
+   c=ray(band,.003)*(x*x)*(1.-smoothstep(.07,.58,age));
   }else{
   float f=clamp(age*4.5,0.,1.),g=.24+.76*(1.-pow(1.-f,3.));
   vec2 p=abs(xy/g);float r=length(p);
@@ -240,8 +242,8 @@ function radiance(scene,plane){
   c+=ray(p.y-.342,.004)*mask;
   c+=ray(dot(p,vec2(.8660254,-.5))-.342,.004)*mask*(1.-smoothstep(.34,.36,p.y));
   c+=ray(r-.704,.0025)*.79+ray(r-.733,.0012)*.51;
-  float a=mod(atan(p.x,p.y)+.5235988,1.0471976)-.5235988;vec2 sector=r*vec2(sin(a),cos(a));
-  c+=ray(sector.x,.0016)*smoothstep(.58,.68,sector.y)*(1.-smoothstep(.7,.975,r))*.85;
+  float axis=min(p.x,abs(.5*p.x-.8660254*p.y));
+  c+=ray(axis,.0016)*smoothstep(.58,.68,max(p.y,dot(p,vec2(.8660254,.5))))*(1.-smoothstep(.7,.975,r))*.85;
   c+=vec3(.31,.87,1.)*exp(-l*26.);
   }
   c+=(ray(outer-wave,.003)+.55*ray(outer-wave+.039,.0015))*max(0.,1.-age*1.22);
@@ -269,17 +271,18 @@ export function effects(scene,ground=()=>0){
  const chips=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshStandardMaterial({roughness:.87}),110);
  const dust=decal(puff,32,.24);dust.material.color.set(0xe4bd8b);dust.geometry=new T.PlaneGeometry(1,1);
  const fragments=[chips,dust].map((b,index)=>{const k=index*2;
-  b.frustumCulled=false;scene.add(b);
+  b.frustumCulled=false;b.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(b);
   return {b,k,i:0,slots:Array.from({length:b.count},()=>({age:5,life:0,p:new V(),v:new V()}))};
  });
  const rock=new T.Color(0xb77b52),sand=new T.Color(0x684234);
  function burst(x,y,z,power){
+  const originY=y+ground(x,z);
   for(const pool of fragments){
    const {k,slots}=pool,count=k===0?Math.floor(44*power):Math.ceil(9*power);
    for(let j=0;j<count;j++){
     const q=slots[pool.i++%slots.length],a=random()*PI*2,f=(.34+random()*.83)*(k===2?95:169)*power;
     q.age=0;q.life=(k===2?1.1:.92)*(.66+random()*.57);
-    q.p.set(x+cos(a)*7,y+ground(x,z),z+sin(a)*7);q.v.set(cos(a)*f,(k===2?37:70+random()*164)*Math.sqrt(power),sin(a)*f);
+    q.p.set(x+cos(a)*7,originY,z+sin(a)*7);q.v.set(cos(a)*f,(k===2?37:70+random()*164)*Math.sqrt(power),sin(a)*f);
     q.size=k===2?77*power:(.85+random()*3.9)*Math.sqrt(power);
     q.color=random()<.5?rock:sand;
    }
@@ -308,7 +311,7 @@ export function effects(scene,ground=()=>0){
    let n=0;
    for(const a of actors){
     if(a.gone)continue;
-    dummy.rotation.set(0,a.yaw||0,0);dummy.position.set(a.x,(a.ground||0)+1.3,a.z);
+    if(a.ground==null)dummy.rotation.set(0,a.yaw||0,0);dummy.position.set(a.x,(a.ground||0)+1.3,a.z);
     if(a.ground!=null){
      const dx=(ground(a.x+12,a.z)-ground(a.x-12,a.z))/24,dz=(ground(a.x,a.z+12)-ground(a.x,a.z-12))/24;
      dummy.rotation.set(-Math.atan(dz),0,Math.atan(dx));dummy.rotateY(a.yaw||0)
