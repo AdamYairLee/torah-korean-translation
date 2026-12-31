@@ -18,7 +18,7 @@ const live=new Set(),gpu={
  },
  deleteSync(id){assert.ok(live.delete(id))}
 };
-const gate=battleQueue(gpu);
+const gate=battleQueue(gpu,()=>0);
 for(let j=0;j<120;j++){
  assert.ok(gate.ready());gate.submitted();
  assert.ok(gate.ready());gate.submitted();
@@ -98,12 +98,23 @@ failure=false;
 let clock=0;
 const slow=battleQueue(gpu,()=>clock);
 for(let k=0;k<2;k++){assert.ok(slow.ready());slow.submitted()}
+// The older frame is done, the next one is already late.
+done=sent-1;clock=90;
+assert.equal(slow.ready(),false);assert.equal(live.size,1);
 for(let k=0;k<12;k++){
  clock+=1501;
  assert.ok(slow.ready());slow.submitted();
- assert.equal(live.size,2);
+ assert.equal(live.size,1);
  for(let t=0;t<60;t++){clock+=16;assert.equal(slow.ready(),false)}
 }
 done=sent;assert.ok(slow.ready());assert.equal(live.size,0);
-slow.submitted();slow.reset();assert.equal(live.size,0);
-console.log('12 GPU delays, 720 blocked resubmissions and recovery passed')
+for(let k=0;k<6;k++){
+ slow.submitted();assert.equal(slow.ready(),false);
+ clock+=20;done=sent;assert.ok(slow.ready())
+}
+slow.submitted();assert.ok(slow.ready());slow.submitted();
+assert.equal(live.size,2);slow.reset();assert.equal(live.size,0);
+// A paused tab on a fast GPU should not enter single-frame mode.
+slow.submitted();clock+=2000;done=sent;assert.ok(slow.ready());
+slow.submitted();assert.ok(slow.ready());slow.reset();
+console.log('12 GPU delays, 720 blocked resubmissions, recovery and tab pause passed')
