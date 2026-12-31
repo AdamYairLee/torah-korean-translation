@@ -51,7 +51,7 @@ export function updateGoals(s,dt){
    const g=goals[j];
    g.deck=across;g.boarded=f>=1;
   }
-  add('pier',0,35,-157)
+  add('pier',0,14,-195)
  }else add('gate',0,p===1?-50:-148,p===1?189:-300);
  goals.length=n
 }

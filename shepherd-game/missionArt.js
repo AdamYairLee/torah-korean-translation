@@ -226,8 +226,8 @@ function post(mat,kind){
  if(kind==='beacon'){
   for(let j=0;j<4;j++){
    const a=PI*j*.5;
-   pole([sin(a)*22,0,cos(a)*22],[sin(a)*12,74,cos(a)*12],3.1);
-   pole([sin(a)*19,9,cos(a)*19],[cos(a)*13,60,-sin(a)*13],1.85,dark)
+   pole([sin(a)*22,-44,cos(a)*22],[sin(a)*12,74,cos(a)*12],3.1);
+   pole([sin(a)*19,-3,cos(a)*19],[cos(a)*13,60,-sin(a)*13],1.85,dark)
   }
   for(const y of [25,57,70])add(new T.TorusGeometry(21-y*.122,1.72,6,12).rotateX(PI/2).translate(0,y,0),bronze,'metal');
   add(new T.LatheGeometry([[0,68],[14,72],[20,84],[17,84],[13,76],[0,72]].map(q=>new T.Vector2(...q)),18),0x694029,'metal');
@@ -368,7 +368,12 @@ export function missionArt(scene,env,sim,soldier){
     if(!g.deck)shade.put(x+9,floor(x+9,z-5),z-5,26,52,2.1,tilt,roll)
    }else{
     const {root,fire}=posts[kind][id];
-    root.visible=true;root.position.set(x,y,z);root.rotation.set(tilt+hit*.12,yaw,roll+(g.hp?0:1.16),'YXZ');
+    // Sink the four piles into the hillside. The brazier and flame
+    // remain level even where the ground below the feet is very steep.
+    const fixed=kind==='beacon';
+    const seat=fixed?max(y,floor(x-22,z),floor(x+22,z),floor(x,z-22),floor(x,z+22))-4:y;
+    root.visible=true;root.position.set(x,seat,z);
+    root.rotation.set((fixed?0:tilt)+hit*.07,yaw,(fixed?0:roll)+(g.hp?0:1.16),'YXZ');
     fire.position.y=82;fire.visible=kind==='beacon'&&p+u>=id+.73&&!!g.hp;
     if(fire.visible)fire.userData.clock.value=t+id;
     fire.scale.set(1+.12*cos(14*t),1+.28*sin(19*t+id),1);fire.rotation.y=t*2.4;

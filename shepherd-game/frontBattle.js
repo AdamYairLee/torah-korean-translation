@@ -51,6 +51,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   // The lakeshore curves west above the evacuation quay.
   if(site===3){
    if(a.z< -350)a.x=min(a.x,82+(a.z+350)*.83);
+   else if(Math.abs(a.z+195)>23)a.x=min(a.x,64);
    // Respect the three fish stalls beside the quay. Resolve the short
    // penetration axis and slide along the awning to an open end.
    if(a.hp&&!a.down&&Math.abs(a.x+68)<39&&a.z>-370&&a.z<91){

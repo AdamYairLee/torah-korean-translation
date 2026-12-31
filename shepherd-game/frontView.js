@@ -184,6 +184,7 @@ function ranks(scene,env,sim,formation,army,guards,seats,allied){
  const o=new T.Object3D(),frustum=new T.Frustum(),vp=new T.Matrix4(),bound=new T.Sphere(),close=[],allies=[],distant=[];
  const compare=(a,b)=>a.priority-b.priority;
  function group(source,list,limit,cam){
+  const allyLimit=source===sim.s.guards;
   list.length=0;
   for(const a of source){
    if(a.gone)continue;
@@ -193,13 +194,17 @@ function ranks(scene,env,sim,formation,army,guards,seats,allied){
    const d=cam.position.distanceToSquared(bound.center);
    const hero=sim.game.h;
    const combat=(hero.x-a.x)**2+(hero.z-a.z)**2;
-   a.priority=a.boss&&d<520**2?-1:(d*.71+combat*.29)*(a.detailed?.86:1);
+   // Never turn a foreground face into an enlarged atlas cell. Use
+   // actual camera distance, including during a turn or mission close-up.
+   const near=env.mobile?192:248;
+   a.foreground=d<(near*(a.detailed?1.06:1))**2;
+   a.priority=a.foreground?d-1e6:a.boss&&d<520**2?-1:(d*.71+combat*.29)*(a.detailed?.86:1);
    list.push(a)
   }
   list.sort(compare);
   for(let j=0;j<list.length;j++){
    const a=list[j];
-   a.detailed=a.boss||j<limit&&((a.priority<(env.mobile?380:468)**2)||a.flag||a.down);
+   a.detailed=a.boss||a.foreground&&j<(allyLimit?allied:seats)||j<limit&&((a.priority<(env.mobile?380:468)**2)||a.flag||a.down);
    if(a.detailed)continue;
    distant.push(a)
   }

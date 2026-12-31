@@ -10788,11 +10788,14 @@ async function startCampaign(entry){
     a.nextTreesAt=a.nextAdaptiveQualityAt=0;
    }finally{mt.player.position.copy(old)}
   }
-  return {scene:i,ground:te,inlet:Lake.inlet,water:Lake.surface,stream,
+  return {scene:i,ground(x,z){
+    const ground=te(x,z);
+    return z< -31135&&Lake.onPier(x,z)?Math.max(ground,Lake.surface+14):ground
+   },inlet:Lake.inlet,water:Lake.surface,stream,
    walkable(x,z,y){
     if(rift.outside(x,z,12))return false;
-    if(!Lake.onBridge(x,z)&&((z< -29600&&Lake.distance(x,z)<2)||rift.depth(x,z)>6))return false;
-    return !jt({x,z,y:te(x,z)+pt+y},12)
+    if(!Lake.onBridge(x,z)&&!Lake.onPier(x,z)&&((z< -29600&&Lake.distance(x,z)<2)||rift.depth(x,z)>6))return false;
+    return !jt({x,z,y:(Lake.onPier(x,z)?Math.max(te(x,z),Lake.surface+14):te(x,z))+pt+y},12)
    },
    hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
    restoreTerrain(){layer.close();stream(pos)},

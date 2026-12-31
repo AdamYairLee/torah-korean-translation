@@ -22,6 +22,7 @@ export function warLand(env,sim){
   // The gate retreat follows the valley west of the two cave entrances.
   // Use the triangle height, not a second bilinear approximation.
   if(s.site===0&&(s.stage===2||z>850))return raw(x,z);
+  if(s.site===3&&Math.abs(z+195)<48&&x>25&&x<296)return raw(x,z);
   const a=x/unit+80,b=z/unit+80,u=Math.floor(a),v=Math.floor(b);
   if(u<0||v<0||u>=160||v>=160)return raw(x,z);
   return ((1-a+u)*corner(u,v)+(a-u)*corner(u+1,v))*(1-b+v)+((1-a+u)*corner(u,v+1)+(a-u)*corner(u+1,v+1))*(b-v)
