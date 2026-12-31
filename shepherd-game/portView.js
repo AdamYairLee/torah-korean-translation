@@ -45,7 +45,7 @@ export function terrainBounds(g){
  }
  return a
 }
-function terrainPass(g,index){
+function terrainPass(g,index,sweep){
  let state=cache.get(g);
  if(!state){
   const bounds=g.userData.runBounds||terrainBounds(g),src=index.array;
@@ -53,6 +53,31 @@ function terrainPass(g,index){
   cache.set(g,state);
  }
  const {bounds,mask,src}=state;
+ if(sweep){
+  // Revert any previously packed walking view once, before the first sweep.
+  // From here on the driver never has to wait for an index buffer rewrite.
+  if(state.count!==src.length){
+   state.count=src.length;mask.fill(1);
+   index.clearUpdateRanges();index.needsUpdate=true;
+  }
+  let first=0,last=mask.length;
+  while(first<last){
+   const k=first*6;
+   box.min.fromArray(bounds,k);box.max.fromArray(bounds,k+3);
+   if(view.intersectsBox(box))break;
+   first++;
+  }
+  while(last>first+1){
+   const k=(last-1)*6;
+   box.min.fromArray(bounds,k);box.max.fromArray(bounds,k+3);
+   if(view.intersectsBox(box))break;
+   last--;
+  }
+  const start=Math.min(src.length,first*run);
+  g.setDrawRange(start,Math.min(src.length,last*run)-start);
+  state.swept=true;
+  return;
+ }
  let changed=false;
  for(let j=0,k=0;j<mask.length;j++,k+=6){
   box.min.fromArray(bounds,k);box.max.fromArray(bounds,k+3);
@@ -84,7 +109,7 @@ function begin(camera,g,mesh){
  const index=g.index;
  if(!index||index.count<1440)return;
  view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
- if(g.attributes.soil)return terrainPass(g,index);
+ if(g.attributes.soil)return terrainPass(g,index,camera.userData.sweepTerrain);
  let state=cache.get(g);
  if(!state)state=ranges(g);
  let changed=false;
@@ -110,6 +135,7 @@ function begin(camera,g,mesh){
 }
 function end(g){
  const state=cache.get(g);
+ if(state?.swept){state.swept=false;g.setDrawRange(0,Infinity);return}
  if(state&&state.count<state.src.length){
   g.index.array=state.src;
   g.setDrawRange(0,Infinity);

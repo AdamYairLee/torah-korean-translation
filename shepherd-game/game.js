@@ -10740,6 +10740,9 @@ async function startCampaign(entry){
    hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
    restoreTerrain(){stream(pos)},
    renderTerrain(camera){
+    // Dedicated landscape camera. Keep the PC battle index buffers static
+    // while the player turns, shakes the camera, or jumps.
+    camera.userData.sweepTerrain=!IS_MOBILE_DEVICE;
     if(anchor.z<-3800)mt.north?.frame(anchor,.016,camera.position,true,true);
     else if(anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
     const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;

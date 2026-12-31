@@ -17,13 +17,17 @@ for(const geo of [grid,east(1,11,true).g,north(3,14,1),north(0,5,2)]){
  geo.userData.runBounds=terrainBounds(geo);
  geo.computeBoundingSphere();
  const {center,radius}=geo.boundingSphere;
- for(let j=0;j<20;j++){
+ for(let j=0;j<40;j++){
   const cam=j%2?new T.PerspectiveCamera(61,1.8,.1,radius*4):new T.OrthographicCamera(-radius*.42,radius*.42,radius*.42,-radius*.42,.1,radius*4);
   cam.position.copy(center).addScaledVector(new T.Vector3(Math.cos(j)*.4,.18,Math.sin(j)*.4),radius);
   cam.lookAt(center.clone().addScaledVector(new T.Vector3(Math.cos(j*.62),0,Math.sin(j*.62)),radius*.65));cam.updateMatrixWorld();
+  const sweep=j>=15&&j<35;
+  cam.userData.sweepTerrain=sweep;
+  const version=geo.index.version;
   fr.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   if(j%2)mesh.onBeforeRender(null,null,cam,geo);else mesh.onBeforeShadow(null,null,null,cam,geo);
-  const dest=geo.index.array;let k=0;
+  if(sweep&&j>15)assert.equal(geo.index.version,version);
+  const dest=geo.index.array.subarray(geo.drawRange.start);let k=0;
   const len=Math.min(dest.length,geo.drawRange.count);
   shown+=len/3;count+=source.length/3;
   for(let i=0;i<source.length;i+=3){
@@ -38,7 +42,7 @@ for(const geo of [grid,east(1,11,true).g,north(3,14,1),north(0,5,2)]){
  }
  assert.deepEqual(saved,source)
 }
-console.log('80 frusta',count,shown,tested);
+console.log('160 frusta',count,shown,tested);
 const blocks=()=>({rock(){},geometry(){return new T.BoxGeometry()}});
 for(const mobile of [false,true]){
  let samples=0,allowed=0;
