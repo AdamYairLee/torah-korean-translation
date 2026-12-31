@@ -10693,6 +10693,24 @@ function prepareWar(){
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
 }
+// Waiting at the lake gate can lead straight to a manual battle, even
+// with the surprise timer disabled. Reuse the same model and kit promises.
+// Only do speculative work while stationary, with idle time to spare.
+let lakeIdle=false;
+function primeLakeWatch(p){
+ if(lakeIdle||warKitSite===3||!window.requestIdleCallback)return;
+ lakeIdle=true;
+ const x=p.x,z=p.z;
+ window.requestIdleCallback(deadline=>{
+  lakeIdle=false;
+  if(!S||b||battle||warClock.active||warKitSite===3||deadline.timeRemaining()<5||
+     !station?.sentry.visible||document.hidden||!mt.player)return;
+  const q=mt.player.position;
+  if(Math.abs(q.x-x)+Math.abs(q.z-z)>1||warRegion(q.x,q.z,false)!==3)return;
+  warKitSite=3;
+  prepareWar().then(([mod])=>mod.preload(3)).catch(()=>{if(warKitSite===3)warKitSite=-1});
+ })
+}
 function checkWar(stamp){
  const p=mt.player?.position;
  if(!p||!S||b||lessonMode||mt.journey||ut.flockLost||mt.sky?.flying||mt.insideLoom||mt.fitting?.active||absencePaused(p)){
@@ -10705,6 +10723,8 @@ function checkWar(stamp){
  const safe=!mt.swim&&!mt.float&&!mt.voyage&&!mt.seat&&!mt.buck&&!mt.duel?.active&&!specialSlingAttack.active&&!G&&!P&&!d.climb&&!d.inTent&&
   (mount||d.grounded)&&!threat()&&![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated);
  station.update(dt,p,site,safe);
+ if(site===3&&safe&&!IS_MOBILE_DEVICE&&station.sentry.visible&&!joinNow&&
+    !K.KeyW&&!K.KeyA&&!K.KeyS&&!K.KeyD&&!warClock.active)primeLakeWatch(p);
  if(!warClock.active&&safe&&joinNow&&station.prompt&&station.choice>=0){
   warClock.seed=(Math.imul(warClock.seed,1664525)+1013904223)>>>0;
   warClock.active={site:station.choice,seed:warClock.seed,id:++warClock.number,version:1}
