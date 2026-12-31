@@ -1,12 +1,12 @@
 // One in-flight tile. Transfer the typed arrays, never a scene or a material.
-import {terrainBounds} from './portView.js?v=3.47.2';
-import {tile,debrisGeometry} from './basin.js?v=3.47.2';
+import {terrainBounds} from './portView.js?v=3.47.3';
+import {tile,debrisGeometry} from './basin.js?v=3.47.3';
 self.onmessage=async({data})=>{
  const {col,row,fine}=data;
  const buffers=[];
  let g,waterGeo,plants,chips;
  if(data.step){
-   const north=await import('./northView.js?v=3.47.2');
+   const north=await import('./northView.js?v=3.47.3');
    g=north.tile(col,row,data.step);
    if(data.channel)waterGeo=north.riverGeometry(g);
    if(data.plant){

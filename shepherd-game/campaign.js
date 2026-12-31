@@ -191,8 +191,8 @@ export function campaign(env){
   aim.set(h.x+sin(camYaw)*44+sh*cos(clock*83),h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
   cam.lookAt(aim)
  }
- function draw(dt){
-  const hiding=mode==='intro'&&dog&&t>1.8;
+ function draw(dt,preview=false){
+  const hiding=(mode==='intro'||preview)&&dog&&t>1.8;
   view.draw(cam,clock,hiding);
   fx.frame(dt,hiding?onlyHero:sim.actorList,d.staff,h.attack&&Math.abs(h.attack.time/h.attack.len-h.attack.contact)<.29?h.attack:null,cam,hiding?animals:null);
   if(resize&&!h.attack){renderer.setPixelRatio(resize);resize=0}
@@ -212,7 +212,7 @@ export function campaign(env){
   if(!gl.fenceSync)return;
   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
   if(!fence)return;
-  const end=performance.now()+220;
+  const end=performance.now()+(entry.state?220:650);
   try{
    gl.flush();
    while(!closed&&performance.now()<end&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){
@@ -221,21 +221,22 @@ export function campaign(env){
   }finally{gl.deleteSync(fence)}
  }
  async function warm(){
+  // Start the alarm timer immediately. Prepare the scene underneath the
+  // existing captured world, without serialising two waits after the horn.
   let announcement;
   const assets=preload(entry.site);
   ui.call();ui.fade.style.opacity=0;
-  if(!entry.state){
+  if(!entry.state)announcement=(async()=>{
    await new Promise(ok=>setTimeout(ok,Math.max(0,3090-(performance.now()-(env.onset||performance.now())))));
    if(closed)return;
    screen.alarm.hidden=false;
    if(!reduced)env.cover.animate([0,1,-1,.65,-.5,.35,-.27,.11,0].map(x=>({transform:'scale(1.025) translate('+x*9+'px,'+x*5+'px)'})),{duration:480});
-   // Run setup under the alarm, preserving both the horn and text duration.
-   announcement=new Promise(ok=>setTimeout(ok,1250));
-   await new Promise(requestAnimationFrame)
-  }
+   await new Promise(ok=>setTimeout(ok,1250));
+  })();
   for(let i=1;i<=5;i++)ui.combo(i);ui.combo(0);
   await Promise.all([new Promise(requestAnimationFrame),assets]);
   env.rankIndices=await prepareRanks();
+  if(closed)return;
   const cap=Math.min(ratio,Math.sqrt((mobile?330000:1300000)/(innerWidth*innerHeight)));
   if(cap<ratio)renderer.setPixelRatio(cap);
   view=buildView(scene,env,sim);
@@ -255,6 +256,7 @@ export function campaign(env){
   // The ribbon only becomes drawable on the second sample.
   fx.frame(.016,sim.actorList,d.staff,{ult:true},cam);
   await compileWorld(renderer,scene,cam);
+  if(closed)return;
   const scissor=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest();
   try{
    renderer.setScissorTest(true);renderer.setScissor(0,0,12,12);
@@ -269,14 +271,25 @@ export function campaign(env){
    const cell=entry.site===0?env.scene.getObjectByName('Quarter houses'):null;
    const culled=cell?.frustumCulled;
    if(cell)cell.frustumCulled=false;
-   try{land.draw(renderer,overhead)}
+   try{
+    land.draw(renderer,overhead);
+    // The chase view and the flock close-up see different materials.
+    if(dog&&!entry.state)land.draw(renderer,cam)
+   }
    finally{if(cell)cell.frustumCulled=culled}
   }
   finally{renderer.setScissor(scissor);renderer.setScissorTest(test);s.bread=baked}
   fx.frame(2,sim.actorList,d.staff,false,cam);
   for(const o of animals)o.visible=false;
   if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44)}
-  draw(.016);
+  if(dog&&!entry.state){
+   // Warm the real close-up (including fleece, dog and the forward shore).
+   // Do not advance the intro or consume an input while the cover is up.
+   const alarmHidden=screen.alarm.hidden;
+   t=1.800001;intro(0);
+   screen.alarm.hidden=alarmHidden;
+  }
+  draw(.016,!entry.state);
   await Promise.all([announcement,firstFrameReady(),
    Promise.race([audio.ready,new Promise(done=>setTimeout(done,720))])]);
   if(closed)return;

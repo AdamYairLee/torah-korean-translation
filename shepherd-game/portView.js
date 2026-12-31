@@ -109,7 +109,7 @@ function begin(camera,g,mesh){
  const index=g.index;
  if(!index||index.count<1440)return;
  view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
- if(g.attributes.soil)return terrainPass(g,index,camera.userData.sweepTerrain);
+ if(g.attributes.soil)return terrainPass(g,index,mesh.userData.fixedLandIndex||camera.userData.sweepTerrain);
  let state=cache.get(g);
  if(!state)state=ranges(g);
  let changed=false;
@@ -119,14 +119,21 @@ function begin(camera,g,mesh){
  }
  if(changed){
   const dst=state.packed??=new state.src.constructor(state.src.length);
-  let out=0;
-  for(const part of state.parts)if(part.visible){
-   dst.set(part.span,out);out+=part.span.length;
+  // The prefix may remain resident over multiple turns. The first pack
+  // must also initialise the CPU copy of every retained run.
+  let out=0,first=-1;
+  for(const part of state.parts){
+   if(!part.visible){part.offset=-1;continue}
+   if(part.offset!==out){
+    if(first<0)first=out;
+    dst.set(part.span,out);part.offset=out;
+   }
+   out+=part.span.length;
+  }
+  if(out&&first>=0){
+   index.clearUpdateRanges();index.addUpdateRange(first,out-first);index.needsUpdate=true;
   }
   state.count=out;
-  if(out){
-   index.clearUpdateRanges();index.addUpdateRange(0,out);index.needsUpdate=true;
-  }
  }
  if(state.count<state.src.length){
   index.array=state.packed;
@@ -145,7 +152,10 @@ function before(renderer,scene,camera,geo){begin(camera,geo,this)}
 function after(renderer,scene,camera,geo){end(geo)}
 function cast(renderer,scene,camera,lightCamera,geo){begin(lightCamera,geo,this)}
 function uncast(renderer,scene,camera,lightCamera,geo){end(geo)}
-export function clipBatch(mesh){
+export function clipBatch(mesh,fixedLandIndex=false){
+ // A PC world frame often contains several shadow cameras. They can use
+ // different draw spans of the same permanent buffer without any upload.
+ if(fixedLandIndex===true)mesh.userData.fixedLandIndex=true;
  // Only for private meshes. Never apply to a shared or deforming model.
  mesh.onBeforeRender=before;mesh.onAfterRender=after;
  mesh.onBeforeShadow=cast;mesh.onAfterShadow=uncast;

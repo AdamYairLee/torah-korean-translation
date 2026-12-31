@@ -1,4 +1,4 @@
-import {clipBatch} from './portView.js?v=3.47.2';
+import {clipBatch} from './portView.js?v=3.47.3';
 import * as Wadi from "./westBank.js?v=3.40.0";
 import {surfaceY} from './north.js?v=3.42.4';
 import {currents} from './hydrology.js?v=3.33.0';
@@ -335,7 +335,7 @@ function requestTile(id,col,row,fine,debris,mobile){
  }
  try{
    if(!terrainWorker){
-     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.47.2',import.meta.url),{type:'module'});
+     terrainWorker=new Worker(new URL('./riftWorker.js?v=3.47.3',import.meta.url),{type:'module'});
      terrainWorker.onmessage=({data})=>{if(job){clearTimeout(job.timer);job.result=data}};
      terrainWorker.onerror=terrainWorker.onmessageerror=stop;
    }
@@ -408,7 +408,7 @@ export function landscape(scene,terrain,mobile){
        if(q.sea){root.remove(q.sea);q.sea.geometry.dispose();q.sea=null;}
        q.high=fine;
        const {g,waterGeo}=made;
-       q.land=clipBatch(new T.Mesh(g,rock));q.land.receiveShadow=true;
+       q.land=clipBatch(new T.Mesh(g,rock),!mobile);q.land.receiveShadow=true;
        q.land.matrixAutoUpdate=false;root.add(q.land);
        if(made.chips&&!q.debris)q.chips=made.chips;
        if(waterGeo){q.sea=new T.Mesh(waterGeo,water);q.sea.renderOrder=3;root.add(q.sea);}

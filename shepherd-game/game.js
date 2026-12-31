@@ -3,7 +3,7 @@ import {region as warRegion,advance as warAdvance,schedule as warSchedule,reward
 import {aerie} from "./aerie.js?v=3.44.0";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
-import {clipBatch as clipGround} from './portView.js?v=3.47.2';
+import {clipBatch as clipGround} from './portView.js?v=3.47.3';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.44.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
@@ -28,14 +28,14 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.45.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.44.4";
-import {highlands} from "./northView.js?v=3.47.2";
+import {highlands} from "./northView.js?v=3.47.3";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.44.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.47.2";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.47.3";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -1288,13 +1288,22 @@ function scheduleDeferredMobileAssetWarmup() {
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   // The world pass only renders the visible walking-world branches. Keep the
   // engine's own propagation for rigs, bones and specialised scene nodes.
+  // A scene with automatic matrices used to force propagation into all
+  // baked meshes even when its world transform was still the identity.
+  const priorWorld=new t.Matrix4();
+  const worldRoots=new WeakSet();
   function updateBranch(o,force=false){
    if(!o.visible){if(force)o.matrixWorldNeedsUpdate=true;return}
    if(o.isBone||o.isSkinnedMesh||o.updateMatrixWorld!==t.Object3D.prototype.updateMatrixWorld){
     o.updateMatrixWorld(true);return
    }
+   if(!o.matrixAutoUpdate&&o.parent===i&&!worldRoots.has(o)){
+    worldRoots.add(o);force=true
+   }
    if(o.matrixAutoUpdate||o.matrixWorldNeedsUpdate||force){
-    o.updateWorldMatrix(false,false);o.matrixWorldNeedsUpdate=false;force=true
+    if(o===i)priorWorld.copy(o.matrixWorld);
+    o.updateWorldMatrix(false,false);o.matrixWorldNeedsUpdate=false;
+    force=o!==i||!priorWorld.equals(o.matrixWorld);
    }
    for(let j=0;j<o.children.length;j++)updateBranch(o.children[j],force)
   }
@@ -2426,7 +2435,7 @@ async function runGameStartup(e) {
   mt.landTiles=geo.tileGround(mt.terrain);
   // Each tile owns its indices. Test each triangle run independently
   // for camera and sun, leaving the original collision geometry intact.
-  for(const tile of mt.landTiles||[])clipGround(tile);
+  for(const tile of mt.landTiles||[])clipGround(tile,!IS_MOBILE_DEVICE);
   mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
     if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
     if(z< -3800)return z> -30000&&x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
@@ -2521,7 +2530,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.47.2",
+  Wt = "3.47.3",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10679,7 +10688,7 @@ let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepare
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.47.1'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.47.3'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
