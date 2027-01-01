@@ -1,7 +1,7 @@
-import {prepareProps} from './missionArt.js?v=3.48.0';
-import {warLand} from './warLand.js?v=3.48.0';
-import {preloadKit} from './frontKit.js?v=3.48.0';
-import {fronts} from './fronts.js?v=3.48.0';
+import {prepareProps} from './missionArt.js?v=3.48.1';
+import {warLand} from './warLand.js?v=3.48.1';
+import {preloadKit} from './frontKit.js?v=3.48.1';
+import {fronts} from './fronts.js?v=3.48.1';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
 function prepareRanks(){
@@ -18,14 +18,14 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.48.0';
-import {voices,release} from './warrior.js?v=3.48.0';
+import {effects} from './warArt.js?v=3.48.1';
+import {voices,release} from './warrior.js?v=3.48.1';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.48.0';
-import {campaignBattle} from './frontBattle.js?v=3.48.0';
+import {posture} from './warMoves.js?v=3.48.1';
+import {campaignBattle} from './frontBattle.js?v=3.48.1';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.48.0';
-import {display} from './frontText.js?v=3.48.0';
+import {buildView} from './frontView.js?v=3.48.1';
+import {display} from './frontText.js?v=3.48.1';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -33,7 +33,7 @@ export function campaign(env){
  const {world,renderer,entry,mobile}=env,hero=world.player,d=hero.userData,root=d.bodyRoot;
  const canvas=renderer.domElement,oldOffset=canvas.style.translate;
  const ratio=renderer.getPixelRatio(),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,innerWidth/innerHeight,1.5,mobile?2050:3100);
- const audio=battleAudio(env,entry.audio),fx=effects(scene,(x,z)=>env.land?.floor(x,z)||0),sim=campaignBattle(entry,mobile,fx,voices(env.audio),audio.shout);
+ const audio=battleAudio(env,entry.audio),fx=effects(scene,(x,z)=>env.land?.floor(x,z)||0),sim=campaignBattle(entry,mobile,fx,voices(env.audio),audio.shout,false);
  const {s,game}=sim,{h}=game,screen=display(sim,mobile,env.chime),{ui}=screen;
  fx.combo=ui.combo;
  const land=env.land=warLand(env,sim);

@@ -38,7 +38,7 @@ export function updateGoals(s,dt){
   }
  }else if(site===2){
   if(p===1)for(let j=0;j<2;j++)add('runner',j,(j?1:-1)*166,-145+420*u);
-  else for(let j=0;j<2;j++)add(p===3?'gate':'beacon',j,(j?1:-1)*211,144,0,p===3?'lanes':'point')
+  else for(let j=0;j<2;j++)add(p===3?'gate':'beacon',j,(j?1:-1)*(p===3?241:211),p===3?265:144,0,p===3?'lanes':'point')
  }else if(p===0||p===3){
   for(let j=0;j<5;j++){
    // The actual quay is centred at local (47,-195) with a
@@ -97,4 +97,58 @@ export function chooseGoal(q,s){
   if(d<best){best=d;chosen=g}
  }
  return chosen
+}
+
+// Keep the entire battlefield in place. An order changes which objects
+// take hits, not which scenery is loaded or where the camera is standing.
+export function procession(site){
+ const actors=[],past=new Map();
+ function anchors(stage,phase=0){
+  const frame={site,stage,phase,point:100,carts:[100,100,100],lanes:[100,100]};
+  updateGoals(frame,0);return frame.goals
+ }
+ if(site===1||site===4)return s=>s.goals;
+ const start=[0,1,2,3].map(p=>anchors(p)),end=[0,1,2,3].map(p=>anchors(p,1));
+ const ease=u=>u*u*(3-2*u);
+ function put(g,x=g.x,z=g.z,yaw=g.yaw,slot=g.id){
+  const key=g.kind+slot;
+  let a=past.get(key);
+  if(!a){a={distance:g.travel};past.set(key,a)}
+  const dist=a.x==null?0:hypot(a.x-x,a.z-z);
+  a.distance+=dist;
+  Object.assign(a,g,{x,z,yaw,travel:a.distance,speed:dist>.001?1:g.speed,model:slot});
+  actors.push(a)
+ }
+ return s=>{
+  actors.length=0;
+  const {stage:p,phase:u}=s;
+  for(const g of s.goals)put(g,g.x,g.z,g.yaw,site===3&&p===2?1:g.id);
+  if(site===0){
+   if(p!==3)put(start[3][0]);
+   if(!p)put(start[1][0]);
+   if(p>1)put(end[1][0]);
+   if(p===1){
+    const v=ease(u);
+    for(const a of end[0]){
+     const b=start[2][a.id];
+     put(a,a.x+(b.x-a.x)*v,a.z+(b.z-a.z)*v,Math.PI*(1-min(1,u*5)))
+    }
+   }
+   if(p===3)for(const a of end[2])put(a,a.x,a.z+485*u);
+  }else if(site===2){
+   if(p!==3)for(const a of start[3])put(a);
+   if(p!==0&&p!==2)for(const a of start[0])put(a);
+   if(!p)for(const a of start[1])put(a);
+   if(p>1)for(const a of end[1])put(a,a.x,a.z+464*(p-2+u));
+  }else{
+   if(p!==1)put(start[1][0]);
+   if(p!==2){const a=start[2][0];put(a,a.x,a.z,a.yaw,1)}
+   if(p===1||p===2){
+    put(start[0][5]);
+    // The second group walks down to the quay before boarding begins.
+    for(const a of start[3])if(a.kind==='family')put(a,a.x,a.z+1130*(1-ease((p-1+u)*.5)))
+   }
+  }
+  return actors
+ }
 }

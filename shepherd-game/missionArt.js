@@ -1,4 +1,5 @@
-import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.0';
+import {procession} from './mission.js?v=3.48.1';
+import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.1';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 const {sin,cos,PI,atan2,min,max,abs}=Math,V=T.Vector3;
@@ -303,6 +304,7 @@ function contact(scene){
 }
 export function missionArt(scene,env,sim,soldier){
  const {site}=sim.s,mat=materials(env.propMaps),shade=contact(scene);
+ const display=procession(site);
  const people=[],carts=[],posts=[],boats=[],all=[];
  function keep(o){scene.add(o.root);all.push(o);return o}
  function person(id){return keep(walker(env.civilian[id],id,soldier))}
@@ -315,7 +317,7 @@ export function missionArt(scene,env,sim,soldier){
  }
  if(site===3)for(let j=0;j<3;j++)boats.push(keep(ship(mat)));
  for(const kind of (site===2?['gate','beacon']:site===3?['gate','pier']:site===0?['gate']:[])){
-  posts[kind]=Array.from({length:site===2?2:1},()=>keep(post(mat,kind)))
+  posts[kind]=Array.from({length:site===2||site===3&&kind==='gate'?2:1},()=>keep(post(mat,kind)))
  }
  const frustum=new T.Frustum(),vp=new T.Matrix4(),bound=new T.Sphere();
  function visible(x,y,z,r){bound.center.set(x,y,z);bound.radius=r;return frustum.intersectsSphere(bound)}
@@ -325,15 +327,15 @@ export function missionArt(scene,env,sim,soldier){
   camera.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   shade.start();
   if(site===3)boats.forEach(({root,sail},j)=>{
-   if(p!==0&&j<2)return;
-   const f=p===3?T.MathUtils.smoothstep(u,.915,1):j===2?0:T.MathUtils.smoothstep(u,.83+j*.085,1);
+   const f=j===2?(p===3?T.MathUtils.smoothstep(u,.915,1):0):
+    p===0?T.MathUtils.smoothstep(u,.83+j*.085,1):1+(p-1+u)*2;
    const x=(j===2?418-202*T.MathUtils.smoothstep(p+u,1.95,3):206+j*152)+f*410,y=env.water-env.land.origin.y+1.47*cos(t*1.5+j),z=(-137+j*162*(j===2?1-T.MathUtils.smoothstep(p+u,1.95,3):1))-f*226;
    if(!visible(x,y+51,z,134))return;
-   root.visible=true;root.position.set(x,y,z);root.rotation.set(.032*sin(t+j),1.58+.4*f,.049*cos(t*1.6+j),'YXZ');
+   root.visible=true;root.position.set(x,y,z);root.rotation.set(.032*sin(t+j),1.58+.4*min(1,f),.049*cos(t*1.6+j),'YXZ');
    sail.rotation.y=.075*sin(t*2+j);sail.scale.z=.88+.16*sin(t*3+j);
    shade.put(x,y-1,z,72,174,1.98)
   });
-  for(const g of s.goals){
+  for(const g of display(s)){
    let {x,z,yaw,id,kind}=g;
    if(g.boarded)continue;
    if(kind==='pier')yaw=PI/2
@@ -367,7 +369,7 @@ export function missionArt(scene,env,sim,soldier){
     shade.put(x,y,z,34,38,yaw,tilt,roll);
     if(!g.deck)shade.put(x+9,floor(x+9,z-5),z-5,26,52,2.1,tilt,roll)
    }else{
-    const {root,fire}=posts[kind][id];
+    const {root,fire}=posts[kind][g.model??id];
     // Sink the four piles into the hillside. The brazier and flame
     // remain level even where the ground below the feet is very steep.
     const fixed=kind==='beacon';

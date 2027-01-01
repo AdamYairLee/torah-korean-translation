@@ -1,15 +1,15 @@
-const CACHE_VERSION = "protect-the-flock-v3.48.0";
+const CACHE_VERSION = "protect-the-flock-v3.48.1";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
-  "./tactics.js?v=3.48.0","./joinery.js?v=3.48.0",
-  "./mission.js?v=3.48.0","./missionArt.js?v=3.48.0","./backdrop.js?v=3.47.4",
+  "./tactics.js?v=3.48.1","./joinery.js?v=3.48.1",
+  "./mission.js?v=3.48.1","./missionArt.js?v=3.48.1","./backdrop.js?v=3.47.4",
   "./convoy.js?v=3.47.3","./battleQueue.js?v=3.47.3",
   "./battleStreams.js?v=3.47.3",
   "./rankIndex.js?v=3.47.0","./palm347.js?v=3.47.0",
-  "./muster.js?v=3.48.0","./warLand.js?v=3.48.0","./fletcher.js?v=3.47.0","./warArt.js?v=3.48.0",
-  "./fronts.js?v=3.48.0","./campaign.js?v=3.48.0","./warHud.js?v=3.48.0","./warBand.js?v=3.47.3","./warrior.js?v=3.48.0","./racePaths.js?v=3.45.0","./frontView.js?v=3.48.0","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.48.0","./frontText.js?v=3.48.0","./frontBattle.js?v=3.48.0",
-  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.48.0","./bandit.js?v=3.43.7",
+  "./muster.js?v=3.48.1","./warLand.js?v=3.48.1","./fletcher.js?v=3.47.0","./warArt.js?v=3.48.1",
+  "./fronts.js?v=3.48.1","./campaign.js?v=3.48.1","./warHud.js?v=3.48.1","./warBand.js?v=3.47.3","./warrior.js?v=3.48.1","./racePaths.js?v=3.45.0","./frontView.js?v=3.48.1","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.48.1","./frontText.js?v=3.48.1","./frontBattle.js?v=3.48.1",
+  "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.48.1","./bandit.js?v=3.43.7",
   "./warCamp.js?v=3.44.3",
   "./regatta.js?v=3.45.0", "./derby.css?v=3.42.11",
   "./catfish.js?v=3.42.8",
@@ -29,9 +29,9 @@ const SHELL_FILES = [
   "./assets/fonts/Cinzel.ttf","./assets/fonts/Cinzel-OFL.txt",
   "./assets/ui/wadi-tablet.webp", "./assets/ui/minimap-scroll.webp", "./mapMarker.js", "./valleyData.js?v=3.39.0-r1", "./saltCoast.js?v=3.39.0-r1", "./assets/ui/watershed.webp?v=3.40.0",
   "./assets/audio/tracks-337.mp3","./assets/audio/tracks-337.txt",
-  "./install-pwa.js?v=3.48.0",
+  "./install-pwa.js?v=3.48.1",
   "./gd-sdk.js", "./flock-metrics.js",
-  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.46.1", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.47.3", "./living.js", "./portrait.js", "./aerie.js?v=3.48.0", "./game.js?v=3.48.0", "./daylight.js?v=3.47.3", "./strata.js?v=3.47.2", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
+  "./courtRange.js", "./flockDraw.js", "./pulses.js?v=3.46.1", "./hydrology.js", "./landmarks.js?v=3.43.9", "./riftWorker.js?v=3.47.3", "./living.js", "./portrait.js", "./aerie.js?v=3.48.1", "./game.js?v=3.48.1", "./daylight.js?v=3.47.3", "./strata.js?v=3.47.2", "./meshopt_decoder.module.js", "./CamelRig.js", "./Sheepdog.js", "./travel.js?v=3.42.4",
   "./attire.js",
   "./formal.js",
   "./loomRoom.js",
@@ -40,7 +40,7 @@ const SHELL_FILES = [
   "./craft.js", "./groves.js", "./lens.js", "./jericho.js?v=3.39.0-r1", "./flints.js",
   "./architecture.js", "./masonry.js",
   "./north.js?v=3.44.4", "./northView.js?v=3.47.4", "./northView.js?v=3.47.3", "./ridgeData.js", "./northMap.js?v=3.42.4",
-  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.45.0","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.48.0","./race.css","./raceLines.json",
+  "./runnerDetail.js?v=3.40.1","./parkour.js?v=3.45.0","./racePaths.js","./raceArt.js?v=3.42.6","./raceUI.js?v=3.48.1","./race.css","./raceLines.json",
   "./assets/ui/roofs/titles.webp",...Array.from({length:10},(_,i)=>`./assets/ui/roofs/course${i}.webp`),
   "./tsinor.js", "./karst.js",
   "./shaftArt.js?v=3.47.1",
@@ -111,11 +111,11 @@ self.addEventListener("activate", (event) => {
 async function networkFirst(request, fallbackUrl = null) {
   const cache = await caches.open(RUNTIME_CACHE);
   try {
-    const response = await fetch(request);
+    const response = await fetch(request,{cache:"no-cache"});
     if (response && response.ok) await cache.put(request, response.clone());
     return response;
   } catch {
-    const cached = await caches.match(request, { ignoreSearch: true });
+    const cached = await cache.match(request) || await (await caches.open(SHELL_CACHE)).match(request);
     if (cached) return cached;
     if (fallbackUrl) return caches.match(fallbackUrl);
     return Response.error();

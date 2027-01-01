@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.48.0';
+import {hud} from './warHud.js?v=3.48.1';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
@@ -131,7 +131,7 @@ export function display(sim,mobile,chime){
     meter:row.lastChild.firstChild,bar:pin.lastChild.firstChild}
  });
  function drawHealth(cam,land){
-  const visible=s.mode!=='clear';
+  const visible=true;
   if(board.hidden===visible)board.hidden=!visible;
   const w=innerWidth,h=innerHeight;
   for(let j=0;j<health.length;j++){
@@ -207,7 +207,7 @@ export function display(sim,mobile,chime){
   if(touch.hidden===mobile)touch.hidden=!mobile;
   if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
   const p=s.stage;
-  set(job.firstChild,s.mode==='clear'?tr('길이 열렸습니다','Route secured','הדרך נפתחה'):tr(...tasks[s.site][p]));
+  set(job.firstChild,tr(...tasks[s.site][p]));
   const status=s.site===0?tr('방어','Defense','הגנה'):s.site===1?tr('수레','Carts','עגלות'):
    s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('수레','Cart','עגלה');
   const progress=s.site===4?Math.ceil(s.carts[0])+'%':s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
@@ -222,9 +222,13 @@ export function display(sim,mobile,chime){
   if(full&&!announced){clock=3.6;announced=true;chime?.()}
   if(!full){announced=false;clock=0}clock=Math.max(0,clock-dt);
   const order=s.reportTime>0&&reports[s.report];
+  const n=s.troops;
+  const lines=n?tr('주력 '+n.line+'  ·  습격 '+n.raid+'  ·  우회 '+n.flank+'  ·  추격 '+n.pursue,
+   'Front '+n.line+'  ·  Raiders '+n.raid+'  ·  Flanks '+n.flank+'  ·  Pursuit '+n.pursue,
+   'חזית '+n.line+'  ·  פשיטה '+n.raid+'  ·  איגוף '+n.flank+'  ·  מרדף '+n.pursue):'';
   const shade=order?s.severity:0;
   if(prompt._rank!==shade){prompt._rank=shade;prompt.style.color=['','#c8efff','#ffe1a3','#ffb093'][shade]}
-  set(prompt,order?tr(...order):clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):'');
+  set(prompt,order?tr(...order):clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):lines);
   if(!chief.hidden)chief.hidden=true;
   if(!mark.hidden)mark.hidden=true;
   if(!rescue.hidden)rescue.hidden=true;

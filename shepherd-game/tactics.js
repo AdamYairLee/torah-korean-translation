@@ -6,11 +6,24 @@ export function announce(s,key,level){
  if(s.report===key&&s.reportTime>0||s.reportTime>.35&&s.severity>level)return;
  s.report=key;s.reportTime=2.65;s.severity=level;s.shock=[0,.34,.66,1.18][level];
 }
+// Contiguous files in three successive ranks share orders. Keep the
+// assignment independent of coordinates so old saves can join mid-battle.
+export function assignSquad(u,site){
+ const width=site===4?7:site===3?13:site===0?15:23;
+ const file=u.id%width,row=floor(u.id/width),edge=min(file,width-1-file);
+ const side=file<width/2?0:1,wing=Math.ceil(width*.085);
+ u.role=u.boss?'command':edge<wing?(side?'right':'left'):
+  edge<wing*2&&!(width===7&&side)?'raid':file===(width-1)/2?'pursue':'line';
+ u.detachment=floor(row/3)*2+side;
+ u.squad=u.role+'-'+u.detachment;
+}
 export function deploy(u,site,ally,count){
  const i=u.id,small=site===4,width=small?7:site===3?13:site===0?15:23;
  if(ally){
   const line=i%5,k=floor(i/5),columns=small?2:site===3?5:11;
   u.role=line===0?'escort':line===1?'screen':line===2?'wing':'line';
+  u.detachment=floor(k/2);
+  u.squad=u.role+'-'+u.detachment;
   const side=k%2?1:-1;
   u.x=side*(48+floor(k/2)%columns*51);
   u.z=(line===0?190:line===1?65:line===2?0:line===3?-80:-145)+floor(k/(columns*2))*39;
@@ -18,7 +31,7 @@ export function deploy(u,site,ally,count){
   if(site===0)u.x+=145;
  }else{
   const file=i%width,row=floor(i/width);
-  u.role=u.boss?'command':i%9===1||i%9===2?'raid':i%9===3?'left':i%9===4?'right':i%9===5?'pursue':'line';
+  assignSquad(u,site);
   u.x=(file-(width-1)*.5)*51+sin(i*6.51)*7+(site===0?178:0);
   u.z=-(small?326:436)-row*53+cos(i*9.21)*12;
   if(site===3){u.x-=365+row*42;u.z+=122}
@@ -53,53 +66,73 @@ export function orders(s,{foes,h},guards){
   const sign=q.role==='left'?-1:1;
   const edge=small?273:560;
   const lateral=sign*(edge+q.id%5*36);
-  const x=lake?-440-(q.id%4)*42:s.site===0&&sign<0?-193:lateral;
-  const z=lake?sign*420:direction;
+  const x=lake?(sign<0?-598-q.id%4*38:-156-q.id%4*20):s.site===0&&sign<0?-193:lateral+ (s.site===0?95:0);
+  const z=lake?(sign<0?330:-148):direction;
   const way=q.way??={};
   if(!q.turned){
    Object.assign(way,{x,z,route:true});
-   if(range2(q,way)<108**2||q.z>z+86||s.elapsed>19)q.turned=true
+   if(range2(q,way)<108**2||q.z>z+86||s.elapsed>22)q.turned=true
   }
   way.route=!q.turned;
  };
  function plan(){
   red.build(foes);blue.build(guards);assigned.fill(0);escort.fill(0);
   const live=s.goals.filter(g=>g.hp&&!g.boarded);
+  const front=guards.filter(a=>a.hp&&a.role==='line');
+  const standing=front.length?front:guards.filter(a=>a.hp);
   let pressure=0,flanking=0;
+  const counts=s.troops??={};
+  counts.line=counts.raid=counts.flank=counts.pursue=counts.escort=0;
+  for(const g of live)g.incoming=0;
   for(const q of foes){
-   if(!q.hp||q.down||q.mode==='strike')continue;
-   q.mark=q.goal=-1;
+   if(!q.hp||q.down)continue;
    const role=q.role,raid=role==='raid',wing=role==='left'||role==='right';
-   const goal=live[(q.code+floor(q.code/9))%live.length];
+   if(wing)counts.flank++;else if(raid)counts.raid++;else if(role==='line')counts.line++;else counts.pursue++;
+   if(q.mode==='strike')continue;
+   q.mark=q.goal=-1;
+   if(q.way)q.way.route=false;
+   const group=q.detachment;
+   let goal=live[(group+(wing?1:0))%live.length];
+   // Exploit an opening right beside a different wagon instead of
+   // walking through it to reach a squad target across the column.
+   if(raid&&goal&&range2(q,goal)>115**2){
+    for(const v of live)if(range2(q,v)<74**2){goal=v;break}
+   }
    const near=range2(q,h);
    let best=near<100**2?near:Infinity;
-   blue.visit(q,raid?100:315,a=>{
+   // A screen can intercept a column, but a distant hero cannot draw
+   // every column off its route. Main ranks engage the enemy shield line.
+   const assault=goal&&(raid||wing&&q.turned&&floor(group/2)%2===0);
+   const radius=assault?54:wing&&!q.turned?94:315;
+   blue.visit(q,radius,a=>{
     const d=range2(q,a);
-    if(raid&&d>54**2||d>316**2)return;
+    if(d>radius*radius)return;
     const cost=d+escort[a.id]*1300;
     if(cost<best){best=cost;q.mark=a.id}
    });
-   if(q.mark>=0)escort[q.mark]++;
    if(wing&&!q.turned&&best>94**2){
     flank(q,135+q.id%6*33);
     if(q.way.route){q.mark=-1;flanking++;continue}
-   }else if(q.way)q.way.route=false;
-   if(best<52**2||!goal)continue;
-   if(raid||wing&&q.turned&&q.id%2===0){
-    q.goal=goal.slot;
-    if(range2(q,goal)<136**2){goal.panic=.7;pressure++}
-    if(best>56**2)q.mark=-1;
-   }else if(role==='pursue'||q.boss||near<best){
-    q.mark=-1
-   }else if(q.mark<0&&near>400**2){
-    // Engage a real formation instead of chasing David off the front.
-    const a=guards[(q.id*13)%guards.length];
-    if(a?.hp)q.mark=a.id;
-    else if(near>750**2)q.goal=goal.slot
    }
+   if(assault&&best>52**2){
+    q.goal=goal.slot;q.mark=-1;
+   }else if(role==='pursue'||q.boss){
+    if(best>52**2)q.mark=-1
+   }else if(q.mark<0&&near>100**2){
+    if(standing.length)q.mark=standing[(group*7+(wing?3:0))%standing.length].id;
+    else if(goal&&near>400**2)q.goal=goal.slot
+   }
+   if(q.mark>=0)escort[q.mark]++;
+  }
+  for(const q of foes){
+   const g=s.goals[q.goal];
+   if(!q.hp||q.down||!g?.hp||g.boarded||q.mark>=0)continue;
+   g.incoming++;
+   if(range2(q,g)<136**2){g.panic=.7;pressure++}
   }
   for(const a of guards)if(a.hp){
-   const g=live[(a.id+floor(a.id/5))%live.length],keep=a.role==='escort'||a.role==='screen';
+   const g=live[((a.detachment??floor(a.id/10))+(a.role==='screen'?1:0))%live.length],keep=a.role==='escort'||a.role==='screen';
+   if(keep)counts.escort++;
    const station=a.post??={};
    const side=a.id%2?1:-1;
    station.x=(g?.x??h.x)+side*(keep?67:195);
@@ -108,6 +141,7 @@ export function orders(s,{foes,h},guards){
    const choose=q=>{
     const goal=s.goals[q.goal],d=range2(q,a);
     const danger=goal?.hp&&!goal.boarded&&range2(goal,q)<345**2;
+    if(keep&&g&&!danger&&range2(q,g)>225**2)return;
     const urgency=danger?(goal.hit?160000:100000):0;
     const cost=d+assigned[q.id]*12200-urgency-(a.role==='wing'&&q.turned?35000:0);
     if(cost<best){best=cost;a.target=q.id;a.intercept=!!danger}

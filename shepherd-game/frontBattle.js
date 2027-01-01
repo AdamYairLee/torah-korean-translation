@@ -1,12 +1,12 @@
-import {fronts,roll} from './fronts.js?v=3.48.0';
-import {combat} from './warMoves.js?v=3.48.0';
+import {fronts,roll} from './fronts.js?v=3.48.1';
+import {combat} from './warMoves.js?v=3.48.1';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
-import {orders,deploy,announce} from './tactics.js?v=3.48.0';
-import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.0';
+import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.1';
+import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.1';
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
 const unit=(index)=>({id:index,hp:0,max:140,x:0,z:0,y:0,yaw:0,timer:0,step:0,bar:0,gone:true});
-export function campaignBattle(entry,phone,fx,sound,shout){
+export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
  const site=entry.site,config=fronts[site],{waves,team}=config,last=waves.length-1;
  const cap=waves.reduce((n,q)=>n+q,0),guardCount=config.allies;
  const reached=waves.map((_,i)=>waves.slice(0,i+1).reduce((n,q)=>n+q,0));
@@ -135,10 +135,11 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   }
   updateGoals(s,0);
   if(!first){
-   for(const q of foes){if(q.goal>=0){q.goal=-1;q.plan=0;if(q.mode==='strike')q.mode='hunt'}}
+   if(!convoy)for(const q of foes){if(q.goal>=0){q.goal=-1;q.plan=0;if(q.mode==='strike')q.mode='hunt'}}
    announce(s,'shift',2)
   }
-  checkpoint=copy()
+  // The live campaign exits automatically. Only retry-enabled modes need a stage copy.
+  if(allowRetry)checkpoint=copy()
  }
  function allyTick(a,dt){
   a.timer-=dt;a.bar=max(0,a.bar-dt);
@@ -278,6 +279,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
    }
    s.since=s.elapsed=0;s.mode='active';s.think=0;s.waiting=0;
   }
+  for(const q of foes)if(q.detachment==null)assignSquad(q,site);
   s.openField=true;
 
   s.lostSlot=record.state.lostSlot??-1;
@@ -293,7 +295,7 @@ export function campaignBattle(entry,phone,fx,sound,shout){
   }
   updateGoals(s,0)
  }
- if(entry.state){restore(entry);checkpoint=entry.checkpoint||copy()}else begin(0);
- return Object.assign(api,{game,s,actorList,config,tick,stageAlly,record:()=>({...copy(),checkpoint}),retry:()=>{restore(checkpoint);h.protect=2}});
+ if(entry.state){restore(entry);if(allowRetry)checkpoint=entry.checkpoint||copy()}else begin(0);
+ return Object.assign(api,{game,s,actorList,config,tick,stageAlly,record:()=>({...copy(),checkpoint}),retry:()=>{if(!checkpoint)return;restore(checkpoint);h.protect=2}});
 }
 
