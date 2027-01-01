@@ -1,7 +1,7 @@
-import {prepareProps} from './missionArt.js?v=3.48.1';
-import {warLand} from './warLand.js?v=3.48.1';
-import {preloadKit} from './frontKit.js?v=3.48.1';
-import {fronts} from './fronts.js?v=3.48.1';
+import {prepareProps} from './missionArt.js?v=3.48.2';
+import {warLand} from './warLand.js?v=3.48.2';
+import {preloadKit} from './frontKit.js?v=3.48.2';
+import {fronts} from './fronts.js?v=3.48.2';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
 function prepareRanks(){
@@ -18,14 +18,14 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.48.1';
-import {voices,release} from './warrior.js?v=3.48.1';
+import {effects} from './warArt.js?v=3.48.2';
+import {voices,release} from './warrior.js?v=3.48.2';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.48.1';
-import {campaignBattle} from './frontBattle.js?v=3.48.1';
+import {posture} from './warMoves.js?v=3.48.2';
+import {campaignBattle} from './frontBattle.js?v=3.48.2';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.48.1';
-import {display} from './frontText.js?v=3.48.1';
+import {buildView} from './frontView.js?v=3.48.2';
+import {display} from './frontText.js?v=3.48.2';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;

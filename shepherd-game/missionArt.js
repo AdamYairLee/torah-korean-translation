@@ -1,5 +1,5 @@
-import {procession} from './mission.js?v=3.48.1';
-import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.1';
+import {procession} from './mission.js?v=3.48.2';
+import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.2';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 const {sin,cos,PI,atan2,min,max,abs}=Math,V=T.Vector3;

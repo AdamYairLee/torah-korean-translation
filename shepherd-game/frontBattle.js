@@ -1,8 +1,8 @@
-import {fronts,roll} from './fronts.js?v=3.48.1';
-import {combat} from './warMoves.js?v=3.48.1';
+import {fronts,roll} from './fronts.js?v=3.48.2';
+import {combat} from './warMoves.js?v=3.48.2';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
-import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.1';
-import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.1';
+import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.2';
+import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.2';
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
 const unit=(index)=>({id:index,hp:0,max:140,x:0,z:0,y:0,yaw:0,timer:0,step:0,bar:0,gone:true});
@@ -44,6 +44,12 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
      const shove=u>=0?w:-w;a.x+=dz*shove;a.z-=dx*shove;
     }else{
      const shove=back<front?-back:front;a.x+=dx*shove;a.z+=dz*shove;
+     // Opponents approaching from ahead must go around the puller
+     // and shafts to reach the wagon. Never push David sideways.
+     if(a!==h&&a.mode==='hunt'&&front<back){
+      const slide=(u>0||u===0&&a.id%2?1:-1)*travelDt*119;
+      a.x+=dz*slide;a.z-=dx*slide
+     }
     }
    }
   }
@@ -94,7 +100,31 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
  }
  const engaged=target=>engagements.get(target)||0;
  const commit=target=>engagements.set(target,engaged(target)+1);
- const hooks={random,fallen,harm,aim,constrain,engaged,commit,cry:q=>{if(gap(q,h)<460)shout(false,q)}};
+ function sweep(q){
+  // Fixed forward arc at impact. Jumping and stepping behind the weapon
+  // both work, and the same guard can take damage only once per swing.
+  const dx=sin(q.yaw),dz=cos(q.yaw);
+  function contact(a){
+   const x=a.x-q.x,z=a.z-q.z,d=hypot(x,z);
+   if(d>111)return 0;
+   const dot=(x*dx+z*dz)/(d||1);
+   return dot<.21?0:dot>.72&&d<91?2:1
+  }
+  for(const a of guards)if(a.hp){
+   const hit=contact(a);
+   if(hit){
+    harm(a,hit===2?104:72);
+    a.x+=dx*16;a.z+=dz*16;constrain(a)
+   }
+  }
+  return contact(h)
+ }
+ const hooks={sweep,random,fallen,harm,aim,constrain,engaged,commit,cry:q=>{
+  if(gap(q,h)<460){
+   shout(false,q);
+   if(q.boss&&gap(q,h)<210)announce(s,'sweep',2)
+  }
+ }};
  const game=combat(cap,fx,sound,hooks),{h,foes}=game;
  const restoreColors=()=>{for(const q of foes)q.color.set([0xbd513c,0x444daa,0x16777d,0xbd513c,0x444daa][site])};
  restoreColors();
@@ -190,7 +220,7 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
    }
    if(q.boss){
     if(q.hp<=546&&!s.call){s.call=true;announce(s,'counter',2);q.open=0;q.cool=1.3;
-     const d=gap(h,q)||1;q.x+=(q.x-h.x)*48/d;q.z+=(q.z-h.z)*48/d;constrain(q);
+     const rival=aim(q,h),d=gap(rival,q)||1;q.x+=(q.x-rival.x)*48/d;q.z+=(q.z-rival.z)*48/d;constrain(q);
      for(const f of foes)if(f!==q&&f.hp&&f.kind===1){f.mark=-1;f.cool=0;f.plan=0}
     }
     if(q.hp<=273&&!s.rush){s.rush=true;s.volley=2.5;announce(s,'charge',3);q.lunge=.65;for(const f of foes)if(f.hp)f.cool=0}

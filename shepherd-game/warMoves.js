@@ -149,7 +149,8 @@ export function combat(count,fx,sound,front=null){
   const aim=front?.aim(a,h)||h;
   const x=aim.x-a.x,z=aim.z-a.z,d=hypot(x,z)||.01,target=atan2(x,z);
   const strong=a.kind===3,pike=a.kind===2;
-  const range=pike?99:strong?79:63;
+  const commander=front&&a.boss;
+  const range=commander?104:pike?99:strong?79:63;
   if(a.down||a.mode==='hurt'){
    a.x+=dt*a.vx;a.z+=dt*a.vz;
    const drag=Math.exp(-(a.down?3:7)*dt);a.vx*=drag;a.vz*=drag;
@@ -181,13 +182,19 @@ export function combat(count,fx,sound,front=null){
   }
   if(a.mode==='strike'){
    const u=a.timer/(strong?1.42:pike?1.15:.99);
-   clip(a,strong?'crush':pike?'thrust':'cut',u);
+   clip(a,commander?'sweep':strong?'crush':pike?'thrust':'cut',u);
    // Track a sidestep a little longer, then commit before the forward lunge.
    if(u<.38)a.yaw+=delta(a.yaw,target)*min(1,dt*5);
-   if(u>.52&&u<.65){const leap=front&&a.boss&&a.hp<=273?294:59;a.x+=sin(a.yaw)*dt*leap;a.z+=cos(a.yaw)*dt*leap}
+   if(u>.52&&u<.65){const leap=commander?min(a.hp<=273?260:124,max(0,d-40)*7):59;a.x+=sin(a.yaw)*dt*leap;a.z+=cos(a.yaw)*dt*leap}
    if(u>=.675&&!a.fired){
     a.fired=true;
-    if(d<range+11&&cos(a.yaw-target)>.5&&(aim!==h||h.protect<=0&&h.y<32)){
+    if(commander){
+     const hit=front.sweep(a);
+     if(hit&&h.protect<=0&&h.y<32){
+      h.hp=max(0,h.hp-(hit===2?52:28));h.protect=.55;h.pain=1;shake=1;
+      h.x+=sin(a.yaw)*14;h.z+=cos(a.yaw)*14;sound('hurt',.83);
+     }
+    }else if(d<range+11&&cos(a.yaw-target)>.5&&(aim!==h||h.protect<=0&&h.y<32)){
      const direct=d<range*.87&&cos(a.yaw-target)>.86;
      const dmg=Math.round(((front?a.boss:a.id===0)?52:strong?49:pike?31:25)*(direct?1:.53));
      if(aim!==h){front.harm(aim,dmg);return}
@@ -202,7 +209,7 @@ export function combat(count,fx,sound,front=null){
   if(a.plan<=0){
    a.plan=d>210?.26:.087+random()*.045;
    const waiting=front?front.engaged(aim):foes.reduce((n,q)=>n+(q.mode==='strike'),0);
-   const ready=a.cool<=0&&(waiting<3||aim.channel&&waiting<5);
+   const ready=a.cool<=0&&(commander||waiting<3||aim.channel&&waiting<5);
    if(!ready&&a.kind===4&&d<81)a.cool=Math.max(.39,a.cool);
    if(ready&&d<range&&!aim.route){
     front?.commit(aim);front?.cry(a);

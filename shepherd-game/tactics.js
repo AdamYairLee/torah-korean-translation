@@ -91,12 +91,22 @@ export function orders(s,{foes,h},guards){
    if(q.mode==='strike')continue;
    q.mark=q.goal=-1;
    if(q.way)q.way.route=false;
+   if(q.boss){
+    // Take the closest living opponent, regardless of rank or team role.
+    let closest=range2(q,h);
+    for(const a of guards)if(a.hp){
+     const d=range2(q,a);
+     if(d<closest){closest=d;q.mark=a.id}
+    }
+    if(q.mark>=0)escort[q.mark]++;
+    continue
+   }
    const group=q.detachment;
    let goal=live[(group+(wing?1:0))%live.length];
    // Exploit an opening right beside a different wagon instead of
    // walking through it to reach a squad target across the column.
-   if(raid&&goal&&range2(q,goal)>115**2){
-    for(const v of live)if(range2(q,v)<74**2){goal=v;break}
+   if((raid||wing&&q.turned)&&goal&&range2(q,goal)>115**2){
+    for(const v of live)if(range2(q,v)<(v.kind==='cart'?108:74)**2){goal=v;break}
    }
    const near=range2(q,h);
    let best=near<100**2?near:Infinity;
@@ -116,7 +126,7 @@ export function orders(s,{foes,h},guards){
    }
    if(assault&&best>52**2){
     q.goal=goal.slot;q.mark=-1;
-   }else if(role==='pursue'||q.boss){
+   }else if(role==='pursue'){
     if(best>52**2)q.mark=-1
    }else if(q.mark<0&&near>100**2){
     if(standing.length)q.mark=standing[(group*7+(wing?3:0))%standing.length].id;

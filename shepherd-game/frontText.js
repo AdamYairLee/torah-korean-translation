@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.48.1';
+import {hud} from './warHud.js?v=3.48.2';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
@@ -72,17 +72,18 @@ const reports={
  guard:['보호 대상에 적 접근 · 호위대를 지원하세요','Enemy closing in · Help the escorts','האויב מתקרב · עזרו למלווים'],
  breach:['방어선 돌파 위기 · 즉시 지원하세요','Defenses failing · Reinforce now','סכנת פריצה · שלחו תגבורת מיד'],
  pursuit:['적 추격대가 다비드를 노립니다','Enemy hunters are closing on David','האויב רודף אחרי דוד'],
- charge:['선봉장 돌격 · 옆으로 피하세요','Commander charging · Dodge sideways','המפקד מסתער · התחמקו הצדה'],
+ sweep:['수장이 창을 크게 휘두릅니다 · 뒤로 피하세요','Commander sweeping · Step back','המפקד מניף את החנית במעגל רחב · התרחקו'],
+ charge:['수장 돌격 · 옆으로 피하세요','Commander charging · Dodge sideways','המפקד מסתער · התחמקו הצדה'],
  rally:['아군 재집결 · 퇴로를 확보하세요','Allies regrouping · Cover the retreat','הכוחות מתארגנים · אבטחו את הנסיגה'],
- counter:['적 호위대 반격 · 선봉장을 막으세요','Guard counterattack · Stop the commander','מתקפת נגד · עצרו את המפקד'],
+ counter:['적 호위대 반격 · 수장을 막으세요','Guard counterattack · Stop the commander','מתקפת נגד · עצרו את המפקד'],
  shift:['전선 이동 · 다음 목표를 지키세요','Front shifting · Cover the next objective','החזית זזה · הגנו על היעד הבא']
 };
 const tasks=[
- [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['보급 수레를 지키고 적 기수를 막으세요','Protect the supply cart and stop the flag bearer','הגן על עגלת האספקה ועצור את נושא הדגל משמאל'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['선봉장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
- [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디 방면 수레 세 대를 호위하세요','Escort all three carts toward Ein Gedi','לווה את שלוש העגלות לעין גדי'],['길목의 선봉장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
+ [['남문으로 피란민을 호위하세요','Escort evacuees to the south gate','לווה את הפליטים לשער הדרומי'],['보급 수레를 지키고 적 기수를 막으세요','Protect the supply cart and stop the flag bearer','הגן על עגלת האספקה ועצור את נושא הדגל משמאל'],['동문과 남문 사이의 퇴로를 지키세요','Hold the route between the gates','הגן על הדרך בין השערים'],['수장을 막고 남문을 닫으세요','Defeat the commander and seal the gate','הבס את המפקד וסגור את השער']],
+ [['수레를 습격한 매복대를 몰아내세요','Break the ambush','הדוף את המארב'],['계곡의 왼쪽 길이나 오른쪽 우회로를 여세요','Clear the left pass or the right detour','פתח את המעבר משמאל או את המעקף מימין'],['엔 게디 방면 수레 세 대를 호위하세요','Escort all three carts toward Ein Gedi','לווה את שלוש העגלות לעין גדי'],['길목의 수장을 저지하세요','Stop the commander at the pass','עצור את המפקד במעבר']],
  [['쉴로 성문 앞의 방패대를 돌파하세요','Break the shield wall at Shiloh','פרוץ את חומת המגינים בשילה'],['두 전령을 모두 지키세요','Protect both messengers','הגן על שני השליחים'],['적의 기수 부대를 저지하세요','Stop the standard-bearer','עצור את נושא הדגל'],['아군의 퇴로를 여세요','Clear the retreat','פתח דרך נסיגה']],
  [['티베리야의 승선로를 지키세요','Hold the boarding lanes at Tiberias','הגן על הרציף בטבריה'],['항구 남쪽 방어선을 지키세요','Hold the southern barricade','הגן על המחסום הדרומי'],['북쪽 부두의 우회군을 막으세요','Block the flanking force on the north quay','עצור את האיגוף ברציף הצפוני'],['마지막 배가 떠날 때까지 항구를 지키세요','Hold the port until the last boat leaves','הגן על הנמל עד שהסירה האחרונה תפליג']],
- [['수레를 지키세요','Protect the cart','הגן על העגלה'],['협곡의 방패대를 돌파하세요','Break the pass defenses','פרוץ את קו המגינים במעבר'],['선봉장을 막고 수레를 통과시키세요','Beat the commander and escort the cart','הבס את המפקד והעבר את העגלה']]
+ [['수레를 지키세요','Protect the cart','הגן על העגלה'],['협곡의 방패대를 돌파하세요','Break the pass defenses','פרוץ את קו המגינים במעבר'],['수장을 막고 수레를 통과시키세요','Beat the commander and escort the cart','הבס את המפקד והעבר את העגלה']]
 ];
 function burst(){
  let paths='';
@@ -101,7 +102,7 @@ export function display(sim,mobile,chime){
  el.classList.add('campaign');el.style.touchAction='none';
  el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div><div class="mark" hidden>◆</div>');
  const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt'),mark=get('mark');
- const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('선봉장 아라드','Commander Arad','מפקד החלוץ ערד');el.append(chief);chief.hidden=true;
+ const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('수장 아라드','Commander Arad','המפקד ערד');el.append(chief);chief.hidden=true;
  const full=document.createElement('button');full.className='full';full.dir='auto';
  full.textContent=tr('F11키 - 전체 화면 켜기 / 끄기','F11 - Toggle fullscreen','מקש F11 להפעלה או לכיבוי של מסך מלא');
  el.append(full);
@@ -131,12 +132,11 @@ export function display(sim,mobile,chime){
     meter:row.lastChild.firstChild,bar:pin.lastChild.firstChild}
  });
  function drawHealth(cam,land){
-  const visible=true;
-  if(board.hidden===visible)board.hidden=!visible;
+  if(board.hidden)board.hidden=false;
   const w=innerWidth,h=innerHeight;
   for(let j=0;j<health.length;j++){
    const item=health[j],{row,pin}=item,g=s.goals[j];
-   if(!visible||!g||g.boarded){if(!row.hidden)row.hidden=true;if(!pin.hidden)pin.hidden=true;continue}
+   if(!g||g.boarded){if(!row.hidden)row.hidden=true;if(!pin.hidden)pin.hidden=true;continue}
    if(row.hidden)row.hidden=false;
    const hp=Math.ceil(g.hp),struck=g.hit>0;
    if(item.goal!==g){

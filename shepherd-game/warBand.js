@@ -2,7 +2,7 @@ import {submit} from './battleStreams.js?v=3.47.3';
 import {sculpt} from './shaftArt.js?v=3.47.1';
 import * as T from './three.module.js';
 const {sin,cos,PI}=Math, M=T.Matrix4;
-export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise'];
+export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise','sweep'];
 const intervals=9,frames=intervals+1;
 function joints(clip,u){
  const wave=sin(2*PI*u),load=sin(PI*u),s=T.MathUtils.smoothstep(u,.04,.88);
@@ -15,6 +15,18 @@ function joints(clip,u){
   lr=.81*wave-.15;ll=-.81*wave-.15;
   kr=.21+.97*Math.max(0,-cos(u*2*PI));kl=.21+.97*Math.max(0,cos(u*2*PI));
   ar=.23-.64*wave;al=.25+.79*wave;el=1.18;er=.84;break;
+ case 'sweep':{
+  // Plant the left leg, draw the shaft above the shoulder, then drive
+  // the hips and shoulders across the arc before recovering balance.
+  const load=step(.02,.39,u)*(1-step(.43,.67,u));
+  const drive=step(.41,.69,u)*(1-step(.73,1,u));
+  const brace=step(.1,.54,u)*(1-step(.7,.99,u));
+  hip-=6*brace;z+=5*drive;twist+=1.19*load-1.24*drive;
+  lean+=.43*drive-.25*load;wide+=.88*load+.54*drive;
+  ar+=1.79*load+.84*drive;er+=.51*load-.66*drive;
+  al+=.56*load-.33*drive;el+=.25*brace;
+  lr+=.61*brace;ll-=.54*brace;kr+=.53*brace;kl+=.17*brace;
+  break}
  case 'cut':case 'crush':case 'thrust':{
   const hit=T.MathUtils.smoothstep(u,.45,.72),finish=T.MathUtils.smoothstep(u,.74,1);
   const draw=T.MathUtils.smoothstep(u,0,.43)*(1-hit),push=hit*(1-finish);
@@ -52,7 +64,7 @@ function joints(clip,u){
  base.elements[13]+=hip-31;base.elements[14]+=z;
  const body=pivot(base,0,29,0,lean,twist);
  const bones=[body,pivot(body,0,48,0,head,shake-twist*.44),base];
- const strike=clip==='cut'||clip==='crush'||clip==='thrust';
+ const strike=clip==='sweep'||clip==='cut'||clip==='crush'||clip==='thrust';
  const impact=strike?step(.42,.69,u)*(1-step(.72,1,u)):0;
  const prep=strike?step(.02,.4,u)*(1-step(.42,.67,u)):0;
  for(const right of [true,false]){
