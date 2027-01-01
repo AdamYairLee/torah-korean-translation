@@ -38,5 +38,6 @@ for(const mobile of [false,true])for(const region of ['central','east','north'])
  assert(f.includes('fwidth(plane)'));
  assert(f.includes('smoothstep(110.,'+(mobile?'382.':'524.')+',dist)'));
  assert(f.includes('lamina=seamPhase*broad'));
- assert(f.includes('thread=fine*sin('));
+ assert(f.includes('thread=fine>0.?fine*sin('));
+ assert(f.includes('fine=bedding*(1.-smoothstep(.7,3.4,pixelSpan))'));
 }

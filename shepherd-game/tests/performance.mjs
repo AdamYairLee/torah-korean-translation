@@ -29,13 +29,27 @@ for(const mobile of [true,false]){
    line.geometry.attributes.position.setX(0,10);pool.release(line);
    for(const type of ['target','ground','enemy','enemy','target'])pool.burst(origin,type);
    pool.frame(.1);
+   let stones=0;
    for(const group of scene.children){
-     const [flash,ring,chips]=group.children;fx.add(chips);
+     const [flash,ring,chips,grit]=group.children;fx.add(chips);
+     if(grit.visible){
+       stones++;
+       assert(!chips.visible&&!flash.visible&&!ring.visible);
+       assert(grit.isInstancedMesh&&grit.count===10);
+       const m=grit.instanceMatrix.array;
+       const distance=Math.hypot(m[12],m[14]);
+       assert(Math.abs(distance-29*(1-Math.exp(-.3))*.76)<1e-5);
+       assert(m[13]>0);continue;
+     }
+     assert(chips.visible&&flash.visible&&ring.visible);
      assert(chips.isInstancedMesh&&chips.count===10&&ring.material.forceSinglePass);
      assert(flash.material.opacity<1&&ring.material.opacity>0);
      assert(Math.abs(chips.instanceMatrix.array[12]-2.8)<1e-5);
    }
-   pool.frame(.38);assert.equal(scene.children.length,0);
+   assert.equal(stones,1);
+   pool.frame(.38);assert.equal(scene.children.length,1);
+   assert(scene.children[0].children[3].visible);
+   pool.frame(.4);assert.equal(scene.children.length,0);
  }
  assert.equal(fx.size,5);
  for(let n=0;n<22;n++)pool.burst(origin,'target');
