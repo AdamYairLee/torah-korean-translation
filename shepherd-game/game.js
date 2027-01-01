@@ -1,7 +1,7 @@
-import {watch,horn} from './muster.js?v=3.48.2';
+import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
-import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.2';
-import {aerie} from "./aerie.js?v=3.48.2";
+import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.3';
+import {aerie} from "./aerie.js?v=3.48.3";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
 import {clipBatch as clipGround} from './portView.js?v=3.47.3';
@@ -12,7 +12,7 @@ import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.45.0';
 import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.45.0';
-import {say as raceText} from './raceUI.js?v=3.48.2';
+import {say as raceText} from './raceUI.js?v=3.48.3';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -2557,7 +2557,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.48.2",
+  Wt = "3.48.3",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10715,7 +10715,7 @@ let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.48.2'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.48.3'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
     new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
@@ -10936,7 +10936,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.48.2'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.48.3'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){

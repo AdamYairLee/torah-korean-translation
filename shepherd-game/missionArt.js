@@ -1,5 +1,5 @@
-import {procession} from './mission.js?v=3.48.2';
-import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.2';
+import {procession} from './mission.js?v=3.48.3';
+import {timber,spindle,felloe,amphora,lash} from './joinery.js?v=3.48.3';
 import * as T from './three.module.js';
 import {mergeGeometries} from './BufferGeometryUtils.js';
 const {sin,cos,PI,atan2,min,max,abs}=Math,V=T.Vector3;
@@ -43,9 +43,9 @@ function materials([map,normalMap,roughnessMap]){
 // separately. Each fitting keeps its original UV coordinates and normals.
 function bench(group,mat){
  const bins=new Map();
- function add(geo,col,kind='grain'){
-  const g=geo.index?geo.toNonIndexed():geo;
-  if(g!==geo)geo.dispose();
+ // Every fitting has indexed UV seams and normals. Keep these vertices
+ // shared instead of expanding three full attributes per triangle corner.
+ function add(g,col,kind='grain'){
   const c=new T.Color(col),p=g.attributes.position,color=new Float32Array(3*p.count);
   for(let i=0;i<p.count;i++)c.toArray(color,3*i);
   g.setAttribute('color',new T.BufferAttribute(color,3));
@@ -69,7 +69,11 @@ function bench(group,mat){
  }
  return {add,box,pole,finish}
 }
-function wagon(mat){
+function wagon(mat,source){
+ if(source){
+  const root=source.root.clone(),[axle,bed]=root.children;
+  return couple(root,bed,axle,bed.children.filter(child=>child.isGroup))
+ }
  const root=new T.Group(),axle=new T.Group(),bed=new T.Group();
  root.name='Provision wagon';root.add(axle,bed);axle.position.y=18;
  const {add,box,pole,finish}=bench(bed,mat),w=bench(axle,mat),handles=[];
@@ -128,9 +132,13 @@ function wagon(mat){
   strip.computeVertexNormals();add(strip,j===1||j===7?0xe8ba77:0x7c2f25,'linen')
  }
  w.finish();finish();
- const left=new V(),right=new V(),dir=new V();
+ return couple(root,bed,axle,handles)
+}
+function couple(root,bed,axle,handles){
+ const left=new V(),right=new V(),dir=new V(),inverse=new T.Matrix4();
+ let palms;
  function hitch(driver){
-  const l=driver.root.getObjectByName('L_Hand'),r=driver.root.getObjectByName('R_Hand');
+  const [l,r]=palms??=[driver.root.getObjectByName('L_Hand'),driver.root.getObjectByName('R_Hand')];
   if(!l||!r){
    for(const handle of handles){
     dir.set(Math.sign(handle.position.x)*13,35,65).sub(handle.position);
@@ -140,10 +148,12 @@ function wagon(mat){
   }
   // The hand joint sits at the wrist. Extend along each forearm to
   // anchor the wrapping inside the palm instead of across the cuff.
-  l.getWorldPosition(left);r.getWorldPosition(right);
-  left.addScaledVector(dir.subVectors(left,l.parent.getWorldPosition(dir)).normalize(),2.75);
-  right.addScaledVector(dir.subVectors(right,r.parent.getWorldPosition(dir)).normalize(),2.75);
-  bed.worldToLocal(left);bed.worldToLocal(right);
+  l.updateWorldMatrix(true,false);r.updateWorldMatrix(true,false);
+  left.setFromMatrixPosition(l.matrixWorld);right.setFromMatrixPosition(r.matrixWorld);
+  left.addScaledVector(dir.subVectors(left,dir.setFromMatrixPosition(l.parent.matrixWorld)).normalize(),2.75);
+  right.addScaledVector(dir.subVectors(right,dir.setFromMatrixPosition(r.parent.matrixWorld)).normalize(),2.75);
+  bed.updateWorldMatrix(true,false);inverse.copy(bed.matrixWorld).invert();
+  left.applyMatrix4(inverse);right.applyMatrix4(inverse);
   for(let j=0;j<2;j++){
    const handle=handles[j],target=(left.x<right.x)===(j===0)?left:right;
    dir.subVectors(target,handle.position);
@@ -152,7 +162,8 @@ function wagon(mat){
  }
  return {root,bed,axle,hitch}
 }
-function ship(mat){
+function ship(mat,source){
+ if(source){const root=source.root.clone();return {root,sail:root.children[0]}}
  const root=new T.Group(),sail=new T.Group();root.name='Harbour transport';root.add(sail);
  const {pole,box,add,finish}=bench(root,mat);
  const beam=z=>30*(1-(z/80)**2);
@@ -311,11 +322,11 @@ export function missionArt(scene,env,sim,soldier){
  if(site===0||site===3)for(let j=0;j<5;j++)people.push(person(j));
  if(site===2)people.push(person(0),person(3));
  if(site===0||site===1||site===4)for(let j=0;j<(site===1?3:1);j++){
-  const w=keep(wagon(mat));w.driver=person([0,2,3][j]);w.driver.root.name='Cart hauler '+(j+1);
+  const w=keep(wagon(mat,carts[0]));w.driver=person([0,2,3][j]);w.driver.root.name='Cart hauler '+(j+1);
   w.driver.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false}});
   carts.push(w)
  }
- if(site===3)for(let j=0;j<3;j++)boats.push(keep(ship(mat)));
+ if(site===3)for(let j=0;j<3;j++)boats.push(keep(ship(mat,boats[0])));
  for(const kind of (site===2?['gate','beacon']:site===3?['gate','pier']:site===0?['gate']:[])){
   posts[kind]=Array.from({length:site===2||site===3&&kind==='gate'?2:1},()=>keep(post(mat,kind)))
  }

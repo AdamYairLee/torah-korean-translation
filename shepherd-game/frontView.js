@@ -1,5 +1,5 @@
 import {mobileActors} from './mobileGraphics.js?v=3.47.3';
-import {missionArt} from './missionArt.js?v=3.48.2';
+import {missionArt} from './missionArt.js?v=3.48.3';
 import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
@@ -8,8 +8,8 @@ import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.47.1';
 
 
-import {kit,loaves} from './frontKit.js?v=3.48.2';
-import {band} from './warBand.js?v=3.48.2';
+import {kit,loaves} from './frontKit.js?v=3.48.3';
+import {band} from './warBand.js?v=3.48.3';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
 function soldier(model,size,armed,stream){

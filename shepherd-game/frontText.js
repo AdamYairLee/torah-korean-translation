@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-import {hud} from './warHud.js?v=3.48.2';
+import {hud} from './warHud.js?v=3.48.3';
 import {Vector3} from './three.module.js';
 const css=`
 #warHUD.campaign button.full{position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);border:0;border-radius:0 0 8px 8px;padding:4px 13px 3px;background:#140e09ad;color:#ffefc4;font:700 clamp(11px,1.08vw,17px)/1.25 system-ui;white-space:nowrap;z-index:4}
@@ -98,6 +98,7 @@ function burst(){
  return '<svg viewBox="0 0 1536 864"><g transform="translate(768 391) rotate(-6) scale(1 .34)">'+paths+'</g>'+[1,-1].map(k=>'<path transform="translate(768 395) scale('+k+' 1)" d="M393 -75L660 -219L569 -94L741 -155L463 -4L537 -104Z" stroke="#61220a" stroke-width="6" fill="#ffdf67"/>').join('')+'</svg>'
 }
 export function display(sim,mobile,chime){
+ let hudTime=0;
  const {game,s,config}=sim,ui=hud(game.foes.length+s.guards.length,true),el=ui.el;
  el.classList.add('campaign');el.style.touchAction='none';
  el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div><div class="mark" hidden>◆</div>');
@@ -200,9 +201,12 @@ export function display(sim,mobile,chime){
   const reason=[lostReason(),change?tr('존중 ','Respect ','כבוד ‎')+change:''].filter(Boolean).join(' · ');if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
  },
  reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
- draw(cam,dt,land){
-  drawHealth(cam,land);
-  ui.draw(game,cam,dt,sim.actorList);
+ draw(cam,dt,land,present=true){
+  hudTime+=dt;
+  if(present){
+   drawHealth(cam,land);
+   ui.draw(game,cam,hudTime,sim.actorList);hudTime=0
+  }
   if(job.hidden)job.hidden=get('pause').hidden=prompt.hidden=false;
   if(touch.hidden===mobile)touch.hidden=!mobile;
   if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
@@ -229,6 +233,7 @@ export function display(sim,mobile,chime){
   const shade=order?s.severity:0;
   if(prompt._rank!==shade){prompt._rank=shade;prompt.style.color=['','#c8efff','#ffe1a3','#ffb093'][shade]}
   set(prompt,order?tr(...order):clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):lines);
+  if(!present)return;
   if(!chief.hidden)chief.hidden=true;
   if(!mark.hidden)mark.hidden=true;
   if(!rescue.hidden)rescue.hidden=true;

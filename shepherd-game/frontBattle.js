@@ -1,8 +1,8 @@
-import {fronts,roll} from './fronts.js?v=3.48.2';
-import {combat} from './warMoves.js?v=3.48.2';
+import {fronts,roll} from './fronts.js?v=3.48.3';
+import {combat} from './warMoves.js?v=3.48.3';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
-import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.2';
-import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.2';
+import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.3';
+import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.3';
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
 const unit=(index)=>({id:index,hp:0,max:140,x:0,z:0,y:0,yaw:0,timer:0,step:0,bar:0,gone:true});
@@ -158,7 +158,8 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
     isolated:false,standard:0,goals:convoy&&!first?s.goals:[],danger:0,banner:0,volley:0,
     defense:false,point:100,lostSlot:-1,struck:-1});
   if(first){
-   if(site===1){h.x=-70;h.z=277}
+   if(site===1){h.x=-292;h.z=182;h.yaw=PI-.86}
+   if(site===4){h.x=0;h.z=285}
    h.protect=2;s.issued=0;s.waiting=0;
    for(const a of guards)send(a);
    for(const q of foes)spawn(q)

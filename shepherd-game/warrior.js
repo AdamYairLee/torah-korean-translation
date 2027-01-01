@@ -1,9 +1,9 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.48.2';
-import {groundSet,effects} from './warArt.js?v=3.48.2';
-import {combat,posture} from './warMoves.js?v=3.48.2';
-import {hud} from './warHud.js?v=3.48.2';
+import {band} from './warBand.js?v=3.48.3';
+import {groundSet,effects} from './warArt.js?v=3.48.3';
+import {combat,posture} from './warMoves.js?v=3.48.3';
+import {hud} from './warHud.js?v=3.48.3';
 import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);

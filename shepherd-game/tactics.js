@@ -27,6 +27,8 @@ export function deploy(u,site,ally,count){
   const side=k%2?1:-1;
   u.x=side*(48+floor(k/2)%columns*51);
   u.z=(line===0?190:line===1?65:line===2?0:line===3?-80:-145)+floor(k/(columns*2))*39;
+  // Leave the convoy route and the drivers' arms clear on approach.
+  if(site===1)u.z=[-4,-62,-116,-175,-228][line];
   if(site===3)u.x=-abs(u.x)+75-(k%2)*25;
   if(site===0)u.x+=145;
  }else{

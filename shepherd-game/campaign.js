@@ -1,7 +1,7 @@
-import {prepareProps} from './missionArt.js?v=3.48.2';
-import {warLand} from './warLand.js?v=3.48.2';
-import {preloadKit} from './frontKit.js?v=3.48.2';
-import {fronts} from './fronts.js?v=3.48.2';
+import {prepareProps} from './missionArt.js?v=3.48.3';
+import {warLand} from './warLand.js?v=3.48.3';
+import {preloadKit} from './frontKit.js?v=3.48.3';
+import {fronts} from './fronts.js?v=3.48.3';
 // Cache both reductions before the first wave, including on a manual entry.
 let indexLoad;
 function prepareRanks(){
@@ -18,14 +18,14 @@ function prepareRanks(){
 export const preload=site=>Promise.all([preloadKit(fronts[site].team),prepareRanks()]);
 import * as T from './three.module.js';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {effects} from './warArt.js?v=3.48.2';
-import {voices,release} from './warrior.js?v=3.48.2';
+import {effects} from './warArt.js?v=3.48.3';
+import {voices,release} from './warrior.js?v=3.48.3';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.48.2';
-import {campaignBattle} from './frontBattle.js?v=3.48.2';
+import {posture} from './warMoves.js?v=3.48.3';
+import {campaignBattle} from './frontBattle.js?v=3.48.3';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.48.2';
-import {display} from './frontText.js?v=3.48.2';
+import {buildView} from './frontView.js?v=3.48.3';
+import {display} from './frontText.js?v=3.48.3';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -44,7 +44,7 @@ export function campaign(env){
  const animals=[dog,...flock,camel].filter(Boolean);
  const stashStaff=d.staff.visible,shift=atan2(-env.site.x,-env.site.z);
  const delay=entry.state?0:dog?4.06:.01;
- let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??PI,pitch=entry.pitch??.53,held=null,
+ let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??(entry.site===1?PI-.86:PI),pitch=entry.pitch??.53,held=null,
   heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const lock=()=>{if(!mobile&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch?.(()=>{})};
@@ -228,7 +228,7 @@ export function campaign(env){
   const sh=reduced?0:max(game.shake*4,(s.shock||0)*6);
   const offset=sh>.15?Math.round(sh*cos(clock*83))+'px '+Math.round(sh*sin(clock*71))+'px':oldOffset;
   if(canvas.style.translate!==offset)canvas.style.translate=offset;
-  const melee=!mobile&&(h.attack||keys.KeyJ)&&!h.attack?.ult;
+  const melee=(h.attack||keys.KeyJ)&&!h.attack?.ult;
   const planted=!jump&&!h.moving&&!h.air&&(h.y===0||(melee&&h.attack?.mode==='slam'))&&h.attack?.mode!=='quake'&&
    !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.axisX&&!keys.axisZ;
   if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===pitch&&
@@ -282,6 +282,7 @@ export function campaign(env){
   renderer.autoClear=false;
   try{renderer.render(scene,cam)}finally{renderer.autoClear=previous}
   if(paced)queue.submitted();
+  return true
  }
  const queue=battleQueue(renderer.getContext());
  const onlyHero=[h];let missed=0;
@@ -437,9 +438,11 @@ export function campaign(env){
    }
    // Do not build up a queue of stale herd flyover frames in front of
    // the player's first input. Motion and simulation continue on each tick.
-   draw(dt,false,true);
+   const painted=draw(dt,false,true);
    if(mode==='fight'){
-    screen.draw(cam,dt,land);
+    // Reproject health bars only when their matching actors are drawn.
+    // Still apply alerts and stage changes while the GPU is occupied.
+    screen.draw(cam,dt,land,painted===true);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
     // Never alter the set of active fighters under load.
     missed=elapsed>.065?missed+1:Math.max(0,missed-2);
