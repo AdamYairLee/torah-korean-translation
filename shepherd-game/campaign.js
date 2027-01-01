@@ -414,7 +414,11 @@ export function campaign(env){
   try{
    const elapsed=prev?(stamp-prev)*.001:1/60;prev=stamp;
    const dt=clamp(elapsed>.45?.034:elapsed,.001,.07);
-   clock+=dt;t+=dt;
+   // Only the non-interactive entrance follows elapsed wall time.
+   // A delayed render used to stretch 2.26 seconds into 67 slow frames.
+   // Never spend that missed time on attacks, HP or player movement.
+   clock+=dt;
+   t+=mode==='intro'?max(0,elapsed):dt;
    if(cam.aspect!==innerWidth/innerHeight){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);
    else if(mode==='fight'){
