@@ -26,6 +26,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png" />
     <link rel="stylesheet" href="game.css?v=3.43.8" />
     <style>
+    /* Keep the tactical prompt and touch controls clear, including late install offers. */
+    body.desertDuel #installBanner,body.desertDuel #installHelp{display:none!important}
     .insideLoom #hud,.insideLoom #mobileView,.insideLoom #pocket,.insideLoom .mobile-action-cluster,.dressing #mobileControls,.dressing #sheepPrompt{display:none!important}
     #fittingCanvas{position:absolute;inset:0;z-index:19;width:100%;height:100%;touch-action:none;cursor:pointer;direction:ltr}
     #fittingCanvas[hidden]{display:none!important}
