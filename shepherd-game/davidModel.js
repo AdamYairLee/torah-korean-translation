@@ -824,6 +824,7 @@ export function createDavidModel({
       if(rig.Hip)cords=fringes(bodyRoot,rig.Hip,document.body.classList.contains("mobile-device"),flow);
       if(rig.Head)headwear=millinery(bodyRoot,rig.Head,document.body.classList.contains("mobile-device"));
       dress();
+      for(const piece of wardrobe)if(!piece.small)bindDavidPalette(THREE,piece);
       player.userData.importedAvatar = importedRoot;
       finishAvatar(true);
       player.userData.importedAvatarBaseY = importedRoot.position.y;
@@ -1027,4 +1028,47 @@ export function createDavidModel({
   );
 
   return player;
+}
+
+// PC David owns one tailored material. Read exactly the same 41 bone matrices
+// as Three's skinning chunk, without up to sixteen texture fetches per vertex
+// in both the sun and colour passes. Preserve the stock path for other rigs.
+function bindDavidPalette(T,{mesh,tailored}){
+  const rig=mesh.skeleton,n=rig?.bones.length;
+  if(!tailored||mesh.material!==tailored||mesh.customDepthMaterial||n!==41)return;
+  let source,view;
+  const palette={get value(){
+    // Three may repack this array when a different pass asks for a texture.
+    if(source!==rig.boneMatrices){
+      source=rig.boneMatrices;
+      view=source.subarray(0,16*n);
+    }
+    return view;
+  }};
+  function bind(material){
+    const apply=material.onBeforeCompile,base=material.customProgramCacheKey();
+    material.customProgramCacheKey=()=>base+'-uniform-david-'+n;
+    material.onBeforeCompile=function(shader,renderer){
+      apply.call(this,shader,renderer);
+      // The colour pass has already blended and bound the joint matrices
+      // for normals. Reuse that affine transform on the dressed position.
+      // Depth-only shaders have no normal chunk and keep the stock path.
+      if(material===tailored&&shader.vertexShader.includes('#include <skinnormal_vertex>')){
+        shader.vertexShader=shader.vertexShader.replace('#include <skinning_vertex>',`
+          #ifdef USE_SKINNING
+           transformed=(skinMatrix*vec4(transformed,1.)).xyz;
+          #endif`);
+      }
+      shader.uniforms.davidBones=palette;
+      shader.vertexShader=shader.vertexShader.replace('#include <skinning_pars_vertex>',`
+        #ifdef USE_SKINNING
+         uniform mat4 bindMatrix,bindMatrixInverse;
+         uniform highp mat4 davidBones[${n}];
+         mat4 getBoneMatrix(const in float joint){return davidBones[int(joint)];}
+        #endif`);
+    };
+  }
+  bind(tailored);
+  mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+  bind(mesh.customDepthMaterial);
 }

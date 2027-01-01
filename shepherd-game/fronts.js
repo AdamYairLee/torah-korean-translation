@@ -1,10 +1,10 @@
 // World-space boundaries. One clock belongs to the save, not to each map.
 export const fronts=[
- {team:'ash',waves:[60,100,120,80],allies:100},
- {team:'bab',waves:[50,90,90,70],allies:100},
- {team:'pel',waves:[90,120,140,130],allies:200},
- {team:'ash',waves:[60,100,110,90],allies:100},
- {team:'bab',waves:[8,16,12],allies:30}
+ {team:'ash',waves:[60,100,120,80],allies:50},
+ {team:'bab',waves:[50,90,90,70],allies:50},
+ {team:'pel',waves:[90,120,140,130],allies:150},
+ {team:'ash',waves:[60,100,110,90],allies:50},
+ {team:'bab',waves:[8,16,12],allies:10}
 ];
 export function region(x,z,mobile){
  if(mobile)return x>=4540&&x<=6820&&z>=2850&&z<6960?4:-1;
@@ -20,13 +20,21 @@ export function schedule(s={}){
 export function roll(s){
  s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296
 }
-export function advance(s,seconds,site,safe,period=1800){
- if(s.active)return s.active;
- s.remaining=Math.max(0,s.remaining-seconds);
- if(s.remaining>0||site<0||!safe)return null;
- s.remaining=period;
- if(roll(s)>=.4)return null;
- return s.active={id:++s.number,site,seed:s.seed,version:1}
+// Only an explicit guard interaction may create an entry. Old timer values
+// have no effect. Loading a saved, unfinished battle does not roll again.
+export function enlist(s,site,volunteer){
+ if(!s.active&&volunteer&&fronts[site]){
+  roll(s);s.active={id:++s.number,site,seed:s.seed,version:2}
+ }
+ return s.active
+}
+export function settleWar(state,result){
+ const old=state.respect;
+ if(result===true){
+  state.respect=Math.min(100,old+rewards.rep);
+  state.money=Math.min(1e7,state.money+rewards.win)
+ }else if(result===false)state.respect=Math.max(0,old-30);
+ return state.respect-old
 }
 export const rewards={camp:30,win:150,rep:30};
 

@@ -1,3 +1,4 @@
+import {submit} from './battleStreams.js?v=3.47.3';
 import {ground as hills} from './geography.js?v=3.42.1';
 import {seed} from './limestone.js?v=3.4.0';
 import * as T from './three.module.js';
@@ -262,7 +263,7 @@ export function effects(scene,ground=()=>0){
   const b=new T.InstancedMesh(plane,new T.MeshBasicMaterial({map,transparent:true,opacity:alpha,depthWrite:false,color:0x331d10}),cap);
   b.frustumCulled=false;scene.add(b);return b;
  }
- const puff=flareTexture(),shade=decal(puff,38,.78);
+ const puff=flareTexture(),shade=decal(puff,672,.78);
  const star=radiance(scene,new T.PlaneGeometry(1,1,24,24).rotateX(-PI/2));
  function project(x,z){
   const pts=star.geometry.attributes.position;
@@ -312,7 +313,7 @@ export function effects(scene,ground=()=>0){
   frame(dt,actors,staff,active,camera,animals){
    let n=0;
    for(const a of actors){
-    if(a.gone)continue;
+    if(a.gone||a.rankHidden)continue;
     if(a.ground==null)dummy.rotation.set(0,a.yaw||0,0);dummy.position.set(a.x,(a.ground||0)+1.3,a.z);
     if(a.ground!=null){
      const dx=(ground(a.x+12,a.z)-ground(a.x-12,a.z))/24,dz=(ground(a.x,a.z+12)-ground(a.x,a.z-12))/24;
@@ -322,11 +323,11 @@ export function effects(scene,ground=()=>0){
     dummy.scale.set(w,1,a.down?88:49);dummy.updateMatrix();shade.setMatrixAt(n++,dummy.matrix);
    }
    if(animals)for(const o of animals){
-    if(n>=38||!o.visible)continue;
+    if(n>=672||!o.visible)continue;
     dummy.rotation.set(0,o.rotation.y,0);dummy.position.set(o.position.x,o.position.y+.62,o.position.z);
     dummy.scale.set(63,1,33);dummy.updateMatrix();shade.setMatrixAt(n++,dummy.matrix);
    }
-   shade.count=n;shade.instanceMatrix.needsUpdate=true;
+   shade.count=n;submit(shade.instanceMatrix,n);
    rune=max(0,rune-dt);star.visible=!!rune;
    star.material.uniforms.age.value=1.48-rune;
    glow.intensity=Math.max(0,rune-(star.material.uniforms.sweep.value?.8:0))*8900;
@@ -342,7 +343,7 @@ export function effects(scene,ground=()=>0){
      else{dummy.rotation.set(q.age*8,q.age*15,i);dummy.scale.set(s,s*.66,s*.65);b.setColorAt(i,q.color)}
      dummy.updateMatrix();b.setMatrixAt(i++,dummy.matrix);
     }
-    b.count=i;b.visible=!!i;if(i){b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
+    b.count=i;b.visible=!!i;if(i){submit(b.instanceMatrix,i);submit(b.instanceColor,i);}
    }
    trail.material.uniforms.power.value=active?.ult?1:0;
    if(active){
@@ -357,7 +358,7 @@ export function effects(scene,ground=()=>0){
      }
     }
     history=min(strips,history+skip);
-    blade.attributes.position.needsUpdate=true;blade.setDrawRange(0,(history-1)*6);
+    submit(blade.attributes.position,history*2);blade.setDrawRange(0,(history-1)*6);
    }else history=0;
    trail.visible=history>1;
   }};

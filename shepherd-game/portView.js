@@ -109,7 +109,7 @@ function begin(camera,g,mesh){
  const index=g.index;
  if(!index||index.count<1440)return;
  view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld));
- if(g.attributes.soil)return terrainPass(g,index,camera.userData.sweepTerrain);
+ if(g.attributes.soil)return terrainPass(g,index,mesh.userData.fixedLandIndex||camera.userData.sweepTerrain);
  let state=cache.get(g);
  if(!state)state=ranges(g);
  let changed=false;
@@ -119,14 +119,21 @@ function begin(camera,g,mesh){
  }
  if(changed){
   const dst=state.packed??=new state.src.constructor(state.src.length);
-  let out=0;
-  for(const part of state.parts)if(part.visible){
-   dst.set(part.span,out);out+=part.span.length;
+  // The prefix may remain resident over multiple turns. The first pack
+  // must also initialise the CPU copy of every retained run.
+  let out=0,first=-1;
+  for(const part of state.parts){
+   if(!part.visible){part.offset=-1;continue}
+   if(part.offset!==out){
+    if(first<0)first=out;
+    dst.set(part.span,out);part.offset=out;
+   }
+   out+=part.span.length;
+  }
+  if(out&&first>=0){
+   index.clearUpdateRanges();index.addUpdateRange(first,out-first);index.needsUpdate=true;
   }
   state.count=out;
-  if(out){
-   index.clearUpdateRanges();index.addUpdateRange(0,out);index.needsUpdate=true;
-  }
  }
  if(state.count<state.src.length){
   index.array=state.packed;
@@ -145,7 +152,10 @@ function before(renderer,scene,camera,geo){begin(camera,geo,this)}
 function after(renderer,scene,camera,geo){end(geo)}
 function cast(renderer,scene,camera,lightCamera,geo){begin(lightCamera,geo,this)}
 function uncast(renderer,scene,camera,lightCamera,geo){end(geo)}
-export function clipBatch(mesh){
+export function clipBatch(mesh,fixedLandIndex=false){
+ // A PC world frame often contains several shadow cameras. They can use
+ // different draw spans of the same permanent buffer without any upload.
+ if(fixedLandIndex===true)mesh.userData.fixedLandIndex=true;
  // Only for private meshes. Never apply to a shared or deforming model.
  mesh.onBeforeRender=before;mesh.onAfterRender=after;
  mesh.onBeforeShadow=cast;mesh.onAfterShadow=uncast;
@@ -163,11 +173,14 @@ export function portInstances(mesh){
  const s=new T.Sphere();
  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
  let version=-1,count=0;
+ const worldMatrix=new T.Matrix4();
  // This is computed before WebGLObjects.update, including on the first draw.
- const filter=()=>{
-  let dirty=all.version!==version;
+ // Pass the active camera explicitly. A separately loaded harbour module
+ // can have its own copy of the mesh-local culling scratch space.
+ const filter=(frustum=view)=>{
+  let dirty=all.version!==version||!worldMatrix.equals(mesh.matrixWorld);
   if(dirty){
-   version=all.version;count=mesh.count;shown.fill(-1);
+   worldMatrix.copy(mesh.matrixWorld);version=all.version;count=mesh.count;shown.fill(-1);
    for(let j=0;j<count;j++){
     m.fromArray(all.array,j*16);
     s.copy(mesh.geometry.boundingSphere).applyMatrix4(m).applyMatrix4(mesh.matrixWorld);
@@ -177,7 +190,7 @@ export function portInstances(mesh){
   let n=0;
   for(let j=0;j<count;j++){
    s.center.fromArray(spheres,4*j);s.radius=spheres[j*4+3];
-   if(!view.intersectsSphere(s))continue;
+   if(!frustum.intersectsSphere(s))continue;
    if(shown[n]!==j)dirty=true;
    if(dirty){
     shown[n]=j;
@@ -217,7 +230,7 @@ function behindRidge(eye,b,grid){
 }
 export function portViews(scene,mt,cells,ground){
  const prior=scene.onBeforeRender,afterView=scene.onAfterRender,off=[],packs=[];
- let seam=null,eyeForPort=null,clipped=false;
+ let seam=null,eyeForPort=null,clipped=false,summit=null;
  // The south-facing bend also sees the origin with the world camera's
  // 36,500-unit far plane. Only remove small, remote city props. Keep the
  // entire terrain, horizon mesh, atmospheric sky, waterways and all
@@ -239,7 +252,7 @@ export function portViews(scene,mt,cells,ground){
  function hide(obj){off.push(obj);obj.visible=false}
  function pack(mesh){
   if(!mesh.visible)return;
-  mesh.userData.portFilter();packs.push(mesh);if(!mesh.count)hide(mesh);
+  mesh.userData.portFilter(view);packs.push(mesh);if(!mesh.count)hide(mesh);
  }
  function remote(obj){
   if(!obj.visible||!obj.isMesh||obj.isSkinnedMesh||obj.isInstancedMesh)return;
@@ -257,6 +270,17 @@ export function portViews(scene,mt,cells,ground){
   const eye=camera.position;
   view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   eyeForPort=eye;
+  // The summit sphere spans several kilometres and can cross the far
+  // plane even when the closest vertex is farther than the entire view.
+  // Use the original mesh extent, including the skirt, for a second test.
+  if(camera.userData.sweepTerrain&&eye.z< -30000){
+    if(!summit?.parent)summit=scene.getObjectByName('Hermon');
+    if(summit?.visible){
+     if(!summit.geometry.boundingBox)summit.geometry.computeBoundingBox();
+     box.copy(summit.geometry.boundingBox).applyMatrix4(summit.matrixWorld).expandByScalar(2);
+     if(!view.intersectsBox(box))hide(summit)
+    }
+  }
   const race=mt.race?.lake&&mt.race.active&&camera.isPerspectiveCamera&&eye.z< -30200?mt.race:null;
   if(race!==lastRun){
    lastRun=race;remoteCity.length=0;

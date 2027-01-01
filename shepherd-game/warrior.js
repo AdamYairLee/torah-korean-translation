@@ -1,9 +1,9 @@
 import {compileWorld} from "./daylight.js?v=3.33.0";
 import * as T from './three.module.js';
-import {band} from './warBand.js?v=3.47.1';
-import {groundSet,effects} from './warArt.js?v=3.47.1';
-import {combat,posture} from './warMoves.js?v=3.47.0';
-import {hud} from './warHud.js?v=3.46.1';
+import {band} from './warBand.js?v=3.48.2';
+import {groundSet,effects} from './warArt.js?v=3.48.2';
+import {combat,posture} from './warMoves.js?v=3.48.2';
+import {hud} from './warHud.js?v=3.48.2';
 import {tr,title,campAsset} from './warCamp.js?v=3.44.3';
 const {sin,cos,min,max,PI,atan2}=Math;
 const smooth=(t,a,b)=>T.MathUtils.smoothstep(t,a,b);
@@ -44,6 +44,11 @@ export function encounter(env){
  const name=env.nest?tr('길보아산 · 둥지를 지켜라','Mount Gilboa · Defend the Nest','הר הגלבוע · הגנו על הקן'):title();
  const count=env.nest?6:10+Math.floor(Math.random()*6),keys={},controls=new AbortController();
  const ui=hud(count),saved=[],oldRatio=renderer.getPixelRatio();
+ const fullscreen=document.createElement('span');
+ fullscreen.dir='auto';
+ fullscreen.textContent=tr('F11키 - 전체 화면 켜기 / 끄기','F11 - Toggle fullscreen','מקש F11 להפעלה או לכיבוי של מסך מלא');
+ fullscreen.style.cssText='position:absolute;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);padding:4px 10px;background:#140e09ad;border-radius:0 0 8px 8px;color:#fff2ca;font-size:12px;white-space:nowrap';
+ ui.el.append(fullscreen);
  let mode='prepare',prev=0,prevGap=0,time=0,closed=false,paused=false,held=null,heldAt=0,cam=PI,pitch=.62;
  let game,crowd,fx,weather,resizeTo=0,ready=false,performanceDebt=0,checkAt=2,finishing=0;
  const flock=world.boarded||env.nest?[]:world.sheep.filter(o=>!o.userData.safeHold&&o.parent);
@@ -54,17 +59,17 @@ export function encounter(env){
  const animals=[...flock,dog,camel].filter(Boolean),allies=[hero,...animals];
  const lock=()=>renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});
  function clear(){held=null;for(const k in keys)keys[k]=false}
- let resultPressed=false;
+ let resultTimer;
  function leaveResult(){
+  if(closed||mode!=='result')return;
   mode='leaving';
-  if(!document.pointerLockElement)lock();
   ui.fade.style.opacity=1;
   const fade=ui.fade.animate([{opacity:0},{opacity:1}],{duration:400,easing:'ease-in-out'});
   fade.finished.then(close,close);
  }
  function close(){
   if(closed)return;
-  closed=true;clear();controls.abort();
+  closed=true;clearTimeout(resultTimer);clear();controls.abort();
   d.restoreFallPose?.();
   for(const [m,visible] of fleece)m.visible=visible;
   camel?.dispose();
@@ -94,7 +99,7 @@ export function encounter(env){
  function halt(){
   if(mode==='result'||mode==='leaving'||mode==='prepare')return;
   clear();paused=true;env.score('pause');
-  ui.call(tr('전투 일시 정지','Paused','הקרב מושהה'),tr('Enter  계속하기     Esc  전투 포기','Enter  Resume     Esc  Leave','Enter  המשך     Esc  יציאה'));
+  ui.call(tr('메뉴','Menu','תפריט'),tr('Enter  계속하기     Esc  전투 포기','Enter  Resume     Esc  Leave','Enter  המשך     Esc  יציאה'));
  }
  function handle(e){
   const key=e.code;
@@ -105,12 +110,7 @@ export function encounter(env){
   const press=e.type==='keydown'||e.type==='mousedown';
   if(press&&e.repeat)return;
   if(mode==='leaving')return;
-  if(mode==='result'){
-   // The last attack can start before the result appears. Require a fresh click.
-   if(e.type==='mousedown')resultPressed=e.button===0;
-   if(e.type==='click'&&e.button===0&&resultPressed)leaveResult();
-   return;
-  }
+  if(mode==='result')return;
   if(press&&key==='Escape'){if(paused||mode==='prepare')close();else halt();return}
   if(paused){
    if(press&&(key==='Enter'||e.button===0)){paused=false;prev=0;lock();ui.call();env.score('resume')}
@@ -133,6 +133,7 @@ export function encounter(env){
  }
  for(const type of ['keydown','keyup','mousemove','mousedown','mouseup','pointerdown','pointerup','wheel','contextmenu']){
   listen(type,e=>{
+   if(e.code==='F11'||e.key==='F11')return;
    e.stopImmediatePropagation();
    if(!type.startsWith('pointer')&&type!=='mousemove'&&e.cancelable)e.preventDefault();
    if(type==='pointerdown'||type==='pointerup')return;
@@ -262,12 +263,13 @@ export function encounter(env){
   }
  }
  function finish(win){
-  mode='result';clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='pointer';
+  mode='result';fullscreen.hidden=true;clear();ui.el.style.pointerEvents='auto';ui.el.style.cursor='default';
   const money=win&&!env.nest?count-1:0,rep=win&&!env.nest?min(max(0,100-state.respect),1):0;
   env.complete(win,money,rep);
   const earned=win&&!env.nest?'    +'+money+' '+tr('셰켈','shekels','שקלים')+(rep?'    +'+rep+' '+tr('존중','Respect','כבוד'):''):'';
   ui.call(win&&env.nest?tr('둥지를 지켰습니다','Nest defended','הקן ניצל'):win?tr('광야의 승리','Victory','ניצחון'):tr('전투 종료','Battle over','הקרב הסתיים'),
-   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned+'\n'+(env.nest?tr('화면을 클릭하면 길보아산으로 돌아갑니다','Click to return to Mount Gilboa','לחצו לחזרה להר הגלבוע'):tr('화면을 클릭하면 광야로 돌아갑니다','Click anywhere to return to the wilderness','לחצו על המסך כדי לחזור למדבר')));
+   tr('퇴치','Defeated','הובסו')+'  '+game.kill+' / '+count+earned);
+  resultTimer=setTimeout(leaveResult,2200)
  }
  function fight(dt){
   const {h,foes}=game;

@@ -266,7 +266,7 @@ export function aerie(env){
   return false;
  }
  function mouse(dx,dy){
-  if(!f||f.mode!=='flight')return;
+  if(!f||f.mode==='land')return;
   if(f.free){f.look-=dx*.004;f.up=clamp(f.up-dy*.003,-.9,.8)}
   else{f.yaw-=dx*.00265;f.pitch=clamp(f.pitch-dy*.0024,-.82,.69)}
  }
@@ -284,14 +284,30 @@ export function aerie(env){
    const a=f.age+=dt;
    let heading=f.yaw,bank=0,tilt=0,v=0,mode=f.mode;
    if(mode==='launch'){
-     v=min(1,a/2.95);const lift=smooth(v,.21,1);
-     const reach=6*smooth(v,.04,.26)+191*smooth(v,.4,1);
-     const x=f.spawn.x+sin(heading)*reach,z=f.spawn.z+cos(heading)*reach;
-     if(allowed(x,z)){p.x=x;p.z=z}
-     p.y=max(f.spawn.y+31+lift*(f.first?546:395),floor(p.x,p.z)+31+171*lift);
-     tilt=.38*sin(v*PI);
+     // Integrate from the last position. Turning never swings the bird
+     // around its launch point. Input starts on the first wing beat.
+     v=min(1,a/1.12);
+     const turn=Number(!!K.KeyA)-Number(!!K.KeyD);
+     f.yaw+=turn*dt*1.29;heading=f.yaw;
+     const delta=heading-bird.root.rotation.y;
+     bank=f.bank=damp(f.bank,clamp(-turn*.37-atan2(sin(delta),cos(delta))*2.2,-.59,.59),4.6,dt);
+     const lift=smooth(v,0,1),power=K.Space&&!K.KeyS;
+     tilt=f.pitch+.32*sin(v*PI);
+     f.speed=damp(f.speed,K.KeyS?112:power?1080:720,3.9,dt);
+     const travel=dt*f.speed*cos(tilt)*(.06+.94*smooth(v,.03,.94)),steps=max(1,Math.ceil(travel/24));
+     const dx=sin(heading),dz=cos(heading);
+     for(let k=0;k<steps;k++){
+       const x=p.x+dx*travel/steps,z=p.z+dz*travel/steps;
+       if(!allowed(x,z)){f.speed=0;break}
+       p.x=x;p.z=z
+     }
+     const wing=198*smooth(v,0,.5),ground=floor(p.x,p.z);
+     const clearance=max(height(p.x,p.z),height(p.x+dz*wing,p.z-dx*wing),height(p.x-dz*wing,p.z+dx*wing));
+     f.climb=(f.climb||0)+sin(f.pitch)*travel;
+     const rise=f.spawn.y+31+(f.first?546:395)*lift+f.climb;
+     p.y=max(ground+31,clearance+31+(159+abs(bank)*wing)*smooth(v,0,.73),rise);
      if(v===1){
-       f.mode='flight';f.speed=530;f.age=0;
+       f.mode='flight';f.age=0;
        if(f.first){state.first=true;panelUI.title(free());save()}
      }
    }else if(mode==='land'){
@@ -348,7 +364,7 @@ export function aerie(env){
    bird.socket.getWorldPosition(h.position);h.rotation.copy(bird.root.rotation);
    d.bodyRoot.rotation.x=.17+(mode==='dive'?.45:mode==='fast'?.24:0);h.visible=true;
    if(!f.free){f.look=damp(f.look,0,6,dt);f.up=damp(f.up,0,6,dt)}
-   const rot=heading+f.look+(mode==='launch'?.94*(1-v):0);
+   const rot=heading+f.look+(mode==='launch'?.22*(1-v)**2:0);
    const away=mode==='launch'?338+126*smooth(v,0,.68):mode==='land'?462-129*v:463;
    const angle=clamp(.32-tilt*.41-f.up,-.48,1.14);
    eye.set(p.x-away*sin(rot)*cos(angle),p.y+43+away*sin(angle),p.z-away*cos(rot)*cos(angle));
@@ -359,7 +375,7 @@ export function aerie(env){
    cam.updateProjectionMatrix();cam.updateMatrixWorld();env.orient(heading);
    env.streamFlight(dt,time,ground,mode);
    if(time>f.lastMap){
-     f.lastMap=time+.16;env.map();panelUI.show(f.mode==='flight'?guide():'');
+     f.lastMap=time+.16;env.map();panelUI.show(f.mode!=='land'?guide():'');
    }
  }
  return {reset,suspend,prompt,use,won,groundTick,move,key,mouse,look(v){if(f)f.free=v},

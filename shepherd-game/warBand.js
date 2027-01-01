@@ -1,7 +1,8 @@
+import {submit} from './battleStreams.js?v=3.47.3';
 import {sculpt} from './shaftArt.js?v=3.47.1';
 import * as T from './three.module.js';
 const {sin,cos,PI}=Math, M=T.Matrix4;
-export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise'];
+export const clips=['idle','run','cut','thrust','crush','recoil','seated','roll','flat','rally','guard','dazed','rise','sweep'];
 const intervals=9,frames=intervals+1;
 function joints(clip,u){
  const wave=sin(2*PI*u),load=sin(PI*u),s=T.MathUtils.smoothstep(u,.04,.88);
@@ -14,6 +15,18 @@ function joints(clip,u){
   lr=.81*wave-.15;ll=-.81*wave-.15;
   kr=.21+.97*Math.max(0,-cos(u*2*PI));kl=.21+.97*Math.max(0,cos(u*2*PI));
   ar=.23-.64*wave;al=.25+.79*wave;el=1.18;er=.84;break;
+ case 'sweep':{
+  // Plant the left leg, draw the shaft above the shoulder, then drive
+  // the hips and shoulders across the arc before recovering balance.
+  const load=step(.02,.39,u)*(1-step(.43,.67,u));
+  const drive=step(.41,.69,u)*(1-step(.73,1,u));
+  const brace=step(.1,.54,u)*(1-step(.7,.99,u));
+  hip-=6*brace;z+=5*drive;twist+=1.19*load-1.24*drive;
+  lean+=.43*drive-.25*load;wide+=.88*load+.54*drive;
+  ar+=1.79*load+.84*drive;er+=.51*load-.66*drive;
+  al+=.56*load-.33*drive;el+=.25*brace;
+  lr+=.61*brace;ll-=.54*brace;kr+=.53*brace;kl+=.17*brace;
+  break}
  case 'cut':case 'crush':case 'thrust':{
   const hit=T.MathUtils.smoothstep(u,.45,.72),finish=T.MathUtils.smoothstep(u,.74,1);
   const draw=T.MathUtils.smoothstep(u,0,.43)*(1-hit),push=hit*(1-finish);
@@ -51,7 +64,7 @@ function joints(clip,u){
  base.elements[13]+=hip-31;base.elements[14]+=z;
  const body=pivot(base,0,29,0,lean,twist);
  const bones=[body,pivot(body,0,48,0,head,shake-twist*.44),base];
- const strike=clip==='cut'||clip==='crush'||clip==='thrust';
+ const strike=clip==='sweep'||clip==='cut'||clip==='crush'||clip==='thrust';
  const impact=strike?step(.42,.69,u)*(1-step(.72,1,u)):0;
  const prep=strike?step(.02,.4,u)*(1-step(.42,.67,u)):0;
  for(const right of [true,false]){
@@ -88,8 +101,8 @@ function joint(name){
  if(/Hip|Pelvis|Root/.test(name))return 2;
  return 0;
 }
-function body(source,index,simplified=null,shared=null){
- const capacity=index===0?1:24; // Only the nearest raider can select the close-up mesh.
+function body(source,index,simplified=null,shared=null,maxActors=24){
+ const capacity=index===0?1:maxActors; // Only the nearest raider can select the close-up mesh.
  const mesh=source.getObjectByProperty('isSkinnedMesh',true),g=mesh.geometry;
  const {facePoint:rest,skinIndex,skinWeight}=g.attributes;
  if(!rest)throw Error('Missing bandit portrait coordinates');
@@ -121,17 +134,33 @@ function body(source,index,simplified=null,shared=null){
  // The affine last row is constant. Upload three rows per bone instead of four.
  const palette=new Float32Array(capacity*stride),rows=new Float32Array(capacity*count*12),vat=new T.DataTexture(rows,count*3,capacity,T.RGBAFormat,T.FloatType);
  const mat=mesh.material.clone(),portrait=mesh.material.onBeforeCompile;
- mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-3';
+ mat.customProgramCacheKey=()=> 'wilderness-bandit-skin-4-'+capacity;
  mat.onBeforeCompile=(s,renderer)=>{
   portrait.call(mat,s,renderer);
-  s.uniforms.atlasPose={value:vat};
-  s.vertexShader=`uniform highp sampler2D atlasPose;attribute vec3 binding;attribute vec4 stance;
-   varying vec3 dye; varying vec4 role;
+  // Same three full-precision rows per joint. Avoid per-frame texture
+  // synchronization where the *whole* formation fits, including reinforcements.
+  // Reserve room for projection, lighting and engine uniforms on smaller GPUs.
+  const length=capacity*count*3;
+  // Avoid large uniform arrays on 24-slot desktop ranks. They force
+  // a complete upload even when just one soldier occupies this LOD.
+  const direct=capacity<=8&&renderer.capabilities.maxVertexUniforms>=length+88;
+  const pose=direct?`
+   uniform highp vec4 rankRows[${length}];
+   mat4 pose(float bone){
+    int a=int(bone)*3+gl_InstanceID*${count*3};
+    return transpose(mat4(rankRows[a],rankRows[a+1],rankRows[a+2],vec4(0.,0.,0.,1.)));
+   }`:`
+   uniform highp sampler2D atlasPose;
    mat4 pose(float bone){
     ivec2 a=ivec2(int(bone)*3,gl_InstanceID);
     return transpose(mat4(texelFetch(atlasPose,a,0),texelFetch(atlasPose,a+ivec2(1,0),0),
       texelFetch(atlasPose,a+ivec2(2,0),0),vec4(0.,0.,0.,1.)));
-   }
+   }`;
+  if(direct)s.uniforms.rankRows={value:rows};
+  else s.uniforms.atlasPose={value:vat};
+  s.vertexShader=`${pose}
+   attribute vec3 binding;attribute vec4 stance;
+   varying vec3 dye; varying vec4 role;
   `+s.vertexShader.replace('#include <beginnormal_vertex>',`
     mat4 transformBone=pose(binding.x);
     if(binding.z>.001)transformBone=transformBone*(1.-binding.z)+pose(binding.y)*binding.z;
@@ -192,24 +221,26 @@ function toolsFor(scene){
  }
  return sets;
 }
-export function band(scene,models,uniform=null,lods=null){
- const pools=models.map((model,i)=>body(model,i)),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
+export function band(scene,models,uniform=null,lods=null,maxActors=24){
+ const pools=models.map((model,i)=>body(model,i,null,null,maxActors)),root=new T.Object3D(),poses=table(),weapons=uniform?{}:toolsFor(scene);
  const hand=new M(),grip=new M().makeRotationFromEuler(new T.Euler(.14,0,.10)).setPosition(-11.45,32.35,12.8),shield=new M().makeRotationX(.67).setPosition(15.3,27.5,6.5);
  // Same bone bindings, UVs and normals in every rank. Only the index lists
  // differ. If a different GLB was loaded, use its original index instead.
  const base=pools[1].batch.geometry;
  if(lods&&base.attributes.position.count===8264&&base.index.count===33015)
-  for(const idx of lods)pools.push(body(models[1],pools.length,idx,base));
+  for(const idx of lods)pools.push(body(models[1],pools.length,idx,base,maxActors));
  for(const p of pools)scene.add(p.batch);
  const view=new T.Frustum(),clipMatrix=new M(),bound=new T.Sphere();
  const gear=Object.values(weapons);
- return {pools,view,draw(actors,camera,time){
+ return {pools,view,draw(actors,camera,time,present=true){
   const eye=camera.position;
   camera.updateMatrixWorld();
   view.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  uniform?.begin();
-  for(const p of pools)p.batch.count=0;
-  for(const b of gear)b.count=0;
+  if(present){
+   uniform?.begin();
+   for(const p of pools)p.batch.count=0;
+   for(const b of gear)b.count=0;
+  }
   // Limit the highest LOD to one close-up, hysteresis avoids switching at equal range.
   let close=null,nearest=Infinity;
   for(const a of actors){
@@ -230,13 +261,14 @@ export function band(scene,models,uniform=null,lods=null){
   for(const a of actors){
    if(a.gone||!a.inView)continue;
    a.high=a===close;
+   const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;
+   if(a.lastClip!==a.clip){a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor}
+   a.cursor=cursor;
+   if(!present)continue;
    const {batch,data,vat,palette}=pools[a.high?0:pools.length>2?a.bandLOD:1],i=batch.count++;
    root.position.set(a.x,(a.ground||0)+(a.y||0),a.z);root.rotation.y=a.yaw;
    root.scale.set(a.width,a.height,a.depth);root.updateMatrix();
    batch.setMatrixAt(i,root.matrix);batch.setColorAt(i,a.color);
-   const cursor=clips.indexOf(a.clip)*frames+Math.min(.9999,a.phase)*intervals;
-   if(a.lastClip!==a.clip){a.lastClip=a.clip;a.transitionAt=time;a.from=a.cursor??cursor}
-   a.cursor=cursor;
    const blend=step(0,.115,time-a.transitionAt),from=Math.round(a.from)*stride;
    const low=Math.floor(cursor),start=low*stride,f=cursor-low,off=i*stride;
    for(let j=0;j<stride;j++){
@@ -258,12 +290,14 @@ export function band(scene,models,uniform=null,lods=null){
     b.setMatrixAt(b.count++,hand);
    }
   }
+  if(!present)return;
   uniform?.end();
   for(const b of gear)if(b.count)b.instanceMatrix.needsUpdate=true;
   for(const {batch,data,vat} of pools){
    if(uniform)batch.visible=batch.count>0;
    if(!batch.count)continue;
-   vat.needsUpdate=data.needsUpdate=batch.instanceColor.needsUpdate=batch.instanceMatrix.needsUpdate=true;
+   vat.needsUpdate=true;
+   submit(data,batch.count);submit(batch.instanceColor,batch.count);submit(batch.instanceMatrix,batch.count);
   }
  }};
 }

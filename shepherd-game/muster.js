@@ -46,20 +46,6 @@ const reason=[
  ['티베리야의 승선로가 위험합니다','The docks at Tiberias are under attack','הרציף בטבריה בסכנה'],
  ['협곡의 수레를 지켜 주세요','Defend the cart in the pass','הגן על העגלה במעבר']
 ];
-export const preference=()=>{
- try{const x=localStorage.getItem('shepherd.ambush');return x==='0'?0:x==='30'?30:10}catch{return 10}
-};
-export function setupOption(change){
- const button=document.querySelector('#ambush');
- const label=()=>{const n=preference();button.textContent=n?tr('기습 전쟁 · '+n+'분마다 40%','Ambush · 40% every '+n+' min','מתקפה · 40% כל '+n+' דקות'):tr('전쟁 · 직접 참전만','War · Volunteer only','מלחמה · הצטרפות בלבד')};
- button.onclick=()=>{
-  const n=preference()===10?0:preference()===0?30:10;
-  try{localStorage.setItem('shepherd.ambush',String(n))}catch{}
-  change(n);label()
- };
- new MutationObserver(label).observe(document.querySelector('#pause'),{attributes:true,attributeFilter:['class']});
- new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});label()
-}
 let sound;
 export async function horn(audio,soft=false){
  const [ctx,out]=audio();if(!ctx||!out)return;
@@ -81,12 +67,11 @@ export function watch(scene,ground,guard,audio,mobile=false){
  for(let j=0;j<13;j++)smoke.add(new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,color:j<4?0xff9b26:0x514941})));
  const sentry=new T.Group(),gates=gatePosts();
  sentry.name='Regional gate watches';scene.add(sentry);
- let request=0,last=-1,next=65,kind='',chosen=-1,model,busy=false,height,offset;
+ let kind='',chosen=-1,model,busy=false,height,offset;
  const near=(p,spot,d)=>Math.hypot(p.x-spot[0],p.z-spot[1])<d;
  const range=(mobile?545:785)**2;
  function update(dt,p,id,eligible){
   kind='';chosen=id;pole.visible=sentry.visible=false;
-  if(id!==last){request=0;last=id}
   let best=108*108;
   for(const gate of gates){
    const dx=p.x-gate.x,dz=p.z-gate.z,d=dx*dx+dz*dz;
@@ -123,16 +108,10 @@ export function watch(scene,ground,guard,audio,mobile=false){
     m.scale.setScalar(j<4?45-20*f:69+142*f);m.material.opacity=(j<4?1:.57)*(1-f*f)
    });
   }
-  if(!eligible)return;
-  next-=dt;request=Math.max(0,request-dt);
-  if(next<=0){horn(audio,true);next=300;request=26}
-  if(kind)return;
-  if(near(p,fire,115))kind='fire';
-  else if(request>0)kind='call'
  }
- return {update,pole,sentry,get choice(){return chosen},get onDuty(){return kind==='guard'},reset(){request=0;next=300;kind=''},get prompt(){
-  if(!kind)return '';
-  const prefix=kind==='call'?tr('원군 요청','Call for aid','קריאה לעזרה'):kind==='guard'?tr('경비병','Guard','שומר'):tr('봉화','Beacon','משואה');
+ return {update,pole,sentry,get choice(){return chosen},get onDuty(){return kind==='guard'},reset(){kind=''},get prompt(){
+  if(kind!=='guard')return '';
+  const prefix=tr('경비병','Guard','שומר');
   return prefix+' · '+tr(...reason[chosen])+' · '+tr('참전','Join','הצטרפות')
  }}
 }

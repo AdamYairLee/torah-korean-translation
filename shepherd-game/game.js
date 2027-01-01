@@ -1,9 +1,10 @@
-import {setupOption,preference,watch,horn} from './muster.js?v=3.47.0';
-import {region as warRegion,advance as warAdvance,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.46.1';
-import {aerie} from "./aerie.js?v=3.44.0";
+import {watch,horn} from './muster.js?v=3.48.2';
+import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
+import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.2';
+import {aerie} from "./aerie.js?v=3.48.2";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
-import {clipBatch as clipGround} from './portView.js?v=3.47.2';
+import {clipBatch as clipGround} from './portView.js?v=3.47.3';
 import {lakeEncounter} from "./catfish.js?v=3.42.8";
 import * as Lake from "./kinneret.js?v=3.44.4";
 import {runnerDetail} from "./runnerDetail.js?v=3.40.1";
@@ -11,7 +12,7 @@ import * as Wadi from "./westBank.js?v=3.40.0";
 import {buildWadi} from "./oasis.js?v=3.40.0";
 import {raceHost,openRace} from './parkour.js?v=3.45.0';
 import {invitation,openDerby,title as lakeRaceTitle} from './regatta.js?v=3.45.0';
-import {say as raceText} from './raceUI.js?v=3.42.8';
+import {say as raceText} from './raceUI.js?v=3.48.2';
 import {loadTracks,terrainFootfalls} from "./animalSteps.js?v=3.37.0";
 import {attachCourtRange} from "./courtRange.js?v=3.36.1";
 import {flockDraw,trimPalms} from "./flockDraw.js?v=3.36.1";
@@ -28,14 +29,14 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.45.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.44.4";
-import {highlands} from "./northView.js?v=3.47.2";
+import {highlands} from "./northView.js?v=3.47.4";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
 import * as watering from "./wells.js?v=3.42.0";
 import {bindAtlas} from "./atlas.js?v=3.44.0";
 import * as rift from "./travel.js?v=3.42.4";
-import {landscape as eastWorld,damp} from "./basin.js?v=3.47.2";
+import {landscape as eastWorld,damp} from "./basin.js?v=3.47.3";
 import {closet} from "./attire.js?v=3.16.0";
 import {workshop,doorArrow,walk as walkRoom,counter,exit as loomExit} from "./loomRoom.js?v=3.29.0";
 import {boutique,tr as loomText} from "./boutique.js?v=3.38.4-r1";
@@ -1288,16 +1289,47 @@ function scheduleDeferredMobileAssetWarmup() {
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   // The world pass only renders the visible walking-world branches. Keep the
   // engine's own propagation for rigs, bones and specialised scene nodes.
+  // A scene with automatic matrices used to force propagation into all
+  // baked meshes even when its world transform was still the identity.
+  const priorWorld=new t.Matrix4();
+  const worldRoots=new WeakSet();
   function updateBranch(o,force=false){
    if(!o.visible){if(force)o.matrixWorldNeedsUpdate=true;return}
    if(o.isBone||o.isSkinnedMesh||o.updateMatrixWorld!==t.Object3D.prototype.updateMatrixWorld){
     o.updateMatrixWorld(true);return
    }
+   if(!o.matrixAutoUpdate&&o.parent===i&&!worldRoots.has(o)){
+    worldRoots.add(o);force=true
+   }
    if(o.matrixAutoUpdate||o.matrixWorldNeedsUpdate||force){
-    o.updateWorldMatrix(false,false);o.matrixWorldNeedsUpdate=false;force=true
+    if(o===i)priorWorld.copy(o.matrixWorld);
+    o.updateWorldMatrix(false,false);o.matrixWorldNeedsUpdate=false;
+    force=o!==i||!priorWorld.equals(o.matrixWorld);
    }
    for(let j=0;j<o.children.length;j++)updateBranch(o.children[j],force)
   }
+// Three uploads vertex attributes while building its render list, before
+// testing material visibility. Invisible proxies submit no draw calls.
+// Their geometries are the original tiles with the same disposal path.
+function stageLakeTiles(){
+  const batch=new t.Scene(),camera=new t.Camera(),hidden=new t.MeshBasicMaterial();
+  hidden.visible=false;
+  const empty=new t.BufferGeometry(),ground=new t.Mesh(empty,hidden),water=new t.Mesh(empty,hidden);
+  ground.frustumCulled=water.frustumCulled=false;
+  batch.add(ground,water);
+  return (tile,river)=>{
+    if(!c||document.hidden||c.getRenderTarget()||c.getContext().isContextLost())return;
+    const clear=c.autoClear,shadows=c.shadowMap.autoUpdate,dirty=c.shadowMap.needsUpdate;
+    try{
+      c.autoClear=c.shadowMap.autoUpdate=c.shadowMap.needsUpdate=false;
+      ground.geometry=tile;water.visible=!!river;water.geometry=river||empty;
+      c.render(batch,camera)
+    }finally{
+      ground.geometry=water.geometry=empty;
+      c.autoClear=clear;c.shadowMap.autoUpdate=shadows;c.shadowMap.needsUpdate=dirty
+    }
+  }
+}
 function renderPlay(dt){
   if(mt.swim&&r.position.y<Lake.surface&&!mt.insideLoom&&!mt.tunnel){
     return mt.north.dive(r,()=>renderView(dt));
@@ -1388,6 +1420,10 @@ function primeReverseView(){
     // Shared buffers only, with no second copy of the landscape.
     if(grove)for(const lod of grove.children)pick(lod);
     pick(i.getObjectByName("Quarter houses"));
+    // Upload one representative per harbour surface in the existing tiny
+    // startup pass. Keep the real objects attached to the walking world.
+    const wharf=mt.north?.raceModels?.();
+    if(wharf)for(const k of [1,3,5,6])wharf[k]?.traverse(pick);
     const cell=mt.landTiles?.find(o=>o.geometry.attributes.soil);
     if(cell)for(const mat of [mt.east?.rock,mt.north?.material]){
       if(!mat)continue;
@@ -2418,7 +2454,7 @@ async function runGameStartup(e) {
   mt.outposts=outposts(i,te,(x,z)=>!rift.outside(x,z,245)&&rift.shore(x,z)>260&&!Wadi.inside(x,z),IS_MOBILE_DEVICE,()=>mt.openTent);
   mt.lakeHunter=lakeEncounter(i,IS_MOBILE_DEVICE,rift.depth);
   mt.crossingView=outletBridge(i,Ot,IS_MOBILE_DEVICE);
-  mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"));
+  mt.north=highlands(i,mt,Ot,IS_MOBILE_DEVICE,marketText("가축 보호소"),stageLakeTiles());
   mt.landmarks=landmarks(i,Ot,IS_MOBILE_DEVICE);
   terrainField(mt.terrain.geometry,geo.ground,(x,y,z)=>
     .19+.29*(1-t.MathUtils.smoothstep(Math.abs(x-geo.kidron(z)),240,1530))+.11*t.MathUtils.smoothstep(-z,1100,3800));
@@ -2426,7 +2462,7 @@ async function runGameStartup(e) {
   mt.landTiles=geo.tileGround(mt.terrain);
   // Each tile owns its indices. Test each triangle run independently
   // for camera and sun, leaving the original collision geometry intact.
-  for(const tile of mt.landTiles||[])clipGround(tile);
+  for(const tile of mt.landTiles||[])clipGround(tile,!IS_MOBILE_DEVICE);
   mt.scree=screeField(i,IS_MOBILE_DEVICE,geo.ground,(x,z)=>{
     if(rift.outside(x,z,16)||rift.shore(x,z)<205)return false;
     if(z< -3800)return z> -30000&&x<8200&&Math.abs(x-north.road(z))>126&&!north.towns.some(q=>Math.hypot((x-q.x)/q.rx,(z-q.z)/q.rz)<1.32)&&
@@ -2521,7 +2557,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.47.2",
+  Wt = "3.48.2",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8630,7 +8666,7 @@ function Te() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule({remaining:(interval||10)*60});warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
+  warClock=warSchedule();warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -10672,17 +10708,37 @@ function desertScore(event){
 document.addEventListener("visibilitychange",()=>desertScore("sync"));
 
 
-let interval=preference(),station=null,joinNow=false,offerAvailable=false;
+let station=null,joinNow=false,offerAvailable=false;
 const warAudio=()=>y&&v>0?[m,M]:[];
-setupOption(n=>{interval=n;warClock.remaining=(n||10)*60;joinNow=false});
-let warClock=warSchedule({remaining:(interval||10)*60}),warStamp=null,warPrepared=null,warKitSite=-1;
+
+let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.47.1'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.48.2'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
-   mobile?null:new GLTFLoader().loadAsync('./assets/models/mobile/city_boy_rigged_game.glb').then(v=>prepareCityCitizenTemplate(v.scene)).catch(loadCityBoyModel)]).catch(e=>{warPrepared=null;throw e});
+   Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
+    new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
+     .catch([loadCityBoy1Model,loadCityBoyModel,loadCityGirl1Model,loadCityGirlModel,loadKohenModel][j])))]).catch(e=>{warPrepared=null;throw e});
  return warPrepared;
+}
+// Waiting at the lake gate can lead straight to a manual battle, even
+// with the surprise timer disabled. Reuse the same model and kit promises.
+// Only do speculative work while stationary, with idle time to spare.
+let lakeIdle=false;
+function primeLakeWatch(p){
+ if(lakeIdle||warKitSite===3||!window.requestIdleCallback)return;
+ lakeIdle=true;
+ const x=p.x,z=p.z;
+ window.requestIdleCallback(deadline=>{
+  lakeIdle=false;
+  if(!S||b||battle||warClock.active||warKitSite===3||deadline.timeRemaining()<5||
+     !station?.sentry.visible||document.hidden||!mt.player)return;
+  const q=mt.player.position;
+  if(Math.abs(q.x-x)+Math.abs(q.z-z)>1||warRegion(q.x,q.z,false)!==3)return;
+  warKitSite=3;
+  prepareWar().then(([mod])=>mod.preload(3)).catch(()=>{if(warKitSite===3)warKitSite=-1});
+ })
 }
 function checkWar(stamp){
  const p=mt.player?.position;
@@ -10696,16 +10752,10 @@ function checkWar(stamp){
  const safe=!mt.swim&&!mt.float&&!mt.voyage&&!mt.seat&&!mt.buck&&!mt.duel?.active&&!specialSlingAttack.active&&!G&&!P&&!d.climb&&!d.inTent&&
   (mount||d.grounded)&&!threat()&&![mt.southGateGuard,mt.eastGateGuard].some(g=>g?.userData.alerted||g?.userData.chaseActivated);
  station.update(dt,p,site,safe);
- if(!warClock.active&&safe&&joinNow&&station.prompt&&station.choice>=0){
-  warClock.seed=(Math.imul(warClock.seed,1664525)+1013904223)>>>0;
-  warClock.active={site:station.choice,seed:warClock.seed,id:++warClock.number,version:1}
- }
+ if(site===3&&safe&&!IS_MOBILE_DEVICE&&station.sentry.visible&&!joinNow&&
+    !K.KeyW&&!K.KeyA&&!K.KeyS&&!K.KeyD&&!warClock.active)primeLakeWatch(p);
+ const entry=enlist(warClock,station.choice,safe&&joinNow&&station.onDuty&&offerAvailable);
  joinNow=false;
- if(!warClock.active&&!interval)return false;
- if(!warClock.active&&warClock.remaining<15&&site>=0&&warKitSite!==site){
-  warKitSite=site;prepareWar().then(([mod])=>mod.preload(site)).catch(()=>{warKitSite=-1});
- }
- const entry=warAdvance(warClock,dt,site,safe,interval*60);
  if(!entry)return false;
  startCampaign(entry);return true
 }
@@ -10721,9 +10771,11 @@ async function startCampaign(entry){
  const underlay=()=>{
   const pos=mt.player.position.clone();
   const a=performanceState,stats={};
-  let anchor=null;
+  let anchor=null,revision=0,northernReach=0;
+  const layer=backdrop(c),farCorner=new t.Vector3();
+  stats.layer=layer.stats;
   function stream(p,across){
-   anchor=p;
+   anchor=p.clone();revision++;
    const old=mt.player.position.clone();
    mt.player.position.copy(p);
    try{
@@ -10736,22 +10788,58 @@ async function startCampaign(entry){
     a.nextTreesAt=a.nextAdaptiveQualityAt=0;
    }finally{mt.player.position.copy(old)}
   }
-  return {scene:i,ground:te,inlet:Lake.inlet,water:Lake.surface,stream,
+  return {scene:i,ground(x,z){
+    const ground=te(x,z);
+    return z< -31135&&Lake.onPier(x,z)?Math.max(ground,Lake.surface+14):ground
+   },inlet:Lake.inlet,water:Lake.surface,stream,
+   walkable(x,z,y){
+    if(rift.outside(x,z,12))return false;
+    if(!Lake.onBridge(x,z)&&!Lake.onPier(x,z)&&((z< -29600&&Lake.distance(x,z)<2)||rift.depth(x,z)>6))return false;
+    return !jt({x,z,y:(Lake.onPier(x,z)?Math.max(te(x,z),Lake.surface+14):te(x,z))+pt+y},12)
+   },
    hide:[station?.pole,station?.sentry,mt.goalSite,mt.southGateGuard,mt.eastGateGuard,mt.camel,...mt.enemies,...mt.cityCitizens,...mt.projectiles],
-   restoreTerrain(){stream(pos)},
+   restoreTerrain(){layer.close();stream(pos)},
+   advanceTerrain(){
+    if(anchor?.z< -3800&&northernReach&&mt.north)
+     mt.north.frame(anchor,.016,anchor,true,true,null,northernReach)
+   },
    renderTerrain(camera){
     // Dedicated landscape camera. Keep the PC battle index buffers static
     // while the player turns, shakes the camera, or jumps.
     camera.userData.sweepTerrain=!IS_MOBILE_DEVICE;
-    if(anchor.z<-3800)mt.north?.frame(anchor,.016,camera.position,true,true);
-    else if(anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
+    if(anchor.z<-3800){
+     // warLand copies the real projection, not the source camera FOV.
+     const m=camera.projectionMatrix.elements;
+     const corner=camera.far*Math.hypot(1,1/m[0],1/m[5]);
+     northernReach=corner+camera.position.distanceTo(anchor);
+     mt.north?.frame(anchor,.016,camera.position,true,true,null,corner)
+    }
+    // Replace the leisure fleet at its berths only while the evacuation
+    // vessels are docked. The harbour updates berth visibility every frame.
+    if(entry.site===3&&Math.abs(anchor.z+33075)<1900){for(const ship of mt.north?.fleet||[])ship.visible=false}
+    else if(anchor.z>=-3800&&anchor.x>3000)mt.east?.frame({position:anchor},.016,0,false);
     const shadows=c.shadowMap.autoUpdate,info=c.info,haze=i.fog?.density;
     if(haze!=null)i.fog.density=Math.max(haze,IS_MOBILE_DEVICE?.00094:.00067);
     c.shadowMap.autoUpdate=false;
     const auto=i.matrixWorldAutoUpdate;
     try{
-     if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
-     c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
+     // Keep streaming even with a stationary camera. A replaced tile,
+     // attached orchard or newly added object invalidates its backdrop.
+     let signature=revision+'|'+haze+'|';
+     if(!IS_MOBILE_DEVICE&&anchor.z< -3800&&mt.north&&!camera.userData.travel){
+      signature+=lakeStamp(camera,mt.north.cells,i.children.length,30*north.unit,farCorner);
+     }else{
+      signature+=i.children.length;
+      if(anchor.z< -3800&&mt.north)for(const tile of mt.north.cells.values())
+       signature+=':'+tile.obj.geometry.id+(tile.detail?.visible?'v':'');
+     }
+     stats.calls=stats.tris=0;
+     layer.pass(camera,signature,()=>{
+      // A cache hit needs neither the landscape nor its matrix walk.
+      // Propagate the latest transforms before each real terrain pass.
+      if(auto){updateBranch(i);i.matrixWorldAutoUpdate=false}
+      c.render(i,camera);stats.calls=info.render.calls;stats.tris=info.render.triangles
+     });
     }finally{i.matrixWorldAutoUpdate=auto;c.shadowMap.autoUpdate=shadows;if(haze!=null)i.fog.density=haze}
    },stats
   }
@@ -10770,15 +10858,19 @@ async function startCampaign(entry){
  function record(){
   return {...before,savedAt:Date.now(),campaign:{...warClock,active:battle?.snapshot?.()||warClock.active}}
  }
- function exit(ratio,result,menu){
-  if(result!==null){
-   warClock.remaining=(interval===30?2700:600);warClock.active=null;
-   const gain=result?Math.min(100-ut.respect,warPay.rep):0;
-   if(result){ut.respect+=gain;ut.money=Math.min(1e7,ut.money+warPay.win)}
-   before.state.money=ut.money;before.state.respect=ut.respect;
-   before.campaign={...warClock};oo(true,before);
-   if(result)Ve(gain,warPay.win,warText('전쟁 승리!','Victory!','ניצחון!'));
-  }
+ let settled=false;
+ function settle(result){
+  if(settled||result==null)return;
+  settled=true;warClock.active=null;
+  const gain=settleWar(ut,result);
+  before.state.money=ut.money;before.state.respect=ut.respect;
+  before.campaign={...warClock};oo(true,before);
+  return gain
+ }
+ function exit(ratio,result,menu,cancel){
+  if(cancel){
+   warClock.active=null;before.campaign={...warClock};oo(true,before)
+  }else settle(result);
   mount=savedMount;restoreBattleRatio=ratio;warStamp=null;battle=null;reset();
   performanceState.lastDisplayAt=performanceState.nextDisplayAt=null;performanceState.nextHudAt=0;
   e('#notice').innerText='';$e();if(menu)exitToMenu();
@@ -10788,7 +10880,7 @@ async function startCampaign(entry){
   const onset=tone?await tone:null;
   battle=campaign({onset,...underlay(),warned:true,cover:screen,entry,models,guard,civilian,renderer:c,world:mt,site:h.position.clone(),mobile:IS_MOBILE_DEVICE,
    audio:()=>y&&v>0?[m,M]:[],pauseAudio:()=>b||document.hidden||!y||!v,
-   chime:()=>Ut(880,.19,.033,"sine",980),animate:updateRiggedAnimalAnimation,save:()=>oo(true,record()),record,exit});
+   chime:()=>Ut(880,.19,.033,"sine",980),animate:updateRiggedAnimalAnimation,save:()=>oo(true,record()),record,settle,exit});
  }catch(err){
   screen.remove();console.error(err);exit(null,null);warClock.remaining=60;
   warClock.active=null;eo(warText('전투를 불러오지 못했습니다.','Could not load the battle.','טעינת הקרב נכשלה.'))
@@ -10844,7 +10936,7 @@ async function challengeDesert(nestSite=null){
  desertScore("prepare");
  e('#notice').innerText=nestSite?warText("둥지 방어 준비 중…","Preparing nest defense…","מכינים את הגנת הקן…"):warText('광야의 용사 준비 중…','Preparing the encounter…','הקרב בהכנה…');
  try{
-  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.47.1'),desertBandits()]);
+  const [{encounter},models]=await Promise.all([import('./warrior.js?v=3.48.2'),desertBandits()]);
   battle=encounter({score:desertScore,bandits:()=>models,renderer:c,world:mt,worldScene:i,site:nestSite||entry.group.position,nest:!!nestSite,animate:updateRiggedAnimalAnimation,
    audio:()=>y&&v>0?[m,M]:[],state:ut,exit:reset,
    complete(win,coins,respect){
@@ -15546,7 +15638,7 @@ function no() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule(saved.campaign);if(interval===10)warClock.remaining=Math.min(600,warClock.remaining);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
+  warClock=warSchedule(saved.campaign);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {
@@ -15799,7 +15891,9 @@ function installFlight(){
   whistle:()=>{Ut(972,.15,.05,'sine',560);setTimeout(()=>Ut(1560,.29,.05,'sine',-475),122)},
   map:()=>mt.fieldMap?.(s,mt,B,Z),top:skyTop,defend:site=>challengeDesert(site),
   start(){
-   clear();fieldMusic.stop();holdFlock();lod=0;
+   const held=['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].filter(k=>K[k]);
+   clear();for(const key of held)K[key]=true;
+   fieldMusic.stop();holdFlock();lod=0;
    clearTimeout(to);e('#notice').innerText='';nt=false;
    const d=mt.player.userData;d.staffSwing=0;d.strike=null;
    if(mt.aimRig)mt.aimRig.visible=false;

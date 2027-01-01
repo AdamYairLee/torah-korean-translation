@@ -1,4 +1,4 @@
-import {portViews,portInstances,clipBatch} from './portView.js?v=3.47.2';
+import {portViews,portInstances,clipBatch} from './portView.js?v=3.47.3';
 import {diveView,lakeLight} from './lakeDepth.js?v=3.42.1';
 import {lakeTown} from './lakeTowns.js?v=3.42.5';
 import * as Lake from "./kinneret.js?v=3.44.4";
@@ -17,7 +17,7 @@ import {finish} from './craft.js?v=3.9.0';
 import {dressPen,oliveBatch} from './landscape.js?v=3.26.0';
 const {sin,cos,PI,hypot,abs,min,max}=Math,tau=2*PI;
 const span=60*unit;
-import {earth,fromWorker} from "./basin.js?v=3.47.2";
+import {earth,fromWorker} from "./basin.js?v=3.47.3";
 import {banks,waterLevel,margin} from "./jordan.js?v=3.42.0";
 // Sample water only on the same indexed triangles as the banks.
 export function tile(ix,iz,step){
@@ -244,6 +244,10 @@ function townModel(site,collide,mobile,label,stone,sign){
   const g=mergeGeometries(parts);for(const part of parts)part.dispose();
   const mesh=new T.Mesh(g,parts===beams?materials:stone);
   mesh.receiveShadow=true;mesh.castShadow=parts===walls;
+  // Let opaque Tiberias masonry populate depth before shading the ground
+  // behind it. Use the same colour draw, geometry and shadow settings.
+  // Keep sky, transparent surfaces and the distant town in their own order.
+  if(site.id===4&&parts===walls)mesh.renderOrder=-1;
   if(parts===far)lod.addLevel(mesh,mobile?1440:2300);else near.add(mesh);
  }
  if(terracotta.length){
@@ -367,46 +371,62 @@ function orchard(b,levels,mobile,groundMat){
  return root;
 }
 
-// Generate one replacement at a time. Never remove the live tile until
-// its successor arrives. Stale jobs cannot replace the player's current cell.
-let builder,request,disabled=false;
-const spare=new Map();
-function adoptTile(q,data){
- q.waterData=data.water;q.plants=data.plants;
- return fromWorker(data.land)
-}
-function nextTile(q,urgent){
- if(disabled||typeof Worker==='undefined')return tile(q.i,q.j,q.step);
- const key=q.key*100+q.step;
- if(spare.has(key)){
-   const data=spare.get(key);spare.delete(key);
-   return adoptTile(q,data)
- }
- if(request){
-   // Prefer a completed worker tile even after the player crosses the
-   // boundary. Never wait for another tile when the floor is missing.
-   if(!request.result)return urgent?tile(q.i,q.j,q.step):undefined;
-   const done=request;request=null;
-   if(done.key===key)return adoptTile(q,done.result);
-   spare.set(done.key,done.result);
-   if(spare.size>2)spare.delete(spare.keys().next().value);
- }
- if(urgent)return tile(q.i,q.j,q.step);
+// One worker per world, with a bounded lookahead. Continue preparing
+// the next tile between animation frames. Only the render thread attaches
+// meshes, still at most one non-urgent tile per frame.
+export function northStream(mobile){
+ const cap=mobile?2:3,ready=new Map(),future=[];
+ let builder=null,active=null,disabled=typeof Worker==='undefined',timer=0;
+ const id=q=>q.key*100+q.step;
  function stop(){
-   if(request)clearTimeout(request.timer);
-   builder?.terminate();disabled=true;request=builder=null;
+  clearTimeout(timer);builder?.terminate();builder=null;
+  active=null;future.length=0;ready.clear();disabled=true
  }
- try{
+ function pump(){
+  if(active||disabled||!future.length)return;
+  try{
    if(!builder){
-     builder=new Worker(new URL('./riftWorker.js?v=3.47.2',import.meta.url),{type:'module'});
-     builder.onmessage=({data})=>{if(request){clearTimeout(request.timer);request.result=data}};
-     builder.onerror=builder.onmessageerror=stop;
+    builder=new Worker(new URL('./riftWorker.js?v=3.47.3',import.meta.url),{type:'module'});
+    builder.onmessage=({data})=>{
+     if(!active)return;
+     clearTimeout(timer);ready.set(active.id,data);active=null;
+     if(ready.size>cap+2)ready.delete(ready.keys().next().value);
+     pump()
+    };
+    builder.onerror=builder.onmessageerror=stop;
    }
-   request={key,timer:setTimeout(stop,12000)};
-   builder.postMessage({col:q.i,row:q.j,step:q.step,channel:q.channel,plant:q.plant});
- }catch{stop();return tile(q.i,q.j,q.step)}
+   active=future.shift();
+   timer=setTimeout(stop,12000);
+   builder.postMessage(active.job)
+  }catch{stop()}
+ }
+ function ahead(queue,cells,p,olives){
+  if(disabled)return;
+  future.length=0;
+  let n=0;
+  for(let j=0;j<queue.length&&n<cap;j++){
+   const q=queue[j],b=cells.get(q.key);
+   if(b?.step===q.step)continue;
+   const key=id(q);
+   if(!b&&max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1)continue;
+   n++;
+   if(ready.has(key)||active?.id===key)continue;
+   future.push({id:key,job:{col:q.i,row:q.j,step:q.step,channel:q.channel,
+     plant:!!(q.i<6&&q.gap<(mobile?3020:3540)&&olives)}});
+  }
+  pump()
+ }
+ function take(q,urgent){
+  const key=id(q),data=ready.get(key);
+  if(data){
+   ready.delete(key);q.waterData=data.water;q.plants=data.plants;
+   return fromWorker(data.land)
+  }
+  if(disabled||urgent)return tile(q.i,q.j,q.step)
+ }
+ return {ahead,take,has:q=>ready.has(id(q))};
 }
-export function highlands(scene,mt,collide,mobile,label){
+export function highlands(scene,mt,collide,mobile,label,stageBuffers){
  const rock=new T.MeshStandardMaterial({color:0x907b60,roughness:.87,normalMap:mt.terrain.material.normalMap});
  const stone=new T.MeshStandardMaterial({vertexColors:true});stoneFinish(stone,mobile);
  const sign=shelterSign(label);
@@ -425,6 +445,7 @@ export function highlands(scene,mt,collide,mobile,label){
  const harbor=waterfront(scene,ground,collide,mobile,site=>townModel(site,collide,mobile,label,volcanic,sign));
  const cells=new Map(),water=waters(scene,collide,mobile);
  portViews(scene,mt,cells,ground);
+ const loader=northStream(mobile);
  let anchorX=Infinity,anchorZ=Infinity,queue=[],last=false;
  function removeWater(b){
    if(b.surface){b.surface.geometry.dispose();b.surface.removeFromParent();b.surface=null}
@@ -435,7 +456,7 @@ export function highlands(scene,mt,collide,mobile,label){
    b.waterData=undefined;
    if(b.surface){if(b.j>=14)clipBatch(b.surface);b.surface.matrixAutoUpdate=false;b.obj.add(b.surface);}
  }
- function frame(p,dt,eye,slow=false,racing=false,airYaw=null){
+ function frame(p,dt,eye,slow=false,racing=false,airYaw=null,farCorner=Infinity){
   water(p,dt);harbor(p,dt);
   if(!submerge&&p.z< -30080)submerge=diveView(scene,mobile,ground,caustic);
   for(const c of cities)c.visible=hypot(c.position.x-p.x,c.position.z-p.z)<6800;
@@ -482,16 +503,20 @@ export function highlands(scene,mt,collide,mobile,label){
    }
    queue.sort((a,b)=>Number(under(b))-Number(under(a))||(a.priority??a.gap)-(b.priority??b.gap));
   }
-  // A reordered queue should not discard a valid completed job on a bend.
-  // Preserve absolute priority for a missing floor.
-  if(request?.result&&queue.length>1&&max(abs(p.x-queue[0].x),abs(p.z-queue[0].z))>span*.5+1){
-   const j=queue.findIndex(q=>q.key*100+q.step===request.key);
-   if(j>0)queue.unshift(queue.splice(j,1)[0]);
+  // Pause distant jobs only in the bounded battle camera. A far-plane
+  // corner can be farther than camera.far. Include the full tile diagonal,
+  // the camera offset and anchor drift, and never drop a resident tile.
+  let deferred=false;
+  if(queue.length&&eye&&Number.isFinite(farCorner)){
+   const q=queue[0];
+   deferred=hypot(q.x-eye.x,q.z-eye.z)>farCorner+span*Math.SQRT2 &&
+    q.gap>farCorner+hypot(eye.x-anchorX,eye.z-anchorZ)+span*Math.SQRT2;
   }
+  if(queue.length&&!deferred)loader.ahead(queue,cells,p,last);
   // Only the cell actually underneath the player may exceed our budget.
   // Stable tie breaking at the borders keeps both sides of a seam valid.
   let attached=false;
-  for(let n=0;queue.length;n++){
+  for(let n=0;!deferred&&queue.length;n++){
    const q=queue[0];let b=cells.get(q.key),ready;
    const urgent=max(abs(p.x-q.x),abs(p.z-q.z))<=span*.5+1;
    if(n>0&&!urgent)break;
@@ -499,20 +524,28 @@ export function highlands(scene,mt,collide,mobile,label){
      // Keep the existing drawable terrain until its worker upgrade is
      // ready. Only a genuinely missing floor requires a blocking build.
      q.plant=q.i<6&&q.gap<(mobile?3020:3540)&&last;
-     if(airYaw!==null&&urgent&&!b&&q.step<4&&!request?.result){
+     if(airYaw!==null&&urgent&&!b&&q.step<4&&!loader.has(q)){
        // First paint a welded coarse patch. The worker upgrades it next tick.
        ready=tile(q.i,q.j,4);q.step=4;anchorX=Infinity;
-     }else ready=nextTile(q,urgent&&(!racing||!b));
+     }else ready=loader.take(q,urgent&&!b);
      if(!ready)break;
    }
    queue.shift();attached=true;
    if(!b){
     b=q;b.obj=new T.Mesh(ready,q.j===0&&q.i>=2&&mt.east?.rock?mt.east.rock:q.i>=6&&!q.channel?backdrop:material);b.obj.receiveShadow=true;
-    clipBatch(b.obj);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
+    // The dense port and steep lakeside leave costly gaps in a single
+    // coarse draw range. Pack the nearby shore on foot, as on mobile.
+    // Select once per tile so shadow passes never toggle policies.
+    const port=Lake.ports[0];
+    const shore=hypot(b.x-port.x,b.z-port.z)<span*1.35;
+    clipBatch(b.obj,!mobile&&!shore);b.obj.updateMatrix();b.obj.matrixAutoUpdate=false;coverageDirty=true;scene.add(b.obj);cells.set(q.key,b);fill(b);
    }else if(b.step!==q.step){
     if(b.detail){b.detail.userData.clear();b.detail.removeFromParent();b.detail=null}
     removeWater(b);b.obj.geometry.dispose();b.obj.geometry=ready;b.step=q.step;b.waterData=q.waterData;b.plants=q.plants;fill(b);
    }
+   // Upload near-field vertex attributes as the worker delivers them.
+   // Skip remote speculative tiles and never nest a second world pass.
+   if(ready&&n===0&&!racing&&eye&&p.z< -30080&&q.gap<5400)stageBuffers?.(ready,b.surface?.geometry);
    if(q.i<6&&!b.detail&&(!racing||!ready)&&q.gap<(mobile?3020:3540)&&last){
     b.detail=orchard(b,mt.northOlives,mobile,rock);b.obj.add(b.detail);
    }

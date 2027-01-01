@@ -1,12 +1,15 @@
+import {mobileActors} from './mobileGraphics.js?v=3.47.3';
+import {missionArt} from './missionArt.js?v=3.48.2';
+import {submit} from './battleStreams.js?v=3.47.3';
 
 import * as T from './three.module.js';
-import {mergeGeometries} from './BufferGeometryUtils.js';
+
 import {clone} from './SkeletonUtils.js';
 import {guardRig} from './shaftArt.js?v=3.47.1';
 
 
-import {kit,loaves} from './frontKit.js?v=3.47.1';
-import {band} from './warBand.js?v=3.47.1';
+import {kit,loaves} from './frontKit.js?v=3.48.2';
+import {band} from './warBand.js?v=3.48.2';
 const {sin,cos,PI}=Math;
 const V=T.Vector3;
 function soldier(model,size,armed,stream){
@@ -23,6 +26,16 @@ function soldier(model,size,armed,stream){
   part.geometry=part.geometry.clone();part.geometry.setIndex(Array.from({length:part.geometry.attributes.position.count},(_,i)=>i))
  }
  const pose=armed?guardRig(m,size/152.4,stream):null;
+ // The 41-joint civilian rigs fit WebGL2's uniform floor. Resolve each
+ // palette in local space once instead of fetching 16 texels per vertex.
+ const own=[];
+ if(!armed){
+  const shared=new Set();
+  m.traverse(o=>{if(o.isMesh)for(const mat of [o.material].flat())shared.add(mat)});
+  mobileActors(m);
+  m.traverse(o=>{if(o.isMesh)for(const mat of [o.material].flat())if(!shared.has(mat))own.push(mat)});
+ }
+ actor.userData.disposeDress=()=>{for(const material of own)material.dispose()};
  m.traverse(o=>{if(o.isMesh)o.userData.borrowedActor=true});
  actor.add(m);actor.userData.pose=pose;
  return actor;
@@ -45,7 +58,7 @@ function guardLine(scene,source,count){
   }
   scene.add(batch);parts.push({mesh,batch,mail})
  });
- return {model,begin(){for(const p of parts)p.batch.count=0},
+ return {model,parts,begin(){for(const p of parts)p.batch.count=0},
   append(){
    model.updateMatrixWorld(true);
    for(const {mesh,batch,mail} of parts){
@@ -61,10 +74,10 @@ function guardLine(scene,source,count){
    for(const {batch,mail} of parts){
     batch.visible=batch.count>0;
     if(!batch.visible)continue;
-    batch.instanceMatrix.needsUpdate=true;
+    submit(batch.instanceMatrix,batch.count);
     if(mail){
      const a=batch.geometry.attributes;
-     a.guardStep.needsUpdate=a.charge.needsUpdate=true
+     submit(a.guardStep,batch.count);submit(a.charge,batch.count)
     }
    }
   },
@@ -73,128 +86,36 @@ function guardLine(scene,source,count){
   }
  }
 }
-function merge(items,mat,parent){
- const g=mergeGeometries(items);for(const v of items)v.dispose();
- const m=new T.Mesh(g,mat);parent.add(m);return m
-}
-function cart(boat){
- const g=new T.Group(),wood=new T.MeshStandardMaterial({color:0x784023,roughness:.84});
- const timber=[],rim=[];
- for(const sign of [-1,1]){
-  if(!boat){
-   const hub=new T.TorusGeometry(16,2.4,5,20).rotateY(PI/2).translate(sign*25,17,0);
-   rim.push(hub);
-   for(let i=0;i<5;i++)timber.push(new T.BoxGeometry(2,32,1.6).rotateX(i*.628).translate(sign*25,17,0));
-   timber.push(new T.BoxGeometry(3,3,102).translate(13*sign,19,28))
-  }
-  for(let j=0;j<5;j++){
-   const plank=new T.BoxGeometry(3,5,boat?127:58,1,1,boat?12:1);
-   const p=plank.attributes.position;
-   if(boat)for(let k=0;k<p.count;k++){
-    const z=p.getZ(k),f=(z/64)**2;
-    p.setX(k,p.getX(k)+sign*(j*1.4-(21+j*1.4)*f));p.setY(k,p.getY(k)+f*13);
-   }
-   plank.translate(21*sign,(boat?4:21)+j*5.2,0);plank.computeVertexNormals();timber.push(plank);
-  }
- }
- for(let i=0;i<5;i++)timber.push(new T.BoxGeometry(41,4,boat?13:11.8).translate(0,boat?6:19,(i-2)*(boat?13:12)));
- if(boat){
-  timber.push(new T.BoxGeometry(3,98,3).translate(0,51,0));
-  const sail=new T.PlaneGeometry(53,56,10,2),p=sail.attributes.position;
-  for(let j=0;j<p.count;j++)p.setZ(j,10*cos(p.getX(j)*.061));
-  sail.computeVertexNormals();sail.translate(0,65,0);
-  merge([sail],new T.MeshStandardMaterial({side:2,color:0xf1e1bb}),g)
- }else{
-  for(let j=0;j<3;j++)timber.push(new T.BoxGeometry(42,6,3).translate(0,24+j*6,-29));
-  merge(rim,new T.MeshStandardMaterial({color:0x372319}),g);
-  const sack=new T.Mesh(new T.SphereGeometry(16,10,7),new T.MeshStandardMaterial({color:0xc6a875,roughness:.96}));
-  sack.position.set(0,34,2);sack.scale.y=1.22;g.add(sack)
- }
- merge(timber,wood,g);return g
-}
 function theatre(scene,env,sim){
- const id=sim.s.site,desert=id===1||id===4,green=id===2||id===3,lake=id===3,phone=env.mobile;
- const ease=T.MathUtils.smoothstep;
+ const id=sim.s.site,desert=id===1||id===4,green=id===2||id===3;
+
  const sun=new T.DirectionalLight(desert?0xffdfb7:0xffebca,2.2);
  sun.position.set(-420,671,263);
  scene.add(sun,new T.HemisphereLight(0xf3f6ff,green?0x8d9167:0xb58a64,1.72));
- const tex=id===2?env.world.dirtMap.clone():null;if(tex)tex.needsUpdate=true;
- const group=new T.Group();scene.add(group);
- const items=[];
- for(let i=0;i<(id===4?1:3);i++){
-  const o=lake||desert?cart(lake):id===0&&env.civilian?soldier(env.civilian,59,false):null;
-  if(o){items.push(o);group.add(o)}
- }
- const lights=[];
- const passengers=env.civilian&&(lake||id===2)?Array.from({length:lake?3:2},()=>soldier(env.civilian,58,false)):[];
- for(const p of passengers)scene.add(p);
- const wagon=id===0?cart(false):null;
- if(wagon)scene.add(wagon);
- if(id===2){
-  for(let side of [-1,1]){
-   const stand=new T.Mesh(new T.CylinderGeometry(17,27,81,9),new T.MeshStandardMaterial({color:0x846142,map:tex}));
-   stand.position.set(side*271,39,-398);scene.add(stand);
-   const light=new T.Mesh(new T.IcosahedronGeometry(13,1),new T.MeshBasicMaterial({color:0xffb327,toneMapped:false}));
-   scene.add(light);light.position.set(side*271,90,-398);light.userData.pole=stand;lights.push(light)
-  }
- }
- return (s,time)=>{
-  const p=s.stage,u=s.phase;
-  const ground=env.land.floor;
-  if(wagon){wagon.visible=p===1&&u<.97;wagon.position.set(210*(1-u),0,74-534*u);wagon.rotation.y=PI}
-  if(wagon?.visible)wagon.position.y=ground(wagon.position.x,wagon.position.z);
-  passengers.forEach((a,j)=>{
-   if(lake){
-    const f=ease(p+u,j===0?0:j===1?.76:2,j===0?.99:j===1?1.42:3);
-    a.visible=f<1&&p===0;
-    a.position.set(68+15*j+30*f,1.5*Math.abs(sin(6*time+j)),(72-56*j)*(1-f)+(-143+j*62)*f);
-    a.rotation.y=Math.atan2((j%2?1:-1)*238,-513+j*214)
-   }else{
-    a.visible=p===1&&(!s.choice||u<.66);
-    a.position.set((j?1:-1)*192,0,-56+460*u);a.rotation.y=0
-   }
-   a.position.y+=ground(a.position.x,a.position.z);
-  });
-  for(const [j,o] of items.entries()){
-   if(lake){
-    const sails=[1,1,3][j],f=ease((p-sails)+u,j===1?.44:0,1);
-    o.visible=(p===0||p===3)&&f<1;
-    o.position.set(248+j*44+f*613,env.water-env.land.origin.y+1.3*cos(time+j),-166+j*142-f*256);o.rotation.y=1.9;
-   }else if(desert){
-    o.visible=s.carts[j]>0;
-    const f=id===4?(p+u)/3:ease(p+u,j*.67,2.2+j*.82);
-    o.position.set(id===4?111:193+(j-1)*87,0,365-810*f);o.rotation.y=PI;
-   }else{
-    const f=ease(p+u,[0,2,2.46][j],[1,2.53,3][j]);
-    o.position.set((j%2?1:-1)*(229*(1-f)+21)+6*sin(time*4+j),Math.abs(1.8*sin(time*7)),388-f*870-j*41);
-    o.rotation.y=PI;o.visible=f<1;
-   }
-   if(!lake)o.position.y+=ground(o.position.x,o.position.z);
-  }
-  for(let k=0;k<lights.length;k++){
-   const pnt=lights[k].position;
-   lights[k].visible=p+u>=k+.73;lights[k].scale.y=1.4+.37*sin(11*time);
-   pnt.y=90+ground(pnt.x,pnt.z);lights[k].userData.pole.position.y=pnt.y-51;
-  }
- }
+ return missionArt(scene,env,sim,soldier);
 }
 export function buildView(scene,env,sim){
  const decor=theatre(scene,env,sim),food=loaves(scene,env.mobile);
  const formation=new T.Group();scene.add(formation);
- const uniform=kit(formation,sim.config.team,env.mobile);
- const army=band(formation,env.models,uniform,env.rankIndices);
- const line=reserveLine(scene,env,sim,formation,army);
- const guards=guardLine(scene,env.guard,sim.s.guards.length);
- return {army,dispose(){
-   line?.dispose();guards.dispose();
+ const seats=env.mobile?12:24,allied=env.mobile?5:8;
+ const uniform=kit(formation,sim.config.team,env.mobile,Math.max(40,seats));
+ const army=band(formation,env.models,uniform,env.rankIndices,Math.max(seats,40));
+ const guards=guardLine(scene,env.guard,Math.max(40,allied));
+ const crowd=ranks(scene,env,sim,formation,army,guards,seats,allied);
+ return {army,set crowded(v){crowd.tight=v},dispose(){
+   crowd.dispose();guards.dispose();decor.dispose();
    for(const p of army.pools)p.vat.dispose()
- },draw(camera,time,intro){
+ },draw(camera,time,intro,present=true){
   const s=sim.s;
-  for(const a of sim.actorList)a.ground=env.land.floor(a.x,a.z);
+  if(!present)return;
+  for(const a of sim.actorList)if(!a.gone&&(a.x!==a.floorX||a.z!==a.floorZ)){
+   a.ground=env.land.floor(a.x,a.z);a.floorX=a.x;a.floorZ=a.z
+  }
+  uniform.lite=env.mobile||!!s.lowDetail;
   for(const b of s.bread)b.ground=env.land.floor(b.x,b.z);
-  uniform.lite=env.mobile||!!s.lowDetail;decor(s,time);food(s.bread,time,camera);line?.draw(s,time,camera,intro);
+  decor(s,time,camera);food(s.bread,time,camera);crowd.draw(camera,intro);
   guards.begin();
-  if(!intro)for(const a of s.guards){
+  if(!intro)for(const a of crowd.allies){
    if(a.gone)continue;
    const g=guards.model;
    const t=a.swing>0?1-a.swing/.78:0,wind=sin(PI*Math.min(1,t/.42)),jab=sin(PI*Math.max(0,Math.min(1,(t-.34)/.62)));
@@ -207,53 +128,116 @@ export function buildView(scene,env,sim){
    guards.append();
   }
   guards.end();
-  army.draw(intro?[]:sim.game.foes,camera,time);
+  army.draw(intro?[]:crowd.close,camera,time);
   // Allow the preflight render to prepare even currently empty variants.
   if(time===0&&!intro)formation.traverse(o=>{if(o.isInstancedMesh)o.visible=true})
  }};
 }
 
-// The units awaiting dispatch are shown behind the fighting line. Draw their
-// actual uniform once into an atlas rather than issuing a second skinned army.
-function reserveLine(scene,env,sim,formation,army){
- const maxRanks=env.mobile?16:54;
- const {renderer}=env,rt=new T.WebGLRenderTarget(192,256,{depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
- const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),clear=renderer.getClearColor(new T.Color());
- const lens=new T.OrthographicCamera(-38,38,90,-10,1,400);
- lens.position.set(0,0,243);lens.lookAt(0,0,0);
- const dummy={...sim.game.foes[0],gone:false,down:false,hp:100,x:0,y:0,z:0,yaw:0,clip:'guard',phase:.3,flag:false,boss:false};
- const stand=new T.Scene();stand.add(formation);
+// Bake the same rigged actors from eight directions in a single pass.
+// Each distant pose is selected by that soldier's true position, yaw,
+// stride or attack. No copies of reserves or decorative formations.
+function ranks(scene,env,sim,formation,army,guards,seats,allied){
+ const {renderer}=env,old=renderer.getRenderTarget(),clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
+ const cols=8,rows=10,w=94,height=108;
+ const rt=new T.WebGLRenderTarget(cols*(env.mobile?112:160),rows*(env.mobile?128:184),{depthBuffer:true});
+ const lens=new T.OrthographicCamera(0,cols*w,rows*height,0,1,900);
+ lens.position.set(0,0,500);lens.updateMatrixWorld();
+ const stand=new T.Scene(),poses=[];
  for(const obj of scene.children)if(obj.isLight)stand.add(obj.clone());
- try{
-  renderer.setRenderTarget(rt);renderer.setClearColor(0,0);
-  army.draw([dummy],lens,0);renderer.render(stand,lens)
- }finally{
-  scene.add(formation);renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha)
+ stand.add(formation);
+ for(const p of guards.parts)stand.add(p.batch);
+ guards.begin();
+ for(let row=0;row<5;row++)for(let col=0;col<cols;col++){
+  const yaw=col*Math.PI/4,x=(col+.5)*w,y=row*height+9,phase=(row+.5)/4;
+  poses.push({...sim.game.foes[0],gone:false,down:false,hp:100,x,y:0,z:0,ground:y,yaw,width:1,height:1,depth:1,
+   clip:row===4?'thrust':'run',phase:row===4?.54:phase,flag:false,boss:false});
+  const g=guards.model;g.position.set(x,y+height*5,0);
+  g.rotation.set(row===4?.19:0,yaw,0,'YXZ');
+  g.userData.pose?.(row===4?.7:sin(phase*PI*2),.85,row===4?1:0);
+  guards.append()
  }
- const mat=new T.MeshBasicMaterial({map:rt.texture,alphaTest:.44,side:T.DoubleSide,color:0xebe0d1});
- const mesh=new T.InstancedMesh(new T.PlaneGeometry(76,100),mat,maxRanks);
- mesh.userData.keepMaps=true;mesh.frustumCulled=false;scene.add(mesh);
- const o=new T.Object3D();
- return {dispose:()=>rt.dispose(),draw(s,time,camera,hide){
-  mesh.count=0;
-  const n=Math.min(sim.config.waves[s.stage]-s.issued,maxRanks);
-  if(!n||hide||s.mode!=='active'||camera.position.z< -450)return;
-  const lake=s.site===3,bridge=lake&&(s.stage===1||s.stage===2),wide=lake?3:env.mobile?4:7;
-  const throat=bridge?(s.stage===2?192:271):lake?300:525;
-  for(let j=0;j<n;j++){
-   const r=Math.floor(j/wide),lane=j%wide;
-   const stride=(time*1.84+j*.023)%1,slide=(r+1-(time*1.82%1))*42;
-   const x=(lane-(wide-1)*.5)*(lake?(bridge?41:30):46)+6*sin(time*2+lane)+(!lake?sin(r*1.8)*15:0),z=-throat-slide;
-   if(lake&&!bridge&&slide>58||bridge&&slide>100)continue;
-   const d=Math.hypot(sim.game.h.x-x,sim.game.h.z-z);
-   if(d<168)continue;
-   o.position.set(x,env.land.floor(x,z)+40+2.1*sin(stride*2*PI),z);
-   o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z);
-   o.rotation.z=.035*cos(stride*PI*2);
-   const size=(.95+.055*cos(j))*T.MathUtils.smoothstep(d,168,274);
-   o.scale.set(size,size*(1+.035*sin(stride*2*PI)),size);o.updateMatrix();
-   mesh.setMatrixAt(mesh.count++,o.matrix);
+ guards.end();
+ try{
+  renderer.setRenderTarget(rt);renderer.setClearColor(0,0);renderer.clear();
+  army.draw(poses,lens,0);renderer.render(stand,lens)
+ }finally{
+  scene.add(formation);for(const p of guards.parts)scene.add(p.batch);
+  renderer.setRenderTarget(old);renderer.setClearColor(clear,alpha)
+ }
+ const cap=sim.actorList.length;
+ // Overlapping ranks use the depth of the nearer fighters. Avoid
+ // processing empty texels below the feet and above the tallest spear.
+ const geo=new T.PlaneGeometry(w,height-5).translate(0,(height+5)*.5-9,0);
+ const uv=geo.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setY(i,(5+(height-5)*uv.getY(i))/height);
+ const tiles=new T.InstancedBufferAttribute(new Float32Array(cap*2),2).setUsage(T.DynamicDrawUsage);
+ geo.setAttribute('frameCell',tiles);
+ const mat=new T.MeshBasicMaterial({map:rt.texture,alphaTest:.32,side:T.DoubleSide,toneMapped:false});
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute vec2 frameCell;\n'+shader.vertexShader.replace('#include <uv_vertex>',
+   '#include <uv_vertex>\n vMapUv=(frameCell+mix(vec2(.006),vec2(.994),uv))/vec2(8.,10.);')
+ };
+ const mesh=new T.InstancedMesh(geo,mat,cap);mesh.frustumCulled=false;mesh.userData.keepMaps=true;
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
+ mesh.renderOrder=2;
+ const o=new T.Object3D(),frustum=new T.Frustum(),vp=new T.Matrix4(),bound=new T.Sphere(),close=[],allies=[],distant=[];
+ const compare=(a,b)=>a.priority-b.priority;
+ function group(source,list,limit,cam){
+  const allyLimit=source===sim.s.guards;
+  list.length=0;
+  for(const a of source){
+   if(a.gone)continue;
+   bound.center.set(a.x,a.ground+38+a.y,a.z);bound.radius=a.boss?124:92;
+   a.inView=frustum.intersectsSphere(bound);a.rankHidden=!a.inView;
+   if(!a.inView)continue;
+   const d=cam.position.distanceToSquared(bound.center);
+   const hero=sim.game.h;
+   const combat=(hero.x-a.x)**2+(hero.z-a.z)**2;
+   // Never turn a foreground face into an enlarged atlas cell. Use
+   // actual camera distance, including during a turn or mission close-up.
+   const near=env.mobile?192:248;
+   a.foreground=d<(near*(a.detailed?1.06:1))**2;
+   a.priority=a.foreground?d-1e6:a.boss&&d<520**2?-1:(d*.71+combat*.29)*(a.detailed?.86:1);
+   list.push(a)
   }
-  mesh.instanceMatrix.needsUpdate=true
+  list.sort(compare);
+  for(let j=0;j<list.length;j++){
+   const a=list[j];
+   a.detailed=a.boss||a.foreground&&j<(allyLimit?allied:seats)||j<limit&&((a.priority<(env.mobile?380:468)**2)||a.flag||a.down);
+   if(a.detailed)continue;
+   distant.push(a)
+  }
+  let n=0;for(const a of list)if(a.detailed)list[n++]=a;
+  list.length=n
+ }
+ function submitRanks(cam){
+  // Interleave the two armies front to back for early depth rejection.
+  distant.sort(compare);
+  for(const a of distant){
+   const ally=sim.s.guards[a.id]===a;
+   const dx=cam.position.x-a.x,dz=cam.position.z-a.z;
+   const yaw=Math.atan2(dx,dz);
+   const phase=ally?a.step/(2*PI):a.phase;
+   const frame=(ally?a.swing>0:a.mode==='strike')?4:(Math.floor(phase*4)%4+4)%4;
+   const col=(Math.round((a.yaw-yaw)*4/PI)%8+8)%8;
+   const k=mesh.count++;
+   tiles.setXY(k,col,frame+(ally?5:0));
+   o.position.set(a.x,a.ground+a.y,a.z);
+   o.rotation.set(a.down?-1.49:0,yaw,0,'YXZ');
+   o.scale.set(a.width||1,a.height||1,1);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)
+  }
+ }
+ return {close,allies,dispose(){rt.dispose()},draw(cam,hide){
+  mesh.count=0;close.length=allies.length=distant.length=0;
+  if(!hide){
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   const busy=sim.s.lowDetail||sim.s.slow;
+   group(sim.game.foes,close,this.tight?(env.mobile?5:8):busy?(env.mobile?8:16):seats,cam);
+   group(sim.s.guards,allies,this.tight?(env.mobile?2:3):busy?(env.mobile?2:5):allied,cam);
+   submitRanks(cam)
+  }
+  mesh.visible=mesh.count>0;
+  if(mesh.count){submit(mesh.instanceMatrix,mesh.count);submit(tiles,mesh.count)}
  }}
 }

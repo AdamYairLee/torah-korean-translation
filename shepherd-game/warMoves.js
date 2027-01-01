@@ -61,7 +61,7 @@ export function posture(h,t){
 const comboCharge=[0,0,7,10,13,17];
 export function combat(count,fx,sound,front=null){
  const random=front?()=>front.random():Math.random;
- const h={x:0,z:125,y:0,hp:520,max:520,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
+ const h={x:0,z:125,y:0,hp:420,max:420,yaw:PI,pose:{},meter:0,hold:0,pain:0,protect:0,turn:0,moving:false};
  const colors=[0x7c2d22,0x275061,0x95642b,0x544062,0x38675a,0x853c29,0x385378,0x694633,0x8d5743];
  const foes=Array.from({length:count},(_,id)=>{
    const kind=id===0?3:(id-1)%5;
@@ -78,7 +78,7 @@ export function combat(count,fx,sound,front=null){
  function index(){
   grid.clear();let n=0;
   for(const a of foes)if(a.hp>0){
-   const key=floor(a.x/size)+64*floor(a.z/size);
+   const key=floor(a.x/size)+4096*floor(a.z/size);
    if(!grid.has(key)){
     const b=cells[n]??=[];b.length=0;grid.set(key,b);n++;
    }
@@ -88,7 +88,7 @@ export function combat(count,fx,sound,front=null){
  function near(x,z,r,fn){
   for(let i=floor((x-r)/size);i<=floor((x+r)/size);i++)
   for(let j=floor((z-r)/size);j<=floor((z+r)/size);j++){
-   const b=grid.get(i+j*64);if(b)for(const q of b)fn(q);
+   const b=grid.get(i+j*4096);if(b)for(const q of b)fn(q);
   }
  }
  let clock=0,streak=0,line=0,buffer='',expires=0,comboUntil=0,frozen=0,focus=null,focusTime=0,shake=0,hits=0,kill=0;
@@ -149,7 +149,8 @@ export function combat(count,fx,sound,front=null){
   const aim=front?.aim(a,h)||h;
   const x=aim.x-a.x,z=aim.z-a.z,d=hypot(x,z)||.01,target=atan2(x,z);
   const strong=a.kind===3,pike=a.kind===2;
-  const range=pike?99:strong?79:63;
+  const commander=front&&a.boss;
+  const range=commander?104:pike?99:strong?79:63;
   if(a.down||a.mode==='hurt'){
    a.x+=dt*a.vx;a.z+=dt*a.vz;
    const drag=Math.exp(-(a.down?3:7)*dt);a.vx*=drag;a.vz*=drag;
@@ -181,13 +182,19 @@ export function combat(count,fx,sound,front=null){
   }
   if(a.mode==='strike'){
    const u=a.timer/(strong?1.42:pike?1.15:.99);
-   clip(a,strong?'crush':pike?'thrust':'cut',u);
+   clip(a,commander?'sweep':strong?'crush':pike?'thrust':'cut',u);
    // Track a sidestep a little longer, then commit before the forward lunge.
    if(u<.38)a.yaw+=delta(a.yaw,target)*min(1,dt*5);
-   if(u>.52&&u<.65){const leap=front&&a.boss&&a.hp<=273?294:59;a.x+=sin(a.yaw)*dt*leap;a.z+=cos(a.yaw)*dt*leap}
+   if(u>.52&&u<.65){const leap=commander?min(a.hp<=273?260:124,max(0,d-40)*7):59;a.x+=sin(a.yaw)*dt*leap;a.z+=cos(a.yaw)*dt*leap}
    if(u>=.675&&!a.fired){
     a.fired=true;
-    if(d<range+11&&cos(a.yaw-target)>.5&&(aim!==h||h.protect<=0&&h.y<32)){
+    if(commander){
+     const hit=front.sweep(a);
+     if(hit&&h.protect<=0&&h.y<32){
+      h.hp=max(0,h.hp-(hit===2?52:28));h.protect=.55;h.pain=1;shake=1;
+      h.x+=sin(a.yaw)*14;h.z+=cos(a.yaw)*14;sound('hurt',.83);
+     }
+    }else if(d<range+11&&cos(a.yaw-target)>.5&&(aim!==h||h.protect<=0&&h.y<32)){
      const direct=d<range*.87&&cos(a.yaw-target)>.86;
      const dmg=Math.round(((front?a.boss:a.id===0)?52:strong?49:pike?31:25)*(direct?1:.53));
      if(aim!==h){front.harm(aim,dmg);return}
@@ -201,17 +208,17 @@ export function combat(count,fx,sound,front=null){
   a.plan-=dt;
   if(a.plan<=0){
    a.plan=d>210?.26:.087+random()*.045;
-   const waiting=foes.reduce((n,q)=>n+(q.mode==='strike'),0);
-   const ready=a.cool<=0&&waiting<3;
+   const waiting=front?front.engaged(aim):foes.reduce((n,q)=>n+(q.mode==='strike'),0);
+   const ready=a.cool<=0&&(commander||waiting<3||aim.channel&&waiting<5);
    if(!ready&&a.kind===4&&d<81)a.cool=Math.max(.39,a.cool);
-   if(ready&&d<range){
-    front?.cry(a);
+   if(ready&&d<range&&!aim.route){
+    front?.commit(aim);front?.cry(a);
     a.mode='strike';a.timer=0;a.fired=false;a.yaw=target;return;
    }
    const angle=a.angle+.46*sin(clock*.8+a.id);
-   const circle=ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
+   const circle=aim.route?0:aim.channel?(ready?0:48):ready?(d>175&&a.kind===4?100:0):118+a.kind*7;
    const tx=x+sin(angle)*circle,tz=z+cos(angle)*circle,gap=hypot(tx,tz);
-   const speed=min(gap*2.4,(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
+   const speed=min(gap*(aim.channel?3.1:2.4),(strong?77:a.kind===4?125:pike?82:97)*(front&&d>194?1.78:1));
    a.dx=tx/max(1,gap)*speed;a.dz=tz/max(1,gap)*speed;
    if(d<42){a.dx-=x/d*86;a.dz-=z/d*86}
    near(a.x,a.z,41,q=>{
@@ -235,7 +242,7 @@ export function combat(count,fx,sound,front=null){
  snapshot(){return {clock,streak,line,expires,comboUntil,frozen,shake,hits,kill,h,foes}},
  restore(s){
   ({clock,streak,line,expires,comboUntil,frozen,shake,hits,kill}=s);
-  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.hold=0;
+  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.max=420;h.hp=min(h.hp,h.max);h.hold=0;
   s.foes.forEach((v,i)=>{const a=foes[i],color=a.color;Object.assign(a,v);a.color=color.set(v.color);a.lastClip=null;delete a.cursor});
  },
  cancelInput(){buffer='';expires=0},
@@ -247,7 +254,7 @@ export function combat(count,fx,sound,front=null){
   // A full gauge press survives the rest of the current swing or landing.
   buffer=mode;expires=clock+(special?Math.max(.36,(h.attack?h.attack.len-h.attack.time:0)+.17,h.air?.96:0):.36)
  },
- tick(dt,keys,cam,holding){
+ tick(dt,keys,cam,holding,secured=false){
   if(frozen>0){
    if(!front){frozen-=dt;return}
    // Ease through impact instead of skipping animation, motion and AI.
@@ -282,7 +289,7 @@ export function combat(count,fx,sound,front=null){
     }
    }
    if(p>.16&&p<a.contact){h.x+=sin(h.yaw)*dt*60;h.z+=cos(h.yaw)*dt*60}
-   if(!a.done&&p>=a.contact){impact(a);a.done=true}
+   if(!a.done&&p>=a.contact){if(!secured)impact(a);a.done=true}
    if(a.time>=a.len){h.attack=null;comboUntil=clock+.56}
   }else{
    const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
@@ -293,7 +300,7 @@ export function combat(count,fx,sound,front=null){
    }
   }
   posture(h,clock);
-  for(const q of foes){enemy(q,dt);bound(q)}
+  if(!secured)for(const q of foes)if(!q.gone){enemy(q,dt);bound(q)}
   bound(h);
  }};
 }
