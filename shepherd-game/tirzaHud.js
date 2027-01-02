@@ -1,4 +1,4 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.2';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.3';
 import {ordersFor} from './dispatch.js?v=3.50.2';
 import {cities,bank,highway,bethel,elevation,bounds} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
@@ -123,7 +123,7 @@ export function dashboard(sim){
   for(const s of squads)if(s.n&&s.local&&!s.hidden)nav.dot(s,s.ally,s.n);
   for(const p of sites)nav.mark(p,'⚑',p.ours?'#71cbff':'#fbd5a0');
   for(const b of bosses)if(b.hp&&b.s.local)nav.mark(b,'♛','#ffab95',big?27:21);
-  for(const g of carts)if(g.hp)nav.mark(g,'✚',g.hit?'#ff7460':'#80f5c4',big?17:14);
+  nav.protect(carts,target?.point);
   if(!big&&!h.mounted&&dist(h,state.camel)>12)nav.mark(state.camel,camelName,'#ffedc6',12);
   if(big){
    if(task)nav.tag(task.point,destination(task),'#ffdc77',true);

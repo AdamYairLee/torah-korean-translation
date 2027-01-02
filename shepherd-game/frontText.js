@@ -1,4 +1,4 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.2';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.3';
 import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.48.3';
 import {Vector3} from './three.module.js';
@@ -193,7 +193,7 @@ export function display(sim,mobile,chime){
   for(let i=0;i<used;i++){
    const g=pool[i];g.x/=g.n;g.z/=g.n;nav.dot(g,g.friend,g.n)
   }
-  for(const p of s.goals)if(p.hp&&!p.boarded)nav.mark(p,'✚',p.hit?'#ff8770':'#80f5c4',expanded?23:14);
+  nav.protect(s.goals,target);
   if(boss)nav.mark(boss,'♛','#ffac96',expanded?26:18);
   if(flag===target&&flag)nav.mark(flag,'⚑','#ffac96');
   const task=target&&{point:target,title:target===boss?commander:target===flag?standard:caption(target),

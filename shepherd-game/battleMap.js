@@ -15,7 +15,12 @@ export function alertLight(age,reduced=false){
  if(age<0||age>=4.2)return 0;
  return reduced?.92:.10+.90*(.5+.5*cos(2*PI*(age/1.4-.28)))
 }
-const navy='#101b20',gold='#ffda69',ice='#6cfbff',ally='#78bdff',foe='#ff7965',mint='#80f5c4';
+const navy='#101b20',gold='#ffda69',ice='#6cfbff',ally='#78bdff',foe='#ff7965';
+// One red Magen David for the map, legend and protection orders. Drawing
+// the two outlines explicitly avoids font fallback and emoji recolouring.
+const magen='M0 -9.6 L8.314 4.8 H-8.314 Z M0 9.6 L8.314 -4.8 H-8.314 Z';
+const red='#e51128',paper='#fff8e9';
+const badge='<svg class="magen" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11.5" fill="'+paper+'" stroke="'+navy+'"/><path d="'+magen+'" fill="none" stroke="'+red+'" stroke-width="1.65" stroke-linejoin="round"/></svg>';
 const css=`
 :is(#tirzaHud,#warHUD) .battleNav{position:absolute;top:2.8%;right:1.6%;width:clamp(199px,24vw,410px);font:700 clamp(11px,1.02vw,17px)/1.25 system-ui;color:#fff7db;box-sizing:border-box;background:#10191bec;box-shadow:0 3px 14px #110e0975;border:1px solid #ddc188ab;border-radius:6px;overflow:hidden;text-shadow:none;z-index:2;direction:ltr}
 :is(#tirzaHud,#warHUD) .battleNav canvas{display:block;position:static;width:100%;height:auto;box-sizing:border-box;border:none;background:none;box-shadow:none}
@@ -30,7 +35,9 @@ const css=`
 :is(#tirzaHud,#warHUD) .battleNav.expanded{inset:50% auto auto 50%;width:min(86vw,113vh);transform:translate(-50%,-50%);z-index:3;font-size:clamp(12px,1.18vw,19px);background:#10191bfa;box-shadow:0 0 0 100vmax #0309087a}
 .battleNav.expanded .key{display:flex;justify-content:space-evenly;gap:.45em;padding:.55em;border-bottom:1px solid #ddc1886b;color:#fff2d8}
 .battleNav .key span{white-space:nowrap}
-.battleNav .key span::before{content:attr(data-icon);color:var(--pin);margin-inline-end:.33em}
+.battleNav .magen{vertical-align:middle;margin-inline-end:.36em;width:1.52em;height:1.52em}
+.battleNav .bearing svg.magen{width:1.46em;height:1.46em;margin:0}
+.battleNav .key span[data-icon]::before{content:attr(data-icon);color:var(--pin);margin-inline-end:.33em}
 #warHUD .battleNav:not(.expanded){inset:calc(4% + clamp(110px,8.9vw,150px)) auto auto 3%;width:min(22vw,36vh,310px)}
 #warHUD .battleNav:not(.expanded) .bearing small{display:none}
 #warHUD .battleNav:not(.expanded) .bearing svg{width:1.35em;height:1.35em}
@@ -54,10 +61,16 @@ export function battleMap(el,tr,local=false){
  const lang=tr('ko','en','he'),north=tr('북','N','צ'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const me=tr('다비드','David','דוד'),objective=tr('목표','Objective','יעד');
  const legend=[['▲',ice,me],['◆',gold,objective],['●',ally,tr('아군','Allies','שלנו')],['●',foe,tr('적군','Enemy','אויב')],
-  ['✚',mint,local?tr('보호','Protect','להגנה'):tr('수레','Carts','עגלות')],['♛','#ffc5af',tr('수장','Chief','מפקד')]];
+  [null,red,local?tr('보호','Protect','להגנה'):tr('수레','Carts','עגלות')],['♛','#ffc5af',tr('수장','Chief','מפקד')]];
  for(const [icon,color,label] of legend){
-  const span=document.createElement('span');span.style.setProperty('--pin',color);span.dataset.icon=icon;span.textContent=label;get('.key').append(span)
+  const span=document.createElement('span');span.textContent=label;
+  if(icon){span.style.setProperty('--pin',color);span.dataset.icon=icon}
+  else span.insertAdjacentHTML('afterbegin',badge);
+  get('.key').append(span)
  }
+ const star=new Path2D(magen);
+ arrow.insertAdjacentHTML('afterend',badge);
+ const orderBadge=arrow.nextElementSibling;
  canvas.setAttribute('aria-label',tr('전장 지도 · 위가 정면','Battle map · Facing up','מפת הקרב · כיוון המבט למעלה'));
  let big=null,w,h,unit,yaw,sn,cs,cx,cz,scale,px,py,pulse,prev=-1,oldTarget,oldHot;
  const X=p=>w/2+(-(p.x-cx)*cs+(p.z-cz)*sn)*scale;
@@ -111,6 +124,29 @@ export function battleMap(el,tr,local=false){
   if(x<5||x>w-5||y<5||y>h-5||!big&&hypot(x-px,y-py)<13)return;
   glyph(x,y,s,color,size);
   if(big)occupied.push([x-9,y-10,x+9,y+10])
+ }
+ // Reserve a single clear marker when escorts or carts overlap. The
+ // selected unit keeps its exact position and its gold target ring.
+ const pins=[];
+ let protectedTarget=false;
+ function protect(points,target){
+  pins.length=0;protectedTarget=points.includes(target);
+  const radius=big?13:local?11:10;
+  function add(p){
+   if(!p.hp||p.boarded)return;
+   const x=X(p),y=Y(p);
+   if(x<5||x>w-5||y<5||y>h-5||hypot(x-px,y-py)<radius+12)return;
+   for(const pin of pins)if(hypot(x-pin.x,y-pin.y)<radius*1.85)return;
+   pins.push({x,y,radius});
+   if(big)occupied.push([x-radius,y-radius,x+radius,y+radius])
+  }
+  if(protectedTarget)add(target);
+  for(const p of points)if(p!==target)add(p)
+ }
+ function drawStar(x,y,radius){
+  c.save();c.translate(x,y);c.scale(radius/12,radius/12);
+  ring(0,0,11.5,navy,1,paper);
+  c.lineWidth=1.65;c.strokeStyle=red;c.stroke(star);c.restore()
  }
  function dot(p,friendly,count=1){
   const x=X(p),y=Y(p);
@@ -172,6 +208,7 @@ export function battleMap(el,tr,local=false){
  }
  function finish(hero,target,meters=1,offset=0){
   let flip=warnings();strip.hidden=!target;
+  orderBadge.style.display=protectedTarget?'block':'none';
   if(target){
    const {point,title,action,hot}=target;
    const dx=X(point)-px,dy=Y(point)-py,angle=atan2(dx,-dy);
@@ -196,7 +233,8 @@ export function battleMap(el,tr,local=false){
      c.fillStyle=gold;c.strokeStyle='#261a0d';c.lineWidth=2;
      c.beginPath();c.moveTo(0,-13);c.lineTo(11,8);c.lineTo(0,4);c.lineTo(-11,8);c.closePath();c.stroke();c.fill()
     }else{
-     ring(0,0,r+3*pulse,gold,2,'#332509a0');glyph(0,0,'◆',gold,r*1.37)
+     ring(0,0,r+3*pulse+(protectedTarget?2:0),gold,2,'#332509a0');
+     if(!protectedTarget)glyph(0,0,'◆',gold,r*1.37)
     }
     c.restore()
    }else{
@@ -208,6 +246,7 @@ export function battleMap(el,tr,local=false){
     }
    }
   }
+  for(const pin of pins)drawStar(pin.x,pin.y,pin.radius);
   compass(offset,flip);
   // Paint last, above crowds, labels, even when standing on the target.
   const r=big?18:local?12:13;
@@ -219,5 +258,5 @@ export function battleMap(el,tr,local=false){
   c.beginPath();c.moveTo(0,-r-4);c.lineTo(r*.76,r*.61);c.lineTo(0,r*.26);c.lineTo(-r*.76,r*.61);c.closePath();
   c.strokeStyle='#003d53';c.lineWidth=3;c.stroke();c.fillStyle='#fff';c.fill();c.restore()
  }
- return {holder,ready,begin,mark,dot,tag,finish,alert,clearAlerts:()=>alerts.clear(),get width(){return w},get height(){return h}}
+ return {holder,ready,begin,mark,protect,dot,tag,finish,alert,clearAlerts:()=>alerts.clear(),get width(){return w},get height(){return h}}
 }
