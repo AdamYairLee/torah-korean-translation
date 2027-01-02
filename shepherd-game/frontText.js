@@ -1,4 +1,5 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.4';
+import {cartBars} from './cartBars.js?v=3.50.6';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.6';
 import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.48.3';
 import {Vector3} from './three.module.js';
@@ -42,7 +43,7 @@ const css=`
 #warHUD .job,#warHUD .alarm,#warHUD .prompt,#warHUD .chief,#warHUD .down{position:absolute;text-align:center;font-weight:950;line-height:1.27}
 #warHUD .job{left:29%;top:max(26px,5%);width:53%;font-size:clamp(16px,1.8vw,37px);text-shadow:0 2px 4px #160900,0 0 10px #170800}
 #warHUD .job small{display:block;color:#ffde97;font-size:.76em;margin-top:5px}
-#warHUD .prompt{bottom:14%;left:14%;width:72%;font-size:clamp(16px,2.1vw,34px);color:#c0ffff;text-shadow:0 2px 4px #011720,0 0 8px #062446}
+#warHUD .prompt{bottom:14%;left:25%;width:50%;font-size:clamp(16px,2.1vw,34px);color:#c0ffff;text-shadow:0 2px 4px #011720,0 0 8px #062446}
 #warHUD .chief{color:#ffe291;font-size:clamp(15px,1.7vw,32px);top:-7px;left:50%;transform:translate(-50%,-100%);text-shadow:0 2px 4px black,0 0 6px #160a00;white-space:nowrap}
 #warHUD .alarm{transform:scale(.78);inset:0;display:grid;place-content:center;background:none}
 #warHUD .alarm svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 7px 5px #1b0a0366)}
@@ -100,7 +101,7 @@ function burst(){
 export function display(sim,mobile,chime){
  let hudTime=0;
  const {game,s,config}=sim,ui=hud(game.foes.length+s.guards.length,true),el=ui.el;
- el.classList.add('campaign');el.style.touchAction='none';
+ el.classList.add('campaign');el.classList.toggle('touchWar',mobile);el.style.touchAction='none';
  el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div>');
  const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt');
  const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('수장 아라드','Commander Arad','המפקד ערד');el.append(chief);chief.hidden=true;
@@ -205,6 +206,7 @@ export function display(sim,mobile,chime){
   }
   nav.finish(h,task,40,s.site===0?Math.PI/2:0)
  }
+ const drawCarts=cartBars(el);
  const board=document.createElement('aside');
  board.className='objectives';board.hidden=true;
  const title=document.createElement('header');title.dir='auto';title.textContent=tr('보호 대상','Protect','להגנה');board.append(title);
@@ -220,11 +222,13 @@ export function display(sim,mobile,chime){
     meter:row.lastChild.firstChild,bar:pin.lastChild.firstChild}
  });
  function drawHealth(cam,land){
-  if(board.hidden)board.hidden=false;
+  drawCarts(cam,s.goals,land.floor);
+  const empty=!s.goals.some(g=>g.kind!=='cart'&&!g.boarded);
+  if(board.hidden!==empty)board.hidden=empty;
   const w=innerWidth,h=innerHeight;
   for(let j=0;j<health.length;j++){
    const item=health[j],{row,pin}=item,g=s.goals[j];
-   if(!g||g.boarded){if(!row.hidden)row.hidden=true;if(!pin.hidden)pin.hidden=true;continue}
+   if(!g||g.kind==='cart'||g.boarded){if(!row.hidden)row.hidden=true;if(!pin.hidden)pin.hidden=true;continue}
    if(row.hidden)row.hidden=false;
    const hp=Math.ceil(g.hp),struck=g.hit>0;
    if(item.goal!==g){
@@ -240,7 +244,7 @@ export function display(sim,mobile,chime){
     item.meter.style.transform=item.bar.style.transform='scaleX('+hp*.01+')'
    }
    if((g.kind==='family'||g.kind==='runner')&&hp===100){if(!pin.hidden)pin.hidden=true;continue}
-   const y=land.floor(g.x,g.z)+(g.kind==='beacon'?118:g.kind==='cart'?76:90);
+   const y=land.floor(g.x,g.z)+(g.kind==='beacon'?118:90);
    point.set(g.x,y,g.z).project(cam);
    const x=Math.round((1+point.x)*w*.5),top=Math.round((1-point.y)*h*.5);
    const show=point.z<1&&point.z> -1&&x>58&&x<w-37&&top>Math.max(82,h*.16)&&top<h*.91&&!(x>w*.78&&top<h*.48);
@@ -279,6 +283,7 @@ export function display(sim,mobile,chime){
   const small=document.createElement('small');small.dir='auto';panel.append(small)
  }
  function hide(){
+  drawCarts(null);
   for(const {pin} of health)pin.hidden=true;
   for(const o of [nav.holder,board,job,touch,chief,rescue,get('pause'),prompt])o.hidden=true;
   ui.call()
@@ -301,16 +306,16 @@ export function display(sim,mobile,chime){
   if(special.hidden!==(game.h.meter<100))special.hidden=game.h.meter<100;
   const p=s.stage;
   set(job.firstChild,tr(...tasks[s.site][p]));
-  const status=s.site===0?tr('방어','Defense','הגנה'):s.site===1?tr('수레','Carts','עגלות'):
-   s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('수레','Cart','עגלה');
-  const progress=s.site===4?Math.ceil(s.carts[0])+'%':s.site===1?s.carts.filter(x=>x>0).length+'/3':s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
+  const convoy=s.goals.some(g=>g.kind==='cart');
+  const status=s.site===2?tr('봉화','Beacons','משואות'):s.site===3?tr('출항','Departures','הפלגות'):tr('방어','Defense','הגנה');
+  const progress=s.site===2?Math.min(2,Math.floor(p+s.phase+.27))+'/2':
    s.site===3?(p===3&&s.phase>=.99?3:p>0||s.phase>=.98?2:s.phase>=.9?1:0)+'/3':Math.ceil(s.point)+'%';
   const alive=config.waves.reduce((a,b)=>a+b,0)-s.direct-s.friendly-s.retreat;
   const threat=s.danger>0;
   const target=s.goals[s.struck];
-  const state=threat&&target?caption(target)+' '+tr('피격','under attack','תחת מתקפה')+' '+s.condition+'%':status+' '+progress;
+  const state=threat&&target?caption(target)+' '+tr('피격','under attack','תחת מתקפה')+(convoy?'':' '+s.condition+'%'):convoy?'':status+' '+progress;
   job.lastChild.classList.toggle('threat',threat);
-  set(job.lastChild,state+'  ·  '+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
+  set(job.lastChild,(state?state+'  ·  ':'')+tr('아군','Allies','שלנו')+' '+(s.reserve+sim.stageAlly())+'  ·  '+tr('적군','Enemy','אויב')+' '+alive);
   const full=game.h.meter>=100;
   if(full&&!announced){clock=3.6;announced=true;chime?.()}
   if(!full){announced=false;clock=0}clock=Math.max(0,clock-dt);

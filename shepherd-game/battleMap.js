@@ -28,33 +28,42 @@ const css=`
  @keyframes openBattleMap{from{opacity:.24;transform:translate(-50%,-50%) scale(.93)}}
  @keyframes returnBattleMap{from{opacity:.4;transform:scale(.96)}}
 }
-:is(#tirzaHud,#warHUD) .battleNav{position:absolute;top:2.8%;right:1.6%;width:clamp(199px,24vw,410px);font:700 clamp(11px,1.02vw,17px)/1.25 system-ui;color:#fff7db;box-sizing:border-box;background:#10191bec;box-shadow:0 3px 14px #110e0975;border:1px solid #ddc188ab;border-radius:6px;overflow:hidden;text-shadow:none;z-index:2;direction:ltr}
+:is(#tirzaHud,#warHUD) .battleNav{position:absolute;left:max(1.6%,env(safe-area-inset-left));bottom:max(6%,4.65em);width:min(24vw,44vh,410px);font:700 clamp(11px,1.02vw,17px)/1.25 system-ui;color:#fff7db;box-sizing:border-box;pointer-events:none;overflow:hidden;text-shadow:none;z-index:2;direction:ltr}
 :is(#tirzaHud,#warHUD) .battleNav canvas{display:block;position:static;width:100%;height:auto;box-sizing:border-box;border:none;background:none;box-shadow:none}
 :is(#tirzaHud,#warHUD) .battleNav .bearing{display:flex;align-items:center;gap:.5em;padding:.48em .6em;border-top:1px solid #ebc16a6b;font-variant-numeric:tabular-nums}
 .battleNav .bearing svg{width:1.85em;height:1.85em;flex:none;fill:#ffda69}
 .battleNav .bearing span{flex:1;min-width:0;overflow-wrap:anywhere}
 .battleNav .bearing strong{display:block;font-size:1.06em;color:#ffdc7d}
 .battleNav .bearing small{font-size:.9em;color:#f6f5df;font-weight:600}
-.battleNav .bearing.hot{background:#592415}
+.battleNav.expanded .bearing.hot{background:#592415}
+:is(#tirzaHud,#warHUD) .battleNav:not(.expanded) .bearing{border:0;background:transparent;text-shadow:0 1px 2px #090b0a,0 0 4px #090b0a,0 0 1px #090b0a}
+.battleNav:not(.expanded) .bearing svg{filter:drop-shadow(0 1px 2px #080702)}
+.battleNav:not(.expanded) .bearing.hot strong{color:#ffbd95}
 .battleNav .bearing output{white-space:nowrap;color:#fff;font-weight:800}
 .battleNav .key{display:none}
-:is(#tirzaHud,#warHUD) .battleNav.expanded{inset:50% auto auto 50%;width:min(86vw,113vh);transform:translate(-50%,-50%);z-index:3;font-size:clamp(12px,1.18vw,19px);background:#10191bfa;box-shadow:0 0 0 100vmax #0309087a}
+:is(#tirzaHud,#warHUD) .battleNav.expanded{inset:50% auto auto 50%;width:min(86vw,113vh);transform:translate(-50%,-50%);z-index:3;font-size:clamp(12px,1.18vw,19px);border:1px solid #ddc188ab;border-radius:6px;background:#10191bfa;box-shadow:0 0 0 100vmax #0309087a}
 .battleNav.expanded .key{display:flex;justify-content:space-evenly;gap:.45em;padding:.55em;border-bottom:1px solid #ddc1886b;color:#fff2d8}
 .battleNav .key span{white-space:nowrap}
 .battleNav .magen{vertical-align:middle;margin-inline-end:.36em;width:1.52em;height:1.52em}
 .battleNav .bearing svg.magen{width:1.46em;height:1.46em;margin:0}
 .battleNav .key span[data-icon]::before{content:attr(data-icon);color:var(--pin);margin-inline-end:.33em}
-#warHUD .battleNav:not(.expanded){inset:calc(4% + clamp(110px,8.9vw,150px)) auto auto 3%;width:min(22vw,36vh,310px)}
+#warHUD .battleNav:not(.expanded){left:max(2%,env(safe-area-inset-left));bottom:calc(3% + 3.75em + 14px);width:min(22vw,36vh,310px)}
 #warHUD .battleNav:not(.expanded) .bearing small{display:none}
 #warHUD .battleNav:not(.expanded) .bearing svg{width:1.35em;height:1.35em}
 #warHUD .battleNav:not(.expanded) .bearing{padding:.34em .5em}
 @media(max-height:550px),(pointer:coarse){
- #warHUD .battleNav:not(.expanded){inset:max(21%,87px) auto auto 3%;width:min(24vw,36vh);font-size:10px}
+ #warHUD .battleNav:not(.expanded){width:min(24vw,36vh);font-size:10px}
  #warHUD .battleNav:not(.expanded) .bearing{gap:.22em;padding:.25em}
  #warHUD .battleNav:not(.expanded) .bearing strong{font-size:1em}
 }
 @media(max-aspect-ratio:1/1){
- #warHUD .battleNav:not(.expanded){width:28vw;top:max(16%,145px)}
+ #warHUD .battleNav:not(.expanded){width:34vw}
+}
+/* Place the minimap just above the movement pad, clear of its hit area. */
+#warHUD.touchWar .battleNav:not(.expanded){bottom:calc(var(--pad-bottom,8%) + min(30vh,19vw) + 7px)}
+@media(orientation:landscape){
+ #warHUD.touchWar{--pad-bottom:max(4%,env(safe-area-inset-bottom))}
+ #warHUD.touchWar .pad{bottom:var(--pad-bottom)}
 }
 @media(max-height:500px){
  :is(#tirzaHud,#warHUD) .battleNav.expanded{width:101vh;font-size:11px}
@@ -105,14 +114,16 @@ export function battleMap(el,tr,local=false){
  function begin(hero,center,zoom,background){
   cx=center.x;cz=center.z;scale=zoom;px=X(hero);py=Y(hero);
   c.setTransform(unit,0,0,unit,0,0);c.lineJoin='round';c.lineCap='round';
-  c.fillStyle='#182629';c.fillRect(0,0,w,h);
+  // Only the overview has a solid backing. Clear old pins on every turn.
+  if(big){c.fillStyle='#182629';c.fillRect(0,0,w,h)}
+  else c.clearRect(0,0,w,h);
   if(background){
    c.save();c.translate(w/2,h/2);c.transform(-cs*scale,-sn*scale,sn*scale,-cs*scale,0,0);
    const {tile,left,top,width,height}=background;
-   c.drawImage(tile,left-cx,top-cz,width,height);
+   c.drawImage(big?tile:background.overlay,left-cx,top-cz,width,height);
    c.strokeStyle='#eedaa855';c.lineWidth=1/scale;c.strokeRect(left-cx,top-cz,width,height);c.restore()
   }
-  c.strokeStyle='#c3ebd911';c.lineWidth=1;c.beginPath();
+  c.strokeStyle=big?'#c3ebd911':'#fff9da22';c.lineWidth=1;c.beginPath();
   const spacing=big?48:30;
   for(let x=w/2%spacing;x<w;x+=spacing){c.moveTo(x,0);c.lineTo(x,h)}
   for(let y=h/2%spacing;y<h;y+=spacing){c.moveTo(0,y);c.lineTo(w,y)}
@@ -159,7 +170,7 @@ export function battleMap(el,tr,local=false){
  function dot(p,friendly,count=1){
   const x=X(p),y=Y(p);
   if(x<=2||x>=w-2||y<=2||y>=h-2)return;
-  ring(x,y,(big?2.6:2)+min(2,count*.045),navy,.85,friendly?ally:foe)
+  ring(x,y,(big?2.6:2.5)+min(2,count*.045),navy,big?.85:1.4,friendly?ally:foe)
  }
  function tag(p,s,color='#ffebbc',prime=false){
   const x=X(p),y=Y(p),size=prime?18:15;

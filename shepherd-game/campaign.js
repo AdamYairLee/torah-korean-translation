@@ -26,7 +26,7 @@ import {posture} from './warMoves.js?v=3.50.4';
 import {campaignBattle} from './frontBattle.js?v=3.50.4';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
 import {buildView} from './frontView.js?v=3.50.0';
-import {display} from './frontText.js?v=3.50.4';
+import {display} from './frontText.js?v=3.50.6';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;

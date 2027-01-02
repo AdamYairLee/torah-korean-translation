@@ -3,7 +3,7 @@ import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.5';
 import {compileWorld} from './daylight.js?v=3.33.0';
 import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.4';
 import {panorama} from './tirzaView.js?v=3.50.5';
-import {dashboard} from './tirzaHud.js?v=3.50.4';
+import {dashboard} from './tirzaHud.js?v=3.50.6';
 export async function launch(env){
  const queue=battleQueue(env.renderer.getContext());
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
@@ -112,10 +112,11 @@ export async function launch(env){
   soundtrack.update(sim,dt,yaw);
   // Keep input and battle clocks live even under GPU back-pressure.
   const angle=incline(dt,h,yaw,pitch,elevation);
-  if(queue.ready()){
+  const present=queue.ready();
+  if(present){
    view.draw(dt,yaw,angle,tight);queue.submitted()
   }
-  ui.draw(view.bearing??yaw,!!keys.Tab);
+  ui.draw(view.bearing??yaw,!!keys.Tab,present?view.camera:null);
   if(state.time>autosave){autosave=state.time+35;env.save().then(ok=>{if(!ok)ui.message('saveFail',2)})}
  }
  const on=(target,k,fn)=>target.addEventListener(k,fn,{capture:true,signal:controller.signal,passive:false});
@@ -125,7 +126,7 @@ export async function launch(env){
   await compileWorld(env.renderer,view.scene,view.camera);
   for(const name of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','contextmenu'])on(window,name,input);
   on(window,'blur',e=>{if(e.target===window)pause()});on(document,'visibilitychange',()=>{if(document.hidden)pause()});
-  on(window,'resize',resize);ui.draw(view.bearing??yaw,false);
+  on(window,'resize',resize);ui.draw(view.bearing??yaw,false,view.camera);
   if(document.hidden)pause();
   return {frame,snapshot}
  }catch(e){ui.el.remove();queue.reset();controller.abort();view.destroy();throw e}

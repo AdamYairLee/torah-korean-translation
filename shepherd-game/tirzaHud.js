@@ -1,6 +1,7 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.4';
+import {cartBars} from './cartBars.js?v=3.50.6';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.6';
 import {ordersFor} from './dispatch.js?v=3.50.2';
-import {cities,bank,highway,bethel,elevation,bounds} from './tirzaField.js?v=3.50.0';
+import {cities,bank,highway,bethel,elevation,bounds,U} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
 import {dist,river} from './tirza.js?v=3.50.4';
 const words={
@@ -93,11 +94,17 @@ export function dashboard(sim){
  const width=bounds.right-left,height=south-north,center={x:left+width/2,z:north+height/2};
  // Keep the relief in world space. Only one bitmap is rotated per refresh.
  const tile=document.createElement('canvas');tile.width=width*2;tile.height=height*2;
- const bg=tile.getContext('2d');bg.scale(2,2);bg.translate(-left,-north);
+ const overlay=tile.cloneNode(),terrain=tile.getContext('2d'),bg=overlay.getContext('2d');
+ for(const layer of [terrain,bg]){layer.scale(2,2);layer.translate(-left,-north)}
+ const bands=[];
+ const contour=new Path2D();
  for(let z=north;z<south;z+=3)for(let x=left;x<bounds.right;x+=3){
   const e=elevation(x,z);
-  bg.fillStyle=e< -34?'#675e42':e< -18?'#545839':e< -6?'#384f39':'#605c40';
-  bg.fillRect(x,z,3,3)
+  const color=e< -34?'#675e42':e< -18?'#545839':e< -6?'#384f39':'#605c40';
+  terrain.fillStyle=color;terrain.fillRect(x,z,3,3);
+  if(x>left&&bands[x-left-3]!==color){contour.moveTo(x,z);contour.lineTo(x,z+3)}
+  if(z>north&&bands[x-left]!==color){contour.moveTo(x,z);contour.lineTo(x+3,z)}
+  bands[x-left]=color
  }
  bg.beginPath();for(let z=north;z<=south;z++)bg.lineTo(river(z),z);
  for(let z=south;z>=north;z--)bg.lineTo(bank(z),z);
@@ -108,7 +115,10 @@ export function dashboard(sim){
   bg.beginPath();bg.ellipse(town.x,town.z,town.a,town.b,0,0,Math.PI*2);
   bg.fillStyle='#a08968';bg.fill();bg.strokeStyle='#ffe3b2';bg.lineWidth=1;bg.stroke()
  }
- const relief={tile,left,top:north,width,height};
+ terrain.drawImage(overlay,left,north,width,height);
+ bg.globalCompositeOperation='destination-over';
+ bg.lineWidth=.65;bg.strokeStyle='#ffebb766';bg.stroke(contour);
+ const relief={tile,overlay,left,top:north,width,height};
  const cityNames=[tr('쉴로','Shiloh','שילה'),tr('슉헴','Shechem','שכם'),tr('베이트 쉐안','Beit Shean','בית שאן'),tr('베이트 엘','Bet El','בית אל')];
  const names=[...cities,bethel];
  const camelName=tr('낙타','Camel','גמל');
@@ -136,8 +146,10 @@ export function dashboard(sim){
   nav.finish(h,target)
  }
  let next=0,prev=false,until=0;
- function draw(yaw,big){
+ const drawCarts=cartBars(el,U);
+ function draw(yaw,big,camera){
   chart(yaw,big);
+  if(camera?.matrixWorldInverse)drawCarts(camera,carts,elevation);
   if(next>state.time&&prev===big)return;
   next=state.time+.125;prev=big;
   for(const box of news.children){
@@ -148,7 +160,7 @@ export function dashboard(sim){
   }
   stats.textContent=time(state.time)+'　 '+tr('다비드','David','דוד')+' '+Math.ceil(h.hp)+' / 420　✦ '+Math.floor(h.energy);
   bars[0].style.width=pct(h);bars[1].style.width=h.energy+'%';
-  protection.textContent=label('hq')+' '+pct(sites[0])+' · '+label('carts')+' '+carts.map(pct).join(' ');
+  protection.textContent=label('hq')+' '+pct(sites[0]);
   mission.textContent=label('aim')+'　'+bosses.filter(b=>!b.hp).length+'/2';
   score.textContent=label('allies')+' '+sim.allies()+' · '+state.kills+label('tally')+(h.combo?'　×'+h.combo:'');
   const b=bosses.find(u=>u.hp&&u.s.local&&dist(u,h)<65);
@@ -195,6 +207,7 @@ export function dashboard(sim){
   menu.children[menu.children.length-2].onclick=resume;menu.lastChild.onclick=leave
  }
  function ending(r){
+  drawCarts(null);
   nav.holder.hidden=true;menu.className='end';menu.hidden=false;
   menu.innerHTML='<h1>'+label(r.grade)+'</h1><p>'+label(r.cause)+'</p><p>'+time(r.time)+'　·　'+r.kills+label('tally')+'　·　'+label('allies')+' '+r.left+'</p><p>'+label('respect')+(r.won?' +30　　+600 ₪':' −30')+'</p>'
  }
