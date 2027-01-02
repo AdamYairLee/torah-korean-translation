@@ -1,9 +1,11 @@
+import {battleQueue} from './battleQueue.js?v=3.47.3';
 import {battleFollow} from './battleFollow.js?v=3.50.0';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {theatre,clamp,dist} from './tirza.js?v=3.50.0';
-import {panorama} from './tirzaView.js?v=3.50.0';
-import {dashboard} from './tirzaHud.js?v=3.50.0';
+import {theatre,clamp,dist} from './tirza.js?v=3.50.1';
+import {panorama} from './tirzaView.js?v=3.50.1';
+import {dashboard} from './tirzaHud.js?v=3.50.1';
 export async function launch(env){
+ const queue=battleQueue(env.renderer.getContext());
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
  const sim=theatre(env.active?.battle,notify),{state,h}=sim;
  let yaw=env.active?.yaw??h.yaw,pitch=env.active?.pitch??.38;
@@ -41,7 +43,7 @@ export async function launch(env){
  function free(){if(document.pointerLockElement)document.exitPointerLock?.()}
  function lock(){if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch?.(()=>{})}
  function close(){
-  if(closed)return;closed=true;controller.abort();free();ui.el.remove();
+  if(closed)return;closed=true;queue.reset();controller.abort();free();ui.el.remove();
   try{view.destroy()}finally{env.exit()}
  }
  function resume(){
@@ -108,7 +110,11 @@ export async function launch(env){
   }
   if(ending)return;
   soundtrack.update(sim,dt,yaw);
-  view.draw(dt,yaw,pitch,tight);ui.draw(yaw,!!keys.Tab);
+  // Keep input and battle clocks live even under GPU back-pressure.
+  if(queue.ready()){
+   view.draw(dt,yaw,pitch,tight);queue.submitted()
+  }
+  ui.draw(yaw,!!keys.Tab);
   if(state.time>autosave){autosave=state.time+35;env.save().then(ok=>{if(!ok)ui.message('saveFail',2)})}
  }
  const on=(target,k,fn)=>target.addEventListener(k,fn,{capture:true,signal:controller.signal,passive:false});
@@ -121,5 +127,5 @@ export async function launch(env){
   on(window,'resize',resize);ui.draw(yaw,false);
   if(document.hidden)pause();
   return {frame,snapshot}
- }catch(e){ui.el.remove();controller.abort();view.destroy();throw e}
+ }catch(e){ui.el.remove();queue.reset();controller.abort();view.destroy();throw e}
 }

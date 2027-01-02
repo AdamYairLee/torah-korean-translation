@@ -1,5 +1,5 @@
 import {tr} from './warCamp.js?v=3.44.3';
-const title=()=>tr('티르짜 계곡의 대결전','The Battle of the Tirza Valley','מערכת עמק תרצה');
+const title=()=>tr('쇼므론 대결전','Battle of Shomron','מערכת השומרון');
 const rtl=()=>tr('ltr','ltr','rtl');
 let prompt,shown=false;
 export function invitation(active,history){

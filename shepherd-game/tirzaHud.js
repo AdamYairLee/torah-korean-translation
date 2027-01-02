@@ -1,6 +1,6 @@
 import {cities,bank,highway,bethel,elevation} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river,clamp} from './tirza.js?v=3.50.0';
+import {dist,river,clamp} from './tirza.js?v=3.50.1';
 const words={
  melee:['교전 중 · 지원 요청','In combat · Assist','קרב מתנהל · נדרש סיוע'],
  incoming:['적군 집결 · 저지하십시오','Enemy massing · Intercept','האויב מתרכז · בלמו אותו'],

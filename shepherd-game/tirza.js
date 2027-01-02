@@ -67,6 +67,9 @@ export function theatre(saved,notify=()=>{}){
    const hp=giant?5400:boss?3600:captain?540:ally?140:armoured.has(role)?115:72;
    const u={id:index,k,role,team,ally,s,giant,boss,captain,range:range.has(role)?role==='dart'?11:23:giant?6.8:role==='pike'?2.9:2,
     hp,max:hp,yaw:s.yaw,step:k*2.37,cool:k%9*.22,stun:0,wind:0,flash:0,dx:(k%8-3.5)*1.68+sin(index)*.34,dz:(floor(k/8)-2)*1.9+cos(index)*.37};
+   u.x=u.z=u.px=u.pz=u.lag=u.kx=u.kz=u.fall=u.span=0;
+   u.target=null;u.checked=u.run=u.struck=false;u.move='thrust';
+   u.lag=sq(s,h)>92**2?(index%5)*.015:0;
    u.tempo=.86+.27*(.5+.5*sin(index*7.531));u.cycle=0;
    u.x=s.x+u.dx;u.z=s.z+u.dz;
    if(saved){
@@ -157,13 +160,13 @@ export function theatre(saved,notify=()=>{}){
   if(!o.hp)end(false,o.key?'flagLost':'cartLost')
  }
  function advance(o,x,z,amount){
-  const dx=x-o.x,dz=z-o.z,d=hypot(dx,dz);
+  const dx=x-o.x,dz=z-o.z,d=Math.sqrt(dx*dx+dz*dz);
   if(d<.01)return 0;
   const f=min(d,amount)/d;
   const turn=steer(o,dx,dz);
   if(turn==null){o.x+=dx*f;o.z+=dz*f;o.yaw=atan2(dx,dz)}
   else{o.x+=sin(turn)*d*f;o.z+=cos(turn)*d*f;o.yaw=turn}
-  constrain(o);
+  if(!o.s)constrain(o);
   return d*f
  }
  function goal(s){
@@ -271,44 +274,79 @@ export function theatre(saved,notify=()=>{}){
   for(const s of squads)if(s.local&&!s.hidden)for(const u of s.men)if(u.hp||u.fall>0){local.push(u);if(sq(h,u)<39**2)near.push(u)}
  }
 
- let bucket=0,pass=0;
- const grid=new Map(),stride=4096;
- const cell=(x,z)=>floor(x/5)+stride*floor(z/5);
- function regroup(){
-  if(grid.size>3200)grid.clear();
-  else for(const a of grid.values())a.length=0;
-  for(const u of local)if(u.hp){
-   const k=cell(u.x,u.z);
-   if(!grid.has(k))grid.set(k,[]);
-   grid.get(k).push(u)
+ // Five-metre buckets with a margin for the longest archery scan.
+ // Two intrusive lists per cell let a fighter skip friendly ranks outside
+ // the personal-space radius, without constructing any per-frame lists.
+ const stride=72,size=stride*124;
+ const heads=new Int32Array(size*2),links=new Int32Array(units.length);
+ const bins=Array.from({length:9},()=>[]);
+ let bucket=0,pass=0,scanClock=0;
+ function rebuild(){
+  heads.fill(-1);
+  for(let i=local.length-1;i>=0;i--){
+   const u=local[i];if(!u.hp)continue;
+   const k=floor(u.x*.2)+12+stride*(floor(u.z*.2)+147)+(u.ally?size:0);
+   links[u.id]=heads[k];heads[k]=u.id;
   }
-  for(const u of local){
-   if(!u.hp||u.checked&&u.id%3!==bucket)continue;
-   if(u.checked&&sq(h,u)>92**2&&(floor(u.id/3)+pass)%2)continue;
-   u.checked=true;
-   if(u.s.retreat){u.target=null;continue}
-   const D=sq(u,h);
-   let best=u.ally?144:u.boss?900:100,mark=null;
-   if(!u.ally&&D<best){best=D;mark=h}
-   const g=u.s.goal;
-   if(!u.ally&&(g===sites[0]||carts.includes(g))&&sq(u,g)<min(256,best*2.3)){mark=g;best=sq(u,g)*.36}
-   // A ready target stays locked through the swing. Only neighbours
-   // within one cell can displace the soldier while winding up.
-   const k=cell(u.x,u.z),r=u.wind?1:u.range>9?Math.ceil(u.range/5):2;
-   if(u.range>9)best=mark?best:u.range*u.range;
-   let px=0,pz=0;
-   for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
-    const arr=grid.get(k+i+j*stride);if(!arr)continue;
-    for(const v of arr){
-     if(v===u)continue;
-     const d=sq(u,v);
-     if(v.ally!==u.ally&&d<best){best=d;mark=v}
-     const gap=u.giant||v.giant?2.15:1.23;
-     if(d<gap*gap&&d>.0001){const f=(gap/Math.sqrt(d)-1);px+=(u.x-v.x)*f;pz+=(u.z-v.z)*f}
+ }
+ function choose(u){
+  if(!u.hp)return;
+  if(u.s.retreat){u.target=null;return}
+  const x=u.x,z=u.z,D=(x-h.x)**2+(z-h.z)**2;
+  if(D>92**2&&(floor(u.id/9)+pass)%2&&u.checked)return;
+  u.checked=true;
+  let best=u.ally?144:u.boss?900:100,mark=null;
+  if(!u.ally&&D<best){best=D;mark=h}
+  const goal=u.s.goal;
+  if(!u.ally&&(goal===sites[0]||carts.includes(goal))&&sq(u,goal)<min(256,best*2.3)){
+   mark=goal;best=sq(u,goal)*.36
+  }
+  if(!mark&&u.range>9)best=u.range*u.range;
+  const cx=floor(x*.2),cz=floor(z*.2),cell=cx+12+stride*(cz+147);
+  const r=u.wind?1:u.range>9?Math.ceil(u.range*.2):2;
+  let px=0,pz=0;
+  for(let j=-r;j<=r;j++){
+   const dz=max(0,abs((cz+j)*5+2.5-z)-2.5),z2=dz*dz;
+   if(z2>best+25)continue;
+   for(let i=-r;i<=r;i++){
+    const dx=max(0,abs((cx+i)*5+2.5-x)-2.5),dmin=dx*dx+z2;
+    // The grid can be up to 50 ms old. Include a margin for riders.
+    const personal=dmin<9;
+    if(!personal&&(u.wind||dmin>best+max(5,best*.22)))continue;
+    const k=cell+i+j*stride;
+    for(let team=0;team<2;team++){
+     const opposite=(team===1)!==u.ally;
+     if(!personal&&!opposite)continue;
+     for(let id=heads[k+team*size];id>=0;id=links[id]){
+      if(id===u.id)continue;
+      const v=units[id];if(!v.hp)continue;
+      const dx=x-v.x,dz=z-v.z,d=dx*dx+dz*dz;
+      if(opposite&&d<best){best=d;mark=v}
+      if(personal){
+       const gap=u.giant||v.giant?2.15:1.23;
+       if(d<gap*gap&&d>.0001){const f=gap/Math.sqrt(d)-1;px+=dx*f;pz+=dz*f}
+      }
+     }
     }
    }
-   if(!u.wind)u.target=mark;
-   u.px=clamp(px,-1.4,1.4);u.pz=clamp(pz,-1.4,1.4)
+  }
+  if(!u.wind)u.target=mark;
+  u.px=clamp(px,-1.4,1.4);u.pz=clamp(pz,-1.4,1.4)
+ }
+ function scan(dt,fresh){
+  if(fresh){
+   for(const a of bins)a.length=0;
+   for(const u of local)if(u.hp)bins[u.id%9].push(u);
+  }
+  if(fresh||cellTimer<=0){rebuild();cellTimer=.05}
+  // At 60 Hz one ninth of the soldiers retarget each frame. Frames
+  // skipped by the browser never trigger an unbounded catch-up loop.
+  scanClock+=dt*60;
+  let n=min(3,floor(scanClock));
+  scanClock-=floor(scanClock);
+  while(n-->0){
+   for(const u of bins[bucket])choose(u);
+   if(++bucket===9){bucket=0;pass++}
   }
  }
  function blow(u,mark){
@@ -352,8 +390,8 @@ export function theatre(saved,notify=()=>{}){
   }
   const attack=v&&v.hp,aim=attack?v:s.target;
   if(!aim)return;
-  const x=aim.x+(attack?0:u.dx+s.offsetX),z=aim.z+(attack?0:u.dz+s.offsetZ),d=hypot(x-u.x,z-u.z);
-  if(d>.15)u.yaw=atan2(x-u.x,z-u.z);
+  const x=aim.x+(attack?0:u.dx+s.offsetX),z=aim.z+(attack?0:u.dz+s.offsetZ),d=Math.sqrt((x-u.x)**2+(z-u.z)**2);
+  if(d>.15&&(attack&&d<=u.range||d<=.45))u.yaw=atan2(x-u.x,z-u.z);
   if(attack&&d<=u.range){
    if(u.cool<=0){
     const type=(u.id+u.cycle++)%4;
@@ -489,9 +527,10 @@ export function theatre(saved,notify=()=>{}){
    }
   }
   acc-=dt;elapsed+=dt;cellTimer-=dt;
-  if(acc<=0){strategic(elapsed);elapsed=0;acc+=.5}
+  const fresh=acc<=0;
+  if(fresh){strategic(elapsed);elapsed=0;acc+=.5}
   if(state.result)return;
-  if(cellTimer<=0){regroup();bucket=(bucket+1)%3;if(!bucket)pass++;cellTimer=.05}
+  scan(dt,fresh);
   state.roar=max(0,state.roar-dt);
   for(const g of carts)g.hit=max(0,g.hit-dt);
   sites[0].hit=max(0,(sites[0].hit||0)-dt);
@@ -527,11 +566,12 @@ export function theatre(saved,notify=()=>{}){
   for(const u of local){
    if(state.result)break;
    // Off-camera columns keep individual timing and positions at 12 Hz.
-   if(sq(u,h)>92**2&&u.hp){
-    u.lag=(u.lag??(u.id%5)*.015)+dt;
+   const distant=sq(u,h)>92**2&&u.hp;
+   if(distant){
+    u.lag+=dt;
     if(u.lag<.076)continue
    }
-   soldier(u,(u.lag||dt)+(u.lag&&sq(u,h)<=92**2?dt:0));u.lag=0
+   soldier(u,distant?u.lag:dt+u.lag);u.lag=0
   }
   if(state.result)return;
   if(!bosses[0].hp&&!bosses[1].hp){end(true,'victory');return}

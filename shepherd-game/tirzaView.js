@@ -1,7 +1,7 @@
 import {highlandField} from './tirzaLand.js?v=3.50.0';
 import {bank,highway,cities} from './tirzaField.js?v=3.50.0';
 import * as T from './three.module.js';
-import {elevation,dist,river,clamp} from './tirza.js?v=3.50.0';
+import {elevation,dist,river,clamp} from './tirza.js?v=3.50.1';
 import {guardLine,soldier,ranks} from './frontView.js?v=3.50.0';
 import {effects,radiance} from './warArt.js?v=3.49.0';
 import {missionArt,prepareProps} from './missionArt.js?v=3.49.0';

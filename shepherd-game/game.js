@@ -1,6 +1,6 @@
 import {valleySound} from './tirzaSound.js?v=3.50.0';
 import {flightSounds} from './recordings.js?v=3.50.0';
-import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.49.0';
+import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.50.1';
 import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
 import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.3';
@@ -2560,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.50.0",
+  Wt = "3.50.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10785,7 +10785,7 @@ function royalWar(){
  async function enlistTirza(){
   token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.0')]);
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.1')]);
    session=await mod.launch({world:mt,battleOlives:loadOliveTreeModel,renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
    token.mode='fight';token.frame=session.frame;control.abort();scroll.cover.style.display='none';save()
