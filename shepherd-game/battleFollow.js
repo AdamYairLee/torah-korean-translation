@@ -16,6 +16,9 @@ export function battleFollow(yaw){
  return {
   reset(){last='';hold=velocity=0;driving=false;manual=base=heading=travel=yaw},
   look(angle){
+   // Pointer lock can emit synthetic mousemove events on every layout.
+   // A zero horizontal delta (including a tilt) is not manual steering.
+   if(!angle)return;
    if(!hold)manual=yaw;
    manual+=angle;base+=angle;heading+=angle;travel+=angle;hold=.48
   },

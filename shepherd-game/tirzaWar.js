@@ -1,8 +1,8 @@
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.4';
+import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.5';
 import {compileWorld} from './daylight.js?v=3.33.0';
 import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.4';
-import {panorama} from './tirzaView.js?v=3.50.4';
+import {panorama} from './tirzaView.js?v=3.50.5';
 import {dashboard} from './tirzaHud.js?v=3.50.4';
 export async function launch(env){
  const queue=battleQueue(env.renderer.getContext());

@@ -1,4 +1,4 @@
-import {viewBearing} from './battleFollow.js?v=3.50.4';
+import {viewBearing} from './battleFollow.js?v=3.50.5';
 import {highlandField} from './tirzaLand.js?v=3.50.0';
 import {bank,highway,cities} from './tirzaField.js?v=3.50.0';
 import * as T from './three.module.js';

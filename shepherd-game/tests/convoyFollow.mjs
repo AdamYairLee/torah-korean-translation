@@ -12,6 +12,7 @@ for(const rate of [20,30,60,90,144]){
  const ctrl=battleFollow(PI-.15),h={attack:{},yaw:0},keys={KeyA:true,KeyJ:true};
  let angle=PI-.15,display=angle,eye={x:1-sin(angle)*8,z:3-cos(angle)*8},aim={x:0,z:0};
  for(let i=0;i<rate*2;i++){
+  ctrl.look(0); // zero-delta pointer lock notices must not stall a turn
   const a=ctrl.step(1/rate,keys,h);
   assert(abs(a-angle)<=3.051/rate);
   angle=a;

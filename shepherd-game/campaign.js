@@ -1,4 +1,4 @@
-import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.4';
+import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.5';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';
 import {preloadKit} from './frontKit.js?v=3.48.3';
