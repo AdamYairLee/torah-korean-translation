@@ -2560,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.50.8",
+  Wt = "3.50.9",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10785,7 +10785,7 @@ function royalWar(){
  async function enlistTirza(){
   token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.8')]);
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.9')]);
    session=await mod.launch({world:mt,battleOlives:loadOliveTreeModel,renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
    token.mode='fight';token.frame=session.frame;control.abort();

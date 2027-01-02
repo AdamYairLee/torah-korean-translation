@@ -1,10 +1,10 @@
-const CACHE_VERSION = "protect-the-flock-v3.50.8";
+const CACHE_VERSION = "protect-the-flock-v3.50.9";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
   "./tirzaSupport.js?v=3.50.8","./battleMenu.js?v=3.50.8","./fronts.js?v=3.50.7",
   "./cartBars.js?v=3.50.6","./battleMap.js?v=3.50.6","./dispatch.js?v=3.50.8",
-  "./game.js?v=3.50.8","./campaign.js?v=3.50.8","./battleFollow.js?v=3.50.7","./tirza.js?v=3.50.8","./tirzaView.js?v=3.50.8","./tirzaLand.js?v=3.50.0","./tirzaField.js?v=3.50.8","./tirzaHud.js?v=3.50.8","./tirzaWar.js?v=3.50.8","./tirzaSound.js?v=3.50.0","./recordings.js?v=3.50.0","./warMoves.js?v=3.50.4","./frontView.js?v=3.50.0","./northView.js?v=3.50.0","./install-pwa.js?v=3.50.8",
+  "./game.js?v=3.50.9","./campaign.js?v=3.50.8","./battleFollow.js?v=3.50.7","./tirza.js?v=3.50.9","./tirzaView.js?v=3.50.9","./tirzaLand.js?v=3.50.0","./tirzaField.js?v=3.50.8","./tirzaHud.js?v=3.50.9","./tirzaWar.js?v=3.50.9","./tirzaSound.js?v=3.50.0","./recordings.js?v=3.50.0","./warMoves.js?v=3.50.4","./frontView.js?v=3.50.0","./northView.js?v=3.50.0","./install-pwa.js?v=3.50.8",
   "./recordings.js?v=3.49.1","./tirzaSound.js?v=3.49.1","./frontMusic.js?v=3.49.1","./eagle.js?v=3.49.1",
   "./royal.js?v=3.50.1","./tirzaView.js?v=3.49.0","./tirza.js?v=3.49.1","./frontView.js?v=3.49.0","./missionArt.js?v=3.49.0","./warArt.js?v=3.49.0",
   "./tactics.js?v=3.50.4","./joinery.js?v=3.48.3",

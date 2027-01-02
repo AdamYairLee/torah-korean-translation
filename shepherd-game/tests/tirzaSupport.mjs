@@ -11,6 +11,16 @@ function strike(s,u,v){
  Object.assign(u,{x:v.x+.35,z:v.z,stun:0,target:v,wind:.37,span:1,struck:false,lag:.08});
  s.tick(1/30)
 }
+// Use actual melee impacts to distinguish line troops from convoy guards.
+for(const escort of [false,true]){
+ const s=theatre(),guard=s.units.find(u=>u.post===0);
+ const fighter=escort?guard:s.squads[120].men.find(u=>u.range<=3);
+ const enemy=s.squads[79].men.find(u=>u.range<=3);
+ isolate(s,u=>u===fighter||u===enemy||u===guard);
+ Object.assign(enemy,{x:guard.x,z:guard.z+1,stun:5});
+ strike(s,fighter,enemy);
+ assert.equal(enemy.max-enemy.hp,escort?19:14)
+}
 // A soldier absorbs his own blow; the next direct attack hits only the cart.
 // One or two wrecks do not move, heal, attract orders or end the battle.
 {
@@ -109,7 +119,24 @@ function strike(s,u,v){
  save.hp.length=5760;save.groups.length=144;save.escorts.length=12;
  delete save.watch;save.hp[4800]=0;save.state.carts[1].hp=2222;
  const b=theatre(save);
- assert.equal(b.allies(),1959);assert.equal(b.units[4800].hp,0);assert.equal(b.carts[1].hp,2222);
+ assert.equal(b.allies(),1659);assert.equal(b.units[4800].hp,0);assert.equal(b.carts[1].hp,2222);
  assert(b.units.slice(5760).every(u=>u.hp>0));assert.equal(b.units.filter(u=>u.wagon).length,48)
 }
-console.log('Cart losses, save upgrade, independent wounds, patrols, interception and two unaided relief battles passed');
+// Old 40-man wave offsets must not leak HP or an escort job into the next wave.
+{
+ const save=theatre().save(),slot=168*40+5;
+ save.hp=Array(6760).fill(140);
+ save.groups[168].local=true;
+ save.hp[slot]=31;save.hp[slot+1]=0;save.xy[slot]=[34,-280,1];
+ save.escorts[20]=slot;save.escorts[21]=slot+20;
+ const b=theatre(save),u=b.squads[168].men[5];
+ assert.equal(b.allies(),1659);
+ assert.equal(u.hp,31);assert.equal(u.post,20);
+ assert.deepEqual([u.x,u.z,u.yaw],[34,-280,1]);
+ assert.equal(b.squads[168].men[6].hp,0);
+ assert.equal(b.save().escorts[21],null);
+ const resumed=theatre(b.save());
+ assert.deepEqual(resumed.save().hp,b.save().hp);
+ assert.deepEqual(resumed.save().escorts,b.save().escorts)
+}
+console.log('Line and escort damage, convoy losses, save upgrades, patrols, interception and independent relief passed');

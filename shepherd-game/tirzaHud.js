@@ -3,7 +3,7 @@ import {battleMap,fitScale} from './battleMap.js?v=3.50.6';
 import {ordersFor} from './dispatch.js?v=3.50.8';
 import {cities,bank,highway,bethel,elevation,bounds,U} from './tirzaField.js?v=3.50.8';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river} from './tirza.js?v=3.50.8';
+import {dist,river} from './tirza.js?v=3.50.9';
 const words={
  cart:['보급 수레','Supply cart','עגלת אספקה'],ambushParty:['매복 부대','Ambushers','כוח המארב'],
  defend:['방어','Defend','הגנה'],stop:['진격 저지','Intercept','בלימת האויב'],save:['고립 부대 구출','Rescue troops','חילוץ לוחמים'],

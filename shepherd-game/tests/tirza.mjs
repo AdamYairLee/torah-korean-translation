@@ -12,12 +12,18 @@ function isolated(){
 {
  const s=make();
  assert.equal(s.squads.length,169);
- assert.deepEqual([0,1,2].map(team=>s.units.filter(u=>u.team===team).length),[3000,1800,1960]);
+ assert.deepEqual([0,1,2].map(team=>s.units.filter(u=>u.team===team).length),[3000,1800,1660]);
  assert.equal(s.units.filter(u=>u.captain).length,16);
  assert.equal(s.bosses.length,2);
  assert.equal(s.bosses[1].giant,true);
  assert.equal(s.squads.filter(a=>a.depart===0).length,48);
- assert.equal(s.allies(),1960);
+ assert.equal(s.allies(),1660);
+ assert.equal(s.units.length,6460);
+ assert.equal(s.units.filter(u=>u.ally&&u.s.local).length,720);
+ const waves=s.squads.slice(154);
+ assert.equal(waves.length,15);
+ assert(waves.every((g,i)=>g.n===20&&g.depart===38+i*48));
+ assert.equal(waves.filter(g=>g.mobileReserve).length,5);
  s.press('call');run(s,.7);s.press('ride');assert(s.h.mounted);
  run(s,1,{KeyW:true});assert(s.h.x>215);assert.equal(dist(s.h,s.state.camel),0);
  s.press('ride');assert(!s.h.mounted);

@@ -18,7 +18,9 @@ const rolls=[
 const rosters=rolls.map(o=>Object.entries(o).flatMap(([name,n])=>Array(n).fill(name)));
 const armoured=new Set(['heavy','shield','guard','elite']);
 const range=new Set(['bow','dart','sling']);
-// Append 25 companies; keep all original identities and weapon assignments.
+// Keep the weapon slots of the ten opening companies and all fifteen
+// reinforcement waves. Each of the latter fields only its first 20 soldiers.
+const reserveStart=154, reserveSize=20, rankSize=40;
 const additional=Object.entries({guard:300,foot:210,pike:180,bow:110,sling:80,rider:80,elite:40})
  .flatMap(([role,n])=>Array(n).fill(role));
 const teamCounts=[75,45,49];
@@ -26,6 +28,17 @@ const events=[[2,'orders',1],[210,'raid',2],[570,'plains',1],[1125,'signal',2],[
 const wave=(team,j)=>team===2?j>=34?38+(j-34)*48:240+(j-8)*136:team?127+(j-10)*66:88+(j-20)*42;
 export function theatre(saved,notify=()=>{}){
  const legacy=saved&&!saved.state.field;
+ // 3.50.8 had 40 soldiers in every wave. Keep the previous soldier's HP,
+ // coordinates and escort assignment together when compacting those saves.
+ const oldWaves=saved?.hp?.length===teamCounts.reduce((n,v)=>n+v,0)*rankSize;
+ if(oldWaves&&saved.escorts){
+  const base=reserveStart*rankSize;
+  saved={...saved,escorts:saved.escorts.map(id=>{
+   if(id==null||id<base)return id;
+   const k=id%rankSize;
+   return k<reserveSize?base+floor((id-base)/rankSize)*reserveSize+k:null
+  })}
+ }
  const state={field:1,time:0,kills:0,officers:0,rescued:0,joined:false,repelled:false,events:0,roar:0,
   h:{x:203,z:-365,yaw:PI/2,hp:420,max:420,energy:65,hold:0,pain:0,protect:0,air:0,land:0,
     mounted:false,chain:0,style:0,combo:0,last:-1,miracles:0,pose:{}},
@@ -54,14 +67,16 @@ export function theatre(saved,notify=()=>{}){
   const start=formation.get(id),depart=start?0:wave(team,j);
   const x=ally?12+j%3*14:team?103+(j%4)*22:235;
   const z=ally?-200-j%2*16:team?-645+(j%3)*23:-573+(j%9)*33;
-  const s={x,z,id,team,j,depart,ally,men:[],n:40,drive:1,route:0,panic:0,yaw:team?PI/2:-PI/2,
-   rot:0,sector:-1,aid:-1,until:0,mobileReserve:id>=145&&id<=148||id>=154&&j%3===1,...start,local:!!start,hidden:start?.sector===11,...(!legacy&&saved?.groups[id])};
+  const count=id>=reserveStart?reserveSize:rankSize;
+  const cols=count===reserveSize?5:8;
+  const s={x,z,id,team,j,depart,ally,men:[],n:count,drive:1,route:0,panic:0,yaw:team?PI/2:-PI/2,
+   rot:0,sector:-1,aid:-1,until:0,mobileReserve:id>=145&&id<=148||id>=reserveStart&&j%3===1,...start,local:!!start,hidden:start?.sector===11,...(!legacy&&saved?.groups[id])};
   if(legacy&&depart<=state.time)s.local=false;
   if((!saved||legacy)&&(id===74||id===119)){
    const camp=sites[team?7:6];s.x=camp.x;s.z=camp.z+6
   }
   squads.push(s);
-  for(let k=0;k<40;k++){
+  for(let k=0;k<count;k++){
    const index=units.length;
    // Permutations interleave weapons without duplicating fighters.
    const rn=(j*40+k)*(team===0?397:team===1?257:163)%rosters[team].length;
@@ -70,15 +85,16 @@ export function theatre(saved,notify=()=>{}){
    const giant=boss&&team===1;
    const hp=giant?5400:boss?3600:captain?540:ally?140:armoured.has(role)?115:72;
    const u={id:index,k,role,team,ally,s,giant,boss,captain,range:range.has(role)?role==='dart'?11:23:giant?6.8:role==='pike'?2.9:2,
-    hp,max:hp,yaw:s.yaw,step:k*2.37,cool:k%9*.22,stun:0,wind:0,flash:0,dx:(k%8-3.5)*1.68+sin(index)*.34,dz:(floor(k/8)-2)*1.9+cos(index)*.37};
+    hp,max:hp,yaw:s.yaw,step:k*2.37,cool:k%9*.22,stun:0,wind:0,flash:0,dx:(k%cols-(cols-1)/2)*1.68+sin(index)*.34,dz:(floor(k/cols)-(count/cols-1)/2)*1.9+cos(index)*.37};
    u.x=u.z=u.px=u.pz=u.lag=u.kx=u.kz=u.fall=u.span=0;
    u.target=null;u.checked=u.run=u.struck=false;u.move='thrust';
    u.lag=sq(s,h)>92**2?(index%5)*.015:0;
    u.tempo=.86+.27*(.5+.5*sin(index*7.531));u.cycle=0;
    u.x=s.x+u.dx;u.z=s.z+u.dz;
    if(saved){
-    u.hp=saved.hp[index]??hp;
-    if(!legacy&&saved.xy?.[index]){[u.x,u.z,u.yaw]=saved.xy[index]}
+    const prev=oldWaves?id*rankSize+k:index;
+    u.hp=saved.hp[prev]??hp;
+    if(!legacy&&saved.xy?.[prev]){[u.x,u.z,u.yaw]=saved.xy[prev]}
    }
    if(boss)bosses.push(u);
    s.men.push(u);units.push(u);
@@ -397,7 +413,7 @@ export function theatre(saved,notify=()=>{}){
   }
  }
  function blow(u,mark){
-  let power=u.giant?312:u.boss?104:u.captain?60:u.ally?u.wagon?19:16:u.role==='sapper'&&!mark.s?35:8;
+  let power=u.giant?312:u.boss?104:u.captain?60:u.ally?u.wagon?19:14:u.role==='sapper'&&!mark.s?35:8;
   if(u.range>9&&elevation(u.x,u.z)-elevation(mark.x,mark.z)>1.25)power=Math.ceil(power*1.4);
   if(u.range>9&&shots.length<48)shots.push({x:u.x,z:u.z,to:mark,life:.31,team:u.team});
   const deliver=v=>{
