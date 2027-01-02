@@ -1,11 +1,12 @@
+import {viewBearing} from './battleFollow.js?v=3.50.4';
 import {highlandField} from './tirzaLand.js?v=3.50.0';
 import {bank,highway,cities} from './tirzaField.js?v=3.50.0';
 import * as T from './three.module.js';
-import {elevation,dist,river,clamp} from './tirza.js?v=3.50.1';
+import {elevation,dist,river,clamp} from './tirza.js?v=3.50.4';
 import {guardLine,soldier,ranks} from './frontView.js?v=3.50.0';
 import {effects,radiance} from './warArt.js?v=3.49.0';
 import {missionArt,prepareProps} from './missionArt.js?v=3.49.0';
-import {posture} from './warMoves.js?v=3.50.0';
+import {posture} from './warMoves.js?v=3.50.4';
 import {kit,loaves} from './frontKit.js?v=3.48.3';
 import {band} from './warBand.js?v=3.48.3';
 import {release} from './warrior.js?v=3.48.3';
@@ -175,7 +176,7 @@ export async function panorama(env,sim){
   fragmentShader:'varying vec3 ray;void main(){vec3 n=normalize(ray);float k=smoothstep(-.06,.46,n.y);vec3 c=mix(vec3(.79,.866,.86),vec3(.26,.52,.75),k);float glow=pow(max(0.,dot(n,normalize(vec3(.78,.31,.42)))),28.);gl_FragColor=vec4(c+vec3(.27,.18,.06)*glow,1.);}'
  }),0,0,0);
  sky.renderOrder=-2;
- let shake=0,zoom=1,followY,followEye;
+ let shake=0,zoom=1,followY,followEye,radius,bearing;
  function setActor(u){
   const a=cache[u.id]??={unit:u,kind:u.role==='shield'?1:u.role==='pike'?2:0,face:(u.k%5)/5,signal:0,y:0,
    color:tints[u.id%3],width:1,depth:1,height:1,boss:u.boss,flag:u.captain||u.boss};
@@ -233,7 +234,7 @@ export async function panorama(env,sim){
   const x=h.x*U,z=h.z*U,y=earth(x,z);
   hero.position.set(x,y+30+h.y,z);hero.rotation.set(0,h.yaw+h.turn,0);
   body.position.set(0,d.bodyBaseY,0);body.rotation.set(0,0,0);
-  d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving&&!h.mounted,h.moving&&!h.mounted);
+  d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving&&!h.mounted,h.moving&&!h.mounted&&h.running);
   if(h.guard){h.pose.yaw=-.12;h.pose.lift=1.38;h.pose.swing=true}
   body.userData.warPose(h.pose);
   if(h.mounted){
@@ -242,9 +243,10 @@ export async function panorama(env,sim){
    if(!h.attack)d.poseJump?.(0,1,0,true)
   }
   const faceGiant=sim.bosses[1].s.local&&sim.bosses[1].hp&&dist(h,sim.bosses[1])<15;
-  const radius=(h.mounted?365:278)*zoom;
+  const reach=(h.mounted?365:278)*zoom;
+  radius=radius==null?reach:radius+(reach-radius)*(1-Math.exp(-dt*6.5));
   const targetY=y+(h.mounted?115:54)+(faceGiant?clamp((15-dist(h,sim.bosses[1]))/7,0,1)*44:0);
-  followY=followY==null||abs(targetY-followY)>165?targetY:followY+(targetY-followY)*(1-Math.exp(-dt*18));
+  followY=followY==null?targetY:followY+(targetY-followY)*(1-Math.exp(-dt*8));
   at.set(x,max(y+37,followY),z);
   pupil.set(x-radius*sin(yaw)*cos(pitch),at.y+sin(pitch)*radius,z-radius*cos(yaw)*cos(pitch));
   for(let j=1;j<=7;j++){
@@ -252,9 +254,14 @@ export async function panorama(env,sim){
    pupil.y=max(pupil.y,at.y+(ceiling-at.y)/f)
   }
   // Lift above a near wall when orbiting at the city gates.
-  for(const c of cities)if(((pupil.x/U-c.x)/c.a)**2+((pupil.z/U-c.z)/c.b)**2<1.08)
-   pupil.y=max(pupil.y,elevation(c.x,c.z)*U+238);
-  if(followEye!=null&&followEye>pupil.y&&followEye-pupil.y<200)pupil.y+=(followEye-pupil.y)*Math.exp(-dt*12);
+  for(const c of cities){
+   const d=((pupil.x/U-c.x)/c.a)**2+((pupil.z/U-c.z)/c.b)**2;
+   if(d<1.66){
+    const lift=1-T.MathUtils.smoothstep(d,1.08,1.66);
+    pupil.y+=max(0,elevation(c.x,c.z)*U+238-pupil.y)*lift
+   }
+  }
+  if(followEye!=null&&followEye>pupil.y)pupil.y+=(followEye-pupil.y)*Math.exp(-dt*8);
   followEye=pupil.y;
   if(!h.mounted&&camel.visible){
    const dx=pupil.x-x,dz=pupil.z-z,ax=c.x*U-x,az=c.z*U-z,f=(dx*ax+dz*az)/(dx*dx+dz*dz||1);
@@ -262,7 +269,9 @@ export async function panorama(env,sim){
   }
   land(t,h,pupil,dt,tight);
   shake=max(0,shake-dt*2.6);
-  sky.position.copy(pupil);camera.position.copy(pupil);at.x+=shake*4*sin(t*59);at.y+=shake*3*cos(t*51);camera.lookAt(at);camera.updateMatrixWorld();
+  // Use the same horizontal line as the lens, excluding hit shake.
+  bearing=viewBearing(pupil,at,bearing??yaw);
+  sky.position.copy(pupil);camera.position.copy(pupil);at.x+=shake*2.3*sin(t*32);at.y+=shake*1.8*cos(t*27);camera.lookAt(at);camera.updateMatrixWorld();
   drawRanks(t,tight);
   convoy(state,t,camera);
   food(state.bread.map(b=>({...b,x:b.x*U,z:b.z*U,ground:earth(b.x*U,b.z*U)})),t,camera);
@@ -286,7 +295,7 @@ export async function panorama(env,sim){
   for(const col of columns)col.dispose();release(scene)
  }
  scene.add(hero);hero.visible=true;d.staff.visible=true;
- return {draw,destroy,camera,scene,actors,zoom(v){zoom=clamp(zoom+v,.7,1.82)},tremor(power){shake=max(power,shake)},
+ return {draw,destroy,camera,scene,actors,get bearing(){return bearing},zoom(v){zoom=clamp(zoom+v,.7,1.82)},tremor(power){shake=max(power,shake)},
   strike(a){
    const x=h.x*U,z=h.z*U;
    if(a.name==='homer')fx.sweep(x,z);

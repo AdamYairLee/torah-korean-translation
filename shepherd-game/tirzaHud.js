@@ -1,8 +1,8 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.3';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.4';
 import {ordersFor} from './dispatch.js?v=3.50.2';
 import {cities,bank,highway,bethel,elevation,bounds} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river} from './tirza.js?v=3.50.1';
+import {dist,river} from './tirza.js?v=3.50.4';
 const words={
  cart:['보급 수레','Supply cart','עגלת אספקה'],ambushParty:['매복 부대','Ambushers','כוח המארב'],
  defend:['방어','Defend','הגנה'],stop:['진격 저지','Intercept','בלימת האויב'],save:['고립 부대 구출','Rescue troops','חילוץ לוחמים'],
@@ -68,7 +68,7 @@ export function dashboard(sim){
  #tirzaHud aside{left:29%;width:42%;bottom:7%;text-align:center;font-size:1.07em}
  #tirzaHud .tally{position:absolute;top:42%;width:100%;text-align:center;font:800 7vw Georgia,serif;color:#fff2c3bb;text-shadow:0 0 24px #e3ac6277;animation:tirzaCount 2.35s ease-out forwards}
  @keyframes tirzaCount{0%{transform:scale(.26);opacity:0}17%{opacity:.92}100%{transform:scale(1.52);opacity:0}}
- #tirzaHud footer{bottom:0;left:0;right:0;background:linear-gradient(transparent,#16150fdf 50%);padding:1.1em .7em .55em;text-align:center;color:#f7edcf;white-space:nowrap;font-size:.96em}
+ #tirzaHud footer{bottom:0;left:0;right:0;background:linear-gradient(transparent,#16150fdf 50%);padding:1.1em .7em .55em;text-align:center;color:#f7edcf;white-space:normal;word-break:keep-all;text-wrap:balance;font-size:.93em}
  #tirzaHud button{pointer-events:auto;border:1px solid #eacf8055;color:#fff4cc;background:#1a1d17a8;cursor:pointer;font:inherit;padding:.28em .91em;left:50%;transform:translateX(-50%)}
  #tirzaHud article{z-index:5;inset:0;background:#100e0cc9;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;overflow:auto}
  #tirzaHud article button{position:static;margin:.5em;transform:none;font-size:1.1em}
@@ -85,9 +85,9 @@ export function dashboard(sim){
  const [stats,protection,mission,score]=el.querySelectorAll('section div'),bars=el.querySelectorAll('section i');
  title.textContent=label('title');
  full.textContent=tr('F11키 · 전체 화면 켜기 / 끄기','F11 · Toggle fullscreen','F11 · הפעלה או כיבוי של מסך מלא');
- get('footer').textContent=tr('WASD 이동　J 연격　K 강공격　L 방어　Shift 점프　Q E R T 필살기　H 낙타 호출　F 타기 / 내리기　Tab 지도　Esc 메뉴',
- 'WASD Move　J Combo　K Heavy　L Guard　Shift Jump　Q E R T Specials　H Call camel　F Mount / off　Tab Map　Esc Menu',
- 'WASD תנועה　J רצף　K מכה חזקה　L הגנה　Shift קפיצה　Q E R T כוחות　H קריאה לגמל　F רכיבה　Tab מפה　Esc תפריט');
+ get('footer').textContent=tr('WASD 이동　J 연격　K 강공격　L 방어　Space 달리기　Shift 점프　Q E R T 필살기　H 낙타 호출　F 타기 / 내리기　Tab 지도　Esc 메뉴',
+ 'WASD Move　J Combo　K Heavy　L Guard　Space Run　Shift Jump　Q E R T Specials　H Call camel　F Mount / off　Tab Map　Esc Menu',
+ 'WASD תנועה　J רצף　K מכה חזקה　L הגנה　Space ריצה　Shift קפיצה　Q E R T כוחות　H קריאה לגמל　F רכיבה　Tab מפה　Esc תפריט');
  const nav=battleMap(el,tr),orders=ordersFor(sim);
  const {left,north,south}=bounds;
  const width=bounds.right-left,height=south-north,center={x:left+width/2,z:north+height/2};

@@ -77,6 +77,48 @@ export function orders(s,{foes,h},guards){
   }
   way.route=!q.turned;
  };
+ // Two members of the existing escort detail stay at the wheels. They
+ // share the wagon's defence bar. The other guards can still give chase.
+ const parked={kind:'cart',slot:0,x:184,z:164,yaw:Math.PI+.26,hp:100};
+ const carts=[],crew=[];
+ function post(a,g){
+  const p=a.post??={},side=a.side,dx=sin(g.yaw),dz=cos(g.yaw);
+  p.x=g.x+side*dz*64+dx*18;
+  p.z=g.z-side*dx*64+dz*18;
+  return p
+ }
+ function detail(initial=false){
+  carts.length=crew.length=0;
+  if(s.site===0&&!s.stage)carts.push(parked);
+  else for(const g of s.goals)if(g.kind==='cart')carts.push(g);
+  for(const a of guards)a.wagon=-1;
+  for(const side of [-1,1])for(const g of carts){
+   // Stable IDs across saves and stage transitions. If loading an older
+   // campaign, send surviving guards on foot, never respawn a casualty.
+   const i=(g.slot*2+(side===1?1:0))*5;
+   let a=guards[i];
+   if(!a?.hp||a.wagon>=0){
+    let best=Infinity;a=null;
+    for(const u of guards)if(u.hp&&u.wagon<0){
+     const score=range2(u,g)+(u.role==='escort'?0:180**2);
+     if(score<best){best=score;a=u}
+    }
+   }
+   if(!a)continue;
+   a.wagon=g.slot;a.side=side;crew.push(a);
+   const p=post(a,g);
+   if(initial){a.x=p.x;a.z=p.z;a.yaw=g.yaw}
+  }
+ }
+ function wagon(a){
+  const g=carts[a.wagon];
+  return g&&g.hp&&range2(a,g)<145**2?g:null
+ }
+ function cover(g){
+  let count=0;
+  for(const a of crew)if(a.hp&&wagon(a)===g)count++;
+  return count
+ }
  function plan(){
   red.build(foes);blue.build(guards);assigned.fill(0);escort.fill(0);
   const live=s.goals.filter(g=>g.hp&&!g.boarded);
@@ -143,6 +185,24 @@ export function orders(s,{foes,h},guards){
    if(range2(q,g)<136**2){g.panic=.7;pressure++}
   }
   for(const a of guards)if(a.hp){
+   const cart=carts[a.wagon];
+   if(cart){
+    const p=post(a,cart);
+    counts.escort++;a.intercept=true;a.target=-1;
+    // Only step out for an attacker on this side of this wagon. The
+    // tether takes priority over pursuit and morale-based retreats.
+    if(range2(a,p)<48**2){
+     let best=Infinity;
+     red.visit(p,112,q=>{
+      const d=range2(q,p);
+      if(d>101**2||range2(q,cart)>137**2)return;
+      const cost=range2(q,a)+assigned[q.id]*2000-(cart!==parked&&q.goal===cart.slot?7500:0);
+      if(cost<best){best=cost;a.target=q.id}
+     });
+     if(a.target>=0)assigned[a.target]++
+    }
+    continue
+   }
    const g=live[((a.detachment??floor(a.id/10))+(a.role==='screen'?1:0))%live.length],keep=a.role==='escort'||a.role==='screen';
    if(keep)counts.escort++;
    const station=a.post??={};
@@ -188,5 +248,5 @@ export function orders(s,{foes,h},guards){
   };
   red.visit(a,84,repel);blue.visit(a,84,repel);repel(h)
  }
- return {plan,separate}
+ return {plan,separate,detail,wagon,cover}
 }

@@ -1,7 +1,7 @@
 import {fronts,roll} from './fronts.js?v=3.48.3';
-import {combat} from './warMoves.js?v=3.48.3';
+import {combat} from './warMoves.js?v=3.50.4';
 const {min,max,hypot,sin,cos,PI,atan2}=Math;
-import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.48.3';
+import {orders,deploy,announce,assignSquad} from './tactics.js?v=3.50.4';
 import {updateGoals,damageGoal,breadLife,checkGoals,repairGoals} from './mission.js?v=3.48.3';
 const LIMIT=6;
 function gap(a,b){return hypot(a.x-b.x,a.z-b.z)}
@@ -84,10 +84,27 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
   }
  }
  function harm(a,n){
+  // Resolve a volley against the wagon and its two shield bearers
+  // once. A second cart keeps its own clock even on the same frame.
+  const cart=a.kind==='cart'?a:tactics.wagon(a);
+  if(cart){
+   // The same physical wagon waits beside the Jerusalem evacuation
+   // route before departure. Its health only activates with its order.
+   if(!cart.channel){a.ready=1;return}
+   if(s.elapsed<(cart.blockUntil||0))return;
+   const count=tactics.cover(cart);
+   cart.blockUntil=s.elapsed+.45+.42*count;
+   damageGoal(s,cart,n/(1+count));morale(-.38);
+   if(a!==cart){a.ready=1;a.style=1}
+   return
+  }
   if(a.channel){damageGoal(s,a,n);morale(-.38);return}
   if(a.hp<=0)return;
   a.hp=max(0,a.hp-n);a.bar=1.4;
-  if(!a.hp){a.timer=2.6;a.down=true;morale(-2)}
+  if(!a.hp){
+   a.timer=2.6;a.down=true;morale(-2);
+   if(a.wagon>=0){tactics.detail();s.think=0}
+  }
  }
  let oldX=0,oldZ=0,travelDt=0;
  const api={},engagements=new Map();
@@ -114,7 +131,8 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
    const hit=contact(a);
    if(hit){
     harm(a,hit===2?104:72);
-    a.x+=dx*16;a.z+=dz*16;constrain(a)
+    const push=tactics.wagon(a)?5:16;
+    a.x+=dx*push;a.z+=dz*push;constrain(a)
    }
   }
   return contact(h)
@@ -164,7 +182,7 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
    for(const a of guards)send(a);
    for(const q of foes)spawn(q)
   }
-  updateGoals(s,0);
+  updateGoals(s,0);tactics.detail(first);
   if(!first){
    if(!convoy)for(const q of foes){if(q.goal>=0){q.goal=-1;q.plan=0;if(q.mode==='strike')q.mode='hunt'}}
    announce(s,'shift',2)
@@ -175,9 +193,10 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
  function allyTick(a,dt){
   a.timer-=dt;a.bar=max(0,a.bar-dt);
   if(!a.hp){if(a.timer<1.6)a.gone=true;if(a.timer<0&&s.reserve)send(a);return}
-  const q=foes[a.target],p=q?.hp>0?q:a.post||h;
+  const crew=a.wagon>=0;
+  const q=crew&&gap(a,a.post)>48?null:foes[a.target],p=q?.hp>0?q:a.post||h;
   const x=p.x-a.x,z=p.z-a.z,r=hypot(x,z)||1;
-  a.yaw=atan2(x,z);
+  a.yaw=crew&&!q?.hp&&r<14?(s.goals[a.wagon]?.kind==='cart'?s.goals[a.wagon].yaw:PI):atan2(x,z);
   a.swing=max(0,a.swing-dt);
   if(a.strike!=null&&a.swing<.36){
    const victim=foes[a.strike];a.strike=null;
@@ -197,6 +216,15 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
    a.timer=1.15+random()*.81;a.swing=.78;a.strike=q.id;a.lock=q.code;a.style=(a.style+1||a.id)%3;
   }
   tactics.separate(a,dt);
+  if(crew){
+   // A packed mass can push both escorts off the road. Anchor their
+   // feet to their flank, with movement bounded even on old saves.
+   const r=gap(a,a.post);
+   if(r>38){
+    const f=min(1-38/r,dt*135/r);
+    a.x+=(a.post.x-a.x)*f;a.z+=(a.post.z-a.z)*f
+   }
+  }
   constrain(a)
  }
  function tactical(dt){
@@ -250,7 +278,7 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
   }
  }
  function jumping(dt,keys){
-  const jump=keys.ShiftLeft||keys.ShiftRight||keys.Space||keys.jump;
+  const jump=keys.ShiftLeft||keys.ShiftRight||keys.jump;
   if(jump&&!h.wasJump&&!h.air&&!h.attack&&!h.land)h.air=.001;
   h.wasJump=!!jump;
   if(h.air){
@@ -324,7 +352,7 @@ export function campaignBattle(entry,phone,fx,sound,shout,allowRetry=true){
   if(record.state.lostSlot==null){
    for(const values of [s.carts,s.lanes])for(let j=0;j<values.length;j++)if(values[j]===0)values[j]=1;
   }
-  updateGoals(s,0)
+  updateGoals(s,0);tactics.detail();s.think=0
  }
  if(entry.state){restore(entry);if(allowRetry)checkpoint=entry.checkpoint||copy()}else begin(0);
  return Object.assign(api,{game,s,actorList,config,tick,stageAlly,record:()=>({...copy(),checkpoint}),retry:()=>{if(!checkpoint)return;restore(checkpoint);h.protect=2}});

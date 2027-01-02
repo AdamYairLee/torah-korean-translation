@@ -1,4 +1,4 @@
-import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.2';
+import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.4';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';
 import {preloadKit} from './frontKit.js?v=3.48.3';
@@ -22,11 +22,11 @@ import {compileWorld} from './daylight.js?v=3.33.0';
 import {effects} from './warArt.js?v=3.48.3';
 import {voices,release} from './warrior.js?v=3.48.3';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.50.0';
-import {campaignBattle} from './frontBattle.js?v=3.48.3';
+import {posture} from './warMoves.js?v=3.50.4';
+import {campaignBattle} from './frontBattle.js?v=3.50.4';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
 import {buildView} from './frontView.js?v=3.50.0';
-import {display} from './frontText.js?v=3.50.3';
+import {display} from './frontText.js?v=3.50.4';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -161,14 +161,13 @@ export function campaign(env){
   if(nod){h.pose.nod+=nod;h.pose.yaw=1.45;h.pose.lift=-.26}
   h.ground=land.floor(h.x,h.z);hero.position.set(h.x,h.ground+30+h.y,h.z);hero.rotation.set(0,h.yaw+h.turn,0);
   root.position.set(0,d.bodyBaseY,0);root.rotation.set(0,0,0);
-  d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving,h.moving);root.userData.warPose(h.pose);
+  d.restoreFallPose?.();d.updateLocomotionAnimation?.(dt,h.moving,h.moving&&(mobile||h.running));root.userData.warPose(h.pose);
  }
  function intro(dt){
   const visible=dog&&t>1.8;
   for(const o of animals)o.visible=!!visible;
-  const shake=reduced?0:t>.48&&t<.94?7*(1-ease(t,.48,.94)):0;
   if(!visible){
-   pose(dt);cam.position.set(25+shake*cos(64*t),123+shake*sin(67*t),308);cam.lookAt(0,36,1);
+   pose(dt);aimCamera(0,true);
    screen.alarm.hidden=true;
   }else{
    screen.alarm.hidden=true;
@@ -179,9 +178,15 @@ export function campaign(env){
    dog.gait(k?148:0,dt,()=>0);dog.head.rotation.z-=.52*sin(PI*ease(z,.55,1.13));
    flock.forEach((o,j)=>{herd(o,93+(j%4)*46,128+Math.floor(j/4)*45);env.animate(o,k>0,1)});
    if(camel){herd(camel,277,179);camel.updateProceduralGait(k?3.9:0,0,dt,()=>0)}
-   if(z<.62){cam.position.set(30,52,62);cam.lookAt(0,45,125)}
-   else if(z<1.14){cam.position.set(9,24,111);cam.lookAt(26,23,72)}
-   else{cam.position.set(-93,151+119*k+Math.max(0,land.floor(-93,324+154*k)),324+154*k);cam.lookAt(88+length*.5*sin(shift),26,120+length*.5*cos(shift))}
+   // The last sample is the gameplay lens itself. Do not cut between
+   // a dog close-up, the departing flock and David's shoulder.
+   const orbit=ease(z,.04,.96),pull=ease(z,.65,2.26);
+   aimCamera(0,true);
+   const cx=34+83*orbit,cz=48+99*orbit;
+   cam.position.set(cx+(eye.x-cx)*pull,61+24*orbit+(eye.y-61-24*orbit)*pull,cz+(eye.z-cz)*pull);
+   cam.position.y=max(cam.position.y,land.floor(cam.position.x,cam.position.z)+28);
+   const tx=34+15*orbit,tz=108-34*orbit;
+   cam.lookAt(tx+(aim.x-tx)*pull,42-11*orbit+(aim.y-42+11*orbit)*pull,tz+(aim.z-tz)*pull)
    ui.fade.style.opacity=0
   }
   if(t>=delay){
@@ -190,7 +195,7 @@ export function campaign(env){
    audio.set(s);aimCamera(1,true)
   }
  }
- let lockedEye=null;
+ let lockedEye=null,highView=0,focusY;
  // Short automatic steps in a combo can reuse the exact same landscape.
  // Check both ends of the body against the actual projection, and the
  // moving sight line against the ground. Release at once for manual input.
@@ -216,7 +221,7 @@ export function campaign(env){
   // steering, running, tracking a new opponent or jumping.
   // Shake the composited frame in whole pixels. This keeps world and
   // actors together, without invalidating geometry for a subpixel wobble.
-  const sh=reduced?0:max(game.shake*4,(s.shock||0)*6);
+  const sh=reduced?0:max(game.shake*2,(s.shock||0)*3);
   const offset=sh>.15?Math.round(sh*cos(clock*83))+'px '+Math.round(sh*sin(clock*71))+'px':oldOffset;
   if(canvas.style.translate!==offset)canvas.style.translate=offset;
   const melee=(h.attack||keys.KeyJ)&&!h.attack?.ult;
@@ -226,7 +231,9 @@ export function campaign(env){
   if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===slopePitch&&
      (melee?inFrame():Math.hypot(h.x-lockedEye.x,h.z-lockedEye.z)<36&&Math.abs(h.ground-lockedEye.y)<9))return;
   lockedEye=null;
-  const slam=h.attack?.mode==='quake',distance=slam?566:mobile?345:348,angle=slam?1.01:slopePitch;
+  const slam=h.attack?.mode==='quake',normal=mobile?345:348;
+  highView+=(Number(slam)-highView)*(jump?1:1-Math.exp(-dt*6.8));
+  const distance=normal+(566-normal)*highView,angle=slopePitch+(1.01-slopePitch)*highView;
   eye.set(h.x-distance*sin(camYaw)*cos(angle),52+distance*sin(angle)+h.y*.39,h.z-distance*cos(camYaw)*cos(angle));
   eye.y+=h.ground;
   for(let i=1;i<=5;i++){
@@ -234,13 +241,20 @@ export function campaign(env){
    const ceiling=land.floor(x,z)+23,focus=h.ground+38;
    eye.y=max(eye.y,focus+(ceiling-focus)/u)
   }
-  cam.position.lerp(eye,jump?1:1-Math.exp(-dt*14));
+  cam.position.lerp(eye,jump?1:1-Math.exp(-dt*11));
+  // Smooth the aim point as well as the eye. In particular, a planted
+  // finishing strike used to recenter both in a single frame.
+  if(focusY==null||jump)focusY=h.ground+29+h.y*.4;
+  focusY+=(h.ground+29+h.y*.4-focusY)*(1-Math.exp(-dt*9));
 
-  aim.set(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
+  const w=jump?1:1-Math.exp(-dt*18);
+  aim.x+=(h.x+sin(camYaw)*44-aim.x)*w;
+  aim.z+=(h.z+cos(camYaw)*44-aim.z)*w;
+  aim.y=focusY;
   cam.lookAt(aim);
-  if(planted&&h.y===0&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch:slopePitch}
+  if(planted&&h.y===0&&highView<.002&&Math.abs(focusY-h.ground-29)<.3&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch:slopePitch}
  }
- let lastPresent=0,pressure=0,nextTerrain=0;
+ let lastPresent=0,pressure=0,nextTerrain=0,shownYaw=camYaw;
  function draw(dt,preview=false,paced=false){
   const hiding=(mode==='intro'||preview)&&dog&&t>1.8;
   // Poll before posing ranks or updating shadows. Gameplay always advances.
@@ -370,7 +384,7 @@ export function campaign(env){
   finally{renderer.setScissor(scissor);renderer.setScissorTest(test);s.bread=baked}
   fx.frame(2,sim.actorList,d.staff,false,cam);
   for(const o of animals)o.visible=false;
-  if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44)}
+  if(entry.camera){cam.position.fromArray(entry.camera);cam.lookAt(aim)}
   if(dog&&!entry.state){
    // At Tiberias the dog close-up faces away from the fleet. Prime the
    // actual opening camera once behind the existing cover instead of
@@ -394,7 +408,7 @@ export function campaign(env){
   ui.el.style.background='';ui.fade.style.opacity=0;mode=entry.state?'fight':'intro';
   audio.begin();if(entry.state)audio.set(s);
   if(env.cover){
-   env.cover.animate([{opacity:1},{opacity:0}],{duration:305,fill:'forwards'}).finished.then(()=>env.cover.remove(),()=>env.cover.remove())
+   env.cover.animate([{opacity:1},{opacity:0}],{duration:reduced?0:520,easing:'ease-in-out',fill:'forwards'}).finished.then(()=>env.cover.remove(),()=>env.cover.remove())
   }
   screen.alarm.hidden=true;
   if(dog&&!entry.state)t=1.8
@@ -442,7 +456,8 @@ export function campaign(env){
    if(mode==='fight'){
     // Reproject health bars only when their matching actors are drawn.
     // Still apply alerts and stage changes while the GPU is occupied.
-    screen.draw(cam,dt,land,painted===true,camYaw,!!keys.Tab);
+    if(painted)shownYaw=viewBearing(cam.position,aim,shownYaw);
+    screen.draw(cam,dt,land,painted===true,shownYaw,!!keys.Tab);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
     // Never alter the set of active fighters under load.
     missed=elapsed>.065?missed+1:Math.max(0,missed-2);

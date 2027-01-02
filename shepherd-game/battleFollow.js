@@ -2,12 +2,22 @@
 // never feed the orbiting camera back into an unchanged strafe/back key.
 const {sin,cos,atan2,exp,min,max}=Math;
 const wrap=a=>atan2(sin(a),cos(a));
+// Read the final horizontal sight line after the eye and aim have eased.
+// Retain the last submitted heading if the GPU skips a frame or the
+// camera is vertical. Never sample a combatant's rapidly changing yaw.
+export function viewBearing(eye,aim,last){
+ const x=aim.x-eye.x,z=aim.z-eye.z;
+ return x*x+z*z<1e-6?last:last+wrap(atan2(x,z)-last)
+}
 export function battleFollow(yaw){
  let base=yaw,heading=yaw,travel=yaw,last='',hold=0,driving=false;
+ let manual=yaw,velocity=0;
+ const limit=(v,m)=>min(m,max(-m,v));
  return {
-  reset(){last='';hold=0;driving=false;base=heading=travel=yaw},
+  reset(){last='';hold=velocity=0;driving=false;manual=base=heading=travel=yaw},
   look(angle){
-   yaw+=angle;base+=angle;heading+=angle;travel+=angle;hold=.55
+   if(!hold)manual=yaw;
+   manual+=angle;base+=angle;heading+=angle;travel+=angle;hold=.48
   },
   step(dt,keys,h){
    const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
@@ -15,7 +25,7 @@ export function battleFollow(yaw){
    hold=max(0,hold-dt);
    if(x||z){
     if(key!==last){
-     base=driving&&x===0&&z>0?heading:yaw;
+     base=driving&&x===0&&z>0?heading:hold?manual:yaw;
      if(!driving)travel=yaw;
      last=key
     }
@@ -28,13 +38,21 @@ export function battleFollow(yaw){
     keys.motionYaw=travel+offset
    }else{
     driving=false;last='';
-    if(h.attack&&!h.attack.ult&&!hold)heading=h.yaw;
+    // A stationary combo can auto-lock a different foe with every
+    // strike. Keep the framing instead of orbiting between targets.
+    if(hold)heading=manual;
     keys.motionYaw=yaw
    }
-   if(!hold){
-    const delta=wrap(heading-yaw),rate=driving?5.5:3.8;
-    yaw+=Math.abs(delta)<.001?delta:max(-rate*dt,min(rate*dt,delta*(1-exp(-dt*8))));
-   }
+   // Ease into a turn, brake before the desired heading and take the
+   // shortest path at the north seam. Walking input stays responsive.
+   const delta=wrap((hold?manual:heading)-yaw);
+   const cap=hold?4.25:3.05;
+   const request=limit(delta*(hold?12:6.8),cap);
+   velocity+=(request-velocity)*(1-exp(-dt*(hold?21:14)));
+   const amount=velocity*dt;
+   if(amount*delta>=0&&Math.abs(amount)>=Math.abs(delta)){
+    yaw+=delta;velocity=0
+   }else yaw+=amount;
    return yaw
   }
  }
@@ -55,7 +73,7 @@ export function blocksSight(eye,h,a){
 // Positive camera pitch looks down. Sample the path ahead, not the actor's
 // animated height: neither a jump nor a camel's stride changes the horizon.
 export function terrainPitch(){
- let x,z,heading,offset=0,goal=0,since=0;
+ let x,z,heading,offset=0,goal=0,since=0,tilt;
  return function track(dt,h,yaw,base,floor,unit=1){
   since+=dt;
   if(x==null||since>=.05&&((x-h.x)**2+(z-h.z)**2>(unit*.12)**2||Math.abs(wrap(yaw-heading))>.02)){
@@ -72,7 +90,10 @@ export function terrainPitch(){
   }
   const delta=goal-offset;
   if(Math.abs(delta)<.0005)offset=goal;
-  else offset+=min(dt*.74,max(-dt*.74,delta*(1-exp(-dt*5.4))));
-  return max(.10,min(.98,base+offset))
+  else offset+=min(dt*.54,max(-dt*.54,delta*(1-exp(-dt*4.2))));
+  if(tilt==null)tilt=base;
+  const change=(base-tilt)*(1-exp(-dt*10));
+  tilt+=max(-dt*1.18,min(dt*1.18,change));
+  return max(.10,min(.98,tilt+offset))
  }
 }

@@ -1,6 +1,6 @@
 // Tirza. World coordinates in metres, east +x, south +z. The roster is the
 // authoritative state at every distance. Drawing a unit never creates one.
-import {chains} from './warMoves.js?v=3.50.0';
+import {chains} from './warMoves.js?v=3.50.4';
 const {sin,cos,atan2,min,max,abs,hypot,floor,PI}=Math;
 export const clamp=(x,l,r)=>min(r,max(l,x));
 export const dist=(u,v)=>Math.hypot(u.x-v.x,u.z-v.z);
@@ -43,7 +43,7 @@ export function theatre(saved,notify=()=>{}){
  const units=[],squads=[],bosses=[],local=[],near=[],shots=[];
  let acc=0,elapsed=0,queued='',cellTimer=0;
  // Do not restore a held key or an unfinished charge after a save.
- h.charging=false;h.guard=0;h.hold=0;
+ h.charging=false;h.guard=0;h.hold=0;h.sprint=0;h.running=false;
  const say=(msg,level=1,u=null)=>notify(msg,level,u);
  for(let team=0;team<3;team++)for(let j=0;j<teamCounts[team];j++){
   const ally=team===2,id=squads.length;
@@ -94,13 +94,49 @@ export function theatre(saved,notify=()=>{}){
    const s=squads[id];s.men.forEach((u,k)=>arrange(u,s,k,taken))
   }
  }
+ // The rear supply column travels with the convoy from the opening
+ // frame. Four melee escorts per wagon hold a short, rotating perimeter.
+ // Use existing soldiers, so the roster, casualties and save IDs agree.
+ const column=squads[127],crew=[];
+ function station(u){
+  const c=u.wagon,x=cos(c.yaw),z=sin(c.yaw);
+  u.postX=c.x+u.flank*x+u.along*z;u.postZ=c.z-u.flank*z+u.along*x
+ }
+ function assign(u,j){
+  u.wagon=carts[j%3];u.flank=(floor(j/3)%2?1:-1)*1.68;u.along=j<6?1.62:-1.1;
+  station(u);crew[j]=u
+ }
+ const detail=column.men.filter(u=>u.hp&&u.range<=3);
+ for(let j=0;j<12;j++){
+  const u=saved?.escorts?units[saved.escorts[j]]:detail[j];
+  if(!u?.hp||!u.ally||u.wagon)continue;
+  assign(u,j);
+  if(!saved||legacy){u.x=u.postX;u.z=u.postZ;u.yaw=u.wagon.yaw}
+ }
+ // Old saves may have lost the entire rear column. Reassign the closest
+ // available infantry on foot. Only scan ranks when a post is vacant.
+ function relieve(){
+  for(let j=0;j<12;j++){
+   if(crew[j]?.hp)continue;
+   // Never empty a distant front or pull a soldier out of a duel.
+   let best=65**2,guard;
+   for(let i=120;i<squads.length;i++){
+    const g=squads[i];if(!g.local||!g.n)continue;
+    for(const a of g.men)if(a.hp&&!a.wagon&&a.range<=3&&!a.wind&&!a.target?.hp){
+     const d=sq(a,carts[j%3]);
+     if(d<best){best=d;guard=a}
+    }
+   }
+   if(guard)assign(guard,j)
+  }
+ }
  const alive=s=>s.men.reduce((n,u)=>n+(u.hp>0),0);
  for(const s of squads)s.n=alive(s);
  function save(){
   const xy={};
   for(const s of squads)if(s.local||s.men.some(u=>u.boss))for(const u of s.men)if(u.hp)xy[u.id]=[u.x,u.z,u.yaw];
   return {state:JSON.parse(JSON.stringify(state)),groups:squads.map(({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})=>({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})),
-   hp:units.map(u=>u.hp),xy}
+   hp:units.map(u=>u.hp),escorts:crew.map(a=>a?.id??null),xy}
  }
  const allies=()=>squads.slice(120).reduce((n,s)=>n+s.n,0);
  function end(won,cause){
@@ -112,6 +148,11 @@ export function theatre(saved,notify=()=>{}){
  }
  function hit(u,dmg,hero=false,push=0){
   if(!u?.hp)return;
+  if(u.wagon&&u.wagon.hp&&sq(u,u.wagon)<5**2){
+   // A hit on the close guard strains this wagon's shield line.
+   // Resolve even simultaneous blows on its shared defence clock.
+   damage(u.wagon,dmg);u.flash=.18;return
+  }
   if(hero&&u.boss&&!sites[u.giant?7:6].ours){
    // An isolated commander loses the protection of the escort.
    const escort=near.filter(v=>v!==u&&v.hp&&v.team===u.team&&sq(v,u)<22**2).length;
@@ -153,7 +194,16 @@ export function theatre(saved,notify=()=>{}){
   if(!o.hp||o.hit>.065)return;
   n=min(n,16);
   // Holding the supply road brings armourers to the convoy.
-  if(!o.key&&sites[1].ours)n*=.48;
+  if(!o.key){
+   let cover=0;
+   for(const a of crew)if(a?.wagon===o&&a.hp&&sq(a,o)<5**2)cover++;
+   if(cover){
+    if(state.time<(o.blockUntil||0))return;
+    o.blockUntil=state.time+.36+cover*.11;
+    n*=1-.11*cover
+   }
+   if(sites[1].ours)n*=.48
+  }
   if(o.key&&sites[2].ours)n*=.72;
   o.hp=max(0,o.hp-n);o.hit=.42;
   if(!o.warn||state.time>o.warn){say(o.key?'flagHit':'cartHit',3,o);o.warn=state.time+22}
@@ -260,6 +310,7 @@ export function theatre(saved,notify=()=>{}){
    s.offsetX=sin(s.id*2.4)*width;s.offsetZ=cos(s.id*2.4)*width;
    s.pace=(s.panic?.4:1)*(s.ally?1:sites[5].ours&&s.x>193?.52:sites[4].ours&&sq(s,sites[4])<38**2?.7:sites[3].ours&&sq(s,sites[3])<45**2?.58:1)
   }
+  relieve();
   if(next&&active<630&&t>=releaseAt)next.depart=t;
   dispatch(t);
   if(t>=2120&&!state.joined&&!state.repelled){
@@ -330,6 +381,7 @@ export function theatre(saved,notify=()=>{}){
     }
    }
   }
+  if(u.wagon&&mark&&sq(mark,u.wagon)>5.5**2)mark=null;
   if(!u.wind)u.target=mark;
   u.px=clamp(px,-1.4,1.4);u.pz=clamp(pz,-1.4,1.4)
  }
@@ -388,9 +440,14 @@ export function theatre(saved,notify=()=>{}){
    }
    return
   }
-  const attack=v&&v.hp,aim=attack?v:s.target;
+  const guard=u.wagon;
+  if(guard)station(u);
+  const attack=v&&v.hp&&(!guard||sq(v,guard)<5.5**2&&(u.postX-u.x)**2+(u.postZ-u.z)**2<1.5**2);
+  const aim=attack?v:guard||s.target;
   if(!aim)return;
-  const x=aim.x+(attack?0:u.dx+s.offsetX),z=aim.z+(attack?0:u.dz+s.offsetZ),d=Math.sqrt((x-u.x)**2+(z-u.z)**2);
+  const x=attack?aim.x:guard?u.postX:aim.x+u.dx+s.offsetX;
+  const z=attack?aim.z:guard?u.postZ:aim.z+u.dz+s.offsetZ;
+  const d=Math.sqrt((x-u.x)**2+(z-u.z)**2);
   if(d>.15&&(attack&&d<=u.range||d<=.45))u.yaw=atan2(x-u.x,z-u.z);
   if(attack&&d<=u.range){
    if(u.cool<=0){
@@ -410,7 +467,13 @@ export function theatre(saved,notify=()=>{}){
    if(s.retreat)speed=4.4;
    u.run=advance(u,x,z,speed*dt)>.001
   }
-  u.x+=(u.px||0)*dt*3;u.z+=(u.pz||0)*dt*3;constrain(u);
+  const repel=guard?.85:3;
+  u.x+=(u.px||0)*dt*repel;u.z+=(u.pz||0)*dt*repel;
+  if(guard){
+   const dx=u.postX-u.x,dz=u.postZ-u.z,r=hypot(dx,dz);
+   if(r>1.28){const k=min(r-1.28,dt*2.1)/r;u.x+=dx*k;u.z+=dz*k}
+  }
+  constrain(u);
   if(u.run)u.step+=dt*9*u.tempo
  }
  const moves={
@@ -550,7 +613,9 @@ export function theatre(saved,notify=()=>{}){
    h.yaw+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*22))
   }
   const slope=elevation(h.x+dx,h.z+dz)-elevation(h.x,h.z);
-  h.speed=(h.mounted?15:7.6)*(h.guard?.41:a&&!h.mounted?.68:1)*(mud?.51:1)*clamp(1-.71*slope,.58,1.17)*min(mag,1);
+  h.running=!!keys.Space&&!h.guard;
+  h.sprint+=(Number(h.running)-h.sprint)*(1-Math.exp(-dt*16));
+  h.speed=(h.mounted?15+3*h.sprint:7.6+3.2*h.sprint)*(h.guard?.41:a&&!h.mounted?.68:1)*(mud?.51:1)*clamp(1-.71*slope,.58,1.17)*min(mag,1);
   if(mag){h.x+=dx/mag*h.speed*dt;h.z+=dz/mag*h.speed*dt}
   if(a){
    a.time+=dt;

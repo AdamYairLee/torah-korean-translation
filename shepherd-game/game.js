@@ -2560,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.50.3",
+  Wt = "3.50.4",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10718,7 +10718,7 @@ let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.50.3'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.50.4'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
     new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
@@ -10785,10 +10785,16 @@ function royalWar(){
  async function enlistTirza(){
   token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.3')]);
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.4')]);
    session=await mod.launch({world:mt,battleOlives:loadOliveTreeModel,renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
-   token.mode='fight';token.frame=session.frame;control.abort();scroll.cover.style.display='none';save()
+   token.mode='fight';token.frame=session.frame;control.abort();
+   const cover=scroll.cover;
+   const hide=()=>{cover.style.display='none'};
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)hide();
+   else cover.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-in-out',fill:'forwards'})
+    .finished.then(hide,hide);
+   save()
   }catch(err){
    console.error('Tirza',err);exit();eo(warText('전투를 불러오지 못했습니다.','Could not load the battle.','טעינת הקרב נכשלה.'))
   }

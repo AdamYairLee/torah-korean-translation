@@ -22,6 +22,12 @@ const magen='M0 -9.6 L8.314 4.8 H-8.314 Z M0 9.6 L8.314 -4.8 H-8.314 Z';
 const red='#e51128',paper='#fff8e9';
 const badge='<svg class="magen" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11.5" fill="'+paper+'" stroke="'+navy+'"/><path d="'+magen+'" fill="none" stroke="'+red+'" stroke-width="1.65" stroke-linejoin="round"/></svg>';
 const css=`
+@media(prefers-reduced-motion:no-preference){
+ .battleNav.expanded{animation:openBattleMap .24s ease-out}
+ .battleNav:not(.expanded){animation:returnBattleMap .18s ease-out}
+ @keyframes openBattleMap{from{opacity:.24;transform:translate(-50%,-50%) scale(.93)}}
+ @keyframes returnBattleMap{from{opacity:.4;transform:scale(.96)}}
+}
 :is(#tirzaHud,#warHUD) .battleNav{position:absolute;top:2.8%;right:1.6%;width:clamp(199px,24vw,410px);font:700 clamp(11px,1.02vw,17px)/1.25 system-ui;color:#fff7db;box-sizing:border-box;background:#10191bec;box-shadow:0 3px 14px #110e0975;border:1px solid #ddc188ab;border-radius:6px;overflow:hidden;text-shadow:none;z-index:2;direction:ltr}
 :is(#tirzaHud,#warHUD) .battleNav canvas{display:block;position:static;width:100%;height:auto;box-sizing:border-box;border:none;background:none;box-shadow:none}
 :is(#tirzaHud,#warHUD) .battleNav .bearing{display:flex;align-items:center;gap:.5em;padding:.48em .6em;border-top:1px solid #ebc16a6b;font-variant-numeric:tabular-nums}
@@ -76,7 +82,9 @@ export function battleMap(el,tr,local=false){
  const X=p=>w/2+(-(p.x-cx)*cs+(p.z-cz)*sn)*scale;
  const Y=p=>h/2-((p.x-cx)*sn+(p.z-cz)*cs)*scale;
  function ready(t,a,expand,focus,hot){
-  const interval=abs(a-yaw)>.01?.032:alerts.size&&!reduced?.052:.089;
+  // Present turns with the matching 3D frame. An independent 30 Hz
+  // throttle made the map advance in jumps at high display rates.
+  const interval=abs(a-yaw)>.0008?0:alerts.size&&!reduced?.052:.089;
   if(!dirty&&prev>=0&&big===expand&&oldTarget===focus&&oldHot===hot&&t>=prev&&t-prev<interval)return false;
   dirty=false;prev=t;oldTarget=focus;oldHot=hot;
   if(big!==expand){

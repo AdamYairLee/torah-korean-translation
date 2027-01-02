@@ -1,9 +1,9 @@
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.2';
+import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.4';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.1';
-import {panorama} from './tirzaView.js?v=3.50.1';
-import {dashboard} from './tirzaHud.js?v=3.50.3';
+import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.4';
+import {panorama} from './tirzaView.js?v=3.50.4';
+import {dashboard} from './tirzaHud.js?v=3.50.4';
 export async function launch(env){
  const queue=battleQueue(env.renderer.getContext());
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
@@ -25,7 +25,7 @@ export async function launch(env){
   }
   if(key==='strike'){
    view.strike(item);
-   if((level||item.ult)&&!reduced)view.tremor(item.ult?1:.23);return
+   if((level||item.ult)&&!reduced)view.tremor(item.ult?.72:.10);return
   }
   if(key==='crush'){
    if(dist(h,item)<26){view.blast(item);if(!reduced)view.tremor(1.32)}
@@ -38,7 +38,7 @@ export async function launch(env){
  }
  function clear(){
   for(const k of Object.keys(keys))delete keys[k];
-  follow.reset();h.charging=false;h.hold=0;special=''
+  follow.reset();h.sprint=0;h.running=false;h.charging=false;h.hold=0;special=''
  }
  function free(){if(document.pointerLockElement)document.exitPointerLock?.()}
  function lock(){if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch?.(()=>{})}
@@ -63,7 +63,7 @@ export async function launch(env){
   }catch(e){console.warn(e)}
  }
  ui.full.onclick=fullscreen;
- const actions={KeyJ:'tap',KeyR:'stones',KeyT:'roar',KeyH:'call',KeyF:'ride',Space:'jump',ShiftLeft:'jump',ShiftRight:'jump'};
+ const actions={KeyJ:'tap',KeyR:'stones',KeyT:'roar',KeyH:'call',KeyF:'ride',ShiftLeft:'jump',ShiftRight:'jump'};
  function input(e){
   const k=e.code,down=e.type==='keydown'||e.type==='mousedown';
   if(k==='F11'){
@@ -115,7 +115,7 @@ export async function launch(env){
   if(queue.ready()){
    view.draw(dt,yaw,angle,tight);queue.submitted()
   }
-  ui.draw(yaw,!!keys.Tab);
+  ui.draw(view.bearing??yaw,!!keys.Tab);
   if(state.time>autosave){autosave=state.time+35;env.save().then(ok=>{if(!ok)ui.message('saveFail',2)})}
  }
  const on=(target,k,fn)=>target.addEventListener(k,fn,{capture:true,signal:controller.signal,passive:false});
@@ -125,7 +125,7 @@ export async function launch(env){
   await compileWorld(env.renderer,view.scene,view.camera);
   for(const name of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','contextmenu'])on(window,name,input);
   on(window,'blur',e=>{if(e.target===window)pause()});on(document,'visibilitychange',()=>{if(document.hidden)pause()});
-  on(window,'resize',resize);ui.draw(yaw,false);
+  on(window,'resize',resize);ui.draw(view.bearing??yaw,false);
   if(document.hidden)pause();
   return {frame,snapshot}
  }catch(e){ui.el.remove();queue.reset();controller.abort();view.destroy();throw e}

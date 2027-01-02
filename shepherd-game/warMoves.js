@@ -242,10 +242,10 @@ export function combat(count,fx,sound,front=null){
  snapshot(){return {clock,streak,line,expires,comboUntil,frozen,shake,hits,kill,h,foes}},
  restore(s){
   ({clock,streak,line,expires,comboUntil,frozen,shake,hits,kill}=s);
-  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.max=420;h.hp=min(h.hp,h.max);h.hold=0;
+  buffer='';focus=null;focusTime=0;Object.assign(h,s.h);h.max=420;h.hp=min(h.hp,h.max);h.hold=0;h.sprint=0;h.running=false;h.wasJump=false;
   s.foes.forEach((v,i)=>{const a=foes[i],color=a.color;Object.assign(a,v);a.color=color.set(v.color);a.lastClip=null;delete a.cursor});
  },
- cancelInput(){buffer='';expires=0},
+ cancelInput(){buffer='';expires=0;h.sprint=0;h.running=false;h.wasJump=false},
  press(mode){
   if(!front){buffer=mode;expires=clock+.36;return}
   const special=mode==='quake'||mode==='homer';
@@ -277,6 +277,13 @@ export function combat(count,fx,sound,front=null){
    }
   }
   h.moving=false;
+  // A held run key changes locomotion only, never combo timing or reach.
+  if(front){
+   h.running=!!keys.Space;
+   const previous=h.sprint||0;
+   h.sprint=previous+(Number(h.running)-previous)*(1-Math.exp(-dt*16))
+  }
+  const pace=front?1+h.sprint*(240/168-1):1;
   const a=h.attack;
   if(a){
    a.time+=dt;const p=a.time/a.len;
@@ -285,7 +292,7 @@ export function combat(count,fx,sound,front=null){
     if(dx||dz){
      const angle=cam-atan2(dx,dz);
      if(keys.motionYaw!=null)h.moving=true;
-     h.x+=sin(angle)*dt*84;h.z+=cos(angle)*dt*84;
+     h.x+=sin(angle)*dt*84*pace;h.z+=cos(angle)*dt*84*pace;
      if(p<a.contact)h.yaw+=delta(h.yaw,angle)*min(1,dt*9)
     }
    }
@@ -295,7 +302,7 @@ export function combat(count,fx,sound,front=null){
   }else{
    const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
    if(x||z){
-    const angle=cam-atan2(x,z),v=holding?63:168;
+    const angle=cam-atan2(x,z),v=holding?63:168*pace;
     h.x+=sin(angle)*dt*v;h.z+=cos(angle)*dt*v;
     h.yaw+=delta(h.yaw,angle)*min(1,dt*15);h.moving=true;
    }

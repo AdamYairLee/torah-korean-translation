@@ -1,4 +1,4 @@
-import {battleMap,fitScale} from './battleMap.js?v=3.50.3';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.4';
 import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.48.3';
 import {Vector3} from './three.module.js';
@@ -37,7 +37,7 @@ const css=`
 }
 #warHUD .job small.threat{color:#fff0ac;background:#621b0aca;padding:3px 8px;display:inline-block;border-left:3px solid #ffac57}
 #warHUD.campaign .panel~.panel{display:none}
-#warHUD.campaign .line{border:none;background:none;white-space:normal;width:77%;font-size:1em;pointer-events:none}
+#warHUD.campaign .line{border:none;background:none;white-space:normal;width:86%;font-size:.91em;text-wrap:balance;word-break:keep-all;pointer-events:none}
 #warHUD.campaign .tag.ready{box-shadow:none}
 #warHUD .job,#warHUD .alarm,#warHUD .prompt,#warHUD .chief,#warHUD .down{position:absolute;text-align:center;font-weight:950;line-height:1.27}
 #warHUD .job{left:29%;top:max(26px,5%);width:53%;font-size:clamp(16px,1.8vw,37px);text-shadow:0 2px 4px #160900,0 0 10px #170800}
@@ -259,7 +259,7 @@ export function display(sim,mobile,chime){
  const line=get('line');
  const attack=tr('공격','Attack','תקיפה'),skill=tr('필살기','Special','מיוחדת');
  const jump=document.createElement('button');jump.className='jump';jump.textContent=tr('점프','Jump','קפיצה');touch.append(jump);
- if(!mobile)line.textContent+=tr('　 Shift · 점프　Tab · 지도','　 Shift · Jump　Tab · Map','　 Shift · קפיצה　Tab · מפה');
+ if(!mobile)line.textContent+=tr('　 Space · 달리기　Shift · 점프　Tab · 지도','　 Space · Run　Shift · Jump　Tab · Map','　 Space · ריצה　Shift · קפיצה　Tab · מפה');
  get('hit').textContent=attack;special.textContent=skill+' ↑';
  if(mobile)line.style.display='none';
  alarm.querySelector('strong').textContent=tr('적군이다!!','Enemies!!','אויבים!!');
