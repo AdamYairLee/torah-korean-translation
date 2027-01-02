@@ -19,7 +19,7 @@ assert(!/WASD|Shift|Ctrl/.test(guide));
 for(const lang of ["he","en","ko"]){
   const window={};
   vm.runInNewContext(read("i18n.js"),{window,document:{addEventListener(){}},
-    location:{search:"?lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
+    location:{search:"?pwa=1&lang="+lang},URLSearchParams,localStorage:{getItem(){}}});
   const words=buttons.map(id=>html.split('id="'+id+'"')[1].split('aria-label="')[1].split('"')[0]);
   for(const m of guide.matchAll(/>([^<>]*[가-힣][^<>]*)</g))words.push(m[1]);
   for(const m of html.matchAll(/class="shaft(?:Desktop|Touch)">([^<]+)</g))words.push(m[1]);
@@ -99,7 +99,7 @@ for(const yaw of [-2,-1,.6,2])for(const pitch of [-.98,-.1,0,.6,1.05]){
     }
   }
 }
-const perf={mobileFrameInterval:1000/30,mobileRenderCostMs:0,mobileThermalTier:0,
+const perf={mobileTargetFps:30,mobileFrameInterval:1000/30,mobileRenderCostMs:0,mobileThermalTier:0,
   mobileThermalPressure:0,nextThermalEvaluationAt:0};
 const budget=new Function("performanceState","t",
   "const IS_MOBILE_DEVICE=true,c={info:{render:{calls:800,triangles:960000}}};"+
@@ -108,7 +108,8 @@ let time=0;
 for(let i=0;i<950;i++)budget(9,i%2?1000/36:1000/24,time+=1000/30);
 assert.equal(perf.mobileTargetFps,30);
 for(let i=0;i<350;i++)budget(45,55,time+=55);
-assert.equal(perf.mobileTargetFps,20);
+assert.equal(perf.mobileThermalTier,2);
+assert.equal(perf.mobileTargetFps,30);
 for(let i=0;i<1450;i++)budget(8,perf.mobileFrameInterval,time+=perf.mobileFrameInterval);
 assert.equal(perf.mobileThermalTier,0);
 console.log("Mobile guide in three languages, multitouch, aim alignment, frame budgets and recovery passed");

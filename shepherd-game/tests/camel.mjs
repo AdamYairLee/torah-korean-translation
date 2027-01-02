@@ -57,7 +57,7 @@ new Function('t','CamelRig','assert',`
  const p=mt.player;p.position.set(0,pt,100);
  p.userData={grounded:true,lastSafePosition:new t.Vector3(),bodyRoot:new t.Group(),bodyBaseY:0};
  let b=true,S=true,N=false,mount=null,G=false,at={},saved=0,L="sling";
- const Re=()=>{},selectBelt=()=>{};
+ const track=()=>{},Re=()=>{},selectBelt=()=>{};
  const ut={money:499,respect:0},rift={depth:()=>0},te=()=>0,jt=()=>false;
  const e=()=>({classList:{contains:()=>false}}),nearSheepPen=()=>true,marketText=k=>k;
  const stopIdle=()=>{},eo=()=>{},kt=()=>{},$e=()=>{},oo=()=>saved++,closePen=()=>{b=false};

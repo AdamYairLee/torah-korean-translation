@@ -241,3 +241,5 @@ function ranks(scene,env,sim,formation,army,guards,seats,allied){
   if(mesh.count){submit(mesh.instanceMatrix,mesh.count);submit(tiles,mesh.count)}
  }}
 }
+
+export {soldier,guardLine,ranks};

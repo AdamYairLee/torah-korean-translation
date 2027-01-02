@@ -1,3 +1,4 @@
+import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.49.0';
 import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
 import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.3';
@@ -2557,7 +2558,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.48.4",
+  Wt = "3.49.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -8666,7 +8667,7 @@ function Te() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule();warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
+  mt.tirza=null;warClock=warSchedule();warStamp=null;resetLongAbsence();mt.outposts?.restore();mt.sky?.reset();mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   if(mt.wellGroup){worldAtlas.keepTitle();mt.wellSeed=Math.floor(Math.random()*4294967296);mt.pin=null;}
@@ -10740,7 +10741,71 @@ function primeLakeWatch(p){
   prepareWar().then(([mod])=>mod.preload(3)).catch(()=>{if(warKitSite===3)warKitSite=-1});
  })
 }
+function nearThrone(){
+ const p=mt.player?.position;
+ return !IS_MOBILE_DEVICE&&!!p&&S&&!b&&!lessonMode&&!mount&&!mt.sky?.flying&&!mt.tunnel&&!mt.journey&&!mt.race&&!mt.seat&&
+  !mt.insideLoom&&!mt.duel?.active&&!ut.flockLost&&!warClock.active&&Math.abs(p.x+45)<157&&p.z< -756&&p.z> -1058&&
+  Math.abs(p.y-mt.palaceDeck-pt)<110
+}
+function royalWar(){
+ const before=buildSaveRecord(),history=mt.tirza??={},ratio=c.getPixelRatio();
+ const scroll=letter(history),control=new AbortController(),token={mode:'letter',frame(){},record:()=>before};
+ let settled=false,session;
+ function reset(){
+  for(const key in K)K[key]=false;
+  G=P=N=ct=false;mt.duel?.cancel();k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
+ }
+ reset();stopIdle();station?.reset();fieldMusic.stop();warStamp=null;battle=token;
+ document.exitPointerLock?.();horn(warAudio,true).catch(()=>{});
+ function save(){
+  const record=token.record();mt.tirza=record.tirza;
+  return oo(true,record)
+ }
+ function finish(result){
+  if(settled)return;
+  settled=true;
+  if(result){
+   if(result.won)ut.money+=600;
+   ut.respect=Math.max(0,Math.min(100,ut.respect+(result.won?30:-30)));
+   before.state.money=ut.money;before.state.respect=ut.respect;
+   before.tirza=mt.tirza={wins:(history.wins||0)+Number(result.won),last:result,best:Math.max(history.best||0,result.kills),active:null};
+   before.savedAt=Date.now();oo(true,before)
+  }else if(session)save()
+ }
+ function exit(){
+  control.abort();scroll.close();reset();battle=null;restoreBattleRatio=ratio;warStamp=null;
+  performanceState.lastDisplayAt=performanceState.nextDisplayAt=null;performanceState.nextHudAt=0;
+  e('#notice').innerText='';$e()
+ }
+ async function enlistTirza(){
+  token.mode='prepare';scroll.load();
+  try{
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.49.0')]);
+   session=await mod.launch({renderer:c,hero:mt.player,models,guard,civilian,campaignMod,sound:Ut,audio:warAudio,save,finish,exit,active:history.active});
+   token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
+   token.mode='fight';token.frame=session.frame;control.abort();scroll.cover.style.display='none';save()
+  }catch(err){
+   console.error('Tirza',err);exit();eo(warText('전투를 불러오지 못했습니다.','Could not load the battle.','טעינת הקרב נכשלה.'))
+  }
+ }
+ function input(ev){
+  if(ev.code==='F11')return;
+  ev.stopImmediatePropagation();if(ev.cancelable)ev.preventDefault();
+  if(token.mode!=='letter'||ev.type!=='keydown'||ev.repeat)return;
+  if(ev.code==='KeyF')enlistTirza();
+  if(ev.code==='Escape')exit()
+ }
+ for(const kind of ['keydown','keyup','mousedown','mouseup','wheel','contextmenu'])
+  window.addEventListener(kind,input,{capture:true,signal:control.signal,passive:false})
+}
+
 function checkWar(stamp){
+ if(!IS_MOBILE_DEVICE){
+  const near=nearThrone();royalInvitation(near,mt.tirza);
+  if((mt.tirzaStone||mt.tirza?.wins)&&mt.tirzaStone?.userData.history!==mt.tirza){
+   memorial(t,mt,i);if(mt.tirzaStone)mt.tirzaStone.userData.history=mt.tirza
+  }
+ }
  const p=mt.player?.position;
  if(!p||!S||b||lessonMode||mt.journey||ut.flockLost||mt.sky?.flying||mt.insideLoom||mt.fitting?.active||absencePaused(p)){
   warStamp=null;return false;
@@ -10953,6 +11018,7 @@ function interact(){
   if(mt.crossing||mt.buck)return;
   if(!S || b || specialSlingAttack.active || at.active || !mt.player)return;
   if(mt.sky?.flying){mt.sky.key("KeyF");return}
+  if(nearThrone()){royalWar();return}
   if(joinNow)return;
   if(station?.prompt&&offerAvailable){joinNow=true;return}
   if(mt.sky?.use())return;
@@ -15235,6 +15301,7 @@ function Qe(stamp) {
   if(!S||b||document.hidden||battle)warStamp=null;
   trackAbsence(Number.isFinite(stamp)?stamp:performance.now());
   if (!S || b || document.visibilityState === "hidden") {
+    royalInvitation(false);
     if(idleFor>0)stopIdle();
     performanceState.nextDisplayAt=performanceState.lastDisplayAt=null;
     return;
@@ -15469,7 +15536,7 @@ function buildSaveRecord() {
     worldTime: ut.worldTime,
   };
   return {
-    campaign:{...warClock},outposts:mt.outposts?.record(),eagle:mt.sky?.record,airHold:mt.airHold??null,campFromAir:mt.spottedCamp??null,
+    tirza:mt.tirza||null,campaign:{...warClock},outposts:mt.outposts?.record(),eagle:mt.sky?.record,airHold:mt.airHold??null,campFromAir:mt.spottedCamp??null,
     schemaVersion: SAVE_SCHEMA_VERSION,
     valleyRevision:1,
     raceStats: mt.raceStats,lakeRaceStats:mt.lakeRaceStats,
@@ -15638,7 +15705,7 @@ function no() {
   if(mt.seat)leaveBench();
   mt.dog?.reset();mt.miniView?.end();mt.checkCampIn=0;
   resetVoyage(true);endSwim();mt.freshBank=null;endFloat();mt.saltWarning=false;mt.sipTime=null;mt.boarded=false;mt.northernPen=null;
-  warClock=warSchedule(saved.campaign);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
+  mt.tirza=saved.tirza??null;warClock=warSchedule(saved.campaign);warStamp=null;resetLongAbsence(saved.flock?.away);mt.outposts?.restore(saved.outposts);mt.sky?.reset(saved.eagle);mt.airHold=null;
   stableCamel(false);mt.camelOwned=false;
   mount=rest=null;
   try {

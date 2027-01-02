@@ -215,7 +215,7 @@ function flareTexture(){
  return new T.CanvasTexture(cv);
 }
 // Continuous ray profiles with pixel-width antialiasing, no vertical flames.
-function radiance(scene,plane){
+export function radiance(scene,plane){
  const mat=new T.ShaderMaterial({uniforms:{age:{value:0},sweep:{value:0}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:`varying vec2 xy;void main(){xy=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec2 xy;uniform float age,sweep;

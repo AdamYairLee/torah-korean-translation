@@ -315,7 +315,7 @@ function contact(scene){
 }
 export function missionArt(scene,env,sim,soldier){
  const {site}=sim.s,mat=materials(env.propMaps),shade=contact(scene);
- const display=procession(site);
+ const display=env.procession||procession(site);
  const people=[],carts=[],posts=[],boats=[],all=[];
  function keep(o){scene.add(o.root);all.push(o);return o}
  function person(id){return keep(walker(env.civilian[id],id,soldier))}
