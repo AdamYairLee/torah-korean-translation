@@ -14,7 +14,7 @@ export function ordersFor(sim){
    point=bosses.find(b=>b.hp&&b.s===item);title=point?.giant?'goliath':'chief'
   }else if(key==='ambush')title='ambushParty';
   else if(key==='cartHit'||item?.key==='carts'){
-   point=carts.includes(item)?item:carts.reduce((a,b)=>distance(a,item)<distance(b,item)?a:b);
+   point=carts.includes(item)?item:carts.reduce((a,b)=>b.hp&&(!a||distance(b,item)<distance(a,item))?b:a,null);
    title='cart'
   }else if(item?.key&&sites[item.id]?.key===item.key)point=sites[item.id];
   if(!point||!title)return;

@@ -1,9 +1,9 @@
 import {cartBars} from './cartBars.js?v=3.50.6';
 import {battleMap,fitScale} from './battleMap.js?v=3.50.6';
-import {ordersFor} from './dispatch.js?v=3.50.2';
-import {cities,bank,highway,bethel,elevation,bounds,U} from './tirzaField.js?v=3.50.0';
+import {ordersFor} from './dispatch.js?v=3.50.8';
+import {cities,bank,highway,bethel,elevation,bounds,U} from './tirzaField.js?v=3.50.8';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river} from './tirza.js?v=3.50.4';
+import {dist,river} from './tirza.js?v=3.50.8';
 const words={
  cart:['보급 수레','Supply cart','עגלת אספקה'],ambushParty:['매복 부대','Ambushers','כוח המארב'],
  defend:['방어','Defend','הגנה'],stop:['진격 저지','Intercept','בלימת האויב'],save:['고립 부대 구출','Rescue troops','חילוץ לוחמים'],
@@ -13,6 +13,8 @@ const words={
  melee:['교전 중 · 지원 요청','In combat · Assist','קרב מתנהל · נדרש סיוע'],
  incoming:['적군 집결 · 저지하십시오','Enemy massing · Intercept','האויב מתרכז · בלמו אותו'],
  open:['방어가 비었습니다 · 깃발을 확보하세요','Unguarded · Seize the flag','אין מגינים · כבשו את הדגל'],
+ support:['아군 지원대 출동','Allied relief force en route','תגבורת בדרכה לסיוע'],
+ cartDown:['보급 수레 파괴','Supply cart destroyed','עגלת אספקה נהרסה'],
  relief:['아군 증원대가 진입합니다','Allied reinforcements arriving','תגבורת מגיעה לעזרתנו'],
  reinforce:['적 증원대가 전장에 진입했습니다','Enemy reinforcements entering the field','תגבורת האויב נכנסת לשדה הקרב'],
 
@@ -44,7 +46,7 @@ const words={
  capture:['점령 완료','Captured','נכבש'],retaken:['거점 상실','Position lost','העמדה אבדה'],hold:['점령 중','Capturing','כיבוש'],clear:['거점 주변 적군을 4명 이하로 줄이세요','Reduce the defenders to four','הותירו לכל היותר ארבעה מגינים'],
  limit:['체력 25% 이하 · 최대 두 번','At 25% health or less, twice per battle','עד רבע חיים, פעמיים בקרב'],empty:['기력이 부족합니다','Not enough energy','אין מספיק כוח'],
  danger:['강공격! 회피하십시오','Heavy attack! Dodge','מכה חזקה! התחמקו'],parry:['받아치기','Parry','הדיפה'],
- victory:['두 수장이 쓰러졌다','Both chiefs have fallen','שני ראשי האויב נפלו'],fallen:['다비드가 쓰러졌습니다','David fell in battle','דוד נפל בקרב'],flagLost:['왕기가 무너졌습니다','The standard has fallen','דגל המלך נפל'],cartLost:['수레가 파괴되었습니다','A supply cart was destroyed','עגלת אספקה נהרסה'],
+ victory:['두 수장이 쓰러졌다','Both chiefs have fallen','שני ראשי האויב נפלו'],fallen:['다비드가 쓰러졌습니다','David fell in battle','דוד נפל בקרב'],flagLost:['왕기가 무너졌습니다','The standard has fallen','דגל המלך נפל'],cartLost:['보급 수레가 모두 파괴되었습니다','All supply carts were destroyed','כל עגלות האספקה נהרסו'],
  legend:['전설적인 승리','Legendary victory','ניצחון אגדי'],great:['대승','Decisive victory','ניצחון מוחץ'],won:['승리','Victory','ניצחון'],costly:['희생이 큰 승리','Costly victory','ניצחון במחיר כבד'],defeat:['패배','Defeat','תבוסה'],
  respect:['존중','Respect','כבוד'],allies:['아군','Allies','בעלי ברית'],carts:['수레','Carts','עגלות'],saveFail:['저장 실패','Save failed','השמירה נכשלה']
 };
@@ -155,6 +157,7 @@ export function dashboard(sim){
   for(const box of news.children){
    const point=box.reportPoint;
    if(!point)continue;
+   if(carts.includes(point)&&!point.hp){box.hidden=true;continue}
    const a=yaw-Math.atan2(point.x-h.x,point.z-h.z);
    box.lastChild.textContent='　'+(dist(h,point)<1?'':'↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)%8+8)%8]+' ')+Math.round(dist(h,point))+' m'
   }
@@ -176,9 +179,12 @@ export function dashboard(sim){
    const elmt=document.createElement('div');elmt.className='tally';elmt.textContent=item.toLocaleString('en')+label('tally');el.append(elmt);setTimeout(()=>elmt.remove(),2460);return
   }
   if(!label(key))return;
+  if(key==='cartDown'){
+   for(const box of Array.from(news.children))if(box.reportPoint===item)box.remove()
+  }
   const task=orders.accept(key,level,item);
   if(!level){meter.textContent=label(key);until=state.time+1.15;return}
-  const slot=key+(task?.title==='cart'?task.point.id:'');
+  const slot=key+(key==='cartDown'?item.id:task?.title==='cart'?task.point.id:'');
   const prior=news.querySelector('[data-item="'+slot+'"]');
   if(prior){
    if(!task||prior.reportPoint===task.point)return;
@@ -188,7 +194,12 @@ export function dashboard(sim){
   div.className=level>=2?'hot':'';
   div.textContent=(task&&['melee','incoming','open','retaken','cartHit'].includes(key)?destination(task)+' · ':
    item?.key&&key!=='flagHit'?label(item.key)+' · ':'')+(key==='tally'?item:'')+(key==='cartHit'?tr('방어 요청','Defend now','נדרשת הגנה'):label(key))+(key==='rescued'?' '+item:'');
-  const point=task?.point||(['reinforce','relief'].includes(key)?item:null);
+  if(key==='support')div.textContent=label(key)+' · '+(item.key?label(item.key):label('cart')+' '+(item.id+1));
+  if(key==='cartDown'){
+   const n=carts.filter(c=>c.hp).length;
+   div.textContent=label('cart')+' '+(item.id+1)+' · '+tr('파괴됨 · 남은 수레 '+n+'대','Destroyed · '+n+' remaining','נהרסה · נותרו '+n)
+  }
+  const point=task?.point||(['reinforce','relief','support'].includes(key)?item:null);
   if(point){
    div.reportPoint=point;
    const value=document.createElement('bdi');value.dir='ltr';div.append(value);next=0

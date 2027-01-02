@@ -1,3 +1,4 @@
+import {support} from './tirzaSupport.js?v=3.50.8';
 // Tirza. World coordinates in metres, east +x, south +z. The roster is the
 // authoritative state at every distance. Drawing a unit never creates one.
 import {chains} from './warMoves.js?v=3.50.4';
@@ -5,7 +6,7 @@ const {sin,cos,atan2,min,max,abs,hypot,floor,PI}=Math;
 export const clamp=(x,l,r)=>min(r,max(l,x));
 export const dist=(u,v)=>Math.hypot(u.x-v.x,u.z-v.z);
 const sq=(u,v)=>(u.x-v.x)**2+(u.z-v.z)**2;
-import {elevation,river,bank,positions,constrain,steer,formation,arrange,cartPoint,cartRoute} from './tirzaField.js?v=3.50.0';
+import {elevation,river,bank,positions,constrain,steer,formation,arrange,cartPoint,cartRoute} from './tirzaField.js?v=3.50.8';
 export {river,elevation,positions};
 const wet=o=>o.x>215&&o.x>river(o.z)&&o.x<bank(o.z);
 // Exact role manifests. Captains and both chiefs occupy command slots.
@@ -17,9 +18,12 @@ const rolls=[
 const rosters=rolls.map(o=>Object.entries(o).flatMap(([name,n])=>Array(n).fill(name)));
 const armoured=new Set(['heavy','shield','guard','elite']);
 const range=new Set(['bow','dart','sling']);
-const teamCounts=[75,45,24];
+// Append 25 companies; keep all original identities and weapon assignments.
+const additional=Object.entries({guard:300,foot:210,pike:180,bow:110,sling:80,rider:80,elite:40})
+ .flatMap(([role,n])=>Array(n).fill(role));
+const teamCounts=[75,45,49];
 const events=[[2,'orders',1],[210,'raid',2],[570,'plains',1],[1125,'signal',2],[1460,'west',2],[1760,'attack',2],[2070,'join',2]];
-const wave=(team,j)=>team===2?240+(j-8)*136:team?127+(j-10)*66:88+(j-20)*42;
+const wave=(team,j)=>team===2?j>=34?38+(j-34)*48:240+(j-8)*136:team?127+(j-10)*66:88+(j-20)*42;
 export function theatre(saved,notify=()=>{}){
  const legacy=saved&&!saved.state.field;
  const state={field:1,time:0,kills:0,officers:0,rescued:0,joined:false,repelled:false,events:0,roar:0,
@@ -41,7 +45,7 @@ export function theatre(saved,notify=()=>{}){
   }
  }
  const units=[],squads=[],bosses=[],local=[],near=[],shots=[];
- let acc=0,elapsed=0,queued='',cellTimer=0;
+ let acc=0,elapsed=0,queued='',cellTimer=0,planNow=false;
  // Do not restore a held key or an unfinished charge after a save.
  h.charging=false;h.guard=0;h.hold=0;h.sprint=0;h.running=false;
  const say=(msg,level=1,u=null)=>notify(msg,level,u);
@@ -51,7 +55,7 @@ export function theatre(saved,notify=()=>{}){
   const x=ally?12+j%3*14:team?103+(j%4)*22:235;
   const z=ally?-200-j%2*16:team?-645+(j%3)*23:-573+(j%9)*33;
   const s={x,z,id,team,j,depart,ally,men:[],n:40,drive:1,route:0,panic:0,yaw:team?PI/2:-PI/2,
-   rot:0,sector:-1,...start,local:!!start,hidden:start?.sector===11,...(!legacy&&saved?.groups[id])};
+   rot:0,sector:-1,aid:-1,until:0,mobileReserve:id>=145&&id<=148||id>=154&&j%3===1,...start,local:!!start,hidden:start?.sector===11,...(!legacy&&saved?.groups[id])};
   if(legacy&&depart<=state.time)s.local=false;
   if((!saved||legacy)&&(id===74||id===119)){
    const camp=sites[team?7:6];s.x=camp.x;s.z=camp.z+6
@@ -61,7 +65,7 @@ export function theatre(saved,notify=()=>{}){
    const index=units.length;
    // Permutations interleave weapons without duplicating fighters.
    const rn=(j*40+k)*(team===0?397:team===1?257:163)%rosters[team].length;
-   const role=rosters[team][rn],boss=!ally&&rn===rosters[team].length-1;
+   const role=ally&&j>=24?additional[((j-24)*40+k)*163%additional.length]:rosters[team][rn],boss=!ally&&rn===rosters[team].length-1;
    const captain=!ally&&!boss&&rn>=rosters[team].length-9;
    const giant=boss&&team===1;
    const hp=giant?5400:boss?3600:captain?540:ally?140:armoured.has(role)?115:72;
@@ -73,8 +77,8 @@ export function theatre(saved,notify=()=>{}){
    u.tempo=.86+.27*(.5+.5*sin(index*7.531));u.cycle=0;
    u.x=s.x+u.dx;u.z=s.z+u.dz;
    if(saved){
-    u.hp=saved.hp[index];
-    if(!legacy&&saved.xy[index]){[u.x,u.z,u.yaw]=saved.xy[index]}
+    u.hp=saved.hp[index]??hp;
+    if(!legacy&&saved.xy?.[index]){[u.x,u.z,u.yaw]=saved.xy[index]}
    }
    if(boss)bosses.push(u);
    s.men.push(u);units.push(u);
@@ -88,55 +92,21 @@ export function theatre(saved,notify=()=>{}){
    if(!saved||legacy){for(const u of [other,b]){u.x=u.s.x+u.dx;u.z=u.s.z+u.dz}}
   }
  }
- if(!saved||legacy){
+ if(!saved||legacy||saved.groups.length<teamCounts.reduce((n,v)=>n+v,0)){
   const taken=new Map();
   for(const [id] of formation){
+   if(saved&&!legacy&&saved.groups[id])continue;
    const s=squads[id];s.men.forEach((u,k)=>arrange(u,s,k,taken))
   }
  }
- // The rear supply column travels with the convoy from the opening
- // frame. Four melee escorts per wagon hold a short, rotating perimeter.
- // Use existing soldiers, so the roster, casualties and save IDs agree.
- const column=squads[127],crew=[];
- function station(u){
-  const c=u.wagon,x=cos(c.yaw),z=sin(c.yaw);
-  u.postX=c.x+u.flank*x+u.along*z;u.postZ=c.z-u.flank*z+u.along*x
- }
- function assign(u,j){
-  u.wagon=carts[j%3];u.flank=(floor(j/3)%2?1:-1)*1.68;u.along=j<6?1.62:-1.1;
-  station(u);crew[j]=u
- }
- const detail=column.men.filter(u=>u.hp&&u.range<=3);
- for(let j=0;j<12;j++){
-  const u=saved?.escorts?units[saved.escorts[j]]:detail[j];
-  if(!u?.hp||!u.ally||u.wagon)continue;
-  assign(u,j);
-  if(!saved||legacy){u.x=u.postX;u.z=u.postZ;u.yaw=u.wagon.yaw}
- }
- // Old saves may have lost the entire rear column. Reassign the closest
- // available infantry on foot. Only scan ranks when a post is vacant.
- function relieve(){
-  for(let j=0;j<12;j++){
-   if(crew[j]?.hp)continue;
-   // Never empty a distant front or pull a soldier out of a duel.
-   let best=65**2,guard;
-   for(let i=120;i<squads.length;i++){
-    const g=squads[i];if(!g.local||!g.n)continue;
-    for(const a of g.men)if(a.hp&&!a.wagon&&a.range<=3&&!a.wind&&!a.target?.hp){
-     const d=sq(a,carts[j%3]);
-     if(d<best){best=d;guard=a}
-    }
-   }
-   if(guard)assign(guard,j)
-  }
- }
+ const {crew,station,truck:liveCart,plan,task,intercept}=support(state,squads,units,saved,say);
  const alive=s=>s.men.reduce((n,u)=>n+(u.hp>0),0);
  for(const s of squads)s.n=alive(s);
  function save(){
   const xy={};
   for(const s of squads)if(s.local||s.men.some(u=>u.boss))for(const u of s.men)if(u.hp)xy[u.id]=[u.x,u.z,u.yaw];
-  return {state:JSON.parse(JSON.stringify(state)),groups:squads.map(({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})=>({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})),
-   hp:units.map(u=>u.hp),escorts:crew.map(a=>a?.id??null),xy}
+  return {state:JSON.parse(JSON.stringify(state)),groups:squads.map(({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden,aid,until})=>({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden,aid,until})),
+   hp:units.map(u=>u.hp),escorts:crew.map(a=>a?.id??null),watch:crew.map(a=>a?.wagon?.id??null),xy}
  }
  const allies=()=>squads.slice(120).reduce((n,s)=>n+s.n,0);
  function end(won,cause){
@@ -148,11 +118,7 @@ export function theatre(saved,notify=()=>{}){
  }
  function hit(u,dmg,hero=false,push=0){
   if(!u?.hp)return;
-  if(u.wagon&&u.wagon.hp&&sq(u,u.wagon)<5**2){
-   // A hit on the close guard strains this wagon's shield line.
-   // Resolve even simultaneous blows on its shared defence clock.
-   damage(u.wagon,dmg);u.flash=.18;return
-  }
+  // A guard takes his own wound. Only a blow on the wagon damages cargo.
   if(hero&&u.boss&&!sites[u.giant?7:6].ours){
    // An isolated commander loses the protection of the escort.
    const escort=near.filter(v=>v!==u&&v.hp&&v.team===u.team&&sq(v,u)<22**2).length;
@@ -197,6 +163,7 @@ export function theatre(saved,notify=()=>{}){
   if(!o.key){
    let cover=0;
    for(const a of crew)if(a?.wagon===o&&a.hp&&sq(a,o)<5**2)cover++;
+   cover=min(cover,4);
    if(cover){
     if(state.time<(o.blockUntil||0))return;
     o.blockUntil=state.time+.36+cover*.11;
@@ -206,8 +173,14 @@ export function theatre(saved,notify=()=>{}){
   }
   if(o.key&&sites[2].ours)n*=.72;
   o.hp=max(0,o.hp-n);o.hit=.42;
-  if(!o.warn||state.time>o.warn){say(o.key?'flagHit':'cartHit',3,o);o.warn=state.time+22}
-  if(!o.hp)end(false,o.key?'flagLost':'cartLost')
+  if(!o.hp){
+   if(o.key)end(false,'flagLost');
+   else if(!carts.some(c=>c.hp))end(false,'cartLost');
+   else{
+    o.running=false;planNow=true;
+    say('cartDown',2,o)
+   }
+  }else if(!o.warn||state.time>o.warn){say(o.key?'flagHit':'cartHit',3,o);o.warn=state.time+22}
  }
  function advance(o,x,z,amount){
   const dx=x-o.x,dz=z-o.z,d=Math.sqrt(dx*dx+dz*dz);
@@ -220,9 +193,12 @@ export function theatre(saved,notify=()=>{}){
   return d*f
  }
  function goal(s){
-  const {j,sector:k}=s,t=state.time,fort=sites[0],truck=carts[j%3];
+  const {j,sector:k}=s,t=state.time,fort=sites[0],truck=liveCart(j,s)||fort;
   if(s.retreat)return {x:s.team?117:242,z:s.team?-682:s.z};
   if(s.ally){
+   const aid=task(s);
+   if(aid)return aid;
+   if(s.mobileReserve&&s.id<149)return formation.get(s.id);
    if(j>=10&&j<=12)return s.rescue?fort:sites[2];
    if(k===7||j===13||j===18)return j===7?truck:fort;
    if(k===6||j%4===1&&k<0)return truck;
@@ -250,6 +226,7 @@ export function theatre(saved,notify=()=>{}){
   // Reports are generated from live head counts, with rotating priorities.
   const choices=[];
   for(const p of [...sites,...carts]){
+   if(!p.key&&!p.hp)continue;
    let bad=0,good=0;
    for(const s of squads)if(s.local&&!s.hidden&&s.n&&sq(s,p)<36**2){
     if(s.ally)good+=s.n;else bad+=s.n
@@ -269,18 +246,18 @@ export function theatre(saved,notify=()=>{}){
   for(;state.events<events.length&&t>=events[state.events][0];state.events++){
    const [,key,level]=events[state.events];say(key,level)
   }
-  let east=0,west=0,active=0,regular=0;
+  let east=0,west=0,active=0,regular=0,hostile=0;
   for(const s of squads)if(s.n){
    if(s.local)active+=s.n;
    if(!s.ally&&s.id!==74&&s.id!==119)regular+=s.n
   }
   let next=null;
   for(const s of squads){
-   if(!s.n){if(s.local&&!s.men.some(u=>u.fall>0))s.local=false;continue}
+   if(!s.n){s.aid=-1;if(s.local&&!s.men.some(u=>u.fall>0))s.local=false;continue}
    const chief=s.id===74||s.id===119;
    if(!s.local){
     const ready=chief?(t>=s.depart||regular<100||sq(h,s)<42**2):(s.depart<=t||!s.depart);
-    if(!ready||(!chief&&active>1680)||s.depart&&t<releaseAt&&!chief){
+    if(!ready||(!chief&&active+s.n>2080)||s.depart&&t<releaseAt&&!chief){
      if(!ready&&!chief&&!s.ally&&(!next||next.depart>s.depart))next=s;
      continue
     }
@@ -294,24 +271,35 @@ export function theatre(saved,notify=()=>{}){
     s.hidden=false;
     if(s.id===83||!squads[83].local)say('ambush',2,s)
    }
+   if(!s.ally&&!s.retreat)hostile+=s.n;
    let x=0,z=0;for(const u of s.men)if(u.hp){x+=u.x;z+=u.z}
    s.x=x/s.n;s.z=z/s.n;
+  }
+  plan(t,planNow);planNow=false;
+  for(const s of squads){
+   if(!s.local||s.hidden||!s.n)continue;
    if(!s.ally&&sq(s,sites[3])<42**2){if(s.team)west+=s.n;else east+=s.n}
    s.panic=max(0,s.panic-dt);
    s.goal=goal(s);
-   let best=s.ally?32**2:19**2,opp=null;
+   const responding=s.aid>=0;
+   const escort=s.ally&&carts.includes(s.goal);
+   let best=s.ally?(responding?12:escort?26:s===squads[126]?34:56)**2:19**2,opp=null;
    for(const r of squads)if(r.ally!==s.ally&&r.local&&!r.hidden&&r.n){
     const d=sq(s,r);
-    if(d<best){best=d;opp=r}
+    if(d<best&&(!escort||sq(r,s.goal)<35**2)){best=d;opp=r}
    }
+   const chief=s.id===74||s.id===119;
    const chase=!s.ally&&!s.retreat&&sq(s,h)<(chief?48:15)**2;
    s.target=s.retreat?s.goal:chase?h:opp||s.goal;
    const width=s.target===s.goal&&s.goal!==sites[0]&&!carts.includes(s.goal)?7+(s.id%5)*3:2;
    s.offsetX=sin(s.id*2.4)*width;s.offsetZ=cos(s.id*2.4)*width;
-   s.pace=(s.panic?.4:1)*(s.ally?1:sites[5].ours&&s.x>193?.52:sites[4].ours&&sq(s,sites[4])<38**2?.7:sites[3].ours&&sq(s,sites[3])<45**2?.58:1)
+   s.pace=(s.panic?.4:1)*(s.ally?responding?1.36:1:sites[5].ours&&s.x>193?.52:sites[4].ours&&sq(s,sites[4])<38**2?.7:sites[3].ours&&sq(s,sites[3])<45**2?.58:1)
   }
-  relieve();
-  if(next&&active<630&&t>=releaseAt)next.depart=t;
+  // A large garrison alone must not silence the next scheduled column.
+  // Keep the normal deployment cap and stagger early arrivals.
+  if(next&&t>=releaseAt&&(active<630||hostile<120&&t>=(state.nextColumn||0))){
+   next.depart=t;state.nextColumn=t+16
+  }
   dispatch(t);
   if(t>=2120&&!state.joined&&!state.repelled){
    if(east>=80&&west>=80&&!sites[3].ours){state.joined=true;say('merged',3)}
@@ -344,17 +332,17 @@ export function theatre(saved,notify=()=>{}){
   if(!u.hp)return;
   if(u.s.retreat){u.target=null;return}
   const x=u.x,z=u.z,D=(x-h.x)**2+(z-h.z)**2;
-  if(D>92**2&&(floor(u.id/9)+pass)%2&&u.checked)return;
+  if(D>92**2&&!u.wagon&&u.s.aid<0&&(floor(u.id/9)+pass)%2&&u.checked&&u.target?.hp)return;
   u.checked=true;
-  let best=u.ally?144:u.boss?900:100,mark=null;
+  let best=u.ally?u.wagon?18**2:u.s.aid>=0?14**2:16**2:u.boss?900:100,mark=null;
   if(!u.ally&&D<best){best=D;mark=h}
   const goal=u.s.goal;
-  if(!u.ally&&(goal===sites[0]||carts.includes(goal))&&sq(u,goal)<min(256,best*2.3)){
+  if(!u.ally&&goal?.hp&&(goal===sites[0]||carts.includes(goal))&&sq(u,goal)<min(256,best*2.3)){
    mark=goal;best=sq(u,goal)*.36
   }
   if(!mark&&u.range>9)best=u.range*u.range;
   const cx=floor(x*.2),cz=floor(z*.2),cell=cx+12+stride*(cz+147);
-  const r=u.wind?1:u.range>9?Math.ceil(u.range*.2):2;
+  const r=u.wind?1:u.range>9?Math.ceil(u.range*.2):u.ally?u.wagon?4:3:2;
   let px=0,pz=0;
   for(let j=-r;j<=r;j++){
    const dz=max(0,abs((cz+j)*5+2.5-z)-2.5),z2=dz*dz;
@@ -372,7 +360,14 @@ export function theatre(saved,notify=()=>{}){
       if(id===u.id)continue;
       const v=units[id];if(!v.hp)continue;
       const dx=x-v.x,dz=z-v.z,d=dx*dx+dz*dz;
-      if(opposite&&d<best){best=d;mark=v}
+      if(opposite){
+       let cost=d;
+       if(u.wagon){
+        if(sq(v,u.wagon)>(u.post<12?8:28)**2)continue;
+        if(v.target===u.wagon||v.target===u)cost*=.48
+       }else if(u.ally&&v.target&&!v.target.s&&v.target!==h)cost*=.68;
+       if(cost<best){best=cost;mark=v}
+      }
       if(personal){
        const gap=u.giant||v.giant?2.15:1.23;
        if(d<gap*gap&&d>.0001){const f=gap/Math.sqrt(d)-1;px+=dx*f;pz+=dz*f}
@@ -381,7 +376,7 @@ export function theatre(saved,notify=()=>{}){
     }
    }
   }
-  if(u.wagon&&mark&&sq(mark,u.wagon)>5.5**2)mark=null;
+  if(!mark&&u.wagon&&u.post>=12&&!u.wind)mark=intercept(u);
   if(!u.wind)u.target=mark;
   u.px=clamp(px,-1.4,1.4);u.pz=clamp(pz,-1.4,1.4)
  }
@@ -402,7 +397,7 @@ export function theatre(saved,notify=()=>{}){
   }
  }
  function blow(u,mark){
-  let power=u.giant?312:u.boss?104:u.captain?60:u.ally?14:u.role==='sapper'&&!mark.s?35:8;
+  let power=u.giant?312:u.boss?104:u.captain?60:u.ally?u.wagon?19:16:u.role==='sapper'&&!mark.s?35:8;
   if(u.range>9&&elevation(u.x,u.z)-elevation(mark.x,mark.z)>1.25)power=Math.ceil(power*1.4);
   if(u.range>9&&shots.length<48)shots.push({x:u.x,z:u.z,to:mark,life:.31,team:u.team});
   const deliver=v=>{
@@ -442,7 +437,7 @@ export function theatre(saved,notify=()=>{}){
   }
   const guard=u.wagon;
   if(guard)station(u);
-  const attack=v&&v.hp&&(!guard||sq(v,guard)<5.5**2&&(u.postX-u.x)**2+(u.postZ-u.z)**2<1.5**2);
+  const attack=v&&v.hp&&(!guard||sq(v,guard)<(u.post<12?8:29)**2);
   const aim=attack?v:guard||s.target;
   if(!aim)return;
   const x=attack?aim.x:guard?u.postX:aim.x+u.dx+s.offsetX;
@@ -462,17 +457,13 @@ export function theatre(saved,notify=()=>{}){
     u.x+=cos(u.yaw)*sidestep-sin(u.yaw)*back;u.z-=sin(u.yaw)*sidestep+cos(u.yaw)*back
    }
   }else if(d>.45){
-   let speed=(u.role==='rider'?5.8:attack||aim===h?3.85:s.ally?2.9:2.02)*s.pace*u.tempo;
+   let speed=(u.role==='rider'?5.8:guard?4.75:attack||aim===h?3.85:s.ally?3.25:2.02)*s.pace*u.tempo;
    if(wet(u))speed*=.55;
    if(s.retreat)speed=4.4;
    u.run=advance(u,x,z,speed*dt)>.001
   }
-  const repel=guard?.85:3;
+  const repel=guard?1.8:3;
   u.x+=(u.px||0)*dt*repel;u.z+=(u.pz||0)*dt*repel;
-  if(guard){
-   const dx=u.postX-u.x,dz=u.postZ-u.z,r=hypot(dx,dz);
-   if(r>1.28){const k=min(r-1.28,dt*2.1)/r;u.x+=dx*k;u.z+=dz*k}
-  }
   constrain(u);
   if(u.run)u.step+=dt*9*u.tempo
  }
@@ -581,6 +572,7 @@ export function theatre(saved,notify=()=>{}){
   // The visible convoy has continuous wheel travel even though formations
   // choose long-range orders less frequently.
   for(const c of carts){
+   if(!c.hp){c.running=false;continue}
    if(!c.hit&&sites[1].ours&&dist(h,c)<15)c.hp=min(c.max,c.hp+dt*19);
    c.running=state.time>48&&c.leg<cartRoute.length&&!c.hit;
    if(c.running){
@@ -590,8 +582,8 @@ export function theatre(saved,notify=()=>{}){
    }
   }
   acc-=dt;elapsed+=dt;cellTimer-=dt;
-  const fresh=acc<=0;
-  if(fresh){strategic(elapsed);elapsed=0;acc+=.5}
+  const fresh=acc<=0||planNow;
+  if(fresh){strategic(elapsed);elapsed=0;acc=acc<=0?acc+.5:.5}
   if(state.result)return;
   scan(dt,fresh);
   state.roar=max(0,state.roar-dt);

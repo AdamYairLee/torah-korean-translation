@@ -11,13 +11,13 @@ function isolated(){
 }
 {
  const s=make();
- assert.equal(s.squads.length,144);
- assert.deepEqual([0,1,2].map(team=>s.units.filter(u=>u.team===team).length),[3000,1800,960]);
+ assert.equal(s.squads.length,169);
+ assert.deepEqual([0,1,2].map(team=>s.units.filter(u=>u.team===team).length),[3000,1800,1960]);
  assert.equal(s.units.filter(u=>u.captain).length,16);
  assert.equal(s.bosses.length,2);
  assert.equal(s.bosses[1].giant,true);
- assert.equal(s.squads.filter(a=>a.depart===0).length,38);
- assert.equal(s.allies(),960);
+ assert.equal(s.squads.filter(a=>a.depart===0).length,48);
+ assert.equal(s.allies(),1960);
  s.press('call');run(s,.7);s.press('ride');assert(s.h.mounted);
  run(s,1,{KeyW:true});assert(s.h.x>215);assert.equal(dist(s.h,s.state.camel),0);
  s.press('ride');assert(!s.h.mounted);
@@ -60,6 +60,7 @@ for(const cause of ['cartLost','flagLost','fallen']){
   s.state.time=cause==='flagLost'?1550:180;
   u.hp=99;u.s.n++;u.s.local=true;u.s.x=u.x=o.x;u.s.z=u.z=o.z;
   if(cause==='flagLost')u.s.route=1;
+  else s.carts[1].hp=s.carts[2].hp=0;
  }
  run(s,6);
  assert.equal(s.state.result?.cause,cause)

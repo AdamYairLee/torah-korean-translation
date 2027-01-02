@@ -62,12 +62,15 @@ for(const site of [0,1,4]){
 }
 console.log('Five movement sets, jump keys, on-foot attacks and three local escort missions passed');
 const big=theatre(),escorts=big.units.filter(u=>u.wagon);
-assert.equal(escorts.length,12);
-for(const c of big.carts)assert.equal(escorts.filter(a=>a.wagon===c&&dist(a,c)<3).length,4);
+assert.equal(escorts.length,48);
+for(const c of big.carts){
+ assert.equal(escorts.filter(a=>a.wagon===c).length,16);
+ assert.equal(escorts.filter(a=>a.post<12&&a.wagon===c&&dist(a,c)<3).length,4)
+}
 big.state.time=49;
 for(let i=0;i<75;i++)big.tick(.04,{KeyW:true,Space:true},0);
 assert(big.h.running&&!big.h.air&&big.carts.every(c=>c.travel>1));
-assert(escorts.every(a=>dist(a,a.wagon)<4));
+assert(escorts.filter(a=>a.post<12).every(a=>dist(a,a.wagon)<4));
 big.press('jump');big.tick(.02,{},0);assert(big.h.air>0);
 const resume=theatre(big.save());
 assert(!resume.h.running);

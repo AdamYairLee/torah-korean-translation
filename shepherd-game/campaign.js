@@ -1,4 +1,4 @@
-import {battleMenu} from './battleMenu.js?v=3.50.7';
+import {battleMenu} from './battleMenu.js?v=3.50.8';
 import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.7';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';

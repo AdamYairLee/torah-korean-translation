@@ -30,7 +30,7 @@ for(const site of [0,1,2,3,4]){
  assert(abs(yaw+PI/2)<.01);assert(Math.hypot(h.x-x,h.z-z)>20);assert(h.hp>0)
 }
 const msgs=[],s=theatre(null,k=>msgs.push(k)),deployed=s.squads.filter(g=>g.local),first=deployed.flatMap(g=>g.men);
-assert.equal(first.length,1520);assert.equal(first.filter(u=>u.ally).length,320);
+assert.equal(first.length,1920);assert.equal(first.filter(u=>u.ally).length,720);
 assert.equal(first.filter(u=>u.s.hidden).length,80);
 let min=Infinity,steep=0;
 for(const [i,p] of first.entries()){
@@ -49,7 +49,7 @@ for(let i=0;i<240;i++){
 }
 assert(styles.size>=4&&attacking.size===3);assert(msgs.some(k=>['incoming','melee','open'].includes(k)));
 const save=s.save(),resume=theatre(save);
-assert.equal(resume.squads.filter(q=>q.local).length,38);assert.deepEqual(resume.save().hp,save.hp);
+assert.equal(resume.squads.filter(q=>q.local).length,48);assert.deepEqual(resume.save().hp,save.hp);
 resume.h.x=80;resume.h.z=-465;resume.tick(.03);assert(!resume.squads.some(q=>q.hidden));
 delete save.state.field;save.state.h.x=820;save.state.h.z=322;
 const migrated=theatre(save);
