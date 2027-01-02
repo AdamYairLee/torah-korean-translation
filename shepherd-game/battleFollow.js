@@ -51,3 +51,28 @@ export function blocksSight(eye,h,a){
  const y=(h.ground||0)+38+(h.y||0),ray=y+(eye.y-y)*Math.min(1,f);
  return ray>=a.ground-8&&ray<a.ground+(a.down?30:90)*(a.height||1)
 }
+
+// Positive camera pitch looks down. Sample the path ahead, not the actor's
+// animated height: neither a jump nor a camel's stride changes the horizon.
+export function terrainPitch(){
+ let x,z,heading,offset=0,goal=0,since=0;
+ return function track(dt,h,yaw,base,floor,unit=1){
+  since+=dt;
+  if(x==null||since>=.05&&((x-h.x)**2+(z-h.z)**2>(unit*.12)**2||Math.abs(wrap(yaw-heading))>.02)){
+   const first=x==null;
+   x=h.x;z=h.z;heading=yaw;since=0;
+   const dx=Math.sin(yaw)*unit,dz=Math.cos(yaw)*unit;
+   const at=d=>floor(x+dx*d,z+dz*d)/unit;
+   const back=at(-1.5),near=at(3.5),mid=at(8.5),far=at(14);
+   // Average two overlapping baselines; small ripples should not move the lens.
+   const slope=.67*(mid-back)/10+.33*(far-near)/10.5;
+   const a=Number.isFinite(slope)?Math.atan(slope):0;
+   goal=-Math.sign(a)*min(.32,max(0,Math.abs(a)-.016)*.86);
+   if(first)offset=goal
+  }
+  const delta=goal-offset;
+  if(Math.abs(delta)<.0005)offset=goal;
+  else offset+=min(dt*.74,max(-dt*.74,delta*(1-exp(-dt*5.4))));
+  return max(.10,min(.98,base+offset))
+ }
+}

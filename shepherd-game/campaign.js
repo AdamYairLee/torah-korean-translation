@@ -1,4 +1,4 @@
-import {battleFollow} from './battleFollow.js?v=3.50.0';
+import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.2';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';
 import {preloadKit} from './frontKit.js?v=3.48.3';
@@ -26,7 +26,7 @@ import {posture} from './warMoves.js?v=3.50.0';
 import {campaignBattle} from './frontBattle.js?v=3.48.3';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
 import {buildView} from './frontView.js?v=3.50.0';
-import {display} from './frontText.js?v=3.48.3';
+import {display} from './frontText.js?v=3.50.2';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -47,7 +47,7 @@ export function campaign(env){
  const delay=entry.state?0:dog?4.06:.01;
  let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??(entry.site===1?PI-.86:PI),pitch=entry.pitch??.53,held=null,
   heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
- const follow=battleFollow(camYaw);
+ const follow=battleFollow(camYaw),incline=terrainPitch();
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const lock=()=>{if(!mobile&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch?.(()=>{})};
  const free=()=>{if(document.pointerLockElement)document.exitPointerLock?.()};
@@ -222,10 +222,11 @@ export function campaign(env){
   const melee=(h.attack||keys.KeyJ)&&!h.attack?.ult;
   const planted=!jump&&!h.moving&&!h.air&&(h.y===0||(melee&&h.attack?.mode==='slam'))&&h.attack?.mode!=='quake'&&
    !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.axisX&&!keys.axisZ;
-  if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===pitch&&
+  const slopePitch=incline(dt,h,camYaw,pitch,land.floor,40);
+  if(planted&&lockedEye&&lockedEye.yaw===camYaw&&lockedEye.pitch===slopePitch&&
      (melee?inFrame():Math.hypot(h.x-lockedEye.x,h.z-lockedEye.z)<36&&Math.abs(h.ground-lockedEye.y)<9))return;
   lockedEye=null;
-  const slam=h.attack?.mode==='quake',distance=slam?566:mobile?345:348,angle=slam?1.01:pitch;
+  const slam=h.attack?.mode==='quake',distance=slam?566:mobile?345:348,angle=slam?1.01:slopePitch;
   eye.set(h.x-distance*sin(camYaw)*cos(angle),52+distance*sin(angle)+h.y*.39,h.z-distance*cos(camYaw)*cos(angle));
   eye.y+=h.ground;
   for(let i=1;i<=5;i++){
@@ -237,7 +238,7 @@ export function campaign(env){
 
   aim.set(h.x+sin(camYaw)*44,h.ground+29+h.y*.4,h.z+cos(camYaw)*44);
   cam.lookAt(aim);
-  if(planted&&h.y===0&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch}
+  if(planted&&h.y===0&&cam.position.distanceToSquared(eye)<3)lockedEye={x:h.x,z:h.z,y:h.ground,yaw:camYaw,pitch:slopePitch}
  }
  let lastPresent=0,pressure=0,nextTerrain=0;
  function draw(dt,preview=false,paced=false){
@@ -441,7 +442,7 @@ export function campaign(env){
    if(mode==='fight'){
     // Reproject health bars only when their matching actors are drawn.
     // Still apply alerts and stage changes while the GPU is occupied.
-    screen.draw(cam,dt,land,painted===true);
+    screen.draw(cam,dt,land,painted===true,camYaw,!!keys.Tab);
     const ratio=renderer.getPixelRatio(),slow=elapsed>(mobile?.041:.024);
     // Never alter the set of active fighters under load.
     missed=elapsed>.065?missed+1:Math.max(0,missed-2);

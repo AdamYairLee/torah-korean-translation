@@ -1,3 +1,4 @@
+import {battleMap,fitScale} from './battleMap.js?v=3.50.2';
 import {tr} from './warCamp.js?v=3.44.3';
 import {hud} from './warHud.js?v=3.48.3';
 import {Vector3} from './three.module.js';
@@ -23,7 +24,7 @@ const css=`
 #warHUD .worldLife.hit{box-shadow:0 0 0 1px #ff6234,0 0 10px #ff9239}
 #warHUD .down small{font:700 clamp(16px,2vw,30px)/1.4 system-ui;color:#ffe9b0;font-style:normal}
 #warHUD .lostReason{font-size:1.25em;margin-bottom:12px;color:#ffe1a1}
-#warHUD .choices{z-index:3}
+#warHUD .choices{z-index:5}
 @media(pointer:coarse),(max-height:550px){
  #warHUD .objectives{right:1.8%;top:max(16%,64px);width:19%;padding:5px 8px 7px;font-size:clamp(10px,1.2vw,14px)}
  #warHUD .objective+.objective{margin-top:3px}
@@ -61,7 +62,6 @@ body.warLost #rendererHost{filter:grayscale(100%) brightness(.68)}
 #warHUD .pad{left:5%;width:min(30vh,19vw);height:min(30vh,19vw);background:#34240555}
 #warHUD .pad:after{content:'';height:45%;width:45%;border-radius:50%;background:#fffbdb96;transform:translate(var(--x,0),var(--y,0))}
 #warHUD .touch .special span{display:block}
-#warHUD .mark{position:absolute;left:0;top:0;color:#ffe495;font-size:1.6em;text-shadow:0 2px 4px #180500}
 #warHUD .choices small{color:#ffdf9d}
 @media(max-height:550px){#warHUD.campaign .panel{padding:6px 10px;font-size:.85em}#warHUD.campaign .panel i{height:6px;margin-top:2px}#warHUD.campaign .prompt{width:40%;left:29%;bottom:8%;text-wrap:balance;word-break:keep-all;font-size:clamp(13px,1.8vw,18px)}}
 `;
@@ -101,8 +101,8 @@ export function display(sim,mobile,chime){
  let hudTime=0;
  const {game,s,config}=sim,ui=hud(game.foes.length+s.guards.length,true),el=ui.el;
  el.classList.add('campaign');el.style.touchAction='none';
- el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div><div class="mark" hidden>◆</div>');
- const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt'),mark=get('mark');
+ el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div>');
+ const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt');
  const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('수장 아라드','Commander Arad','המפקד ערד');el.append(chief);chief.hidden=true;
  const full=document.createElement('button');full.className='full';full.dir='auto';
  full.textContent=tr('F11키 - 전체 화면 켜기 / 끄기','F11 - Toggle fullscreen','מקש F11 להפעלה או לכיבוי של מסך מלא');
@@ -117,6 +117,93 @@ export function display(sim,mobile,chime){
   if(g.kind==='family'&&g.id===4)return tr('코헨','Kohen','כהן');
   const label=tr(...labels[g.kind]);
   return s.goals.some(other=>other!==g&&other.kind===g.kind)?label+' '+(g.id+1):label
+ }
+ // Local fields have moving protection targets, not fixed capture sites.
+ const nav=battleMap(el,tr,true),buckets=new Map(),pool=[],center={x:0,z:0};
+ const protect=tr('호위','Protect','הגנה'),stop=tr('저지','Intercept','בלימה'),under=tr('피격 중 · 방어','Under attack · Defend','תחת מתקפה · הגנה');
+ const commander=tr('적 수장','Enemy chief','מפקד האויב'),standard=tr('적 기수','Flag bearer','נושא הדגל');
+ let chosen=null,chosenStage=-1,lockUntil=0,lastWarning='',lastStruck=null;
+ function flashAreas(boss,threat){
+  const warning=s.reportTime>0?s.report:'';
+  if(chosenStage!==s.stage){nav.clearAlerts();lastWarning='';lastStruck=null}
+  if(threat&&threat!==lastStruck)nav.alert(threat,s.elapsed);
+  lastStruck=threat;
+  if(warning===lastWarning)return;
+  lastWarning=warning;
+  if(['sweep','counter','charge'].includes(warning))nav.alert(boss,s.elapsed);
+  if(['guard','breach','raid','shift','rally'].includes(warning)){
+   let worst=null,top=-1;
+   for(const p of s.goals)if(p.hp&&!p.boarded){
+    const score=(p.panic>0?1000:0)+(p.incoming||0);
+    if(score>top){top=score;worst=p}
+   }
+   nav.alert(threat||worst,s.elapsed)
+  }
+  if(warning==='flank'||warning==='advance'){
+   for(const side of warning==='flank'?['left','right']:['line']){
+    let front=null,best=Infinity;
+    for(const q of game.foes)if(q.hp&&q.role===side){
+     const d=(q.x-game.h.x)**2+(q.z-game.h.z)**2;
+     if(d<best){front=q;best=d}
+    }
+    if(front)nav.alert({x:front.x,z:front.z},s.elapsed)
+   }
+  }
+ }
+ function radar(yaw,expanded){
+  const {h,foes}=game,hot=s.danger>0,threat=hot&&s.goals[s.struck];
+  if(!nav.ready(s.elapsed,yaw,expanded,threat,s.stage))return;
+  let target=null,boss=null,flag=null,score=Infinity,used=0;
+  let x0=h.x,x1=h.x,z0=h.z,z1=h.z;
+  const bounds=p=>{
+   x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z)
+  };
+  // Reuse cluster storage. Several hundred troops reduce to a few dozen
+  // nearby contacts, with enemies and guards in separate buckets.
+  buckets.clear();
+  function group(list,friend){
+   for(const a of list){
+    if(!a.hp||a.gone)continue;
+    if(expanded)bounds(a);
+    if(a.boss){boss=a;continue}
+    if(a.flag&&(!flag||(a.x-h.x)**2+(a.z-h.z)**2<(flag.x-h.x)**2+(flag.z-h.z)**2))flag=a;
+    const cell=Math.floor(a.x/146)+Math.floor(a.z/146)*8192+(friend?1e9:0);
+    let g=buckets.get(cell);
+    if(!g){
+     g=pool[used]??={};used++;g.x=g.z=g.n=0;g.friend=friend;buckets.set(cell,g)
+    }
+    g.x+=a.x;g.z+=a.z;g.n++
+   }
+  }
+  group(s.guards,true);group(foes,false);
+  flashAreas(boss,threat);
+  for(const p of s.goals)if(p.hp&&!p.boarded){
+   if(expanded)bounds(p);
+   const k=p.hp*10+Math.hypot(h.x-p.x,h.z-p.z)-(p===chosen?90:0);
+   if(k<score){target=p;score=k}
+  }
+  if(threat?.hp&&!threat.boarded){target=threat;lockUntil=s.elapsed+3}
+  else if(chosenStage===s.stage&&s.elapsed<lockUntil&&chosen?.hp&&!chosen.boarded&&s.goals.includes(chosen))target=chosen;
+  else if(boss&&(s.stage===config.waves.length-1||s.reportTime>0&&['charge','sweep','counter'].includes(s.report)))target=boss;
+  else if(flag&&(s.site===0&&s.stage===1||s.site===2&&s.stage===2))target=flag;
+  chosen=target;chosenStage=s.stage;
+  center.x=(x0+x1)/2;center.z=(z0+z1)/2;
+  const scale=expanded?fitScale(nav.width-92,nav.height-80,Math.max(850,x1-x0),Math.max(850,z1-z0),yaw):.096;
+  nav.begin(h,expanded?center:h,scale);
+  for(let i=0;i<used;i++){
+   const g=pool[i];g.x/=g.n;g.z/=g.n;nav.dot(g,g.friend,g.n)
+  }
+  for(const p of s.goals)if(p.hp&&!p.boarded)nav.mark(p,'✚',p.hit?'#ff8770':'#80f5c4',expanded?23:14);
+  if(boss)nav.mark(boss,'♛','#ffac96',expanded?26:18);
+  if(flag===target&&flag)nav.mark(flag,'⚑','#ffac96');
+  const task=target&&{point:target,title:target===boss?commander:target===flag?standard:caption(target),
+   action:hot?under:target===boss||target===flag?stop:protect,hot};
+  if(expanded){
+   if(task)nav.tag(target,task.title,'#ffda70',true);
+   nav.tag(h,tr('다비드','David','דוד'),'#91ffff',true);
+   for(const p of s.goals)if(p.hp&&!p.boarded&&p!==target)nav.tag(p,caption(p),'#acffdd')
+  }
+  nav.finish(h,task,40,s.site===0?Math.PI/2:0)
  }
  const board=document.createElement('aside');
  board.className='objectives';board.hidden=true;
@@ -172,7 +259,7 @@ export function display(sim,mobile,chime){
  const line=get('line');
  const attack=tr('공격','Attack','תקיפה'),skill=tr('필살기','Special','מיוחדת');
  const jump=document.createElement('button');jump.className='jump';jump.textContent=tr('점프','Jump','קפיצה');touch.append(jump);
- if(!mobile)line.textContent+=tr('　 Shift · 점프','　 Shift · Jump','　 Shift · קפיצה');
+ if(!mobile)line.textContent+=tr('　 Shift · 점프　Tab · 지도','　 Shift · Jump　Tab · Map','　 Shift · קפיצה　Tab · מפה');
  get('hit').textContent=attack;special.textContent=skill+' ↑';
  if(mobile)line.style.display='none';
  alarm.querySelector('strong').textContent=tr('적군이다!!','Enemies!!','אויבים!!');
@@ -180,6 +267,7 @@ export function display(sim,mobile,chime){
  let announced=false,clock=0;
  function buttons(items){
   panel.replaceChildren();panel.hidden=!items;
+  if(items)nav.holder.hidden=true;
   if(!items)return;
   const heading=document.createElement('strong');heading.textContent=tr('메뉴','Menu','תפריט');panel.append(heading);
   const reason=s.failed&&lostReason();
@@ -192,7 +280,7 @@ export function display(sim,mobile,chime){
  }
  function hide(){
   for(const {pin} of health)pin.hidden=true;
-  for(const o of [board,job,touch,chief,rescue,mark,get('pause'),prompt])o.hidden=true;
+  for(const o of [nav.holder,board,job,touch,chief,rescue,get('pause'),prompt])o.hidden=true;
   ui.call()
  }
  return {ui,get,buttons,hide,alarm,show(text){if(panel.lastChild)panel.lastChild.textContent=text},
@@ -201,7 +289,8 @@ export function display(sim,mobile,chime){
   const reason=[lostReason(),change?tr('존중 ','Respect ','כבוד ‎')+change:''].filter(Boolean).join(' · ');if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
  },
  reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
- draw(cam,dt,land,present=true){
+ draw(cam,dt,land,present=true,yaw=game.h.yaw,expanded=false){
+  radar(yaw,expanded);
   hudTime+=dt;
   if(present){
    drawHealth(cam,land);
@@ -235,7 +324,6 @@ export function display(sim,mobile,chime){
   set(prompt,order?tr(...order):clock?tr('필살기 게이지가 다 찼습니다. 지금 필살기를 사용하세요!','Your special gauge is full. Use your special attack now!','מד המתקפה המיוחדת מלא. השתמש עכשיו במתקפה המיוחדת!'):s.heal?'+'+s.gain+' '+tr('체력','HP','חיים'):s.volley?tr('돌격을 피하세요!','Dodge the charge!','התחמק מההסתערות!'):s.banner?tr('호위병이 접근합니다','Reinforcements approaching','תגבורת מתקרבת'):s.notice?tr('아군이 길을 확보했습니다','The route is clear','הדרך פנויה'):lines);
   if(!present)return;
   if(!chief.hidden)chief.hidden=true;
-  if(!mark.hidden)mark.hidden=true;
   if(!rescue.hidden)rescue.hidden=true;
   if(p===2&&!s.relief){
    const ally=s.guards.find(a=>a.hp>0&&a.hp<a.max*.65);
@@ -244,19 +332,13 @@ export function display(sim,mobile,chime){
     rescue.style.left=(1+point.x)*50+'%';rescue.style.top=(1-point.y)*50+'%'
    }
   }
-  let closest=null,best=Infinity;
   for(const a of game.foes){
    if(!a.hp)continue;
-   const dist=(a.x-game.h.x)**2+(a.z-game.h.z)**2;if(dist<best){closest=a;best=dist}
    if(!a.boss)continue;
    point.set(a.x,(a.ground||0)+a.y+a.height*83,a.z).project(cam);
    if(point.y<.58&&point.y>-.89&&Math.abs(point.x)<.65&&point.z<1){
     chief.hidden=false;chief.style.left=(1+point.x)*50+'%';chief.style.top=(1-point.y)*50+'%';
    }
-  }
-  if(closest&&!closest.inView){
-   point.set(closest.x,(closest.ground||0)+28,closest.z).project(cam);
-   mark.hidden=false;mark.style.top='48%';mark.style.left=(point.x*(point.z>1?-1:1)>0?'95%':'3%');
   }
  }};
 }

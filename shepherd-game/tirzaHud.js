@@ -1,7 +1,14 @@
-import {cities,bank,highway,bethel,elevation} from './tirzaField.js?v=3.50.0';
+import {battleMap,fitScale} from './battleMap.js?v=3.50.2';
+import {ordersFor} from './dispatch.js?v=3.50.2';
+import {cities,bank,highway,bethel,elevation,bounds} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river,clamp} from './tirza.js?v=3.50.1';
+import {dist,river} from './tirza.js?v=3.50.1';
 const words={
+ cart:['보급 수레','Supply cart','עגלת אספקה'],ambushParty:['매복 부대','Ambushers','כוח המארב'],
+ defend:['방어','Defend','הגנה'],stop:['진격 저지','Intercept','בלימת האויב'],save:['고립 부대 구출','Rescue troops','חילוץ לוחמים'],
+ block:['합류 저지','Block the junction','מניעת האיחוד'],assist:['교전 지원','Assist allies','סיוע בקרב'],
+ hunt:['수장 추격','Pursue the chief','מרדף אחרי המפקד'],take:['거점 점령','Capture','כיבוש העמדה'],retake:['거점 탈환','Recapture','כיבוש מחדש'],
+ clearFord:['도하 저지','Stop the crossing','בלימת הצליחה'],
  melee:['교전 중 · 지원 요청','In combat · Assist','קרב מתנהל · נדרש סיוע'],
  incoming:['적군 집결 · 저지하십시오','Enemy massing · Intercept','האויב מתרכז · בלמו אותו'],
  open:['방어가 비었습니다 · 깃발을 확보하세요','Unguarded · Seize the flag','אין מגינים · כבשו את הדגל'],
@@ -27,7 +34,7 @@ const words={
  join:['두 군대의 합류를 저지하십시오','Hold the junction to keep the armies apart','החזיקו בצומת ומנעו את איחוד הצבאות'],
  chiefs:['남은 적 수장이 본영을 나섰습니다','Enemy leadership is on the march','ראשי האויב יוצאים לקרב'],
  flagHit:['왕기가 공격받고 있습니다!','Royal standard under attack!','דגל המלך תחת מתקפה!'],
- cartHit:['보급 수레를 방어하십시오!','Defend the supply carts!','הגנו על עגלות האספקה!'],
+ cartHit:['수레를 방어하십시오!','Defend the supply carts!','הגנו על עגלות האספקה!'],
  merged:['적군 합류! 적의 공격력이 상승합니다','The armies have joined. Enemy attacks are stronger','הצבאות התאחדו! כוח ההתקפה שלהם גדל'],
  split:['합류 저지 성공','Enemy junction denied','איחוד הצבאות סוכל'],
  rescued:['고립된 아군 구출','Soldiers rescued','חולצו לוחמים'],rally:['용사의 외침 · 아군 회복','Rally · Allies healed','שאגת הלוחם · ריפוי בעלי ברית'],
@@ -61,11 +68,9 @@ export function dashboard(sim){
  #tirzaHud aside{left:29%;width:42%;bottom:7%;text-align:center;font-size:1.07em}
  #tirzaHud .tally{position:absolute;top:42%;width:100%;text-align:center;font:800 7vw Georgia,serif;color:#fff2c3bb;text-shadow:0 0 24px #e3ac6277;animation:tirzaCount 2.35s ease-out forwards}
  @keyframes tirzaCount{0%{transform:scale(.26);opacity:0}17%{opacity:.92}100%{transform:scale(1.52);opacity:0}}
- #tirzaHud canvas{top:2.8%;right:1.6%;width:24%;border:1px solid #f6d48e9c;background:#201e14b0;box-shadow:0 2px 15px #21110846}
- #tirzaHud canvas.big{top:50%;right:50%;width:min(79vw,113vh);transform:translate(50%,-50%);background:#191a12ee}
  #tirzaHud footer{bottom:0;left:0;right:0;background:linear-gradient(transparent,#16150fdf 50%);padding:1.1em .7em .55em;text-align:center;color:#f7edcf;white-space:nowrap;font-size:.96em}
  #tirzaHud button{pointer-events:auto;border:1px solid #eacf8055;color:#fff4cc;background:#1a1d17a8;cursor:pointer;font:inherit;padding:.28em .91em;left:50%;transform:translateX(-50%)}
- #tirzaHud article{inset:0;background:#100e0cc9;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;overflow:auto}
+ #tirzaHud article{z-index:5;inset:0;background:#100e0cc9;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;overflow:auto}
  #tirzaHud article button{position:static;margin:.5em;transform:none;font-size:1.1em}
  #tirzaHud article h1{font-size:2.55em;color:#ffe1a0;margin:.4em}
  #tirzaHud article p{margin:.36em;font-size:1.11em}
@@ -74,69 +79,72 @@ export function dashboard(sim){
  #tirzaHud article.end>*{animation:fadeType 4.7s both}
  @keyframes fadeType{0%,100%{opacity:0}15%,66%{opacity:1}}
  </style><section><b></b><div></div><span class="line"><i></i></span><span class="line"><i style="background:linear-gradient(#75dfff,#187fcb)"></i></span><div></div><div></div><div></div></section>
- <button></button><div class="news"></div><div class="meter"></div><aside hidden></aside><footer></footer><canvas width="900" height="560"></canvas><article hidden></article>`;
+ <button></button><div class="news"></div><div class="meter"></div><aside hidden></aside><footer></footer><article hidden></article>`;
  document.body.append(el);
- const get=q=>el.querySelector(q),title=get('b'),menu=get('article'),news=get('.news'),meter=get('.meter'),chief=get('aside'),map=get('canvas'),full=get('button');
+ const get=q=>el.querySelector(q),title=get('b'),menu=get('article'),news=get('.news'),meter=get('.meter'),chief=get('aside'),full=get('button');
  const [stats,protection,mission,score]=el.querySelectorAll('section div'),bars=el.querySelectorAll('section i');
- const context=map.getContext('2d');
  title.textContent=label('title');
  full.textContent=tr('F11키 · 전체 화면 켜기 / 끄기','F11 · Toggle fullscreen','F11 · הפעלה או כיבוי של מסך מלא');
  get('footer').textContent=tr('WASD 이동　J 연격　K 강공격　L 방어　Shift 점프　Q E R T 필살기　H 낙타 호출　F 타기 / 내리기　Tab 지도　Esc 메뉴',
  'WASD Move　J Combo　K Heavy　L Guard　Shift Jump　Q E R T Specials　H Call camel　F Mount / off　Tab Map　Esc Menu',
  'WASD תנועה　J רצף　K מכה חזקה　L הגנה　Shift קפיצה　Q E R T כוחות　H קריאה לגמל　F רכיבה　Tab מפה　Esc תפריט');
- // Rotate the long axis into the wide HUD. North is left, east is up.
- const base=document.createElement('canvas');base.width=900;base.height=560;
- const bg=base.getContext('2d'),X=z=>30+(z+695)*1.6,Y=x=>488-(x+15)*1.6;
- for(let z=-695;z< -170;z+=3)for(let x=-15;x<245;x+=3){
+ const nav=battleMap(el,tr),orders=ordersFor(sim);
+ const {left,north,south}=bounds;
+ const width=bounds.right-left,height=south-north,center={x:left+width/2,z:north+height/2};
+ // Keep the relief in world space. Only one bitmap is rotated per refresh.
+ const tile=document.createElement('canvas');tile.width=width*2;tile.height=height*2;
+ const bg=tile.getContext('2d');bg.scale(2,2);bg.translate(-left,-north);
+ for(let z=north;z<south;z+=3)for(let x=left;x<bounds.right;x+=3){
   const e=elevation(x,z);
-  bg.fillStyle=e< -34?'#695c3e':e< -18?'#505033':e< -6?'#3d472d':'#5e5b3a';
-  bg.fillRect(X(z),Y(x),5,5)
+  bg.fillStyle=e< -34?'#675e42':e< -18?'#545839':e< -6?'#384f39':'#605c40';
+  bg.fillRect(x,z,3,3)
  }
- bg.beginPath();
- for(let z=-695;z<=-170;z++)bg.lineTo(X(z),Y(river(z)));
- for(let z=-170;z>=-695;z--)bg.lineTo(X(z),Y(bank(z)));
- bg.fillStyle='#42accf';bg.fill();
- bg.beginPath();for(let z=-695;z<=-170;z++)bg.lineTo(X(z),Y(highway(z)));
- bg.lineWidth=4;bg.strokeStyle='#dbbf87';bg.stroke();
+ bg.beginPath();for(let z=north;z<=south;z++)bg.lineTo(river(z),z);
+ for(let z=south;z>=north;z--)bg.lineTo(bank(z),z);
+ bg.fillStyle='#317f9c';bg.fill();bg.strokeStyle='#79cadd';bg.lineWidth=1;bg.stroke();
+ bg.beginPath();for(let z=north;z<=south;z++)bg.lineTo(highway(z),z);
+ bg.lineWidth=2.1;bg.strokeStyle='#e2c593';bg.stroke();
  for(const town of cities){
-  bg.beginPath();bg.ellipse(X(town.z),Y(town.x),town.b*1.6,town.a*1.6,0,0,Math.PI*2);
-  bg.fillStyle='#c6ac89';bg.fill()
+  bg.beginPath();bg.ellipse(town.x,town.z,town.a,town.b,0,0,Math.PI*2);
+  bg.fillStyle='#a08968';bg.fill();bg.strokeStyle='#ffe3b2';bg.lineWidth=1;bg.stroke()
  }
+ const relief={tile,left,top:north,width,height};
  const cityNames=[tr('쉴로','Shiloh','שילה'),tr('슉헴','Shechem','שכם'),tr('베이트 쉐안','Beit Shean','בית שאן'),tr('베이트 엘','Bet El','בית אל')];
+ const names=[...cities,bethel];
+ const camelName=tr('낙타','Camel','גמל');
+ function destination(o){return label(o.title)+(o.title==='cart'?' '+(o.point.id+1):'')}
  function chart(yaw,big){
-  map.classList.toggle('big',big);const c=context;
-  c.clearRect(0,0,900,560);c.drawImage(base,0,0);c.save();
-  for(const s of squads)if(s.n&&s.local&&!s.hidden){
-   c.fillStyle=s.ally?'#8acaff':s.team?'#ffb561':'#f16b5e';
-   for(const u of s.men)if(u.hp)c.fillRect(X(u.z)-2,Y(u.x)-2,4,4)
-  }
-  c.textAlign='center';c.lineWidth=4;c.strokeStyle='#170c04';
-  function text(s,x,z,col){c.fillStyle=col;c.strokeText(s,x,z);c.fillText(s,x,z)}
-  c.font=big?'bold 24px system-ui':'bold 35px system-ui';
-  text('← N',55,48,'#fff');text(tr('야르덴강','Yarden','ירדן'),450,51,'#a5eaff');
-  for(const s of sites)text('⚑',X(s.z),Y(s.x),s.ours?'#45abff':'#ffe5a4');
-  for(const u of bosses)if(u.hp&&u.s.local)text('♛',X(u.z),Y(u.x)-18,'#ff8172');
-  for(const g of carts)text('◆',X(g.z),Y(g.x),g.hit?'#f34':'#8af4dd');
-  if(!h.mounted&&dist(h,state.camel)>10)text(tr('낙타','Camel','גמל'),clamp(X(state.camel.z)+36,48,850),Y(state.camel.x)-24,'#ffed9d');
+  const task=orders.current();
+  if(!nav.ready(state.time,yaw,big,task,task?.hot))return;
+  const target=task&&{point:task.point,title:destination(task),action:label(task.action),hot:task.hot};
+  const scale=big?fitScale(nav.width-98,nav.height-72,width,height,yaw):1.8;
+  nav.begin(h,big?center:h,scale,relief);
+  // One live formation, one mark. Do not reveal unreleased ambushes.
+  for(const s of squads)if(s.n&&s.local&&!s.hidden)nav.dot(s,s.ally,s.n);
+  for(const p of sites)nav.mark(p,'⚑',p.ours?'#71cbff':'#fbd5a0');
+  for(const b of bosses)if(b.hp&&b.s.local)nav.mark(b,'♛','#ffab95',big?27:21);
+  for(const g of carts)if(g.hp)nav.mark(g,'✚',g.hit?'#ff7460':'#80f5c4',big?17:14);
+  if(!big&&!h.mounted&&dist(h,state.camel)>12)nav.mark(state.camel,camelName,'#ffedc6',12);
   if(big){
-   c.font='bold 18px system-ui';
-   [...cities,bethel].forEach((s,i)=>text(cityNames[i],clamp(X(s.z),80,820),i===2?132:i===3?515:475,'#fff'));
-   for(const s of sites)text(label(s.key),clamp(X(s.z),102,795),Y(s.x)+(s.id===2?-34:s.id===0?-25:26),'#ffebbd')
+   if(task)nav.tag(task.point,destination(task),'#ffdc77',true);
+   nav.tag(h,tr('다비드','David','דוד'),'#96ffff',true);
+   for(const p of sites)if(p!==task?.point)nav.tag(p,label(p.key),p.ours?'#ace9ff':'#ffe4b1');
+   if(!h.mounted&&dist(h,state.camel)>12)nav.tag(state.camel,camelName,'#ffedc6');
+   names.forEach((p,i)=>nav.tag(p,cityNames[i],'#fffbef'));
+   nav.tag({x:river(-515)+5,z:-515},tr('야르덴강','Yarden','ירדן'),'#92e6ff')
   }
-  c.translate(X(h.z),Y(h.x));c.rotate(-yaw-Math.PI/2);
-  c.beginPath();c.moveTo(0,20);c.lineTo(13,-14);c.lineTo(0,-8);c.lineTo(-13,-14);c.closePath();c.stroke();c.fillStyle='#fff';c.fill();c.restore()
+  nav.finish(h,target)
  }
- let next=0,prev=false,until=0,dispatch=null,expires=0;
- const guide=document.createElement('div');guide.style.cssText='position:absolute;bottom:13%;left:50%;transform:translateX(-50%);padding:.3em 1em;color:#ffdf9b;background:#141916af;border-radius:4px';el.append(guide);guide.hidden=true;
+ let next=0,prev=false,until=0;
  function draw(yaw,big){
+  chart(yaw,big);
   if(next>state.time&&prev===big)return;
   next=state.time+.125;prev=big;
-  chart(yaw,big);
-  guide.hidden=!dispatch||state.time>expires||big||dist(dispatch,h)<10;
-  if(!guide.hidden){
-   const bearing=Math.atan2(dispatch.x-h.x,dispatch.z-h.z);
-   const arrow='↑↗→↘↓↙←↖'[(Math.round((yaw-bearing)*4/Math.PI)%8+8)%8];
-   guide.textContent=arrow+'　'+label(dispatch.key)+'　'+Math.round(dist(dispatch,h))+' m'
+  for(const box of news.children){
+   const point=box.reportPoint;
+   if(!point)continue;
+   const a=yaw-Math.atan2(point.x-h.x,point.z-h.z);
+   box.lastChild.textContent='　'+(dist(h,point)<1?'':'↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)%8+8)%8]+' ')+Math.round(dist(h,point))+' m'
   }
   stats.textContent=time(state.time)+'　 '+tr('다비드','David','דוד')+' '+Math.ceil(h.hp)+' / 420　✦ '+Math.floor(h.energy);
   bars[0].style.width=pct(h);bars[1].style.width=h.energy+'%';
@@ -156,14 +164,24 @@ export function dashboard(sim){
    const elmt=document.createElement('div');elmt.className='tally';elmt.textContent=item.toLocaleString('en')+label('tally');el.append(elmt);setTimeout(()=>elmt.remove(),2460);return
   }
   if(!label(key))return;
-  if(item?.x!=null&&['melee','incoming','open','cartHit','flagHit'].includes(key)&&(level===3||state.time>expires)){
-   dispatch=item.key?item:{key:'carts',get x(){return item.x},get z(){return item.z}};expires=state.time+(level===3?12:6)
-  }
+  const task=orders.accept(key,level,item);
   if(!level){meter.textContent=label(key);until=state.time+1.15;return}
-  if(news.querySelector('[data-item="'+key+'"]'))return;
-  const div=document.createElement('div');div.dataset.item=key;
+  const slot=key+(task?.title==='cart'?task.point.id:'');
+  const prior=news.querySelector('[data-item="'+slot+'"]');
+  if(prior){
+   if(!task||prior.reportPoint===task.point)return;
+   prior.remove()
+  }
+  const div=document.createElement('div');div.dataset.item=slot;
   div.className=level>=2?'hot':'';
-  div.textContent=(item?.key&&key!=='flagHit'?label(item.key)+' · ':'')+(key==='tally'?item:'')+label(key)+(key==='rescued'?' '+item:'')+(item?.bad?' · '+item.bad:'')+(item?.x!=null?'　'+Math.ceil(dist(h,item))+' m':'');
+  div.textContent=(task&&['melee','incoming','open','retaken','cartHit'].includes(key)?destination(task)+' · ':
+   item?.key&&key!=='flagHit'?label(item.key)+' · ':'')+(key==='tally'?item:'')+(key==='cartHit'?tr('방어 요청','Defend now','נדרשת הגנה'):label(key))+(key==='rescued'?' '+item:'');
+  const point=task?.point||(['reinforce','relief'].includes(key)?item:null);
+  if(point){
+   div.reportPoint=point;
+   const value=document.createElement('bdi');value.dir='ltr';div.append(value);next=0
+  }
+  if(task&&key!=='open'||key==='reinforce')nav.alert(point,state.time);
   news.prepend(div);if(news.children.length>3)news.lastChild.remove();setTimeout(()=>div.remove(),level>=2?6800:4200)
  }
  function pause(resume,leave){
@@ -177,7 +195,7 @@ export function dashboard(sim){
   menu.children[menu.children.length-2].onclick=resume;menu.lastChild.onclick=leave
  }
  function ending(r){
-  menu.className='end';menu.hidden=false;
+  nav.holder.hidden=true;menu.className='end';menu.hidden=false;
   menu.innerHTML='<h1>'+label(r.grade)+'</h1><p>'+label(r.cause)+'</p><p>'+time(r.time)+'　·　'+r.kills+label('tally')+'　·　'+label('allies')+' '+r.left+'</p><p>'+label('respect')+(r.won?' +30　　+600 ₪':' −30')+'</p>'
  }
  return {el,draw,message,pause,menu,full,ending}

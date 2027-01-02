@@ -1,15 +1,15 @@
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {battleFollow} from './battleFollow.js?v=3.50.0';
+import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.2';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {theatre,clamp,dist} from './tirza.js?v=3.50.1';
+import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.1';
 import {panorama} from './tirzaView.js?v=3.50.1';
-import {dashboard} from './tirzaHud.js?v=3.50.1';
+import {dashboard} from './tirzaHud.js?v=3.50.2';
 export async function launch(env){
  const queue=battleQueue(env.renderer.getContext());
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
  const sim=theatre(env.active?.battle,notify),{state,h}=sim;
  let yaw=env.active?.yaw??h.yaw,pitch=env.active?.pitch??.38;
- const follow=battleFollow(yaw);
+ const follow=battleFollow(yaw),incline=terrainPitch();
  const ratio=env.renderer.getPixelRatio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const view=await panorama(env,sim),ui=dashboard(sim);
  let paused=false,closed=false,ending=false,prior=0,autosave=state.time+35,slow=0,tight=false,special='',wait=0;
@@ -111,15 +111,16 @@ export async function launch(env){
   if(ending)return;
   soundtrack.update(sim,dt,yaw);
   // Keep input and battle clocks live even under GPU back-pressure.
+  const angle=incline(dt,h,yaw,pitch,elevation);
   if(queue.ready()){
-   view.draw(dt,yaw,pitch,tight);queue.submitted()
+   view.draw(dt,yaw,angle,tight);queue.submitted()
   }
   ui.draw(yaw,!!keys.Tab);
   if(state.time>autosave){autosave=state.time+35;env.save().then(ok=>{if(!ok)ui.message('saveFail',2)})}
  }
  const on=(target,k,fn)=>target.addEventListener(k,fn,{capture:true,signal:controller.signal,passive:false});
  try{
-  resize();view.draw(0,yaw,pitch,false);
+  resize();view.draw(0,yaw,incline(0,h,yaw,pitch,elevation),false);
   // Submit and compile under the muster parchment. No loading barrier on an objective change.
   await compileWorld(env.renderer,view.scene,view.camera);
   for(const name of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','contextmenu'])on(window,name,input);
