@@ -1,9 +1,10 @@
+import {battleMenu} from './battleMenu.js?v=3.50.7';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.5';
+import {battleFollow,terrainPitch} from './battleFollow.js?v=3.50.7';
 import {compileWorld} from './daylight.js?v=3.33.0';
 import {theatre,clamp,dist,elevation} from './tirza.js?v=3.50.4';
 import {panorama} from './tirzaView.js?v=3.50.5';
-import {dashboard} from './tirzaHud.js?v=3.50.6';
+import {dashboard} from './tirzaHud.js?v=3.50.7';
 export async function launch(env){
  const queue=battleQueue(env.renderer.getContext());
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
@@ -42,19 +43,19 @@ export async function launch(env){
  }
  function free(){if(document.pointerLockElement)document.exitPointerLock?.()}
  function lock(){if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch?.(()=>{})}
- function close(){
+ function close(main=false){
   if(closed)return;closed=true;queue.reset();controller.abort();free();ui.el.remove();
-  try{view.destroy()}finally{env.exit()}
+  try{view.destroy()}finally{env.exit(main)}
  }
- function resume(){
-  paused=false;soundtrack.resume();ui.menu.hidden=true;prior=0;lock()
- }
+ const menu=battleMenu(ui.el,()=>{
+  paused=false;soundtrack.resume();prior=0;lock()
+ },async main=>{
+  if(!await env.save())return false;
+  close(main);return true
+ });
  function pause(){
   if(paused||ending||closed)return;
-  paused=true;soundtrack.pause();clear();free();ui.pause(resume,async()=>{
-   if(!await env.save()){ui.message('saveFail',3);return}
-   close()
-  })
+  paused=true;soundtrack.pause();clear();free();menu.open()
  }
  async function fullscreen(){
   try{
@@ -73,8 +74,8 @@ export async function launch(env){
   if(!k&&e.target?.closest?.('#tirzaHud button'))return;
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
   if(e.repeat||ending)return;
-  if(k==='Escape'&&down){paused?resume():pause();return}
-  if(paused){if(k==='Enter'&&down)resume();return}
+  if(paused){if(down)menu.key(k,e.shiftKey);return}
+  if(k==='Escape'&&down){pause();return}
   if(e.type==='mousemove'){
    if(document.pointerLockElement||e.buttons===4){follow.look(-e.movementX*.003);pitch=clamp(pitch+e.movementY*.002,.14,.86)}
    return
@@ -101,8 +102,7 @@ export async function launch(env){
   const dt=Math.min(.105,raw);prior=stamp;
   slow=clamp(slow+(raw>.034?1:-.4),0,30);tight=slow>16||tight&&slow>5;
   if(special&&state.time>=wait){sim.press(special==='KeyQ'?'homer':'quake');special=''}
-  if(keys.ArrowLeft||keys.ArrowRight)follow.look(((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.42);
-  pitch=clamp(pitch+((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*dt,.14,.86);
+  pitch=follow.tilt(dt,keys,pitch,.14,.86);
   const steps=Math.max(1,Math.ceil(dt/.04));
   for(let j=0;j<steps;j++){
    yaw=follow.step(dt/steps,keys,h);

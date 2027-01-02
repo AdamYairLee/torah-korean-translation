@@ -1,4 +1,5 @@
-import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.5';
+import {battleMenu} from './battleMenu.js?v=3.50.7';
+import {battleFollow,terrainPitch,viewBearing} from './battleFollow.js?v=3.50.7';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';
 import {preloadKit} from './frontKit.js?v=3.48.3';
@@ -26,7 +27,7 @@ import {posture} from './warMoves.js?v=3.50.4';
 import {campaignBattle} from './frontBattle.js?v=3.50.4';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
 import {buildView} from './frontView.js?v=3.50.0';
-import {display} from './frontText.js?v=3.50.6';
+import {display} from './frontText.js?v=3.50.7';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
 const clamp=T.MathUtils.clamp,ease=T.MathUtils.smoothstep;
@@ -46,7 +47,7 @@ export function campaign(env){
  const stashStaff=d.staff.visible,shift=atan2(-env.site.x,-env.site.z);
  const delay=entry.state?0:dog?4.06:.01;
  let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??(entry.site===1?PI-.86:PI),pitch=entry.pitch??.53,held=null,
-  heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
+  heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null;
  const follow=battleFollow(camYaw),incline=terrainPitch();
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const lock=()=>{if(!mobile&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch?.(()=>{})};
@@ -59,34 +60,28 @@ export function campaign(env){
   if(mode==='prepare'||mode==='intro')return entry;
   return {...entry,...sim.record(),camYaw,pitch,clock,audio:audio.record(),camera:cam.position.toArray()}
  }
- function finish(result,menu=false,cancel=false){
+ function finish(result,menu=false,cancel=false,retreat=null){
   if(closed)return;closed=true;canvas.style.translate=oldOffset;queue.reset();env.cover?.remove();land.close();clear();once.abort();audio.stop();screen.reset();ui.destroy();
   d.restoreFallPose?.();root.rotation.set(0,0,0);root.position.set(0,d.bodyBaseY,0);d.staff.visible=stashStaff;
   for(const [m,state] of visibility)m.visible=state;
   for(const [o,parent,p,r,v] of saved){
    scene.remove(o);parent?.add(o);o.position.copy(p);o.rotation.copy(r);o.visible=v;
   }
-  camel?.dispose();env.exit(ratio,result,menu,cancel);
+  camel?.dispose();env.exit(ratio,result,menu,cancel,retreat);
   const cleanup=()=>{view?.dispose();release(scene)};
   if(window.requestIdleCallback)window.requestIdleCallback(cleanup,{timeout:850});else setTimeout(cleanup,80)
  }
- function resume(){
-  lastPresent=0;
-  if(pending||closed)return;
-  prev=0;paused=false;screen.buttons(null);lock();audio.resume()
- }
- async function save(menu=false){
-  if(pending||closed)return;
-  pending=true;const ok=await env.save();pending=false;
-  if(ok&&menu)finish(null,true);
-  else screen.show(ok?tr('전투가 저장되었습니다.','Battle saved.','הקרב נשמר.'):tr('저장하지 못했습니다.','Save failed.','השמירה נכשלה.'))
- }
+ const menu=battleMenu(ui.el,()=>{
+  lastPresent=prev=0;paused=false;lock();audio.resume()
+ },async main=>{
+  const progress=snapshot();
+  if(!await env.save(progress))return false;
+  finish(null,main,false,main?null:progress);
+  return true
+ });
  function pause(){
   if(mode!=='fight'||paused||closed)return;
-  paused=true;clear();free();audio.pause();
-  screen.buttons([[tr('계속하기','Resume','המשך'),resume],[tr('저장','Save','שמירה'),()=>save()],
-   [tr('저장 후 종료','Save and exit','שמירה ויציאה'),()=>save(true)],
-   [tr('전장 떠나기','Leave battle','יציאה מהקרב'),()=>{if(!pending)finish(null,false,true)}]])
+  paused=true;clear();free();audio.pause();menu.open()
  }
  const on=(el,k,fn)=>el.addEventListener(k,fn,{capture:true,signal:once.signal});
  function press(key,down){
@@ -116,12 +111,12 @@ export function campaign(env){
    }
    return
   }
-  if(!k&&e.target?.closest?.('#warHUD button,#warHUD .pad,#warHUD .choices'))return;
+  if(!k&&e.target?.closest?.('#warHUD button,#warHUD .pad,#warHUD .combatMenu'))return;
   e.stopImmediatePropagation();
   if(e.cancelable)e.preventDefault();
   if(e.repeat)return;
-  if(e.type==='keydown'&&k==='Escape'){if(paused)resume();else pause();return}
-  if(paused){if(down&&k==='Enter')resume();return}
+  if(paused){if(down)menu.key(k,e.shiftKey);return}
+  if(down&&k==='Escape'){pause();return}
 
   if(mode!=='fight')return;
   if(k)keys[k]=down;
@@ -428,6 +423,7 @@ export function campaign(env){
    if(cam.aspect!==innerWidth/innerHeight){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
    if(mode==='intro')intro(dt);
    else if(mode==='fight'){
+    pitch=follow.tilt(dt,keys,pitch,.19,.84);
     const steps=Math.ceil(dt*40);
     for(let j=0;j<steps;j++){
      camYaw=follow.step(dt/steps,keys,h);

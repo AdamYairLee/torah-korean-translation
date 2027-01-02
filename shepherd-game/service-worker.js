@@ -1,9 +1,10 @@
-const CACHE_VERSION = "protect-the-flock-v3.50.6";
+const CACHE_VERSION = "protect-the-flock-v3.50.7";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const SHELL_FILES = [
+  "./battleMenu.js?v=3.50.7","./fronts.js?v=3.50.7",
   "./cartBars.js?v=3.50.6","./battleMap.js?v=3.50.6","./dispatch.js?v=3.50.2",
-  "./game.js?v=3.50.6","./campaign.js?v=3.50.6","./battleFollow.js?v=3.50.5","./tirza.js?v=3.50.4","./tirzaView.js?v=3.50.5","./tirzaLand.js?v=3.50.0","./tirzaField.js?v=3.50.0","./tirzaHud.js?v=3.50.6","./tirzaWar.js?v=3.50.6","./tirzaSound.js?v=3.50.0","./recordings.js?v=3.50.0","./warMoves.js?v=3.50.4","./frontView.js?v=3.50.0","./northView.js?v=3.50.0","./install-pwa.js?v=3.50.6",
+  "./game.js?v=3.50.7","./campaign.js?v=3.50.7","./battleFollow.js?v=3.50.7","./tirza.js?v=3.50.4","./tirzaView.js?v=3.50.5","./tirzaLand.js?v=3.50.0","./tirzaField.js?v=3.50.0","./tirzaHud.js?v=3.50.7","./tirzaWar.js?v=3.50.7","./tirzaSound.js?v=3.50.0","./recordings.js?v=3.50.0","./warMoves.js?v=3.50.4","./frontView.js?v=3.50.0","./northView.js?v=3.50.0","./install-pwa.js?v=3.50.7",
   "./recordings.js?v=3.49.1","./tirzaSound.js?v=3.49.1","./frontMusic.js?v=3.49.1","./eagle.js?v=3.49.1",
   "./royal.js?v=3.50.1","./tirzaView.js?v=3.49.0","./tirza.js?v=3.49.1","./frontView.js?v=3.49.0","./missionArt.js?v=3.49.0","./warArt.js?v=3.49.0",
   "./tactics.js?v=3.50.4","./joinery.js?v=3.48.3",
@@ -12,7 +13,7 @@ const SHELL_FILES = [
   "./battleStreams.js?v=3.47.3",
   "./rankIndex.js?v=3.47.0","./palm347.js?v=3.47.0",
   "./muster.js?v=3.48.3","./warLand.js?v=3.48.3","./fletcher.js?v=3.47.0","./warArt.js?v=3.48.3",
-  "./fronts.js?v=3.48.3","./warHud.js?v=3.48.3","./warBand.js?v=3.48.3","./warrior.js?v=3.48.3","./racePaths.js?v=3.45.0","./frontView.js?v=3.48.3","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.48.3","./frontText.js?v=3.50.6","./frontBattle.js?v=3.50.4",
+  "./fronts.js?v=3.48.3","./warHud.js?v=3.48.3","./warBand.js?v=3.48.3","./warrior.js?v=3.48.3","./racePaths.js?v=3.45.0","./frontView.js?v=3.48.3","./frontMusic.js?v=3.46.1","./frontKit.js?v=3.48.3","./frontText.js?v=3.50.7","./frontBattle.js?v=3.50.4",
   "./fieldCombat.js?v=3.43.7","./warMoves.js?v=3.48.3","./bandit.js?v=3.43.7",
   "./warCamp.js?v=3.44.3",
   "./regatta.js?v=3.45.0", "./derby.css?v=3.42.11",

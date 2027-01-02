@@ -196,20 +196,10 @@ export function dashboard(sim){
   if(task&&key!=='open'||key==='reinforce')nav.alert(point,state.time);
   news.prepend(div);if(news.children.length>3)news.lastChild.remove();setTimeout(()=>div.remove(),level>=2?6800:4200)
  }
- function pause(resume,leave){
-  menu.hidden=false;
-  menu.innerHTML='<h1>'+tr('메뉴','Menu','תפריט')+'</h1><p>'+tr('왕기와 보급 수레 3대를 지키며 바빌론 수장과 골리아트를 쓰러뜨리세요.','Protect the standard and all three carts. Defeat Goliath and the Babylonian chief.','הגנו על הדגל ועל שלוש העגלות והכריעו את גוליית ואת ראש צבא בבל.')+'</p><p>'+
-  tr('깃발 반경 9m 안에 적 4명 이하일 때 3.6초간 머물러 점령 · 점령지에서 비전투 시 회복','Stay within 9 m with at most four defenders for 3.6 s. Recover there out of combat.','שהו 3.6 שניות בטווח 9 מטרים מול עד ארבעה מגינים. החלימו בעמדה מחוץ לקרב.')+'</p><p>'+
-  tr('이동 시 자동 추적 · 마우스와 방향키로 시점 조절 · 왼쪽 연격 뒤 오른쪽 강공격 · 길게 눌러 돌진','Auto follow · Mouse or arrows to look · Left combo, right finisher · Hold right to charge','מעקב אוטומטי · עכבר או חצים למבט · התקפה בשמאל וסיום בימין · לחיצה ארוכה להסתערות')+'</p><p>'+
-  tr('Q 휘두르기 40 · E 마겐 다비드 60 · R 다섯 돌 35 · T 용사의 외침 36','Q Sweep 40 · E Magen David 60 · R Five stones 35 · T Rally 36','Q סיבוב 40 · E מגן דוד 60 · R חמש אבנים 35 · T שאגה 36')+'</p><p>'+
-  tr('Q + E 결전기 100 · 체력 25% 이하에서 최대 2회','Q + E Last stand 100 · Twice at 25% health or less','Q + E עמידה אחרונה 100 · עד פעמיים ברבע חיים ומטה')+'</p>'+
-  '<button>'+tr('계속하기','Resume','המשך')+'</button><button>'+tr('저장하고 궁전으로','Save and return to palace','שמירה וחזרה לארמון')+'</button>';
-  menu.children[menu.children.length-2].onclick=resume;menu.lastChild.onclick=leave
- }
  function ending(r){
   drawCarts(null);
   nav.holder.hidden=true;menu.className='end';menu.hidden=false;
   menu.innerHTML='<h1>'+label(r.grade)+'</h1><p>'+label(r.cause)+'</p><p>'+time(r.time)+'　·　'+r.kills+label('tally')+'　·　'+label('allies')+' '+r.left+'</p><p>'+label('respect')+(r.won?' +30　　+600 ₪':' −30')+'</p>'
  }
- return {el,draw,message,pause,menu,full,ending}
+ return {el,draw,message,full,ending}
 }

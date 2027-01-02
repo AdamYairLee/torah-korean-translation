@@ -9,53 +9,109 @@ export function viewBearing(eye,aim,last){
  const x=aim.x-eye.x,z=aim.z-eye.z;
  return x*x+z*z<1e-6?last:last+wrap(atan2(x,z)-last)
 }
+// Keyboard rates in radians/s. Acceleration and braking are time based,
+// independent of OS repeats, combat substeps and monitor refresh rate.
+const autoRate=1.32,panRate=1.08,accel=4.1,brake=9;
+const limit=(v,m)=>min(m,max(-m,v));
 export function battleFollow(yaw){
  let base=yaw,heading=yaw,travel=yaw,last='',hold=0,driving=false;
- let manual=yaw,velocity=0;
- const limit=(v,m)=>min(m,max(-m,v));
+ let manual=yaw,velocity=0,tiltRate=0,direct=false,panning=false;
+ // At exactly 180 degrees either arc is equally short. Continue the
+ // current turn, even when the heading has crossed the +/- PI seam.
+ function keyboardArc(angle){
+  const delta=wrap(angle);
+  return Math.abs(delta)>Math.PI-1e-10?(velocity>0?Math.PI:-Math.PI):delta
+ }
+ function coastTarget(){return yaw+velocity*Math.abs(velocity)/(2*brake)}
+ function keyboardTurn(dt,pan){
+  const delta=keyboardArc(heading-yaw);
+  let request=pan*panRate;
+  if(!pan&&driving){
+   // Brake in time to reach the target without overshoot, allowing
+   // for the distance covered in this integration step.
+   const half=brake*dt*.5;
+   const left=max(0,Math.abs(delta)-Math.abs(velocity)*dt*.5);
+   request=Math.sign(delta)*min(autoRate,Math.sqrt(half*half+2*brake*left)-half)
+  }
+  // Integrate the ramp and any constant-speed remainder separately.
+  // On reversal, brake to rest before accelerating the opposite way.
+  let amount=0;
+  if(velocity*request<0){
+   const time=min(dt,Math.abs(velocity)/brake);
+   amount=velocity*.5*time;
+   velocity-=limit(velocity,brake*time);
+   amount+=velocity*.5*time;dt-=time
+  }
+  const rate=Math.abs(velocity)>Math.abs(request)?brake:accel;
+  const t=min(dt,Math.abs(request-velocity)/rate);
+  const old=velocity;
+  velocity+=limit(request-velocity,dt*rate);
+  amount+=(old+velocity)*.5*t+velocity*(dt-t);
+  if(!pan&&driving&&amount*delta>=0&&Math.abs(amount)>=Math.abs(delta)){
+   yaw+=delta;velocity=0
+  }else yaw+=amount;
+  if(pan){base+=amount;heading+=amount;travel+=amount}
+  if(!driving)heading=yaw
+ }
  return {
-  reset(){last='';hold=velocity=0;driving=false;manual=base=heading=travel=yaw},
+  reset(){last='';hold=velocity=tiltRate=0;driving=direct=panning=false;manual=base=heading=travel=yaw},
   look(angle){
    // Pointer lock can emit synthetic mousemove events on every layout.
    // A zero horizontal delta (including a tilt) is not manual steering.
    if(!angle)return;
    if(!hold)manual=yaw;
+   direct=true;
    manual+=angle;base+=angle;heading+=angle;travel+=angle;hold=.48
+  },
+  tilt(dt,keys,pitch,low,high){
+   const request=(+!!keys.ArrowDown-!!keys.ArrowUp)*.46;
+   tiltRate+=limit(request-tiltRate,dt*(request?2.2:4.5));
+   const next=pitch+tiltRate*dt;
+   if(next<low||next>high)tiltRate=0;
+   return min(high,max(low,next))
   },
   step(dt,keys,h){
    const x=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),z=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
    const analog=!!(keys.axisX||keys.axisZ),key=analog?'pad':x+','+z;
    hold=max(0,hold-dt);
+   const pan=hold||analog?0:+!!keys.ArrowLeft-!!keys.ArrowRight;
+   const offset=atan2(x,z);
    if(x||z){
-    if(key!==last){
-     base=driving&&x===0&&z>0?heading:hold?manual:yaw;
+    direct=analog||hold>0;
+    if(key!==last||panning&&!pan){
+     // Going back to W after a brief diagonal must not commit the
+     // remaining 45/90/180 degrees of the previous camera target.
+     base=hold?manual:yaw;
+     if(x===0&&z>0){
+      if(!direct)base=coastTarget();
+      else if(driving)base=heading
+     }
      if(!driving)travel=yaw;
      last=key
     }
-    const offset=atan2(x,z);
     heading=base-offset;
-    travel+=wrap(heading-travel)*(1-exp(-dt*24));
-    driving=true;
-    // The simulation uses camera minus input angle. Supply a virtual basis
-    // so stick angles and held J use exactly the same world direction.
-    keys.motionYaw=travel+offset
+    const steer=direct?wrap(heading-travel):keyboardArc(heading-travel);
+    travel+=steer*(1-exp(-dt*24));
+    driving=true
    }else{
     driving=false;last='';
-    // A stationary combo can auto-lock a different foe with every
-    // strike. Keep the framing instead of orbiting between targets.
     if(hold)heading=manual;
-    keys.motionYaw=yaw
+    if(pan)direct=false
    }
-   // Ease into a turn, brake before the desired heading and take the
-   // shortest path at the north seam. Walking input stays responsive.
-   const delta=wrap((hold?manual:heading)-yaw);
-   const cap=hold?4.25:3.05;
-   const request=limit(delta*(hold?12:6.8),cap);
-   velocity+=(request-velocity)*(1-exp(-dt*(hold?21:14)));
-   const amount=velocity*dt;
-   if(amount*delta>=0&&Math.abs(amount)>=Math.abs(delta)){
-    yaw+=delta;velocity=0
-   }else yaw+=amount;
+   panning=!!pan;
+   if(!direct)keyboardTurn(dt,pan);
+   else{
+    // Preserve the mouse response and the touch stick's own follow curve.
+    const delta=wrap((hold?manual:heading)-yaw);
+    const request=limit(delta*(hold?12:6.8),hold?4.25:3.05);
+    velocity+=(request-velocity)*(1-exp(-dt*(hold?21:14)));
+    const amount=velocity*dt;
+    if(amount*delta>=0&&Math.abs(amount)>=Math.abs(delta)){
+     yaw+=delta;velocity=0
+    }else yaw+=amount
+   }
+   // Decouple movement and the direction of attacks from the slower lens.
+   keys.motionYaw=driving?travel+offset:yaw;
    return yaw
   }
  }

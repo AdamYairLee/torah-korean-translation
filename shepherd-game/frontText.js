@@ -24,8 +24,6 @@ const css=`
 #warHUD .worldLife.critical{--health:#ff7156}
 #warHUD .worldLife.hit{box-shadow:0 0 0 1px #ff6234,0 0 10px #ff9239}
 #warHUD .down small{font:700 clamp(16px,2vw,30px)/1.4 system-ui;color:#ffe9b0;font-style:normal}
-#warHUD .lostReason{font-size:1.25em;margin-bottom:12px;color:#ffe1a1}
-#warHUD .choices{z-index:5}
 @media(pointer:coarse),(max-height:550px){
  #warHUD .objectives{right:1.8%;top:max(16%,64px);width:19%;padding:5px 8px 7px;font-size:clamp(10px,1.2vw,14px)}
  #warHUD .objective+.objective{margin-top:3px}
@@ -54,16 +52,12 @@ body.warLost #rendererHost{filter:grayscale(100%) brightness(.68)}
 #warHUD button,#warHUD .pad{color:#fff;pointer-events:auto;touch-action:none;font:inherit;border:1px solid #fff6caaf;cursor:pointer;background:#20180fb5;border-radius:10px;padding:.72em 1.1em}
 @media(pointer:fine){#warHUD.campaign .pause{display:none}}
 #warHUD .pause{position:absolute;right:3%;top:4%;font-size:1.13em}
-#warHUD .choices{position:absolute;inset:0;background:#080502ab;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;pointer-events:auto}
-#warHUD .choices button{min-width:230px}
-#warHUD .choices button:hover{background:#745128}
 #warHUD .touch button,#warHUD .pad{position:absolute;bottom:8%;width:min(19vh,12vw);height:min(19vh,12vw);border-radius:50%;padding:0;display:grid;place-items:center;line-height:1.2}
 #warHUD .touch .hit{right:4%}#warHUD .touch .jump{right:4%;bottom:30%;font-size:.87em}
 #warHUD .touch .special{right:17%;color:#ccffff;box-shadow:0 0 17px #48e2ff;font-size:.89em}
 #warHUD .pad{left:5%;width:min(30vh,19vw);height:min(30vh,19vw);background:#34240555}
 #warHUD .pad:after{content:'';height:45%;width:45%;border-radius:50%;background:#fffbdb96;transform:translate(var(--x,0),var(--y,0))}
 #warHUD .touch .special span{display:block}
-#warHUD .choices small{color:#ffdf9d}
 @media(max-height:550px){#warHUD.campaign .panel{padding:6px 10px;font-size:.85em}#warHUD.campaign .panel i{height:6px;margin-top:2px}#warHUD.campaign .prompt{width:40%;left:29%;bottom:8%;text-wrap:balance;word-break:keep-all;font-size:clamp(13px,1.8vw,18px)}}
 `;
 const reports={
@@ -102,8 +96,8 @@ export function display(sim,mobile,chime){
  let hudTime=0;
  const {game,s,config}=sim,ui=hud(game.foes.length+s.guards.length,true),el=ui.el;
  el.classList.add('campaign');el.classList.toggle('touchWar',mobile);el.style.touchAction='none';
- el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div><div class="choices" hidden></div>');
- const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),panel=get('choices'),touch=get('touch'),special=get('special'),prompt=get('prompt');
+ el.insertAdjacentHTML('beforeend','<style>'+css+'</style><div class="alarm" hidden>'+burst()+'<strong dir="auto"></strong><span dir="auto"></span></div><div class="job" dir="auto" hidden><div></div><small></small></div><div class="prompt" dir="auto"></div><div class="down" hidden dir="auto"></div><button class="pause" hidden>II</button><div class="touch" hidden><div class="pad"></div><button class="special" hidden></button><button class="hit"></button></div>');
+ const get=k=>el.querySelector('.'+k),tags=el.querySelectorAll('.tag'),alarm=get('alarm'),job=get('job'),touch=get('touch'),special=get('special'),prompt=get('prompt');
  const chief=document.createElement('div');chief.className='chief';chief.textContent=tr('수장 아라드','Commander Arad','המפקד ערד');el.append(chief);chief.hidden=true;
  const full=document.createElement('button');full.className='full';full.dir='auto';
  full.textContent=tr('F11키 - 전체 화면 켜기 / 끄기','F11 - Toggle fullscreen','מקש F11 להפעלה או לכיבוי של מסך מלא');
@@ -269,31 +263,18 @@ export function display(sim,mobile,chime){
  alarm.querySelector('strong').textContent=tr('적군이다!!','Enemies!!','אויבים!!');
  alarm.querySelector('span').textContent=tr(...({ash:['아슈르군이 쳐들어왔다!','The Assyrian army is attacking!','צבא אשור תוקף!'],bab:['바빌론군이 쳐들어왔다!','The Babylonian army is attacking!','צבא בבל תוקף!'],pel:['플레슈팀군이 쳐들어왔다!','The Philistine army is attacking!','צבא פלשתים תוקף!']})[config.team]);
  let announced=false,clock=0;
- function buttons(items){
-  panel.replaceChildren();panel.hidden=!items;
-  if(items)nav.holder.hidden=true;
-  if(!items)return;
-  const heading=document.createElement('strong');heading.textContent=tr('메뉴','Menu','תפריט');panel.append(heading);
-  const reason=s.failed&&lostReason();
-  if(reason){const p=document.createElement('div');p.className='lostReason';p.dir='auto';p.textContent=reason;panel.append(p)}
-  for(const [title,fn] of items){
-   const b=document.createElement('button');b.textContent=title;b.onclick=fn;panel.append(b)
-  }
-  const link=document.createElement('a');link.href='./assets/audio/front-credits.txt';link.target='_blank';link.rel='noopener';link.style.color='#fae6ba';link.textContent=tr('음원 출처','Audio credits','קרדיטים לשמע');panel.append(link);
-  const small=document.createElement('small');small.dir='auto';panel.append(small)
- }
  function hide(){
   drawCarts(null);
   for(const {pin} of health)pin.hidden=true;
   for(const o of [nav.holder,board,job,touch,chief,rescue,get('pause'),prompt])o.hidden=true;
   ui.call()
  }
- return {ui,get,buttons,hide,alarm,show(text){if(panel.lastChild)panel.lastChild.textContent=text},
+ return {ui,get,hide,alarm,
  lost(change){
   hide();document.body.classList.add('warLost');get('down').hidden=false;get('down').textContent=tr('패배','Defeat','תבוסה');
   const reason=[lostReason(),change?tr('존중 ','Respect ','כבוד ‎')+change:''].filter(Boolean).join(' · ');if(reason){const note=document.createElement('small');note.dir='auto';note.textContent=reason;get('down').append(note)}
  },
- reset(){document.body.classList.remove('warLost');get('down').hidden=true;buttons(null);announced=false;clock=0},
+ reset(){document.body.classList.remove('warLost');get('down').hidden=true;announced=false;clock=0},
  draw(cam,dt,land,present=true,yaw=game.h.yaw,expanded=false){
   radar(yaw,expanded);
   hudTime+=dt;

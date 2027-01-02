@@ -3,7 +3,7 @@ import {flightSounds} from './recordings.js?v=3.50.0';
 import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.50.1';
 import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
-import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.3';
+import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.50.7';
 import {aerie} from "./aerie.js?v=3.49.1";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
@@ -2560,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.50.6",
+  Wt = "3.50.7",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10718,7 +10718,7 @@ let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.50.6'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.50.7'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
     new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
@@ -10777,15 +10777,15 @@ function royalWar(){
    before.savedAt=Date.now();oo(true,before)
   }else if(session)save()
  }
- function exit(){
+ function exit(main=false){
   soundtrack.stop();control.abort();scroll.close();reset();battle=null;restoreBattleRatio=ratio;warStamp=null;It();
   performanceState.lastDisplayAt=performanceState.nextDisplayAt=null;performanceState.nextHudAt=0;
-  e('#notice').innerText='';$e()
+  e('#notice').innerText='';$e();if(main)exitToMenu()
  }
  async function enlistTirza(){
   token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.6')]);
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.7')]);
    session=await mod.launch({world:mt,battleOlives:loadOliveTreeModel,renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
    token.mode='fight';token.frame=session.frame;control.abort();
@@ -10836,6 +10836,7 @@ function checkWar(stamp){
  startCampaign(entry);return true
 }
 async function startCampaign(entry){
+ royalInvitation(false);
  station?.reset();joinNow=false;
  const tone=entry.state?null:horn(warAudio);
  const screen=document.createElement("canvas"),src=c.domElement;
@@ -10931,8 +10932,8 @@ async function startCampaign(entry){
  battle={mode:'prepare',frame(){},record:()=>before};const savedMount=mount;
  if(!entry.state)oo(true,before);
  mount=null;
- function record(){
-  return {...before,savedAt:Date.now(),campaign:{...warClock,active:battle?.snapshot?.()||warClock.active}}
+ function record(progress=battle?.snapshot?.()||warClock.active){
+  return {...before,savedAt:Date.now(),campaign:{...warClock,active:progress}}
  }
  let settled=false;
  function settle(result){
@@ -10943,20 +10944,34 @@ async function startCampaign(entry){
   before.campaign={...warClock};oo(true,before);
   return gain
  }
- function exit(ratio,result,menu,cancel){
-  if(cancel){
+ function exit(ratio,result,menu,cancel,retreat){
+  if(retreat){
+   warClock.suspended[entry.site]=retreat;warClock.active=null
+  }else if(cancel){
    warClock.active=null;before.campaign={...warClock};oo(true,before)
   }else settle(result);
   mount=savedMount;restoreBattleRatio=ratio;warStamp=null;battle=null;reset();
   performanceState.lastDisplayAt=performanceState.nextDisplayAt=null;performanceState.nextHudAt=0;
-  e('#notice').innerText='';$e();if(menu)exitToMenu();
+  e('#notice').innerText='';
+  if(retreat){
+   if(mt.camel)stableCamel(false);
+   if(mount)leaveMount(false);
+   Jt(-45,-930,mt.palaceDeck);
+   h.userData.lastSafePosition?.copy(h.position);h.userData.trackingPivot=null;
+   h.rotation.y=B=Math.PI;I=IS_MOBILE_DEVICE?-Math.PI/4:-.16;
+   mobileInput.movementYaw=mobileInput.desiredWorldHeading=B;
+   updateJerusalemSheepHold();updateJerusalemBuildingLOD();Re();
+   performanceState.nextTreesAt=performanceState.nextAdaptiveQualityAt=performanceState.nextOcclusionAt=0;
+   oo(true)
+  }
+  $e();if(menu)exitToMenu();
  }
  try{
   const [{campaign},models,guard,civilian]=await prepareWar();
   const onset=tone?await tone:null;
   battle=campaign({onset,...underlay(),warned:true,cover:screen,entry,models,guard,civilian,renderer:c,world:mt,site:h.position.clone(),mobile:IS_MOBILE_DEVICE,
    audio:()=>y&&v>0?[m,M]:[],pauseAudio:()=>b||document.hidden||!y||!v,
-   chime:()=>Ut(880,.19,.033,"sine",980),animate:updateRiggedAnimalAnimation,save:()=>oo(true,record()),record,settle,exit});
+   chime:()=>Ut(880,.19,.033,"sine",980),animate:updateRiggedAnimalAnimation,save:progress=>oo(true,record(progress)),record,settle,exit});
  }catch(err){
   screen.remove();console.error(err);exit(null,null);warClock.remaining=60;
   warClock.active=null;eo(warText('전투를 불러오지 못했습니다.','Could not load the battle.','טעינת הקרב נכשלה.'))

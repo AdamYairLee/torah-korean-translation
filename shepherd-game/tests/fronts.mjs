@@ -177,3 +177,17 @@ for(const [mode,size] of [['quake',715],['homer',510]]){
   assert.equal(hot.floor(1710,-1500),cold.floor(1710,-1500));
  }
 }
+
+// Returning to the palace stows the encounter. A different guard must
+// neither launch it nor overwrite progress from the previous front.
+for(const site of [0,1,2,3,4]){
+ const entry={site,id:33,seed:74,version:2,state:{stage:1},camYaw:-1.8,pitch:.38};
+ const home=schedule(JSON.parse(JSON.stringify({suspended:{[site]:entry}})));
+ assert.equal(enlist(home,site,false),null);
+ const other=(site+1)%5;
+ assert.equal(enlist(home,other,true).site,other);
+ home.active=null;
+ const loaded=schedule(JSON.parse(JSON.stringify(home)));
+ assert.deepEqual(enlist(loaded,site,true),entry);
+ assert.equal(loaded.suspended[site],undefined)
+}
