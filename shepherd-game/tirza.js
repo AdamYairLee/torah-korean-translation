@@ -314,7 +314,10 @@ export function theatre(saved,notify=()=>{}){
    if(check(h))deliver(h);
    if(!mark.s&&mark!==h&&check(mark))deliver(mark);
    say('crush',0,u)
-  }else if(dist(u,mark)<u.range+1.05)deliver(mark)
+  }else if(dist(u,mark)<u.range+1.05){
+   if(mark!==h&&sq(u,h)<53**2)say('clash',0,u);
+   deliver(mark)
+  }
  }
  function soldier(u,dt){
   if(!u.hp){u.fall=max(0,(u.fall||0)-dt);return}
@@ -383,7 +386,8 @@ export function theatre(saved,notify=()=>{}){
   if(mode==='miracle'){if(h.hp>105||h.miracles>=2)return;h.miracles++}
   h.energy-=cost||0;
   h.attack={mode:mode==='stones'?'jab':mode==='roar'?'spin':mode==='miracle'?'quake':mode,name:mode,
-    time:0,len,r,arc,dmg,charge,ult:!!cost,contact:mode==='quake'?.63:.52,done:false}
+    time:0,len,r,arc,dmg,charge,ult:!!cost,contact:mode==='quake'?.63:.52,done:false};
+  say('swing',0,h.attack)
  }
  function contact(a){
   const hits=[];

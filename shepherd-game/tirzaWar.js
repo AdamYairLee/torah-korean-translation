@@ -1,8 +1,7 @@
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {theatre,clamp,dist} from './tirza.js?v=3.49.0';
+import {theatre,clamp,dist} from './tirza.js?v=3.49.1';
 import {panorama} from './tirzaView.js?v=3.49.0';
 import {dashboard} from './tirzaHud.js?v=3.49.0';
-import {horn} from './muster.js?v=3.48.3';
 export async function launch(env){
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
  const sim=theatre(env.active?.battle,notify),{state,h}=sim;
@@ -10,27 +9,27 @@ export async function launch(env){
  const ratio=env.renderer.getPixelRatio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const view=await panorama(env,sim),ui=dashboard(sim);
  let paused=false,closed=false,ending=false,prior=0,autosave=state.time+35,slow=0,tight=false,special='',wait=0;
- const snapshot=()=>({battle:sim.save(),yaw,pitch});
- function sound(f,len,volume,type,slide=0){env.sound(f,len,volume,type,slide)}
+ const {soundtrack}=env;
+ const snapshot=()=>({battle:sim.save(),yaw,pitch,audio:soundtrack.record()});
  function notify(key,level,item){
   if(closed||ending)return;
+  soundtrack.event(key,level,item,h,yaw);
+  if(key==='swing'||key==='clash')return;
   if(key==='end'){
-   ending=true;env.finish(item);ui.ending(item);clear();free();horn(env.audio,!item.won);
+   ending=true;env.finish(item);ui.ending(item);clear();free();
    setTimeout(close,4700);return
   }
   if(key==='strike'){
-   view.strike(item);sound(item.ult?130:level?172:240,item.ult?.48:.11,item.ult?.08:.033,'triangle',-83);
+   view.strike(item);
    if((level||item.ult)&&!reduced)view.tremor(item.ult?1:.23);return
   }
   if(key==='crush'){
-   if(dist(h,item)<26){view.blast(item);if(!reduced)view.tremor(1.32);sound(125,.54,.092,'sawtooth',-81)}
+   if(dist(h,item)<26){view.blast(item);if(!reduced)view.tremor(1.32)}
    return
   }
-  if(key==='pain'){if(!reduced)view.tremor(.6);sound(92,.15,.045,'triangle',-37);return}
-  if(key==='capture'){
-   view.blast(item);sound(560,.65,.065,'sine',420);sound(1070,.86,.035,'triangle',190)
-  }else if(key==='parry'||key==='heal')sound(762,.18,.037,'sine',218);
-  else if(level>=2){horn(env.audio,level===2);if(!reduced)view.tremor(level*.34)}
+  if(key==='pain'){if(!reduced)view.tremor(.6);return}
+  if(key==='capture')view.blast(item);
+  else if(level>=2&&!reduced)view.tremor(level*.34);
   ui.message(key,level,item)
  }
  function clear(){
@@ -44,11 +43,11 @@ export async function launch(env){
   try{view.destroy()}finally{env.exit()}
  }
  function resume(){
-  paused=false;ui.menu.hidden=true;prior=0;lock()
+  paused=false;soundtrack.resume();ui.menu.hidden=true;prior=0;lock()
  }
  function pause(){
   if(paused||ending||closed)return;
-  paused=true;clear();free();ui.pause(resume,async()=>{
+  paused=true;soundtrack.pause();clear();free();ui.pause(resume,async()=>{
    if(!await env.save()){ui.message('saveFail',3);return}
    close()
   })
@@ -103,6 +102,7 @@ export async function launch(env){
   const steps=Math.max(1,Math.ceil(dt/.04));
   for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,yaw);
   if(ending)return;
+  soundtrack.update(sim,dt,yaw);
   view.draw(dt,yaw,pitch,tight);ui.draw(yaw,!!keys.Tab);
   if(state.time>autosave){autosave=state.time+35;env.save().then(ok=>{if(!ok)ui.message('saveFail',2)})}
  }
@@ -113,7 +113,8 @@ export async function launch(env){
   await compileWorld(env.renderer,view.scene,view.camera);
   for(const name of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','contextmenu'])on(window,name,input);
   on(window,'blur',e=>{if(e.target===window)pause()});on(document,'visibilitychange',()=>{if(document.hidden)pause()});
-  on(window,'resize',resize);ui.draw(yaw,false);horn(env.audio);
+  on(window,'resize',resize);ui.draw(yaw,false);
+  if(document.hidden)pause();
   return {frame,snapshot}
  }catch(e){ui.el.remove();controller.abort();view.destroy();throw e}
 }

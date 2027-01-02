@@ -109,7 +109,10 @@ export async function loadEagle(scene,renderer,camera){
   const contact=rest||walk?1:land?ease(progress,.29,.74):launch?1-ease(progress,.22,.51):0;
   feet=launch||land?contact:damp(feet,contact,15,dt);
   const hz=land?1.5:launch?1.35:fast?1.65:.63;
+  // Cross the start of a downstroke once, even on a long render frame.
+  const cycle=Math.floor((phase-2.05)/(2*PI));
   phase+=dt*hz*PI*2;
+  const downstroke=cycle!==Math.floor((phase-2.05)/(2*PI));
   amp=damp(amp,rest?0:walk?.17:launch||land?1.14:dive?.018:fast?.42:mode==='soar'?.082:1,6,dt);
   grip=damp(grip,fast||dive?1:0,6,dt);
   for(const m of parts)m.morphTargetInfluences[0]=fold;
@@ -146,6 +149,7 @@ export async function loadEagle(scene,renderer,camera){
    shadow.scale.set(410-312*fold,167,1);
    shadow.material.uniforms.strength=(1-ease(h,28,650))*.39;
   }
+  return downstroke&&!rest&&!walk&&!dive&&mode!=='soar'?amp*(1-fold):0
  }
  return {root,socket,pose,hide(){root.visible=shadow.visible=false},get fold(){return fold}};
 }

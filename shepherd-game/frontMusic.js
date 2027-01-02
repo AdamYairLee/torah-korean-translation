@@ -20,7 +20,7 @@ export function battleAudio(env,restore){
   const at=ctx.currentTime,start=offset%buffer.duration;
   if(len)node.start(at,start,len);else node.start(at,start);
   node.onended=()=>{node.disconnect();spread?.disconnect();gain.disconnect()};
-  return {node,gain,at,start,rate,position:()=>((ctx.currentTime-at)*rate+start)%buffer.duration};
+  return {node,gain,spread,at,start,rate,position:()=>((ctx.currentTime-at)*rate+start)%buffer.duration};
  };
  let ended=false,paused=false,muted=false,calls,crowd,alarm,playing=null,prior=null,current=restore?.id??0,stage=0;
  let queued=-1,request=0,remaining=restore,switched=0,voices=[],cursor=0,last=-1;
@@ -32,21 +32,26 @@ export function battleAudio(env,restore){
    prior.gain.gain.cancelScheduledValues(now);prior.gain.gain.setValueAtTime(from,now);prior.gain.gain.linearRampToValueAtTime(0,now+span);
    prior.node.stop(now+span+.02)
   }
-  next.gain.gain.setValueAtTime(1-from,now);next.gain.gain.linearRampToValueAtTime(1,now+span);
+  next.gain.gain.setValueAtTime(env.valley&&!prior?0:1-from,now);next.gain.gain.linearRampToValueAtTime(1,now+span);
  }
  async function play(id,pos=0,left=4){
   const key=++request;queued=id;
   let b=await load(id);
   if(ended||paused||key!==request)return;
   queued=-1;
-  if(!b){if(left>1)return play((id+1)%4,0,left-1);if(playing)return;b=beat()}
+  if(!b){
+   if(left>1)return play((id+1)%4,0,left-1);
+   if(playing||env.valley)return;
+   b=beat()
+  }
   if(remaining?.old!=null&&remaining.blend>0){
    const old=await load(remaining.old);
    if(ended||paused||key!==request)return;
    if(old){playing=make(old,music,remaining.oldPos,remaining.blend,0,true);playing.id=remaining.old}
   }
   const deck=make(b,music,pos,0,0,true);deck.id=id;
-  mix(deck,playing?remaining?.blend??1:0,remaining?.blend?remaining.blend*3:3);
+  const span=env.valley&&!playing?(pos?.14:1.8):3;
+  mix(deck,playing?remaining?.blend??1:0,remaining?.blend?remaining.blend*3:span);
   remaining=null;current=id;
   for(let j=0;j<4;j++)if(j!==id&&j!==prior?.id)buffers.delete(j);
  }
@@ -73,8 +78,12 @@ export function battleAudio(env,restore){
   }
   return b
  }
- const ready=load(4);load(6).then(b=>calls=b);load(5).then(b=>crowd=b);load(current);
+ const ready=env.valley?Promise.resolve(null):load(4);
+ load(6).then(b=>calls=b);load(5).then(b=>crowd=b);load(current);
  return {record,pause,resume,stop,ready,
+ cheer(){
+  if(crowd&&!paused&&!ended)alarm=make(crowd,bus,1.3,.15,0,false,2.1)
+ },
  begin(){
   if(ended||paused)return;
   if(!restore&&!env.warned)ready.then(b=>{if(b&&!ended&&!paused)alarm=make(b,bus,0,.29)});
@@ -83,11 +92,11 @@ export function battleAudio(env,restore){
  set(s){
   stage=s.stage;music.gain.setTargetAtTime(.34,ctx.currentTime,.4);
  },
- shout(ally,q){
+ shout(ally,q,pan=ally?-.4:.4){
   if(ended||paused||!calls||ctx.currentTime-last<.135)return;
   const limit=env.mobile?2:6;last=ctx.currentTime;
   const k=cursor++%limit;voices[k]?.node.stop();
-  voices[k]=make(calls,bus,[.26,2.1,4.04,5.97,8.1][cursor%5],.25,ally?-.4:.4,false,.39,.89+Math.random()*.21)
+  voices[k]=make(calls,bus,[.26,2.1,4.04,5.97,8.1][cursor%5],env.valley?.17:.25,pan,false,.39,.89+Math.random()*.21)
  },
  update(s,foes,h){
   if(ended||paused)return;
@@ -96,10 +105,30 @@ export function battleAudio(env,restore){
   if(playing&&queued<0){
    const pos=playing.position(),end=playing.node.buffer.duration-pos;
    const next=s.call||stage===3?3:stage===2?2:1;
-   const id=next===current?(current+1)%4:next;
+   // The long campaign plays the whole score, with a priority change
+   // when the armies meet or a chief enters the local fight.
+   const urgent=env.valley&&s.call&&current!==3&&now-switched>12;
+   const id=env.valley?(urgent?3:(current+1)%4):next===current?(current+1)%4:next;
    if(end<13)load(id);
-   if((end<=3.45||next!==current&&now-switched>23)&&now-switched>5)play(id);
+   if((end<=3.45||(env.valley?urgent:next!==current&&now-switched>23))&&now-switched>5)play(id);
    if(prior&&now-switched>3.2){if(prior.id!==current)buffers.delete(prior.id);prior=null}
+  }
+  if(env.valley){
+   // Tirza uses metres. Its local roster already excludes distant fronts.
+   const volume=[.25,.345,.325,.39][current]*(s.engaged?1:.8);
+   music.gain.setTargetAtTime(volume,now,.6);
+   if(!crowd)return;
+   for(let j=0;j<2;j++){
+    const {count,pan}=s.sides[j];
+    density[j]=count;
+    const amount=.173*Math.sqrt(Math.min(1,count/38));
+    if(!layers[j]&&amount)layers[j]=make(crowd,bus,1+j*5,0,pan,true,0,j?.965:1.04);
+    if(layers[j]){
+     layers[j].gain.gain.setTargetAtTime(amount,now,.41);
+     layers[j].spread?.pan.setTargetAtTime(pan,now,.38)
+    }
+   }
+   return
   }
   if(!crowd)return;
   for(let j=0;j<2;j++){

@@ -1,8 +1,10 @@
+import {valleySound} from './tirzaSound.js?v=3.49.1';
+import {flightSounds} from './recordings.js?v=3.49.1';
 import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.49.0';
 import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
 import {region as warRegion,enlist,settleWar,schedule as warSchedule,rewards as warPay} from './fronts.js?v=3.48.3';
-import {aerie} from "./aerie.js?v=3.48.3";
+import {aerie} from "./aerie.js?v=3.49.1";
 import {clubFight,score,pounce,endJump} from "./fieldCombat.js?v=3.43.7";
 import {outposts,campAsset,tr as warText,title as warName} from './warCamp.js?v=3.44.3';
 import {clipBatch as clipGround} from './portView.js?v=3.47.3';
@@ -931,7 +933,7 @@ function Bt() {
 }
 function It() {
   if(!S||mt.tunnel)return;
-  if (!y) return Lt.wind.pause(), Lt.birds.pause(), void Lt.night.pause();
+  if (!y||mt.sky?.flying||battle?.valley) return Lt.wind.pause(), Lt.birds.pause(), void Lt.night.pause();
   Lt.wind.paused && Lt.wind.play().catch(() => {});
   const t = Ze(ut.worldTime).name;
   ["아침", "점심", "오후"].includes(t)
@@ -2558,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.49.0",
+  Wt = "3.49.1",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10749,14 +10751,17 @@ function nearThrone(){
 }
 function royalWar(){
  const before=buildSaveRecord(),history=mt.tirza??={},ratio=c.getPixelRatio();
- const scroll=letter(history),control=new AbortController(),token={mode:'letter',frame(){},record:()=>before};
+ const scroll=letter(history),control=new AbortController(),token={mode:'letter',valley:true,frame(){},record:()=>before};
+ if(y&&v>0)Et();
+ const soundtrack=valleySound(warAudio,history.active?.audio);
  let settled=false,session;
  function reset(){
   for(const key in K)K[key]=false;
   G=P=N=ct=false;mt.duel?.cancel();k=0;mt.player.userData.staffSwing=0;mt.player.userData.strike=null;
  }
  reset();stopIdle();station?.reset();fieldMusic.stop();warStamp=null;battle=token;
- document.exitPointerLock?.();horn(warAudio,true).catch(()=>{});
+ document.exitPointerLock?.();It();currentSheepBleatAudio?.pause();
+ if(m&&w)w.gain.setTargetAtTime(0,m.currentTime,.1);
  function save(){
   const record=token.record();mt.tirza=record.tirza;
   return oo(true,record)
@@ -10773,15 +10778,15 @@ function royalWar(){
   }else if(session)save()
  }
  function exit(){
-  control.abort();scroll.close();reset();battle=null;restoreBattleRatio=ratio;warStamp=null;
+  soundtrack.stop();control.abort();scroll.close();reset();battle=null;restoreBattleRatio=ratio;warStamp=null;It();
   performanceState.lastDisplayAt=performanceState.nextDisplayAt=null;performanceState.nextHudAt=0;
   e('#notice').innerText='';$e()
  }
  async function enlistTirza(){
-  token.mode='prepare';scroll.load();
+  token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.49.0')]);
-   session=await mod.launch({renderer:c,hero:mt.player,models,guard,civilian,campaignMod,sound:Ut,audio:warAudio,save,finish,exit,active:history.active});
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.49.1')]);
+   session=await mod.launch({renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
    token.mode='fight';token.frame=session.frame;control.abort();scroll.cover.style.display='none';save()
   }catch(err){
@@ -13648,10 +13653,10 @@ function _e(o, n) {
       m &&
         w &&
         w.gain.linearRampToValueAtTime(
-          y ? 0.07 + 0.06 * (1 - l) : 0,
+          y&&!mt.sky?.flying ? 0.07 + 0.06 * (1 - l) : 0,
           m.currentTime + 0.2,
         ),
-        y &&
+        y && !mt.sky?.flying &&
           m &&
           (l > 0.38 &&
             n > x &&
@@ -15948,19 +15953,20 @@ function watchFlock(dt){
 function installFlight(){
  let lod=0;
  const clear=()=>{for(const code in K)K[code]=false;N=ct=false;mt.duel?.cancel();k=0;stopIdle()};
+ const sounds=flightSounds(warAudio);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)sounds.stop()});
  return aerie({
   scene:i,renderer:c,cam:r,world:mt,state:ut,keys:K,ground:te,mobile:IS_MOBILE_DEVICE,pt,notice:eo,save:()=>oo(true),hud:$e,
   pen:()=>nearSheepPen()?0:regionalPen()?.id??null,yaw:()=>B,orient:v=>{B=v},stream:geo.waterAt,temple:isInsideTempleCourt,
   town:(x,z,pad=0)=>insideCityPerimeter(x,z)||Yt(x,z,pad)||mt.jericho?.contains({x,z}),blocked:(x,y,z,radius)=>jt({x,y:y+pt,z},radius),
   free:()=>!mount&&!G&&!P&&!mt.tunnel&&!mt.voyage&&!mt.buck&&!mt.swim&&!mt.float&&!mt.insideLoom&&!mt.seat&&!mt.crossing&&!mt.race&&!mt.journey&&!specialSlingAttack.active&&!at.active&&mt.player?.userData.grounded&&!mt.player.userData.climb&&!mt.player.userData.inTent,
   busy:()=>mt.duel?.active||H||mt.enemies.some(o=>o.userData.hp>0)||[mt.southGateGuard,mt.eastGateGuard].some(o=>o?.userData.alerted||o?.userData.chaseActivated),
-  cry:wild=>{Ut(wild?1460:967,.52,.044,'sine',-572);Ut(wild?1450:980,.28,.017,'triangle',-320)},
-  whistle:()=>{Ut(972,.15,.05,'sine',560);setTimeout(()=>Ut(1560,.29,.05,'sine',-475),122)},
+  sounds,
   map:()=>mt.fieldMap?.(s,mt,B,Z),top:skyTop,defend:site=>challengeDesert(site),
   start(){
    const held=['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].filter(k=>K[k]);
    clear();for(const key of held)K[key]=true;
-   fieldMusic.stop();holdFlock();lod=0;
+   fieldMusic.stop();holdFlock();lod=0;It();currentSheepBleatAudio?.pause();
    clearTimeout(to);e('#notice').innerText='';nt=false;
    const d=mt.player.userData;d.staffSwing=0;d.strike=null;
    if(mt.aimRig)mt.aimRig.visible=false;
@@ -15971,7 +15977,7 @@ function installFlight(){
    performanceState.hiddenCameraMeshes.length=0;
   },
   finish(yaw){
-   clear();B=Math.atan2(Math.sin(yaw),Math.cos(yaw));I=-.31;
+   clear();It();B=Math.atan2(Math.sin(yaw),Math.cos(yaw));I=-.31;
    const d=mt.player.userData;d.trackingPivot=null;d.climb=null;
    mt.player.rotation.set(0,B,0,'XYZ');
    selectBelt(L);Re();performanceState.nextTreesAt=performanceState.nextAdaptiveQualityAt=performanceState.nextOcclusionAt=0;

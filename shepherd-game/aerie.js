@@ -52,6 +52,7 @@ function nest(scene,p,g){
 }
 export function aerie(env){
  const {scene,renderer,cam,world:w,state:u,keys:K,ground:g,mobile,notice,save}=env;
+ const sounds=env.sounds;
  const panelUI=mobile?null:panel(),eye=new T.Vector3(),target=new T.Vector3();
  let bird,loading,retry=0,roost,twigs,flag=false,meet=false,phase='',age=0;
  let state={},f=null,site=null,queue=false,feed=0,queuedWhistle=false,firstCall=0;
@@ -64,12 +65,13 @@ export function aerie(env){
    flag=meet=queuedWhistle=queue=false;firstCall=feed=0;phase='';site=null;
    if(owned()&&state.stable==null)firstCall=7;
    if(f)release(f.home,f.heading);
-   bird?.hide();if(twigs)twigs.visible=false;panelUI?.clear();
+   sounds.stop();bird?.hide();if(twigs)twigs.visible=false;panelUI?.clear();
  }
  reset();
  function load(){
   if(!loading&&!bird&&performance.now()>=retry){
-   loading=import('./eagle.js?v=3.44.0-r1').then(m=>m.loadEagle(scene,renderer,cam)).then(v=>{bird=v})
+   sounds.warm();
+   loading=import('./eagle.js?v=3.49.1').then(m=>m.loadEagle(scene,renderer,cam)).then(v=>{bird=v})
      .catch(err=>{console.error(err);retry=performance.now()+5500;loading=null;queuedWhistle=false;
       notice(tr('독수리를 불러오지 못했습니다. 잠시 후 다시 시도하세요.','Could not load eagle. Please retry.','טעינת העיט נכשלה. נסו שוב.'))});
   }
@@ -107,7 +109,7 @@ export function aerie(env){
    return roost;
  }
  function arrive(dest,wild){
-   phase=wild?'circle':'call';age=0;site=dest.clone();bird.root.visible=true;env.cry(wild);
+   phase=wild?'circle':'call';age=0;site=dest.clone();bird.root.visible=true;sounds.cry(wild,wild?0:.62);
  }
  function whistleHere(){
    if(mobile||!owned())return false;
@@ -119,7 +121,7 @@ export function aerie(env){
    if(env.town(p.x,p.z)||city(p.x,p.z)){notice(open());return true}
    const pos=spot(p,100,215,52,env.yaw());
    if(!pos){notice(open());return true}
-   env.whistle();arrive(pos,false);return true;
+   sounds.whistle();arrive(pos,false);return true;
  }
  function stableText(){
   if(!owned()||mobile)return '';
@@ -196,27 +198,28 @@ export function aerie(env){
      const v=smooth(t,0,1),r=1-v;
      a.set(site.x-r*v*285,site.y+31+319*r,site.z+280*r);
      mode='land';tilt=.29*(2*v-1);yaw=dir+atan2(sin(PI-dir),cos(PI-dir))*r;
-     if(t>=1){phase='rest';age=0;env.cry(false)}
+     if(t>=1){phase='rest';age=0;sounds.cry(false)}
    }else{
      if(phase==='walk'||dx>117&&dx<235&&age>1&&owned()){
        phase='walk';const x=site.x+sin(dir)*dt*28,z=site.z+cos(dir)*dt*28;
        if(dx>88&&dx<255&&safe(x,z,38)){site.set(x,g(x,z),z);mode='walk'}else{phase='rest';age=0}
      }
      a.copy(site);a.y+=31;tilt=.23*smooth(age,0,.45);
-     if(feed>0){tilt-=.44*sin(PI*feed/2.2);if(feed<dt*1.5)env.cry(false)}
+     if(feed>0){tilt-=.44*sin(PI*feed/2.2);if(feed<dt*1.5)sounds.cry(false)}
    }
    if(mode==='rest'||mode==='walk'){
      const prev=bird.root.rotation.y;
      yaw=prev+clamp(atan2(sin(dir-prev),cos(dir-prev)),-dt*1.6,dt*1.6);
    }
-   bird.pose(dt,mode,t,yaw,bank,tilt,g(a.x,a.z),state.stage===4);
+   const strength=bird.pose(dt,mode,t,yaw,bank,tilt,g(a.x,a.z),state.stage===4);
+   if(strength)sounds.stroke(strength*max(0,1-distance(p,a)/520)*.82);
    const hint=!owned()&&phase==='circle'?tr('거대한 독수리가 당신을 바라보고 있습니다.','A great eagle is watching you.','עיט ענק מביט בכם.'):
     feed>0?tr('강도들이 둥지에 접근합니다!','Raiders are approaching the nest!','שודדים מתקרבים לקן!'):
     !owned()&&phase==='rest'&&dx>113?tr('둥지 가까이 다가가세요.','Approach the nest.','התקרבו לקן.'):'';
    panelUI.show(stableText()||hint);
  }
 
- function suspend(){if(f)return;panelUI?.clear();bird?.hide();if(twigs)twigs.visible=false;queuedWhistle=false;phase='';site=null}
+ function suspend(){if(f)return;sounds.stop();panelUI?.clear();bird?.hide();if(twigs)twigs.visible=false;queuedWhistle=false;phase='';site=null}
  function takeoff(){
    const h=player(),d=h.userData;
    if(!safe(site.x,site.z,37)||env.town(h.position.x,h.position.z)){notice(open());return true}
@@ -230,7 +233,7 @@ export function aerie(env){
    h.rotation.set(0,f.yaw,0,'YXZ');d.bodyRoot.position.set(0,0,0);
    h.visible=true;d.grounded=false;d.verticalVelocity=0;
    h.updateMatrixWorld(true);d.poseJump?.(0,1,0,true);
-   env.cry(true);panelUI.clear();save();return true;
+   sounds.launch();panelUI.clear();save();return true;
  }
  function release(dest,heading){
    const h=player(),d=h.userData;
@@ -240,7 +243,7 @@ export function aerie(env){
    d.lastSafePosition.copy(h.position);d.wasFollowing=false;d.cameraFloor=undefined;d.departure=d.takeoff=d.clearFooting=null;d.wallDeparture=false;
    d.grounded=true;d.verticalVelocity=d.landTime=d.airTime=0;
    d.staff.visible=f.staff;d.waistClub.visible=f.club;
-   f=null;env.finish(heading);panelUI.clear();
+   sounds.stop();f=null;env.finish(heading);panelUI.clear();
  }
  function requestLand(){
   if(f.mode!=='flight')return;
@@ -360,7 +363,8 @@ export function aerie(env){
      }
    }
    const ground=floor(p.x,p.z);
-   bird.pose(dt,mode,v,heading,bank,tilt,water(p.x,p.z)?ground-800:ground,true);
+   const strength=bird.pose(dt,mode,v,heading,bank,tilt,water(p.x,p.z)?ground-800:ground,true);
+   sounds.fly(dt,mode,f.speed,strength,bank);
    bird.socket.getWorldPosition(h.position);h.rotation.copy(bird.root.rotation);
    d.bodyRoot.rotation.x=.17+(mode==='dive'?.45:mode==='fast'?.24:0);h.visible=true;
    if(!f.free){f.look=damp(f.look,0,6,dt);f.up=damp(f.up,0,6,dt)}
