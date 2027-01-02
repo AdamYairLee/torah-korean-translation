@@ -1,24 +1,13 @@
 // Tirza. World coordinates in metres, east +x, south +z. The roster is the
 // authoritative state at every distance. Drawing a unit never creates one.
-import {chains} from './warMoves.js?v=3.48.3';
+import {chains} from './warMoves.js?v=3.50.0';
 const {sin,cos,atan2,min,max,abs,hypot,floor,PI}=Math;
 export const clamp=(x,l,r)=>min(r,max(l,x));
 export const dist=(u,v)=>Math.hypot(u.x-v.x,u.z-v.z);
 const sq=(u,v)=>(u.x-v.x)**2+(u.z-v.z)**2;
-export const river=z=>936+38*sin(z*.009)+24*sin(z*.014);
-const ford=z=>min(abs(z+365),abs(z-32),abs(z-462));
-const bell=t=>1/(1+t*t);
-export function elevation(x,z){
- const bank=abs(x-river(z)),rise=clamp((bank-12)/55,0,1);
- return (1-rise)*(ford(z)<25?.25:-1.55)+rise*(2.5+max(0,790-x)*.006+
-  93*bell((x+1150)/367)+32*bell((z+608+x*.09)/111)+24*bell((z-645)/139)
-  +2.5*sin(.014*x)*cos(.012*z)+.27*sin(x*.06+z*.045)+.13*cos(z*.105)
-  -6*bell((z-446+43*sin(.01*x))/40)*clamp((734-x)/335,0,1));
-}
-export const positions=[
- [-1040,15,'hq'],[-510,424,'road'],[-280,-543,'tower'],[0,0,'cross'],[605,30,'plain'],
- [926,30,'ford'],[1125,-388,'bab'],[-923,628,'pel']
-];
+import {elevation,river,bank,positions,constrain,steer,formation,arrange,cartPoint,cartRoute} from './tirzaField.js?v=3.50.0';
+export {river,elevation,positions};
+const wet=o=>o.x>215&&o.x>river(o.z)&&o.x<bank(o.z);
 // Exact role manifests. Captains and both chiefs occupy command slots.
 const rolls=[
  {foot:1180,shield:600,pike:440,bow:360,rider:200,sapper:200,staff:20},
@@ -29,23 +18,28 @@ const rosters=rolls.map(o=>Object.entries(o).flatMap(([name,n])=>Array(n).fill(n
 const armoured=new Set(['heavy','shield','guard','elite']);
 const range=new Set(['bow','dart','sling']);
 const teamCounts=[75,45,24];
-const marches=[
- [0,20,0],[20,10,216],[30,10,615],[40,10,1010],[50,8,1400],[58,8,1815],[66,8,2160],[74,1,2410],
- [0,10,0],[10,5,246],[15,6,641],[21,6,994],[27,6,1480],[33,6,1780],[39,5,2100],[44,1,2400]
-];
-const events=[
- [5,'orders',1],[202,'raid',2],[570,'plains',1],[965,'ambush',2],[1190,'signal',2],
- [1460,'west',2],[1760,'attack',2],[2070,'join',2],[2399,'chiefs',3]
-];
+const events=[[2,'orders',1],[210,'raid',2],[570,'plains',1],[1125,'signal',2],[1460,'west',2],[1760,'attack',2],[2070,'join',2]];
+const wave=(team,j)=>team===2?240+(j-8)*136:team?127+(j-10)*66:88+(j-20)*42;
 export function theatre(saved,notify=()=>{}){
- const state={time:0,kills:0,officers:0,rescued:0,joined:false,repelled:false,events:0,roar:0,
-  h:{x:835,z:35,yaw:PI/2,hp:420,max:420,energy:65,hold:0,pain:0,protect:0,air:0,land:0,
+ const legacy=saved&&!saved.state.field;
+ const state={field:1,time:0,kills:0,officers:0,rescued:0,joined:false,repelled:false,events:0,roar:0,
+  h:{x:203,z:-365,yaw:PI/2,hp:420,max:420,energy:65,hold:0,pain:0,protect:0,air:0,land:0,
     mounted:false,chain:0,style:0,combo:0,last:-1,miracles:0,pose:{}},
-  camel:{x:831,z:38,yaw:PI/2,follow:false},
+  camel:{x:200,z:-362,yaw:PI/2,follow:false},
   sites:positions.map(([x,z,key],id)=>({x,z,id,key,ours:!id,progress:0,loss:0,hp:id?0:12000,max:12000})),
-  carts:[0,1,2].map(id=>({id,x:-817-id*9,z:357+id*3,yaw:1.36,travel:0,hp:4200,max:4200,hit:0})),
+  carts:[0,1,2].map(id=>({id,x:34+id*2,z:-280+id*4.7,leg:1,yaw:2.12,travel:0,hp:4200,max:4200,hit:0})),
   bread:[],...saved?.state};
  const {h,camel,sites,carts}=state;
+ if(legacy){
+  let nearest=0;
+  for(const p of sites)if(dist(p,h)<dist(sites[nearest],h))nearest=p.id;
+  for(const p of sites)[p.x,p.z]=positions[p.id];
+  h.x=sites[nearest].x-3;h.z=sites[nearest].z;h.attack=null;constrain(h);
+  camel.x=h.x;camel.z=h.z+2;state.bread=[];state.events=events.filter(e=>e[0]<state.time).length;
+  for(const c of carts){
+   c.leg=Math.min(7,Math.floor((c.travel||0)/113));Object.assign(c,cartPoint(c));c.leg++;c.travel=0
+  }
+ }
  const units=[],squads=[],bosses=[],local=[],near=[],shots=[];
  let acc=0,elapsed=0,queued='',cellTimer=0;
  // Do not restore a held key or an unfinished charge after a save.
@@ -53,16 +47,15 @@ export function theatre(saved,notify=()=>{}){
  const say=(msg,level=1,u=null)=>notify(msg,level,u);
  for(let team=0;team<3;team++)for(let j=0;j<teamCounts[team];j++){
   const ally=team===2,id=squads.length;
-  // Send the vanguard to the fords and the rear screen to the southern road.
-  const start=ally?[4,4,4,4,1,1,0,3,3,3,2,2,2,0,0,3,4,1,0,3,0,0,4,3][j]:team?7:6;
-  const front=ally?j<8:team?j<10:j<20;
-  let x=sites[start].x+((j%6)-2.5)*28,z=sites[start].z+((floor(j/6)%7)-3)*22;
-  if(!team&&front){x=j<5?853+j*15:997+(j%5)*30;z=j<5?32+(j%3-1)*17:[-365,32,462][floor(j/5)-1]+(j%5-2)*12}
-  if(team===1&&front){x=-710+floor(j/5)*43;z=452+(j%5-2)*26}
-  if(ally&&j<4){x=832-j*12;z=29+(j%3-1)*18}
-  const depart=ally?(j<8?0:j<10?265:j<13?1130:380+(j-13)*142):
-    marches.slice(team?8:0,team?16:8).find(([i,n])=>j>=i&&j<i+n)[2];
-  const s={x,z,id,team,j,depart,ally,men:[],n:40,drive:1,route:0,panic:0,yaw:team?PI/2:-PI/2,...saved?.groups[id]};
+  const start=formation.get(id),depart=start?0:wave(team,j);
+  const x=ally?12+j%3*14:team?103+(j%4)*22:235;
+  const z=ally?-200-j%2*16:team?-645+(j%3)*23:-573+(j%9)*33;
+  const s={x,z,id,team,j,depart,ally,men:[],n:40,drive:1,route:0,panic:0,yaw:team?PI/2:-PI/2,
+   rot:0,sector:-1,...start,local:!!start,hidden:start?.sector===11,...(!legacy&&saved?.groups[id])};
+  if(legacy&&depart<=state.time)s.local=false;
+  if((!saved||legacy)&&(id===74||id===119)){
+   const camp=sites[team?7:6];s.x=camp.x;s.z=camp.z+6
+  }
   squads.push(s);
   for(let k=0;k<40;k++){
    const index=units.length;
@@ -74,10 +67,11 @@ export function theatre(saved,notify=()=>{}){
    const hp=giant?5400:boss?3600:captain?540:ally?140:armoured.has(role)?115:72;
    const u={id:index,k,role,team,ally,s,giant,boss,captain,range:range.has(role)?role==='dart'?11:23:giant?6.8:role==='pike'?2.9:2,
     hp,max:hp,yaw:s.yaw,step:k*2.37,cool:k%9*.22,stun:0,wind:0,flash:0,dx:(k%8-3.5)*1.68+sin(index)*.34,dz:(floor(k/8)-2)*1.9+cos(index)*.37};
+   u.tempo=.86+.27*(.5+.5*sin(index*7.531));u.cycle=0;
    u.x=s.x+u.dx;u.z=s.z+u.dz;
    if(saved){
     u.hp=saved.hp[index];
-    if(saved.xy[index]){[u.x,u.z,u.yaw]=saved.xy[index]}
+    if(!legacy&&saved.xy[index]){[u.x,u.z,u.yaw]=saved.xy[index]}
    }
    if(boss)bosses.push(u);
    s.men.push(u);units.push(u);
@@ -88,7 +82,13 @@ export function theatre(saved,notify=()=>{}){
   const last=squads[b.team?119:74],old=b.s,other=last.men[0];
   if(old!==last){
    old.men[old.men.indexOf(b)]=other;last.men[0]=b;other.s=old;b.s=last;
-   if(!saved){for(const u of [other,b]){u.x=u.s.x+u.dx;u.z=u.s.z+u.dz}}
+   if(!saved||legacy){for(const u of [other,b]){u.x=u.s.x+u.dx;u.z=u.s.z+u.dz}}
+  }
+ }
+ if(!saved||legacy){
+  const taken=new Map();
+  for(const [id] of formation){
+   const s=squads[id];s.men.forEach((u,k)=>arrange(u,s,k,taken))
   }
  }
  const alive=s=>s.men.reduce((n,u)=>n+(u.hp>0),0);
@@ -96,7 +96,7 @@ export function theatre(saved,notify=()=>{}){
  function save(){
   const xy={};
   for(const s of squads)if(s.local||s.men.some(u=>u.boss))for(const u of s.men)if(u.hp)xy[u.id]=[u.x,u.z,u.yaw];
-  return {state:JSON.parse(JSON.stringify(state)),groups:squads.map(({x,z,yaw,panic,route,drive,rescue,retreat})=>({x,z,yaw,panic,route,drive,rescue,retreat})),
+  return {state:JSON.parse(JSON.stringify(state)),groups:squads.map(({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})=>({x,z,yaw,panic,route,drive,rescue,retreat,local,hidden})),
    hp:units.map(u=>u.hp),xy}
  }
  const allies=()=>squads.slice(120).reduce((n,s)=>n+s.n,0);
@@ -118,10 +118,11 @@ export function theatre(saved,notify=()=>{}){
   if(hero&&(!u.boss||push>4)){
    u.stun=u.boss?.26:push>3?.96:.36;u.wind=0;
    const d=max(.1,dist(u,h)),k=min(push,u.boss?1:7)/d;
-   u.x+=(u.x-h.x)*k;u.z+=(u.z-h.z)*k
+   u.kx=(u.x-h.x)*k;u.kz=(u.z-h.z)*k
   }
   if(u.hp)return;
-  u.fall=1.7;u.s.n--;
+  u.wind=0;u.run=false;u.fall=u.duration=1.72+.54*sin(u.id*11+state.time);
+  u.lean=(u.id%3===1?1:-1)*(.23+.36*Math.abs(sin(u.step)));u.s.n--;
   if(u.boss){
    say(u.giant?'goliathDown':'kingDown',3,u);
    for(const col of squads)if(col.team===u.team){col.panic=18;col.retreat=col.n<14||col.j%4===1}
@@ -144,7 +145,10 @@ export function theatre(saved,notify=()=>{}){
   if(!h.hp)end(false,'fallen')
  }
  function damage(o,n){
-  if(!o.hp)return;
+  // One wound window per wagon or standard. A whole rank arriving
+  // on the same frame must not destroy the objective before the alert.
+  if(!o.hp||o.hit>.065)return;
+  n=min(n,16);
   // Holding the supply road brings armourers to the convoy.
   if(!o.key&&sites[1].ours)n*=.48;
   if(o.key&&sites[2].ours)n*=.72;
@@ -156,100 +160,105 @@ export function theatre(saved,notify=()=>{}){
   const dx=x-o.x,dz=z-o.z,d=hypot(dx,dz);
   if(d<.01)return 0;
   const f=min(d,amount)/d;
-  o.x=clamp(o.x+dx*f,-1280,1280);o.z=clamp(o.z+dz*f,-780,780);o.yaw=atan2(dx,dz);
+  const turn=steer(o,dx,dz);
+  if(turn==null){o.x+=dx*f;o.z+=dz*f;o.yaw=atan2(dx,dz)}
+  else{o.x+=sin(turn)*d*f;o.z+=cos(turn)*d*f;o.yaw=turn}
+  constrain(o);
   return d*f
  }
  function goal(s){
-  const j=s.j,t=state.time,delayed=t<s.depart,fort=sites[0],truck=carts[j%3];
+  const {j,sector:k}=s,t=state.time,fort=sites[0],truck=carts[j%3];
+  if(s.retreat)return {x:s.team?117:242,z:s.team?-682:s.z};
   if(s.ally){
-   if(j>=10&&j<=12&&!s.rescue)return sites[2];
-   if(delayed)return s;
-   if(j===4||j===5||j===17||sites[1].ours&&[7,8,9].includes(j))return truck;
-   if(j>=10&&j<=12&&s.rescue)return sites[0];
-   if(j===6||j===13||j===18||j===20)return fort;
-   if(fort.hit>0&&dist(s,fort)<400)return fort;
-   if(j<4||j===16||j===22)return t<540?sites[5]:sites[4];
-   return t>2320&&sites[3].ours?bosses[j%2].hp?bosses[j%2]:sites[3]:sites[3]
+   if(j>=10&&j<=12)return s.rescue?fort:sites[2];
+   if(k===7||j===13||j===18)return j===7?truck:fort;
+   if(k===6||j%4===1&&k<0)return truck;
+   if(k===4||j%4===2&&k<0)return sites[2];
+   if(k===0)return sites[5];
+   if(k===1)return sites[4];
+   return sites[3]
   }
-  if(s.retreat)return {x:s.team?-1278:1278,z:s.team?734:-754};
-  if(delayed)return s;
-  if(j===teamCounts[s.team]-1&&s.team)return t>2650?fort:sites[3];
-  if(s.team===0&&s.x>river(s.z)-36){
-   const z=j>=5&&j<10?-365:j>=15&&j<20?462:j%5===1?-365:j%5===3?462:32;
-   return {x:river(z)-46,z}
-  }
-  if(j===74)return t>2650?fort:sites[3];
-  if(j%7===0||s.team===1&&j>=10&&j<15){
-   if(t<218)return sites[1];
-   return truck
-  }
-  if(j%7===1&&t>880&&!sites[2].ours)return sites[2];
-  if(j%7===2&&t>1270||t>2350&&j%4===2)return fort;
-  if(!s.team&&t<1270&&s.x>20)return sites[4];
-  if(s.team&&t<700)return sites[1];
-  if(j%4===3&&s.route===0&&dist(s,sites[2])>30&&s.z<120)return sites[2];
-  if(j%4===3)s.route=1;
+  if(j===74||j===44&&s.team)return t>2650?fort:sites[3];
+  if(k===11||k===4)return sites[2];
+  if(k===5&&t>210)return fort;
+  if(k===6||k===5||k<0&&j%7===0)return truck;
+  if(k===0&&t<105)return sites[5];
+  if(k===1&&t<170)return sites[4];
+  if(k>=8&&t<128)return sites[2];
+  if(k<0&&j%7===1&&!sites[2].ours)return sites[2];
+  if(k<0&&j%7===2&&t>850)return fort;
+  if(!s.team&&s.x>175&&t<1270)return sites[4];
+  if(s.team&&j%4===3&&s.z< -458)return sites[2];
   return sites[3]
  }
- function resetSlots(s){
-  for(const u of s.men){
-   u.x=s.x+u.dx;u.z=s.z+u.dz;u.yaw=s.yaw;u.run=s.run;u.wind=0;u.target=null;u.checked=false;u.stun=0;u.fall=0
+ let reportAt=state.time+7,lastReport=-1,releaseAt=state.time;
+ function dispatch(t){
+  if(t<reportAt)return;
+  // Reports are generated from live head counts, with rotating priorities.
+  const choices=[];
+  for(const p of [...sites,...carts]){
+   let bad=0,good=0;
+   for(const s of squads)if(s.local&&!s.hidden&&s.n&&sq(s,p)<36**2){
+    if(s.ally)good+=s.n;else bad+=s.n
+   }
+   const key=p.key||'carts',id=p.key?p.id:8;
+   const order=bad?good?'melee':'incoming':p.key&&p.id&&!p.ours?'open':null;
+   if(!order||id===lastReport)continue;
+   const priority=(bad?50:0)+min(60,bad*.18)+(p.hit?110:0)+(p.ours&&bad?26:0)+38*sin(t*.47+id*2.4);
+   choices.push({key,id,x:p.x,z:p.z,order,priority,bad})
   }
+  const p=choices.sort((a,b)=>b.priority-a.priority)[0];
+  if(p){lastReport=p.id;say(p.order,p.priority>150?2:1,p)}
+  reportAt=t+7+2*sin(t)
  }
  function strategic(dt){
   const t=state.time;
   for(;state.events<events.length&&t>=events[state.events][0];state.events++){
    const [,key,level]=events[state.events];say(key,level)
   }
-  let east=0,west=0;
+  let east=0,west=0,active=0,regular=0;
+  for(const s of squads)if(s.n){
+   if(s.local)active+=s.n;
+   if(!s.ally&&s.id!==74&&s.id!==119)regular+=s.n
+  }
+  let next=null;
   for(const s of squads){
    if(!s.n){if(s.local&&!s.men.some(u=>u.fall>0))s.local=false;continue}
-   const D=sq(s,h);s.lastX=s.x;s.lastZ=s.z;s.marched=t;
-   if(!s.local&&D<88**2){s.local=true;if(!saved||t>saved.state.time+1)resetSlots(s)}
-   if(s.local&&D>13924){s.local=false;resetSlots(s)}
-   if(s.local){
-    let x=0,z=0;for(const u of s.men)if(u.hp){x+=u.x;z+=u.z}
-    s.x=x/s.n;s.z=z/s.n;
+   const chief=s.id===74||s.id===119;
+   if(!s.local){
+    const ready=chief?(t>=s.depart||regular<100||sq(h,s)<42**2):(s.depart<=t||!s.depart);
+    if(!ready||(!chief&&active>1680)||s.depart&&t<releaseAt&&!chief){
+     if(!ready&&!chief&&!s.ally&&(!next||next.depart>s.depart))next=s;
+     continue
+    }
+    s.local=true;active+=s.n;
+    if(s.depart)releaseAt=t+4;
+    if(chief)say('chiefs',3,s);
+    else if(s.depart)say(s.ally?'relief':'reinforce',1,s)
    }
-   if(!s.ally&&sq(s,sites[3])<116**2){if(s.team)west+=s.n;else east+=s.n}
+   if(s.hidden){
+    if(sq(h,s)>32**2&&t<150)continue;
+    s.hidden=false;
+    if(s.id===83||!squads[83].local)say('ambush',2,s)
+   }
+   let x=0,z=0;for(const u of s.men)if(u.hp){x+=u.x;z+=u.z}
+   s.x=x/s.n;s.z=z/s.n;
+   if(!s.ally&&sq(s,sites[3])<42**2){if(s.team)west+=s.n;else east+=s.n}
    s.panic=max(0,s.panic-dt);
    s.goal=goal(s);
-   let best=s.ally?76**2:45**2,opp=null;
-   for(const r of squads)if(r.ally!==s.ally&&r.n){
+   let best=s.ally?32**2:19**2,opp=null;
+   for(const r of squads)if(r.ally!==s.ally&&r.local&&!r.hidden&&r.n){
     const d=sq(s,r);
     if(d<best){best=d;opp=r}
    }
-   s.opp=opp;
-   const leader=s.men.find(u=>u.boss&&u.hp);
-   if(s.retreat)opp=s.opp=null;
-   const chase=!s.ally&&!s.retreat&&D<(leader?68:34)**2;
-   const target=chase?h:opp||s.goal;
-   s.target=target;
-   s.run=false;
-   if(s.local)continue;
-   if(opp&&best<19**2){
-    // A distant engagement spends the same roster as the near fight.
-    // No off-screen execution of chiefs, no double damage at the LOD seam.
-    if(!opp.local){
-     const n=s.men[(floor(t*2)+s.id)%40],victim=opp.men[(floor(t*2)*7+s.id)%40];
-     if(n.hp&&victim.hp&&!victim.boss)hit(victim,s.ally?5:1)
-    }
-   }else if(target!==s){
-    const rush=s.opp||s.ally&&s.goal===sites[0];
-    let speed=rush?2.85:s.ally?1.72:s.team?1.14:1.47;
-    if(s.panic)speed*=.34;
-    if(!s.ally&&sites[3].ours&&sq(s,sites[3])<180**2)speed*=.52;
-    if(!s.ally&&sites[5].ours&&abs(s.x-river(s.z))<80)speed*=.46;
-    if(!s.ally&&sites[4].ours&&sq(s,sites[4])<125**2)speed*=.7;
-    const band=target===sites[3]||target===sites[4]?21+(s.id%5)*18:
-     target===s.goal&&target!==sites[0]&&!carts.includes(target)?16:3;
-    const dx=sin(s.id*2.4)*band,dz=cos(s.id*2.4)*band;
-    s.run=advance(s,target.x+dx,target.z+dz,dt*speed)>.01
-   }
-   if(!s.ally&&!s.retreat&&t>=s.depart&&!opp&&(s.goal===sites[0]||carts.includes(s.goal))&&dist(s,s.goal)<12)
-    damage(s.goal,dt*min(5,s.n*.22));
-   resetSlots(s)
+   const chase=!s.ally&&!s.retreat&&sq(s,h)<(chief?48:15)**2;
+   s.target=s.retreat?s.goal:chase?h:opp||s.goal;
+   const width=s.target===s.goal&&s.goal!==sites[0]&&!carts.includes(s.goal)?7+(s.id%5)*3:2;
+   s.offsetX=sin(s.id*2.4)*width;s.offsetZ=cos(s.id*2.4)*width;
+   s.pace=(s.panic?.4:1)*(s.ally?1:sites[5].ours&&s.x>193?.52:sites[4].ours&&sq(s,sites[4])<38**2?.7:sites[3].ours&&sq(s,sites[3])<45**2?.58:1)
   }
+  if(next&&active<630&&t>=releaseAt)next.depart=t;
+  dispatch(t);
   if(t>=2120&&!state.joined&&!state.repelled){
    if(east>=80&&west>=80&&!sites[3].ours){state.joined=true;say('merged',3)}
    else if(t>=2420){state.repelled=true;say('split',2)}
@@ -259,14 +268,14 @@ export function theatre(saved,notify=()=>{}){
    say('rescued',1,state.rescued)
   }
   near.length=local.length=0;
-  for(const s of squads)if(s.local)for(const u of s.men)if(u.hp||u.fall>0){local.push(u);if(sq(h,u)<39**2)near.push(u)}
+  for(const s of squads)if(s.local&&!s.hidden)for(const u of s.men)if(u.hp||u.fall>0){local.push(u);if(sq(h,u)<39**2)near.push(u)}
  }
 
- let bucket=0;
+ let bucket=0,pass=0;
  const grid=new Map(),stride=4096;
  const cell=(x,z)=>floor(x/5)+stride*floor(z/5);
  function regroup(){
-  if(grid.size>1600)grid.clear();
+  if(grid.size>3200)grid.clear();
   else for(const a of grid.values())a.length=0;
   for(const u of local)if(u.hp){
    const k=cell(u.x,u.z);
@@ -274,7 +283,8 @@ export function theatre(saved,notify=()=>{}){
    grid.get(k).push(u)
   }
   for(const u of local){
-   if(!u.hp||u.id%3!==bucket&&u.checked)continue;
+   if(!u.hp||u.checked&&u.id%3!==bucket)continue;
+   if(u.checked&&sq(h,u)>92**2&&(floor(u.id/3)+pass)%2)continue;
    u.checked=true;
    if(u.s.retreat){u.target=null;continue}
    const D=sq(u,h);
@@ -282,7 +292,9 @@ export function theatre(saved,notify=()=>{}){
    if(!u.ally&&D<best){best=D;mark=h}
    const g=u.s.goal;
    if(!u.ally&&(g===sites[0]||carts.includes(g))&&sq(u,g)<min(256,best*2.3)){mark=g;best=sq(u,g)*.36}
-   const k=cell(u.x,u.z),r=u.range>9?5:2;
+   // A ready target stays locked through the swing. Only neighbours
+   // within one cell can displace the soldier while winding up.
+   const k=cell(u.x,u.z),r=u.wind?1:u.range>9?Math.ceil(u.range/5):2;
    if(u.range>9)best=mark?best:u.range*u.range;
    let px=0,pz=0;
    for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
@@ -291,7 +303,7 @@ export function theatre(saved,notify=()=>{}){
      if(v===u)continue;
      const d=sq(u,v);
      if(v.ally!==u.ally&&d<best){best=d;mark=v}
-     const gap=u.giant||v.giant?2.15:1.04;
+     const gap=u.giant||v.giant?2.15:1.23;
      if(d<gap*gap&&d>.0001){const f=(gap/Math.sqrt(d)-1);px+=(u.x-v.x)*f;pz+=(u.z-v.z)*f}
     }
    }
@@ -314,40 +326,54 @@ export function theatre(saved,notify=()=>{}){
    if(check(h))deliver(h);
    if(!mark.s&&mark!==h&&check(mark))deliver(mark);
    say('crush',0,u)
-  }else if(dist(u,mark)<u.range+1.05){
+  }else if(dist(u,mark)<u.range+.75){
    if(mark!==h&&sq(u,h)<53**2)say('clash',0,u);
    deliver(mark)
   }
  }
  function soldier(u,dt){
+  if(u.kx||u.kz){
+   const k=1-Math.exp(-dt*11);
+   u.x+=u.kx*k;u.z+=u.kz*k;u.kx*=1-k;u.kz*=1-k;
+   if(abs(u.kx)+abs(u.kz)<.01)u.kx=u.kz=0;
+   constrain(u)
+  }
   if(!u.hp){u.fall=max(0,(u.fall||0)-dt);return}
   u.flash=max(0,u.flash-dt);u.stun=max(0,u.stun-dt);u.cool-=dt;u.run=false;
   if(u.stun)return;
   const v=u.target,s=u.s;
   if(u.wind>0){
    u.wind=max(0,u.wind-dt);
-   if(!u.wind&&v?.hp)blow(u,v);
+   if(!u.struck&&u.wind<=u.span*.36){
+    u.struck=true;
+    if(v?.hp)blow(u,v)
+   }
    return
   }
-  const attack=v&&v.hp;
-  const aim=attack?v:s.target;
+  const attack=v&&v.hp,aim=attack?v:s.target;
   if(!aim)return;
-  const spread=!attack&&(aim===sites[3]||aim===sites[4])?21+(s.id%5)*18:0;
-  const x=aim.x+(attack?0:u.dx)+sin(s.id*2.4)*spread,z=aim.z+(attack?0:u.dz)+cos(s.id*2.4)*spread,d=hypot(x-u.x,z-u.z);
+  const x=aim.x+(attack?0:u.dx+s.offsetX),z=aim.z+(attack?0:u.dz+s.offsetZ),d=hypot(x-u.x,z-u.z);
   if(d>.15)u.yaw=atan2(x-u.x,z-u.z);
   if(attack&&d<=u.range){
    if(u.cool<=0){
-    u.wind=u.giant?1.42:u.boss?.98:.48;u.cool=u.boss?3.1:u.range>9?3.8:2.6+u.k%3*.29;
+    const type=(u.id+u.cycle++)%4;
+    u.move=u.boss?'sweep':u.range>9||u.role==='pike'?'thrust':['cut','thrust','crush','sweep'][type];
+    u.span=u.giant?1.42:u.boss?.98:(.71+type*.09)/u.tempo;
+    u.wind=u.span;u.struck=false;
+    u.cool=u.boss?3.1:((u.range>9?3.8:2.05)+.32*sin(u.id+u.cycle))/u.tempo;
     if(u.boss&&sq(h,u)<225)say('danger',0,u)
+   }else if(!u.boss&&u.range<9){
+    const sidestep=.77*dt*sin(2*state.time+u.id),back=d<1.15?.65*dt:0;
+    u.x+=cos(u.yaw)*sidestep-sin(u.yaw)*back;u.z-=sin(u.yaw)*sidestep+cos(u.yaw)*back
    }
-  }else if(d>.35){
-   let speed=(u.role==='rider'?5.8:attack||aim===h?3.9:aim===s?1.45:2.5)*(s.panic?.32:1);
-   if(abs(u.x-river(u.z))<19&&ford(u.z)>25)speed*=.41;
-   if(u.s.retreat)speed=4.4;
+  }else if(d>.45){
+   let speed=(u.role==='rider'?5.8:attack||aim===h?3.85:s.ally?2.9:2.02)*s.pace*u.tempo;
+   if(wet(u))speed*=.55;
+   if(s.retreat)speed=4.4;
    u.run=advance(u,x,z,speed*dt)>.001
   }
-  u.x+=(u.px||0)*dt*3;u.z+=(u.pz||0)*dt*3;
-  if(u.run)u.step+=dt*9
+  u.x+=(u.px||0)*dt*3;u.z+=(u.pz||0)*dt*3;constrain(u);
+  if(u.run)u.step+=dt*9*u.tempo
  }
  const moves={
   left:[.36,3.5,.0,46],right:[.38,3.7,-.23,54],lift:[.47,4,.15,86],low:[.42,4.1,-.5,80],jab:[.34,5,.48,73],
@@ -408,10 +434,19 @@ export function theatre(saved,notify=()=>{}){
    for(const u of near)if(u.ally&&u.hp)u.hp=min(u.max,u.hp+60);
    say('rally',1)
   }
-  for(const u of hits){
+  // A staff can only reach exposed opponents. The outer part of the
+  // swing staggers instead of deleting an entire formation.
+  const cap=({jab:1,left:2,right:2,lift:2,spin:4,slam:4,charge:4,stones:5,homer:7,quake:9,roar:6,miracle:14})[a.name]||3;
+  if(a.name!=='stones'){
+   const score=u=>dist(u,h)-.32*(sin(h.yaw)*(u.x-h.x)+cos(h.yaw)*(u.z-h.z))-(u.giant?2:0);
+   hits.sort((u,v)=>score(u)-score(v));
+   hits.length=min(cap,hits.length)
+  }
+  for(const [i,u] of hits.entries()){
    if(a.name==='stones')shots.push({x:h.x,z:h.z,to:u,life:.31,team:2});
    if(a.name==='roar')u.s.panic=8;
-   hit(u,a.dmg*(1+a.charge*.5)*(state.roar>0?1.15:1),true,a.ult?5:a.dmg>100?2.4:.71);
+   const edge=i>=Math.ceil(cap*.6)&&a.name!=='stones';
+   hit(u,a.dmg*(1+a.charge*.5)*(state.roar>0?1.15:1)*(edge?.28:1),true,a.ult?2.8:a.dmg>100?1.45:.56);
   }
   if(hits.length){
    if(!a.ult)h.energy=min(100,h.energy+min(16,3+hits.length*2));
@@ -433,7 +468,7 @@ export function theatre(saved,notify=()=>{}){
     if(p.progress>=1){p.ours=true;p.loss=0;p.progress=1;say('capture',2,p);
      if(p.id===1)say('armour',1);if(p.id===2)say('watch',1)}
    }else if(p.ours){
-    const under=!close&&squads.some(s=>s.n>=8&&!s.ally&&sq(s,p)<21**2)&&!squads.some(s=>s.n&&s.ally&&sq(s,p)<33**2);
+    const under=!close&&squads.some(s=>s.local&&!s.hidden&&s.n>=8&&!s.ally&&sq(s,p)<21**2)&&!squads.some(s=>s.local&&s.n&&s.ally&&sq(s,p)<33**2);
     p.loss=clamp(p.loss+dt*(under?1:-1),0,90);
     if(p.loss>=90){p.ours=false;p.progress=0;say('retaken',2,p)}
    }
@@ -446,17 +481,20 @@ export function theatre(saved,notify=()=>{}){
   // choose long-range orders less frequently.
   for(const c of carts){
    if(!c.hit&&sites[1].ours&&dist(h,c)<15)c.hp=min(c.max,c.hp+dt*19);
-   if(state.time>252&&c.travel<790&&!c.hit){
-    const x=c.x+4,z=389+38*sin(x*.008)+c.id*4;
-    c.travel+=advance(c,x,z,dt*.69)
+   c.running=state.time>48&&c.leg<cartRoute.length&&!c.hit;
+   if(c.running){
+    const p=cartPoint(c);
+    c.travel+=advance(c,p.x,p.z,dt*.57);
+    if(dist(c,p)<.15)c.leg++
    }
   }
   acc-=dt;elapsed+=dt;cellTimer-=dt;
   if(acc<=0){strategic(elapsed);elapsed=0;acc+=.5}
   if(state.result)return;
-  if(cellTimer<=0){regroup();bucket=(bucket+1)%3;cellTimer=.055}
+  if(cellTimer<=0){regroup();bucket=(bucket+1)%3;if(!bucket)pass++;cellTimer=.05}
   state.roar=max(0,state.roar-dt);
-  for(const g of [...carts,sites[0]])g.hit=max(0,(g.hit||0)-dt);
+  for(const g of carts)g.hit=max(0,g.hit-dt);
+  sites[0].hit=max(0,(sites[0].hit||0)-dt);
   h.protect=max(0,h.protect-dt);h.pain=max(0,h.pain-dt*3);
   h.land=max(0,h.land-dt);if(h.air){h.air=max(0,h.air-dt);if(!h.air)h.land=.17}
   if(state.time-(h.lastHit||0)>2.2)h.combo=0;
@@ -466,9 +504,12 @@ export function theatre(saved,notify=()=>{}){
   if(!a&&!h.charging&&!h.guard&&(queued||keys.KeyJ)){swing(queued||'tap',keys);queued='';a=h.attack}
   let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),side=(keys.KeyD?1:0)-(keys.KeyA?1:0);
   let dx=sin(yaw)*f-cos(yaw)*side,dz=cos(yaw)*f+sin(yaw)*side;
-  const mag=hypot(dx,dz),mud=abs(h.x-river(h.z))<18&&ford(h.z)>25;
+  const mag=hypot(dx,dz),mud=wet(h);
   h.moving=!!mag;
-  if(!a||a.time<.11)h.yaw=mag?atan2(dx,dz):yaw;
+  if(!a||mag&&!a.ult||a.time<.11){
+   const diff=(mag?atan2(dx,dz):yaw)-h.yaw;
+   h.yaw+=atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*22))
+  }
   const slope=elevation(h.x+dx,h.z+dz)-elevation(h.x,h.z);
   h.speed=(h.mounted?15:7.6)*(h.guard?.41:a&&!h.mounted?.68:1)*(mud?.51:1)*clamp(1-.71*slope,.58,1.17)*min(mag,1);
   if(mag){h.x+=dx/mag*h.speed*dt;h.z+=dz/mag*h.speed*dt}
@@ -478,11 +519,20 @@ export function theatre(saved,notify=()=>{}){
    if(!a.done&&a.time>=a.contact*a.len){a.done=true;contact(a)}
    if(a.time>=a.len)h.attack=null
   }
-  h.x=clamp(h.x,-1278,1278);h.z=clamp(h.z,-778,778);
+  constrain(h);
   if(h.mounted){camel.x=h.x;camel.z=h.z;camel.yaw=h.yaw;camel.speed=h.speed}
   else camel.speed=camel.follow&&dist(camel,h)>2.65?advance(camel,h.x,h.z,dt*18)/dt:0;
   if(!h.mounted&&!camel.speed)camel.follow=false;
-  for(const u of local)if(!state.result)soldier(u,dt);
+  constrain(camel);
+  for(const u of local){
+   if(state.result)break;
+   // Off-camera columns keep individual timing and positions at 12 Hz.
+   if(sq(u,h)>92**2&&u.hp){
+    u.lag=(u.lag??(u.id%5)*.015)+dt;
+    if(u.lag<.076)continue
+   }
+   soldier(u,(u.lag||dt)+(u.lag&&sq(u,h)<=92**2?dt:0));u.lag=0
+  }
   if(state.result)return;
   if(!bosses[0].hp&&!bosses[1].hp){end(true,'victory');return}
   for(let j=shots.length-1;j>=0;j--)if((shots[j].life-=dt)<=0)shots.splice(j,1);

@@ -1,3 +1,4 @@
+export function riderWhistle(clips){clips.cue("rider-whistle",()=>clips.play("rider-whistle",0,0,.14))}
 // Decoded once per AudioContext. A voice always belongs to its scene, even
 // when the next visit can reuse the decoded recording.
 const banks=new WeakMap();
@@ -107,6 +108,6 @@ export function flightSounds(audio){
  }
  return {warm,cry,stroke,fly,stop,
   launch(){stop();callAt=-10;cry(true,.07);nextCry=22+Math.random()*16},
-  whistle(){if(warm())clips.cue(whistle,()=>clips.play(whistle,0,0,.194))}
+  whistle(){if(warm())riderWhistle(clips)}
  }
 }

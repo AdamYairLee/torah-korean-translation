@@ -1,9 +1,11 @@
+import {highlandField} from './tirzaLand.js?v=3.50.0';
+import {bank,highway,cities} from './tirzaField.js?v=3.50.0';
 import * as T from './three.module.js';
-import {elevation,dist,river,clamp} from './tirza.js?v=3.49.0';
-import {guardLine,soldier,ranks} from './frontView.js?v=3.49.0';
+import {elevation,dist,river,clamp} from './tirza.js?v=3.50.0';
+import {guardLine,soldier,ranks} from './frontView.js?v=3.50.0';
 import {effects,radiance} from './warArt.js?v=3.49.0';
 import {missionArt,prepareProps} from './missionArt.js?v=3.49.0';
-import {posture} from './warMoves.js?v=3.48.3';
+import {posture} from './warMoves.js?v=3.50.0';
 import {kit,loaves} from './frontKit.js?v=3.48.3';
 import {band} from './warBand.js?v=3.48.3';
 import {release} from './warrior.js?v=3.48.3';
@@ -16,82 +18,12 @@ const vec=(...v)=>new T.Vector3(...v);
 function put(scene,geo,material,x,y,z){
  const mesh=new T.Mesh(geo,material);scene.add(mesh);mesh.position.set(x,y,z);return mesh
 }
-async function valley(scene,sim){
+async function valley(scene,sim,env){
  const map=await new T.TextureLoader().loadAsync('./assets/terrain/judean_wilderness_diffuse_2k.jpg');
  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
- const land=mat(0xffffff,{map,vertexColors:true});
- // Tiles keep the full terrain resident. No geometry rebuild on a long ride.
- for(let row=-4;row<4;row++){
-  for(let col=-7;col<7;col++){
-   const g=new T.PlaneGeometry(8000,8000,64,64).rotateX(-PI/2),p=g.attributes.position,uv=g.attributes.uv,colors=[];
-   const x0=(col+.5)*200,z0=(row+.5)*200,c=new T.Color();
-   for(let j=0;j<p.count;j++){
-    const x=x0+p.getX(j)/U,z=z0+p.getZ(j)/U;
-    p.setY(j,elevation(x,z)*U);uv.setXY(j,x/11,z/11);
-    const path=Math.min(abs(z-28-9*sin(x*.014)),abs(z-394-38*sin(x*.008)),abs(x+.54*z));
-    const grass=clamp((path-3)*.13,0,1)*clamp((abs(x-river(z))-20)/13,0,1);
-    const a=.5+.18*sin(z*.14+x*.17)+.24*cos(.066*x-.021*z);
-    c.setRGB(1.23-.53*grass*a,1.13+.26*grass,.93-.47*grass*a);
-    colors.push(c.r,c.g,c.b)
-   }
-   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-   put(scene,g,land,x0*U,0,z0*U)
-  }
-  await step()
- }
- const water=put(scene,new T.PlaneGeometry(U*236,U*1690,1,290).rotateX(-PI/2),mat(0x298a91,{roughness:.19,metalness:.18}),0,0,0);
- const p=water.geometry.attributes.position;
- for(let j=0;j<p.count;j++)p.setX(j,p.getX(j)+U*river(p.getZ(j)/U));
- water.geometry.computeBoundingSphere();
+ const landscape=await highlandField(scene,env.world,env.battleOlives);
  let seed=62349;const random=()=>((seed=seed*16807%2147483647)/2147483647);
  const o=new T.Object3D();
- // Keep original scenery transforms immutable. Compact only the cells inside
- // the haze every 24 m, independent of the camera heading. No geometry churn.
- const scenery=[];
- function batch(geometry,m,count){
-  const b=new T.InstancedMesh(geometry,m,count);scene.add(b);b.count=0;b.frustumCulled=false;
-  const cells=new Map();scenery.push({b,cells});
-  return (x,y,z,w,h,d,turn=0,lean=0)=>{
-   o.position.set(x*U,y*U,z*U);o.scale.set(w*U,h*U,d*U);o.rotation.set(lean,turn,0);o.updateMatrix();
-   const col=floor(x/48),row=floor(z/48),id=col+row*1000;
-   if(!cells.has(id))cells.set(id,{x:col*48+24,z:row*48+24,matrices:[]});
-   cells.get(id).matrices.push(o.matrix.clone())
-  }
- }
- let anchorX=Infinity,anchorZ=Infinity;
- function stream(h){
-  if((anchorX-h.x)**2+(anchorZ-h.z)**2<24**2)return;
-  anchorX=h.x;anchorZ=h.z;
-  for(const {b,cells} of scenery){
-   b.count=0;
-   for(const cell of cells.values()){
-    if((cell.x-anchorX)**2+(cell.z-anchorZ)**2>350**2)continue;
-    for(const m of cell.matrices)b.setMatrixAt(b.count++,m)
-   }
-   b.instanceMatrix.clearUpdateRanges();b.instanceMatrix.addUpdateRange(0,b.count*16);b.instanceMatrix.needsUpdate=true
-  }
- }
- const crown=batch(new T.IcosahedronGeometry(1,1),mat(0x747433,{map}),4200);
- const bough=batch(new T.CylinderGeometry(.51,1,1,7),mat(0x76462e),4200);
- const rock=batch(new T.DodecahedronGeometry(1,0),mat(0xb89e85,{map}),3600);
- const shade=batch(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:0x412901,transparent:true,opacity:.23,depthWrite:false}),1500);
- for(let j=0;j<700;j++){
-  const x=random()*2590-1295,z=random()*1590-795,y=elevation(x,z);
-  if(y<2||abs(z-32)<7||sim.sites.some(s=>dist(s,{x,z})<12))continue;
-  const size=.55+random()*.75;
-  bough(x,y+1.45*size,z,.27*size,3.55*size,.27*size,j,.14);
-  for(let k=0;k<5;k++){
-   const a=j+k*1.257;
-   bough(x+.94*size*sin(a),y+2.9*size,z+.94*size*cos(a),.13,2.8*size,.13,a,.87);
-   crown(x+1.84*size*sin(a),y+(3.66+random())*size,z+1.84*size*cos(a),2.25*size,1.02*size,2.44*size,a)
-  }
-  shade(x,y+.07,z,3.7*size,3.2*size,1,0,-PI/2)
- }
- for(let j=0;j<3600;j++){
-  const x=random()*2590-1295,z=random()*1590-795;
-  const h=.08+random()**4*(abs(z)>545?2.4:.51);
-  rock(x,elevation(x,z)-h*.28,z,h*1.6,h,h*1.1,j,j*.41)
- }
  // Wind-swept blade clusters share a single buffer; wrap only at the fog edge.
  const blades=[],colors=[];
  for(let j=0;j<3200;j++){
@@ -113,7 +45,7 @@ async function valley(scene,sim){
    const i=j*21,ox=blades[i*3],oz=blades[i*3+2];
    const x=ox+84*Math.round((X-ox)/84),z=oz+84*Math.round((Z-oz)/84);
    if(gp.getX(i)===Math.fround(x)&&gp.getZ(i)===Math.fround(z)&&roots[j])continue;
-   const y=abs(z-28-9*sin(x*.014))<3.2||abs(x-river(z))<22?-15:elevation(x,z)-.04;
+   const y=abs(x-highway(z))<1.6||x>river(z)-.8&&x<bank(z)+.8||cities.some(c=>((x-c.x)/c.a)**2+((z-c.z)/c.b)**2<1)?-150:elevation(x,z)-.04;
    roots[j]=y;
    for(let n=i;n<i+21;n++)gp.setXYZ(n,x+blades[n*3]-ox,y+blades[n*3+1],z+blades[n*3+2]-oz)
   }
@@ -136,15 +68,15 @@ async function valley(scene,sim){
   for(let j=0;j<v.count;j++)v.setY(j,earth(x+620*v.getX(j),z+620*v.getZ(j)));
   ring.geometry.computeBoundingSphere();
   flags.push({s,ring,flag});
-  for(let j=0;j<(s.id===0||s.id>5?12:3);j++){
-   const a=j*2.4,r=15+j*2.1,tx=x+U*r*cos(a),tz=z+U*r*sin(a),ty=earth(tx,tz);
+  for(let j=0;j<(s.id===0||s.id>5?4:0);j++){
+   const a=j*2.4,r=9+j*1.1,tx=x+U*r*cos(a),tz=z+U*r*sin(a),ty=earth(tx,tz);
    const roof=new T.CylinderGeometry(28,131,105,4,1,true).rotateY(PI/4).scale(1.31,1,1);
    put(scene,roof,cloth,tx,ty+45,tz).rotation.y=-a;
    put(scene,new T.CylinderGeometry(2,3,129,6),wood,tx,ty+57,tz)
   }
  }
- return (t,h)=>{
-  stream(h);pasture(h);water.position.y=sin(t*1.9)*1.5;
+ function frame(t,h,eye,dt,tight){
+  landscape.frame(t,h,eye,dt,tight);pasture(h);
   flames.count=0;
   for(const {s,ring,flag} of flags){
    const near=dist(s,h)<206;ring.visible=s.ours&&near;flag.visible=near;
@@ -164,21 +96,25 @@ async function valley(scene,sim){
   }
   if(flames.count)flames.instanceMatrix.needsUpdate=true
  }
+ frame.dispose=landscape.dispose;return frame
 }
 function formation(scene,env,team){
  const root=new T.Group();scene.add(root);
- const seats=18,allied=12,uniform=kit(root,team,false,40);
+ const seats=25,allied=14,uniform=kit(root,team,false,40);
  const army=band(root,env.models,uniform,env.rankIndices,40),guards=guardLine(scene,env.guard,40);
- const units={s:{guards:[]},game:{h:{},foes:[{color:new T.Color(0xffffff),kind:1,face:0,id:1,flash:0}]},actorList:{length:900}};
- const crowd=ranks(scene,env,units,root,army,guards,seats,allied);
+ const units={s:{guards:[]},game:{h:{},foes:[{color:new T.Color(0xffffff),kind:1,face:0,id:1,flash:0}]},actorList:{length:1840}};
+ const crowd=ranks(scene,{...env,valley:true},units,root,army,guards,seats,allied);
  const foes=units.game.foes,allies=units.s.guards;
  return {foes,allies,draw(camera,t,h,tight){
-  crowd.tight=tight;units.game.h.x=U*h.x;units.game.h.z=U*h.z;
+  crowd.tight=tight;units.game.h.x=U*h.x;units.game.h.z=U*h.z;units.game.h.ground=earth(U*h.x,U*h.z);units.game.h.y=h.mounted?76:h.y;
   crowd.draw(camera,false);guards.begin();
   for(const a of crowd.allies){
-   const g=guards.model,charge=a.swing?sin(a.swing*PI):0;
-   g.position.set(a.x,a.ground,a.z);g.rotation.set(a.down?1.51:.17*charge,a.yaw,0,'YXZ');
-   g.userData.pose?.(a.run?sin(a.step):0,.78,charge*2);guards.append()
+   const g=guards.model,p=a.swing,wind=sin(PI*min(1,p/.46)),jab=sin(PI*clamp((p-.38)/.62,0,1));
+   const recoil=a.clip==='recoil'?sin(a.phase*PI):0,side=a.clip==='sweep'||a.clip==='cut';
+   const fall=a.down?a.phase:0;
+   g.position.set(a.x,a.ground,a.z);
+   g.rotation.set(1.5*fall+.31*jab-.19*wind-.46*recoil,a.yaw+(side?.72:.26)*(wind-jab),fall*a.unit.lean+.16*recoil,'YXZ');
+   g.userData.pose?.((a.run?sin(a.step):0)+.8*jab-.42*wind,.83-.46*wind+.16*recoil,1.84*jab-.6*wind);guards.append()
   }
   guards.end();army.draw(crowd.close,camera,t)
  },dispose(){guards.dispose();crowd.dispose();for(const p of army.pools)p.vat.dispose()}}
@@ -210,7 +146,7 @@ async function champion(scene,guard){
   if(t===null){mail.dispose();return}
   g.visible=!!a;if(!a)return;
   const u=a.unit,p=u.wind?1-u.wind/1.42:0,wind=sin(PI*min(1,p/.59)),strike=sin(PI*clamp((p-.52)/.59,0,1));
-  g.position.set(a.x,a.ground,a.z);g.rotation.set(a.down?1.49:.38*strike-.26*wind,a.yaw+wind*1.15-strike*1.36,.045*sin(t*3),'YXZ');
+  g.position.set(a.x,a.ground,a.z);g.rotation.set(a.down?1.49*a.phase:.38*strike-.26*wind,a.yaw+wind*1.15-strike*1.36,.045*sin(t*3),'YXZ');
   g.userData.pose?.(u.run?sin(u.step):.18*sin(t*3),.78-.46*wind,2.6*strike-.45*wind)
  }
 }
@@ -219,16 +155,16 @@ export async function panorama(env,sim){
  const {renderer,hero,campaignMod}=env,{state,h,sites}=sim;
  const sun=new T.DirectionalLight(0xffe5bd,2.1),hemi=new T.HemisphereLight(0xe9f5ff,0xb59974,1.72);
  scene.add(sun,hemi);sun.position.set(-2,4,2);
- scene.background=new T.Color(0xd2ded8);scene.fog=new T.FogExp2(0xd2ded8,.000177);
- const [rank,_,props,land]=await Promise.all([campaignMod.preload(1),campaignMod.preload(2),prepareProps(false),valley(scene,sim)]);
+ scene.background=new T.Color(0xd2ded8);scene.fog=new T.FogExp2(0xd2ded8,.000113);
+ const [rank,_,props,land]=await Promise.all([campaignMod.preload(1),campaignMod.preload(2),prepareProps(false),valley(scene,sim,env)]);
  env.rankIndices=rank[1];env.propMaps=props;
  const columns=[];
  for(const team of ['bab','pel']){columns.push(formation(scene,env,team));await step()}
  const giant=await champion(scene,env.guard),fx=effects(scene,earth),food=loaves(scene,false);
  const convoy=missionArt(scene,{...env,land:{floor:earth},procession:()=>sim.carts.map(c=>({...c,kind:'cart',x:c.x*U,z:c.z*U,travel:c.travel*U,
-  speed:state.time>252&&c.travel<790&&!c.hit?1:0,deck:0}))},{s:{site:1}},soldier);
+  speed:c.running?1:0,deck:0}))},{s:{site:1}},soldier);
  const camel=new CamelRig({mobile:false});camel.scale.setScalar(U);scene.add(camel);
- const missiles=new T.InstancedMesh(new T.SphereGeometry(1,6,4),mat(0x473023),48);missiles.frustumCulled=false;scene.add(missiles);
+ const missiles=new T.InstancedMesh(new T.SphereGeometry(1,6,4),mat(0x473023),64);missiles.frustumCulled=false;scene.add(missiles);
  const obj=new T.Object3D();
  const old={p:hero.position.clone(),r:hero.rotation.clone(),visible:hero.visible,parent:hero.parent,staff:hero.userData.staff.visible};
  const d=hero.userData,body=d.bodyRoot;
@@ -239,19 +175,21 @@ export async function panorama(env,sim){
   fragmentShader:'varying vec3 ray;void main(){vec3 n=normalize(ray);float k=smoothstep(-.06,.46,n.y);vec3 c=mix(vec3(.79,.866,.86),vec3(.26,.52,.75),k);float glow=pow(max(0.,dot(n,normalize(vec3(.78,.31,.42)))),28.);gl_FragColor=vec4(c+vec3(.27,.18,.06)*glow,1.);}'
  }),0,0,0);
  sky.renderOrder=-2;
- let shake=0,zoom=1;
+ let shake=0,zoom=1,followY,followEye;
  function setActor(u){
   const a=cache[u.id]??={unit:u,kind:u.role==='shield'?1:u.role==='pike'?2:0,face:(u.k%5)/5,signal:0,y:0,
    color:tints[u.id%3],width:1,depth:1,height:1,boss:u.boss,flag:u.captain||u.boss};
-  const s=u.s,blend=!s.local&&s.run?clamp(1-2*(state.time-s.marched),0,1):0;
-  a.x=U*(u.x+((s.lastX??s.x)-s.x)*blend);
-  a.z=U*(u.z+((s.lastZ??s.z)-s.z)*blend);
+  a.x=U*u.x;a.z=U*u.z;
   a.ground=earth(a.x,a.z);a.yaw=u.yaw;
   a.width=a.height=a.depth=u.giant?3:u.boss?1.23:u.captain?1.1:1;
-  a.step=u.step+(u.s.local?0:state.time*8);a.run=u.run;
-  a.down=!u.hp;a.swing=u.wind>0?1-u.wind/(u.giant?1.42:u.boss?.98:.48):0;
-  a.flash=u.flash*4;a.clip=a.down?'flat':u.stun>0?'recoil':u.wind?u.boss?'sweep':'thrust':a.run?'run':'guard';
-  a.mode=u.wind?'strike':'move';a.phase=u.wind?a.swing:a.down?.99:(a.step/(2*PI))%1;
+  a.step=u.step;a.run=u.run;
+  a.down=!u.hp;a.swing=u.wind>0?1-u.wind/u.span:0;
+  a.flash=u.flash*4;
+  a.clip=a.down?(u.id%3?'flat':'roll'):u.stun>0||u.flash>0&&!u.wind?'recoil':u.wind?u.move:a.run?'run':'guard';
+  a.mode=u.wind?'strike':'move';
+  a.phase=a.down?min(.999,(u.duration-u.fall)/(.48+.33*u.tempo+.15*sin(u.id))):u.wind?a.swing:
+   a.clip==='recoil'?clamp(1-u.flash/.24,.04,.94):(a.step/(2*PI))%1;
+  if(a.down)a.ground-=max(0,1-u.fall/.35)*41;
   return a
  }
  function drawRanks(t,tight){
@@ -259,13 +197,7 @@ export async function panorama(env,sim){
   for(const l of columns)l.allies.length=l.foes.length=0;
   estimate.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const s of sim.squads){
-   if(!s.n&&!s.local)continue;
-   const d=dist(s,h);
-   if(d>295)continue;
-   if(d>68){
-    sphere.center.set(s.x*U,earth(s.x*U,s.z*U),s.z*U);sphere.radius=U*27;
-    if(!estimate.intersectsSphere(sphere))continue
-   }
+   if(!s.local||s.hidden)continue;
    for(const u of s.men){
     if(!u.hp&&!(u.fall>0))continue;
     u.dist=(h.x-u.x)**2+(h.z-u.z)**2;
@@ -276,9 +208,9 @@ export async function panorama(env,sim){
   }
   visible.sort((a,b)=>a.dist-b.dist);
   let champion=null;
-  for(let j=0;j<visible.length&&j<(tight?420:656);j++){
+  for(let j=0;j<visible.length&&j<1800;j++){
    const u=visible[j],a=setActor(u);
-   actors.push(a);
+   if(actors.length<666&&u.dist<85**2)actors.push(a);
    if(u.giant){champion=a;continue}
    const list=u.ally?columns[0].allies:columns[u.team].foes;
    a.id=list.length;list.push(a)
@@ -291,7 +223,7 @@ export async function panorama(env,sim){
   const dusk=clamp((t-1100)/1900,0,1);
   scene.fog.color.setHex(0xcbdedc).lerp(dusty,dusk);scene.background.copy(scene.fog.color);
   sun.color.setHex(0xffe2ba).lerp(new T.Color(0xff9552),dusk);sun.intensity=2.01-.4*dusk;
-  land(t,h);
+
   camel.visible=h.mounted||dist(h,c)<105;
   if(camel.visible){
    camel.position.set(c.x*U,earth(c.x*U,c.z*U),c.z*U);camel.rotation.y=c.yaw-PI/2;
@@ -309,11 +241,26 @@ export async function panorama(env,sim){
    body.rotation.set(-camel.body.rotation.z*.66+.1*camel.gallop,camel.chest.rotation.y,camel.body.rotation.x*.75);
    if(!h.attack)d.poseJump?.(0,1,0,true)
   }
-  const faceGiant=sim.bosses[1].hp&&dist(h,sim.bosses[1])<15;
+  const faceGiant=sim.bosses[1].s.local&&sim.bosses[1].hp&&dist(h,sim.bosses[1])<15;
   const radius=(h.mounted?365:278)*zoom;
-  at.set(x,y+(h.mounted?115:54)+(faceGiant?clamp((15-dist(h,sim.bosses[1]))/7,0,1)*44:0),z);
+  const targetY=y+(h.mounted?115:54)+(faceGiant?clamp((15-dist(h,sim.bosses[1]))/7,0,1)*44:0);
+  followY=followY==null||abs(targetY-followY)>165?targetY:followY+(targetY-followY)*(1-Math.exp(-dt*18));
+  at.set(x,max(y+37,followY),z);
   pupil.set(x-radius*sin(yaw)*cos(pitch),at.y+sin(pitch)*radius,z-radius*cos(yaw)*cos(pitch));
-  pupil.y=max(pupil.y,earth(pupil.x,pupil.z)+48);
+  for(let j=1;j<=7;j++){
+   const f=j/7,ceiling=earth(x+(pupil.x-x)*f,z+(pupil.z-z)*f)+24;
+   pupil.y=max(pupil.y,at.y+(ceiling-at.y)/f)
+  }
+  // Lift above a near wall when orbiting at the city gates.
+  for(const c of cities)if(((pupil.x/U-c.x)/c.a)**2+((pupil.z/U-c.z)/c.b)**2<1.08)
+   pupil.y=max(pupil.y,elevation(c.x,c.z)*U+238);
+  if(followEye!=null&&followEye>pupil.y&&followEye-pupil.y<200)pupil.y+=(followEye-pupil.y)*Math.exp(-dt*12);
+  followEye=pupil.y;
+  if(!h.mounted&&camel.visible){
+   const dx=pupil.x-x,dz=pupil.z-z,ax=c.x*U-x,az=c.z*U-z,f=(dx*ax+dz*az)/(dx*dx+dz*dz||1);
+   if(f>.1&&f<1.22&&(ax-dx*f)**2+(az-dz*f)**2<50**2&&camel.position.y+120>at.y+(pupil.y-at.y)*f)camel.visible=false
+  }
+  land(t,h,pupil,dt,tight);
   shake=max(0,shake-dt*2.6);
   sky.position.copy(pupil);camera.position.copy(pupil);at.x+=shake*4*sin(t*59);at.y+=shake*3*cos(t*51);camera.lookAt(at);camera.updateMatrixWorld();
   drawRanks(t,tight);
@@ -321,6 +268,7 @@ export async function panorama(env,sim){
   food(state.bread.map(b=>({...b,x:b.x*U,z:b.z*U,ground:earth(b.x*U,b.z*U)})),t,camera);
   missiles.count=0;
   for(const shot of sim.shots){
+   if(missiles.count>=64)break;
    const f=1-shot.life/.31,b=shot.to;
    obj.position.set(U*(shot.x+(b.x-shot.x)*f),0,U*(shot.z+(b.z-shot.z)*f));
    obj.position.y=earth(obj.position.x,obj.position.z)+49+110*f*(1-f);
@@ -334,7 +282,7 @@ export async function panorama(env,sim){
  function destroy(){
   hero.removeFromParent();old.parent?.add(hero);hero.position.copy(old.p);hero.rotation.copy(old.r);hero.visible=old.visible;
   d.restoreFallPose?.();body.position.set(0,d.bodyBaseY,0);body.rotation.set(0,0,0);d.staff.visible=old.staff;
-  camel.removeFromParent();camel.dispose();giant(null,null);convoy.dispose();
+  land.dispose();camel.removeFromParent();camel.dispose();giant(null,null);convoy.dispose();
   for(const col of columns)col.dispose();release(scene)
  }
  scene.add(hero);hero.visible=true;d.staff.visible=true;

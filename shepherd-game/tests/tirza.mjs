@@ -19,14 +19,14 @@ function isolated(){
  assert.equal(s.squads.filter(a=>a.depart===0).length,38);
  assert.equal(s.allies(),960);
  s.press('call');run(s,.7);s.press('ride');assert(s.h.mounted);
- run(s,1,{KeyW:true});assert(s.h.x>848);assert.equal(dist(s.h,s.state.camel),0);
+ run(s,1,{KeyW:true});assert(s.h.x>215);assert.equal(dist(s.h,s.state.camel),0);
  s.press('ride');assert(!s.h.mounted);
  run(s,2,{KeyJ:true});
  const before=JSON.parse(JSON.stringify(s.save()));
  const a=theatre(before);assert.equal(a.h.hp,s.h.hp);assert.equal(a.state.kills,s.state.kills);
  assert.deepEqual(a.save().hp,before.hp);
  assert.deepEqual(a.bosses.map(b=>b.s.id),[74,119]);
- assert(Math.abs(elevation(river(30),30)-elevation(river(180),180))>1);
+ assert(Math.abs(elevation(river(-300),-300)-elevation(river(-580),-580))>1);
 }
 {
  const s=isolated(),p=s.sites[3];
@@ -56,9 +56,9 @@ for(const cause of ['cartLost','flagLost','fallen']){
  if(cause==='fallen'){s.h.hp=1;go(s,g,0,2)}
  else{
   const o=cause==='cartLost'?s.carts[0]:s.sites[0];o.hp=1;
-  const u=s.squads[cause==='cartLost'?0:2].men[0];
-  s.state.time=cause==='flagLost'?1550:230;
-  u.hp=99;u.s.n++;u.s.x=u.x=o.x;u.s.z=u.z=o.z;
+  const u=s.squads[cause==='cartLost'?78:23].men[0];
+  s.state.time=cause==='flagLost'?1550:180;
+  u.hp=99;u.s.n++;u.s.local=true;u.s.x=u.x=o.x;u.s.z=u.z=o.z;
   if(cause==='flagLost')u.s.route=1;
  }
  run(s,6);

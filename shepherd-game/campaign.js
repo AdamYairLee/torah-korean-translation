@@ -1,3 +1,4 @@
+import {battleFollow} from './battleFollow.js?v=3.50.0';
 import {prepareProps} from './missionArt.js?v=3.48.3';
 import {warLand} from './warLand.js?v=3.48.3';
 import {preloadKit} from './frontKit.js?v=3.48.3';
@@ -21,10 +22,10 @@ import {compileWorld} from './daylight.js?v=3.33.0';
 import {effects} from './warArt.js?v=3.48.3';
 import {voices,release} from './warrior.js?v=3.48.3';
 import {battleQueue} from './battleQueue.js?v=3.47.3';
-import {posture} from './warMoves.js?v=3.48.3';
+import {posture} from './warMoves.js?v=3.50.0';
 import {campaignBattle} from './frontBattle.js?v=3.48.3';
 import {battleAudio} from './frontMusic.js?v=3.46.1';
-import {buildView} from './frontView.js?v=3.48.3';
+import {buildView} from './frontView.js?v=3.50.0';
 import {display} from './frontText.js?v=3.48.3';
 import {tr} from './warCamp.js?v=3.44.3';
 const {sin,cos,PI,max,min,atan2}=Math;
@@ -46,12 +47,13 @@ export function campaign(env){
  const delay=entry.state?0:dog?4.06:.01;
  let mode='prepare',paused=false,closed=false,clock=entry.clock||0,t=0,prev=0,camYaw=entry.camYaw??(entry.site===1?PI-.86:PI),pitch=entry.pitch??.53,held=null,
   heldAt=0,view,nextAudio=0,wait=0,lastStage=s.stage,load=0,settle=0,resize=0,stick=null,pending=false;
+ const follow=battleFollow(camYaw);
  const eye=new T.Vector3(),aim=new T.Vector3(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const lock=()=>{if(!mobile&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch?.(()=>{})};
  const free=()=>{if(document.pointerLockElement)document.exitPointerLock?.()};
  function clear(){
   for(const k in keys)keys[k]=0;
-  game.cancelInput();held=stick=null;screen.get('pad').style.cssText='';h.hold=0
+  follow.reset();game.cancelInput();held=stick=null;screen.get('pad').style.cssText='';h.hold=0
  }
  function snapshot(){
   if(mode==='prepare'||mode==='intro')return entry;
@@ -124,7 +126,7 @@ export function campaign(env){
   if(mode!=='fight')return;
   if(k)keys[k]=down;
   if(e.type==='mousemove'&&!mobile&&document.pointerLockElement){
-   camYaw-=e.movementX*.003;pitch=clamp(pitch+e.movementY*.002,.19,.84);
+   follow.look(-e.movementX*.003);pitch=clamp(pitch+e.movementY*.002,.19,.84);
   }
   if(down&&(k==='KeyQ'||k==='KeyE'))game.press(k==='KeyQ'?'homer':'quake');
   if(k==='KeyJ'&&down)game.press('tap');
@@ -210,17 +212,6 @@ export function campaign(env){
   return true
  }
  function aimCamera(dt,jump=false){
-  if(mobile){
-   let target,dist=Infinity;
-   for(const q of game.foes)if(q.hp&&!q.down){const r=(q.x-h.x)**2+(q.z-h.z)**2;if(r<dist){dist=r;target=q}}
-   if(target&&(!keys.axisX&&!keys.axisZ||h.attack||held!==null)){
-    const diff=atan2(target.x-h.x,target.z-h.z)-camYaw;
-    const delta=atan2(sin(diff),cos(diff));
-    // Do not snap between two equally close spears inside the centre of
-    // the screen. Manual motion is always immediate.
-    if(Math.abs(delta)>.235)camYaw+=clamp(delta,-dt*2.6,dt*2.6)
-   }
-  }
   // Hold the framing through short planted strikes. Never lock while
   // steering, running, tracking a new opponent or jumping.
   // Shake the composited frame in whole pixels. This keeps world and
@@ -423,7 +414,11 @@ export function campaign(env){
    if(mode==='intro')intro(dt);
    else if(mode==='fight'){
     const steps=Math.ceil(dt*40);
-    for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,camYaw,held!==null);keys.jump=false;
+    for(let j=0;j<steps;j++){
+     camYaw=follow.step(dt/steps,keys,h);
+     sim.tick(dt/steps,keys,keys.motionYaw,held!==null)
+    }
+    keys.jump=false;
     if(lastStage!==s.stage){lastStage=s.stage;audio.set(s)}
     land.track(h);land.prime(h);pose(dt);aimCamera(dt);
     if(clock>nextAudio){audio.update(s,game.foes,h);nextAudio=clock+.25}

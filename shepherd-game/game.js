@@ -1,5 +1,5 @@
-import {valleySound} from './tirzaSound.js?v=3.49.1';
-import {flightSounds} from './recordings.js?v=3.49.1';
+import {valleySound} from './tirzaSound.js?v=3.50.0';
+import {flightSounds} from './recordings.js?v=3.50.0';
 import {memorial,letter,invitation as royalInvitation} from './royal.js?v=3.49.0';
 import {watch,horn} from './muster.js?v=3.48.3';
 import {backdrop,lakeStamp} from './backdrop.js?v=3.47.4';
@@ -32,7 +32,7 @@ import {daylight,compileWorld,terrainNormal,coatShade,hearth} from "./daylight.j
 import {journey} from "./journey.js?v=3.45.0";
 import {miniControls} from "./northMap.js?v=3.42.4";
 import * as north from "./north.js?v=3.44.4";
-import {highlands} from "./northView.js?v=3.47.4";
+import {highlands} from "./northView.js?v=3.50.0";
 import {outletBridge} from "./outletBridge.js?v=3.42.5";
 import {Sheepdog,tend} from "./Sheepdog.js?v=3.25.0";
 import {CamelRig} from "./CamelRig.js?v=3.25.0";
@@ -2560,7 +2560,7 @@ const Ft = [
       wallRZ: 3000,
     },
   ],
-  Wt = "3.49.1",
+  Wt = "3.50.0",
   SAVE_SCHEMA_VERSION = 3,
   SAVE_PRIMARY_KEY = "shepherdGame3DSave",
   SAVE_BACKUP_KEY = "shepherdGame3DSaveBackup",
@@ -10718,7 +10718,7 @@ let warClock=warSchedule(),warStamp=null,warPrepared=null,warKitSite=-1;
 function prepareWar(){
  if(warPrepared)return warPrepared;
  const mobile=IS_MOBILE_DEVICE;
- warPrepared=Promise.all([import('./campaign.js?v=3.48.4'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
+ warPrepared=Promise.all([import('./campaign.js?v=3.50.0'),mobile?loadBanditModel().then(m=>[m,m]):desertBandits(),
    mobile?loadSouthGateGuardModel():new GLTFLoader().loadAsync('./assets/models/mobile/south_gate_guard.glb').then(v=>v.scene).catch(loadSouthGateGuardModel),
    Promise.all(['city_boy1_walk_game','city_boy_rigged_game','city_girl1_rigged_game','city_girl2_walk_game','kohen_rigged_game'].map((name,j)=>
     new GLTFLoader().loadAsync('./assets/models/mobile/'+name+'.glb').then(v=>prepareCityCitizenTemplate(v.scene))
@@ -10785,8 +10785,8 @@ function royalWar(){
  async function enlistTirza(){
   token.mode='prepare';soundtrack.enlist();scroll.load();
   try{
-   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.49.1')]);
-   session=await mod.launch({renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
+   const [[campaignMod,models,guard,civilian],mod]=await Promise.all([prepareWar(),import('./tirzaWar.js?v=3.50.0')]);
+   session=await mod.launch({world:mt,battleOlives:loadOliveTreeModel,renderer:c,hero:mt.player,models,guard,civilian,campaignMod,soundtrack,save,finish,exit,active:history.active});
    token.record=()=>settled&&before.tirza?.last&&!before.tirza.active?before:{...before,savedAt:Date.now(),tirza:{...history,active:session.snapshot()}};
    token.mode='fight';token.frame=session.frame;control.abort();scroll.cover.style.display='none';save()
   }catch(err){

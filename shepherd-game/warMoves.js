@@ -280,10 +280,11 @@ export function combat(count,fx,sound,front=null){
   const a=h.attack;
   if(a){
    a.time+=dt;const p=a.time/a.len;
-   if(keys.KeyJ&&!a.charge&&a.mode!=='quake'&&a.mode!=='homer'){
-    const dx=+!!keys.KeyD-!!keys.KeyA,dz=+!!keys.KeyW-!!keys.KeyS;
+   if((keys.KeyJ||keys.motionYaw!=null&&a.mode!=='charge')&&!a.charge&&a.mode!=='quake'&&a.mode!=='homer'){
+    const dx=keys.axisX||(+!!keys.KeyD-!!keys.KeyA),dz=keys.axisZ||(+!!keys.KeyW-!!keys.KeyS);
     if(dx||dz){
      const angle=cam-atan2(dx,dz);
+     if(keys.motionYaw!=null)h.moving=true;
      h.x+=sin(angle)*dt*84;h.z+=cos(angle)*dt*84;
      if(p<a.contact)h.yaw+=delta(h.yaw,angle)*min(1,dt*9)
     }

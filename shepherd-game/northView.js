@@ -347,7 +347,7 @@ export function plantData(ix,iz,g,step){
  }
  return {transforms,trees,k};
 }
-function orchard(b,levels,mobile,groundMat){
+export function orchard(b,levels,mobile,groundMat){
  const {i:ix,j:iz}=b;
  const {transforms,trees,k}=b.plants||plantData(ix,iz,b.obj.geometry,b.step);
  b.plants=null;

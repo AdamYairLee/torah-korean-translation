@@ -1,5 +1,5 @@
 import {battleAudio} from './frontMusic.js?v=3.49.1';
-import {recordings} from './recordings.js?v=3.49.1';
+import {recordings,riderWhistle} from './recordings.js?v=3.50.0';
 
 const shofar='tirza-shofar',melee='tirza-melee',whistle='rider-whistle';
 const pick=n=>Math.floor(Math.random()*n),min=Math.min,max=Math.max;
@@ -110,7 +110,7 @@ export function valleySound(audio,restore){
   if(key==='pain'){thud(.39,.85);grunt(false,.22,1);return}
   if(key==='parry'){fx.play(melee,6,1.54,.39,.96);return}
   if(key==='heal'){fx.play(melee,19.9,.49,.14,.94);return}
-  if(key==='call'){fx.play(whistle,0,0,.14);return}
+  if(key==='call'){riderWhistle(fx);return}
   if(key==='capture'||key==='thousand'){
    call(1,.15,1.01);grunt(true,.16,.95,-.35,.24);score.shout(true,0,.4);return
   }

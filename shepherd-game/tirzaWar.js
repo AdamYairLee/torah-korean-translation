@@ -1,11 +1,13 @@
+import {battleFollow} from './battleFollow.js?v=3.50.0';
 import {compileWorld} from './daylight.js?v=3.33.0';
-import {theatre,clamp,dist} from './tirza.js?v=3.49.1';
-import {panorama} from './tirzaView.js?v=3.49.0';
-import {dashboard} from './tirzaHud.js?v=3.49.0';
+import {theatre,clamp,dist} from './tirza.js?v=3.50.0';
+import {panorama} from './tirzaView.js?v=3.50.0';
+import {dashboard} from './tirzaHud.js?v=3.50.0';
 export async function launch(env){
  const controller=new AbortController(),keys={},canvas=env.renderer.domElement;
  const sim=theatre(env.active?.battle,notify),{state,h}=sim;
  let yaw=env.active?.yaw??h.yaw,pitch=env.active?.pitch??.38;
+ const follow=battleFollow(yaw);
  const ratio=env.renderer.getPixelRatio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const view=await panorama(env,sim),ui=dashboard(sim);
  let paused=false,closed=false,ending=false,prior=0,autosave=state.time+35,slow=0,tight=false,special='',wait=0;
@@ -34,7 +36,7 @@ export async function launch(env){
  }
  function clear(){
   for(const k of Object.keys(keys))delete keys[k];
-  h.charging=false;h.hold=0;special=''
+  follow.reset();h.charging=false;h.hold=0;special=''
  }
  function free(){if(document.pointerLockElement)document.exitPointerLock?.()}
  function lock(){if(!document.pointerLockElement)canvas.requestPointerLock?.()?.catch?.(()=>{})}
@@ -72,7 +74,7 @@ export async function launch(env){
   if(k==='Escape'&&down){paused?resume():pause();return}
   if(paused){if(k==='Enter'&&down)resume();return}
   if(e.type==='mousemove'){
-   if(document.pointerLockElement||e.buttons===4){yaw-=e.movementX*.003;pitch=clamp(pitch+e.movementY*.002,.14,.86)}
+   if(document.pointerLockElement||e.buttons===4){follow.look(-e.movementX*.003);pitch=clamp(pitch+e.movementY*.002,.14,.86)}
    return
   }
   if(e.type==='wheel'){view.zoom(e.deltaY*.001);return}
@@ -97,10 +99,13 @@ export async function launch(env){
   const dt=Math.min(.105,raw);prior=stamp;
   slow=clamp(slow+(raw>.034?1:-.4),0,30);tight=slow>16||tight&&slow>5;
   if(special&&state.time>=wait){sim.press(special==='KeyQ'?'homer':'quake');special=''}
-  yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.42;
+  if(keys.ArrowLeft||keys.ArrowRight)follow.look(((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.42);
   pitch=clamp(pitch+((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*dt,.14,.86);
   const steps=Math.max(1,Math.ceil(dt/.04));
-  for(let j=0;j<steps;j++)sim.tick(dt/steps,keys,yaw);
+  for(let j=0;j<steps;j++){
+   yaw=follow.step(dt/steps,keys,h);
+   sim.tick(dt/steps,keys,keys.motionYaw)
+  }
   if(ending)return;
   soundtrack.update(sim,dt,yaw);
   view.draw(dt,yaw,pitch,tight);ui.draw(yaw,!!keys.Tab);

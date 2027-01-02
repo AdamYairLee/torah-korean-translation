@@ -1,12 +1,19 @@
+import {cities,bank,highway,bethel,elevation} from './tirzaField.js?v=3.50.0';
 import {tr} from './warCamp.js?v=3.44.3';
-import {dist,river,clamp} from './tirza.js?v=3.49.0';
+import {dist,river,clamp} from './tirza.js?v=3.50.0';
 const words={
+ melee:['교전 중 · 지원 요청','In combat · Assist','קרב מתנהל · נדרש סיוע'],
+ incoming:['적군 집결 · 저지하십시오','Enemy massing · Intercept','האויב מתרכז · בלמו אותו'],
+ open:['방어가 비었습니다 · 깃발을 확보하세요','Unguarded · Seize the flag','אין מגינים · כבשו את הדגל'],
+ relief:['아군 증원대가 진입합니다','Allied reinforcements arriving','תגבורת מגיעה לעזרתנו'],
+ reinforce:['적 증원대가 전장에 진입했습니다','Enemy reinforcements entering the field','תגבורת האויב נכנסת לשדה הקרב'],
+
  armour:['보급로 확보 · 수레 피해 감소, 접근하면 수리','Road secured · Reduced cart damage, approach to repair','הדרך בידינו · נזק מופחת לעגלות, התקרבו לתיקון'],
  watch:['봉화대 확보 · 왕기 방어 강화','Beacon secured · Standard reinforced','המגדל בידינו · ההגנה על הדגל התחזקה'],
  escort:['호위병이 수장을 보호합니다','Escort protects the chief','המשמר מגן על מפקד האויב'],
- title:['티르짜 계곡의 대결전','The Battle of the Tirza Valley','מערכת עמק תרצה'],
- hq:['왕기','Royal standard','דגל המלך'],road:['보급로','Supply road','דרך האספקה'],tower:['북쪽 봉화대','Northern beacon','מגדל האיתות'],
- cross:['합류 지점','Junction','צומת'],plain:['초원','Grasslands','מישור'],ford:['야르덴 나루','Yarden ford','מעבר הירדן'],
+ title:['쇼므론 대결전','Battle of Shomron','מערכת השומרון'],
+ hq:['왕기','Royal standard','דגל המלך'],road:['쉴로 보급로','Shiloh road','דרך שילה'],tower:['슉헴 봉화대','Shechem beacon','מגדל שכם'],
+ cross:['합류 지점','Junction','צומת'],plain:['야르덴 평야','Yarden plain','מישור הירדן'],ford:['야르덴 나루','Yarden ford','מעבר הירדן'],
  bab:['바빌론 본영','Babylonian camp','מחנה בבל'],pel:['플레슈팀 본영','Philistine camp','מחנה פלשתים'],
  chief:['바빌론 수장','Babylonian chief','ראש צבא בבל'],goliath:['골리아트 · 플레슈팀 수장','Goliath · Philistine chief','גוליית · ראש הפלשתים'],
  aim:['두 수장을 쓰러뜨려라','Defeat both chiefs','הכריעו את שני ראשי הצבאות'],
@@ -77,37 +84,66 @@ export function dashboard(sim){
  get('footer').textContent=tr('WASD 이동　J 연격　K 강공격　L 방어　Shift 점프　Q E R T 필살기　H 낙타 호출　F 타기 / 내리기　Tab 지도　Esc 메뉴',
  'WASD Move　J Combo　K Heavy　L Guard　Shift Jump　Q E R T Specials　H Call camel　F Mount / off　Tab Map　Esc Menu',
  'WASD תנועה　J רצף　K מכה חזקה　L הגנה　Shift קפיצה　Q E R T כוחות　H קריאה לגמל　F רכיבה　Tab מפה　Esc תפריט');
+ // Rotate the long axis into the wide HUD. North is left, east is up.
+ const base=document.createElement('canvas');base.width=900;base.height=560;
+ const bg=base.getContext('2d'),X=z=>30+(z+695)*1.6,Y=x=>488-(x+15)*1.6;
+ for(let z=-695;z< -170;z+=3)for(let x=-15;x<245;x+=3){
+  const e=elevation(x,z);
+  bg.fillStyle=e< -34?'#695c3e':e< -18?'#505033':e< -6?'#3d472d':'#5e5b3a';
+  bg.fillRect(X(z),Y(x),5,5)
+ }
+ bg.beginPath();
+ for(let z=-695;z<=-170;z++)bg.lineTo(X(z),Y(river(z)));
+ for(let z=-170;z>=-695;z--)bg.lineTo(X(z),Y(bank(z)));
+ bg.fillStyle='#42accf';bg.fill();
+ bg.beginPath();for(let z=-695;z<=-170;z++)bg.lineTo(X(z),Y(highway(z)));
+ bg.lineWidth=4;bg.strokeStyle='#dbbf87';bg.stroke();
+ for(const town of cities){
+  bg.beginPath();bg.ellipse(X(town.z),Y(town.x),town.b*1.6,town.a*1.6,0,0,Math.PI*2);
+  bg.fillStyle='#c6ac89';bg.fill()
+ }
+ const cityNames=[tr('쉴로','Shiloh','שילה'),tr('슉헴','Shechem','שכם'),tr('베이트 쉐안','Beit Shean','בית שאן'),tr('베이트 엘','Bet El','בית אל')];
  function chart(yaw,big){
   map.classList.toggle('big',big);const c=context;
-  c.clearRect(0,0,900,560);c.save();c.translate(450,280);c.scale(.34,.34);
-  c.lineWidth=56;c.strokeStyle='#42bcd0b0';c.beginPath();
-  for(let z=-840;z<860;z+=10)c.lineTo(river(z),z);c.stroke();
-  c.strokeStyle='#97875390';c.lineWidth=5;
-  for(let x=-1540;x< -480;x+=77){c.beginPath();for(let z=-840;z<860;z+=25)c.lineTo(x+85*Math.sin(z*.012+x*.002)+45*Math.sin(z*.019),z);c.stroke()}
-  c.beginPath();c.moveTo(-1040,15);c.lineTo(-510,424);c.lineTo(0,0);c.lineTo(926,32);c.lineTo(1125,-388);c.strokeStyle='#f5d89b85';c.lineWidth=13;c.stroke();
-  for(const s of squads)if(s.n){
-   c.fillStyle=s.ally?'#8acaff':s.team?'#ffb561':'#f16b5e';c.fillRect(s.x-8,s.z-8,18,18)
+  c.clearRect(0,0,900,560);c.drawImage(base,0,0);c.save();
+  for(const s of squads)if(s.n&&s.local&&!s.hidden){
+   c.fillStyle=s.ally?'#8acaff':s.team?'#ffb561':'#f16b5e';
+   for(const u of s.men)if(u.hp)c.fillRect(X(u.z)-2,Y(u.x)-2,4,4)
   }
-  c.textAlign='center';c.lineWidth=12;c.strokeStyle='#170c04';
+  c.textAlign='center';c.lineWidth=4;c.strokeStyle='#170c04';
   function text(s,x,z,col){c.fillStyle=col;c.strokeText(s,x,z);c.fillText(s,x,z)}
-  c.font=big?'bold 49px system-ui':'bold 92px system-ui';
-  for(const s of sites){text('⚑',s.x,s.z,s.ours?'#45abff':'#ffe5a4');if(big)text(label(s.key),s.x,s.z+61,'#ffebbd')}
-  for(const u of bosses)if(u.hp)text('♛',u.x,u.z-35,'#ff8172');
-  for(const g of carts)text('◆',g.x,g.z,g.hit?'#f34':'#8af4dd');
-  if(!h.mounted&&dist(h,state.camel)>10)text(tr('낙타','Camel','גמל'),state.camel.x,state.camel.z,'#ffed9d');
-  c.translate(h.x,h.z);c.rotate(-yaw);c.beginPath();c.moveTo(0,57);c.lineTo(38,-40);c.lineTo(0,-23);c.lineTo(-38,-40);c.closePath();c.stroke();c.fillStyle='#fff';c.fill();c.restore()
+  c.font=big?'bold 24px system-ui':'bold 35px system-ui';
+  text('← N',55,48,'#fff');text(tr('야르덴강','Yarden','ירדן'),450,51,'#a5eaff');
+  for(const s of sites)text('⚑',X(s.z),Y(s.x),s.ours?'#45abff':'#ffe5a4');
+  for(const u of bosses)if(u.hp&&u.s.local)text('♛',X(u.z),Y(u.x)-18,'#ff8172');
+  for(const g of carts)text('◆',X(g.z),Y(g.x),g.hit?'#f34':'#8af4dd');
+  if(!h.mounted&&dist(h,state.camel)>10)text(tr('낙타','Camel','גמל'),clamp(X(state.camel.z)+36,48,850),Y(state.camel.x)-24,'#ffed9d');
+  if(big){
+   c.font='bold 18px system-ui';
+   [...cities,bethel].forEach((s,i)=>text(cityNames[i],clamp(X(s.z),80,820),i===2?132:i===3?515:475,'#fff'));
+   for(const s of sites)text(label(s.key),clamp(X(s.z),102,795),Y(s.x)+(s.id===2?-34:s.id===0?-25:26),'#ffebbd')
+  }
+  c.translate(X(h.z),Y(h.x));c.rotate(-yaw-Math.PI/2);
+  c.beginPath();c.moveTo(0,20);c.lineTo(13,-14);c.lineTo(0,-8);c.lineTo(-13,-14);c.closePath();c.stroke();c.fillStyle='#fff';c.fill();c.restore()
  }
- let next=0,prev=false,until=0;
+ let next=0,prev=false,until=0,dispatch=null,expires=0;
+ const guide=document.createElement('div');guide.style.cssText='position:absolute;bottom:13%;left:50%;transform:translateX(-50%);padding:.3em 1em;color:#ffdf9b;background:#141916af;border-radius:4px';el.append(guide);guide.hidden=true;
  function draw(yaw,big){
   if(next>state.time&&prev===big)return;
   next=state.time+.125;prev=big;
   chart(yaw,big);
+  guide.hidden=!dispatch||state.time>expires||big||dist(dispatch,h)<10;
+  if(!guide.hidden){
+   const bearing=Math.atan2(dispatch.x-h.x,dispatch.z-h.z);
+   const arrow='↑↗→↘↓↙←↖'[(Math.round((yaw-bearing)*4/Math.PI)%8+8)%8];
+   guide.textContent=arrow+'　'+label(dispatch.key)+'　'+Math.round(dist(dispatch,h))+' m'
+  }
   stats.textContent=time(state.time)+'　 '+tr('다비드','David','דוד')+' '+Math.ceil(h.hp)+' / 420　✦ '+Math.floor(h.energy);
   bars[0].style.width=pct(h);bars[1].style.width=h.energy+'%';
   protection.textContent=label('hq')+' '+pct(sites[0])+' · '+label('carts')+' '+carts.map(pct).join(' ');
   mission.textContent=label('aim')+'　'+bosses.filter(b=>!b.hp).length+'/2';
   score.textContent=label('allies')+' '+sim.allies()+' · '+state.kills+label('tally')+(h.combo?'　×'+h.combo:'');
-  const b=bosses.find(u=>u.hp&&dist(u,h)<65);
+  const b=bosses.find(u=>u.hp&&u.s.local&&dist(u,h)<65);
   chief.hidden=!b;
   if(b)chief.innerHTML=(!sites[b.giant?7:6].ours&&sim.near.some(u=>u!==b&&u.hp&&u.team===b.team&&dist(u,b)<22)?'<small>'+label('escort')+'</small><br>':'')+label(b.giant?'goliath':'chief')+'　'+Math.ceil(dist(b,h))+' m　'+pct(b)+'<span class="line"><i style="background:#ca452c;width:'+pct(b)+'"></i></span>';
   if(state.time>=until){
@@ -120,18 +156,21 @@ export function dashboard(sim){
    const elmt=document.createElement('div');elmt.className='tally';elmt.textContent=item.toLocaleString('en')+label('tally');el.append(elmt);setTimeout(()=>elmt.remove(),2460);return
   }
   if(!label(key))return;
+  if(item?.x!=null&&['melee','incoming','open','cartHit','flagHit'].includes(key)&&(level===3||state.time>expires)){
+   dispatch=item.key?item:{key:'carts',get x(){return item.x},get z(){return item.z}};expires=state.time+(level===3?12:6)
+  }
   if(!level){meter.textContent=label(key);until=state.time+1.15;return}
   if(news.querySelector('[data-item="'+key+'"]'))return;
   const div=document.createElement('div');div.dataset.item=key;
   div.className=level>=2?'hot':'';
-  div.textContent=(item?.key&&key!=='flagHit'?label(item.key)+' · ':'')+(key==='tally'?item:'')+label(key)+(key==='rescued'?' '+item:'')+(item?.x!=null?'　'+Math.ceil(dist(h,item))+' m':'');
+  div.textContent=(item?.key&&key!=='flagHit'?label(item.key)+' · ':'')+(key==='tally'?item:'')+label(key)+(key==='rescued'?' '+item:'')+(item?.bad?' · '+item.bad:'')+(item?.x!=null?'　'+Math.ceil(dist(h,item))+' m':'');
   news.prepend(div);if(news.children.length>3)news.lastChild.remove();setTimeout(()=>div.remove(),level>=2?6800:4200)
  }
  function pause(resume,leave){
   menu.hidden=false;
   menu.innerHTML='<h1>'+tr('메뉴','Menu','תפריט')+'</h1><p>'+tr('왕기와 보급 수레 3대를 지키며 바빌론 수장과 골리아트를 쓰러뜨리세요.','Protect the standard and all three carts. Defeat Goliath and the Babylonian chief.','הגנו על הדגל ועל שלוש העגלות והכריעו את גוליית ואת ראש צבא בבל.')+'</p><p>'+
   tr('깃발 반경 9m 안에 적 4명 이하일 때 3.6초간 머물러 점령 · 점령지에서 비전투 시 회복','Stay within 9 m with at most four defenders for 3.6 s. Recover there out of combat.','שהו 3.6 שניות בטווח 9 מטרים מול עד ארבעה מגינים. החלימו בעמדה מחוץ לקרב.')+'</p><p>'+
-  tr('마우스 또는 방향키로 시점 조절 · 왼쪽 연격 뒤 오른쪽 강공격 · 길게 눌러 돌진','Mouse or arrows to look · Left combo, right finisher · Hold right to charge','עכבר או חצים למבט · התקפה בשמאל וסיום בימין · לחיצה ארוכה להסתערות')+'</p><p>'+
+  tr('이동 시 자동 추적 · 마우스와 방향키로 시점 조절 · 왼쪽 연격 뒤 오른쪽 강공격 · 길게 눌러 돌진','Auto follow · Mouse or arrows to look · Left combo, right finisher · Hold right to charge','מעקב אוטומטי · עכבר או חצים למבט · התקפה בשמאל וסיום בימין · לחיצה ארוכה להסתערות')+'</p><p>'+
   tr('Q 휘두르기 40 · E 마겐 다비드 60 · R 다섯 돌 35 · T 용사의 외침 36','Q Sweep 40 · E Magen David 60 · R Five stones 35 · T Rally 36','Q סיבוב 40 · E מגן דוד 60 · R חמש אבנים 35 · T שאגה 36')+'</p><p>'+
   tr('Q + E 결전기 100 · 체력 25% 이하에서 최대 2회','Q + E Last stand 100 · Twice at 25% health or less','Q + E עמידה אחרונה 100 · עד פעמיים ברבע חיים ומטה')+'</p>'+
   '<button>'+tr('계속하기','Resume','המשך')+'</button><button>'+tr('저장하고 궁전으로','Save and return to palace','שמירה וחזרה לארמון')+'</button>';
